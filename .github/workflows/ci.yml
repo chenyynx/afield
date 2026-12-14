@@ -282,7 +282,9 @@ jobs:
     name: iOS v1 core & contract checks
     needs: changes
     if: needs.changes.outputs.ios_v1 == 'true'
-    runs-on: macos-latest
+    # macOS 26 Intel image: same macOS 26 as macos-latest but avoids the
+    # capacity-constrained arm64 hosted runner queue.
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - name: Check out repository
