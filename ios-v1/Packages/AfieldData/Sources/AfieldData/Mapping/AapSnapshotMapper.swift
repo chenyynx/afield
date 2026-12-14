@@ -1,0 +1,1313 @@
+import Foundation
+import MeshCall
+import AfieldClientCore
+
+public struct AapMappingContext: Sendable, Hashable {
+    public var deviceID: String
+    public var projectID: String?
+    public var connectorStatus: V2ConnectorPresence
+    /// When empty, the mapped snapshot falls back to `session.updated_at`.
+    public var serverTime: String
+
+    public init(
+        deviceID: String,
+        projectID: String? = nil,
+        connectorStatus: V2ConnectorPresence = .online,
+        serverTime: String = ""
+    ) {
+        self.deviceID = deviceID
+        self.projectID = projectID
+        self.connectorStatus = connectorStatus
+        self.serverTime = serverTime
+    }
+}
+
+public struct AapMappedInteraction: Sendable, Hashable {
+    public let notice: V2RuntimeNotice
+    public let approval: V2Approval?
+}
+
+/// Maps AAP v0.1 snapshots onto the v2 client model shapes consumed by the
+/// existing frozen UI. AAP reactions are whole-item idempotent overwrites, so
+/// mapped rows carry `revision = 1` and `updatedSeq` derived from their
+/// `(turn.seq, item.seq)` order position.
+public struct AapSnapshotMapper: Sendable {
+    /// Room for item sequence numbers inside one turn when forming `orderSeq`.
+    public static let orderStride = 1_000_000
+
+    public init() {}
+
+    /// Order key for an AAP item. Deterministic from `(turn.seq, item.seq)` so
+    /// later incremental item upserts keep stable positions without the whole
+    /// set being re-ranked.
+    public static func orderSeq(turnSeq: Int, itemSeq: Int) -> Int {
+        max(0, turnSeq) * orderStride + max(0, itemSeq)
+    }
+
+    // MARK: - Snapshot
+
+    public func map(
+        snapshot: AapSnapshot,
+        context: AapMappingContext,
+        slotDocuments: [String: String] = [:],
+        now: Date = Date()
+    ) -> V2SessionSnapshot {
+        let session = snapshot.session
+        let ordered = orderedItems(snapshot.turns)
+        let items = mapTimelineItems(sessionID: session.id, turns: snapshot.turns, sessionUpdatedAt: session.updatedAt)
+        let maxOrderSeq = ordered.last?.orderSeq ?? 0
+        let meta = mapSessionMeta(
+            session: session,
+            turns: snapshot.turns,
+            interactions: snapshot.interactions,
+            slots: snapshot.slots,
+            context: context
+        )
+        let state = mapRuntimeState(
+            session: session,
+            turns: snapshot.turns,
+            interactions: snapshot.interactions,
+            load: snapshot.load,
+            epoch: snapshot.epoch,
+            updatedSeq: maxOrderSeq
+        )
+        let mappedInteractions = snapshot.interactions.map {
+            mapInteraction($0, sessionID: session.id, slots: snapshot.slots, slotDocuments: slotDocuments)
+        }
+        let capabilities = mapCapabilities(session: session)
+        let activeCards = mapActiveAgentCards(
+            sessionID: session.id,
+            slots: snapshot.slots,
+            turns: snapshot.turns,
+            sessionUpdatedAt: session.updatedAt,
+            confirmedAt: now
+        )
+        let serverTime = context.serverTime.isEmpty ? session.updatedAt : context.serverTime
+        return V2SessionSnapshot(
+            session: meta,
+            state: state,
+            timeline: V2TimelineSnapshot(
+                items: items,
+                nextSeq: maxOrderSeq + 1,
+                hasMore: snapshot.hasMore
+            ),
+            approvals: mappedInteractions.compactMap(\.approval),
+            notices: mappedInteractions.map(\.notice),
+            effectiveCapabilities: capabilities,
+            runtimeCapabilities: capabilities,
+            catalogs: mapCatalogs(session: session),
+            eventCursor: "seq:0",
+            serverTime: serverTime,
+            activeAgents: activeCards.map(\.item),
+            excludesAgentChildren: false,
+            deferredActivity: nil
+        )
+    }
+
+    // MARK: - Session meta
+
+    public func mapSessionMeta(
+        session: AapSession,
+        turns: [AapTurn] = [],
+        interactions: [AapInteraction] = [],
+        slots: [AapSlotSummary] = [],
+        context: AapMappingContext
+    ) -> V2SessionMeta {
+        let orderedTurns = sortedTurns(turns)
+        let ordered = orderedItems(turns)
+        let maxOrderSeq = ordered.last?.orderSeq ?? 0
+        let status = mapStatus(session: session, turns: orderedTurns, interactions: interactions)
+        let latestTurnId = orderedTurns.last?.id
+        let latestTerminalTurn = orderedTurns.last { $0.status != "running" }
+        let latestTurnEndSeq: Int = {
+            guard let latestTerminalTurn else { return 0 }
+            return latestTerminalTurn.items
+                .map { AapSnapshotMapper.orderSeq(turnSeq: latestTerminalTurn.seq, itemSeq: $0.seq) }
+                .max() ?? 0
+        }()
+        let lastItem = ordered.last
+        let lastItemAt: String? = lastItem.map { itemUpdatedAt(turn: $0.turn, sessionUpdatedAt: session.updatedAt) }
+        let archived = session.isArchived
+        return V2SessionMeta(
+            id: session.id,
+            connectorId: context.deviceID,
+            projectId: context.projectID,
+            runtime: session.agent.id,
+            runtimeId: session.agent.id,
+            runtimeType: session.agent.id,
+            runtimeName: session.agent.title ?? session.agent.id,
+            runtimeTypeDisplayName: session.agent.title,
+            externalSessionId: session.nativeSessionID,
+            title: session.title,
+            cwd: session.cwd,
+            status: status,
+            backgroundTasks: nil,
+            takeover: false,
+            connectorStatus: context.connectorStatus,
+            pinned: session.isPinned,
+            pinnedAt: nil,
+            archived: archived,
+            archivedAt: nil,
+            userArchived: archived,
+            sourceAvailability: "available",
+            sourceAvailabilityReason: nil,
+            sourceAvailabilityUpdatedAt: nil,
+            sourceObservationOrigin: nil,
+            archiveSource: archived ? "user" : nil,
+            unread: session.isUnread,
+            lastReadSeq: 0,
+            latestTurnEndSeq: latestTurnEndSeq,
+            latestTurnId: latestTurnId,
+            lastSyncedAt: session.updatedAt,
+            sourceObservedAt: nil,
+            lastActivityAt: session.updatedAt,
+            lastItemAt: lastItemAt,
+            lastItemOrderSeq: lastItem?.orderSeq,
+            sortAt: session.updatedAt,
+            updatedSeq: maxOrderSeq,
+            createdAt: session.createdAt,
+            sortKey: session.sortKey,
+            hidden: session.isHidden
+        )
+    }
+
+    public func mapStatus(
+        session: AapSession,
+        turns: [AapTurn],
+        interactions: [AapInteraction]
+    ) -> V2RuntimeStatus {
+        switch session.status {
+        case "idle":
+            if turns.contains(where: { $0.status == "running" }) { return .running }
+            return .idle
+        case "running":
+            return .running
+        case "waiting_interaction":
+            if interactions.contains(where: { $0.role == "permission" || $0.role == "plan_approval" }) {
+                return .waitingApproval
+            }
+            return .waiting
+        case "error":
+            return .error
+        default:
+            return .unknown
+        }
+    }
+
+    // MARK: - Runtime state
+
+    public func mapRuntimeState(
+        session: AapSession,
+        turns: [AapTurn],
+        interactions: [AapInteraction],
+        load: AAPLoadState?,
+        epoch: String?,
+        updatedSeq: Int
+    ) -> V2RuntimeState {
+        let orderedTurns = sortedTurns(turns)
+        let status = mapStatus(session: session, turns: orderedTurns, interactions: interactions)
+        var aap: [String: JSONValue] = [:]
+        if let epoch, !epoch.isEmpty { aap["epoch"] = .string(epoch) }
+        if let load {
+            aap["load"] = .string(load.state)
+            if let error = load.error { aap["loadError"] = encodeJSON(error) }
+        }
+        var metadata: [String: JSONValue] = ["aap": .object(aap)]
+        if let usage = session.usage { metadata["usage"] = encodeJSON(usage) }
+        let turnError = orderedTurns.last(where: { $0.error != nil })?.error
+        let runtimeError: V2RuntimeError? = {
+            if let error = load?.error {
+                return V2RuntimeError(code: error.code, message: error.message, params: nil)
+            }
+            if let turnError {
+                return V2RuntimeError(code: turnError.code, message: turnError.message, params: nil)
+            }
+            return nil
+        }()
+        return V2RuntimeState(
+            sessionId: session.id,
+            runtime: session.agent.id,
+            runtimeId: session.agent.id,
+            runtimeType: session.agent.id,
+            externalSessionId: session.nativeSessionID,
+            status: status,
+            selections: mapSelections(session),
+            statusReason: load?.error?.message ?? turnError?.message,
+            error: runtimeError,
+            metadata: .object(metadata),
+            updatedSeq: updatedSeq,
+            createdAt: session.createdAt,
+            updatedAt: session.updatedAt
+        )
+    }
+
+    public func mapSelections(_ session: AapSession) -> [V2RuntimeSelectionScope: V2SelectionID?] {
+        var result: [V2RuntimeSelectionScope: V2SelectionID?] = [:]
+        for selection in session.selections {
+            let scope = V2RuntimeSelectionScope(rawValue: selectionScopeKey(selection))
+            if let value = selection.value?.stringValue {
+                result[scope] = .some(value)
+            } else if let values = selection.values, !values.isEmpty {
+                result[scope] = .some(values.joined(separator: ","))
+            } else if case let .bool(flag)? = selection.value {
+                result[scope] = .some(flag ? "true" : "false")
+            }
+        }
+        return result
+    }
+
+    // MARK: - Timeline
+
+    public func mapTimelineItems(
+        sessionID: String,
+        turns: [AapTurn],
+        sessionUpdatedAt: String
+    ) -> [V2TimelineItem] {
+        orderedItems(turns).compactMap { entry in
+            mapTimelineItem(
+                entry.item,
+                turn: entry.turn,
+                sessionID: sessionID,
+                sessionUpdatedAt: sessionUpdatedAt,
+                orderSeq: entry.orderSeq
+            )
+        }
+    }
+
+    // MARK: - Capabilities
+
+    public func mapCapabilities(session: AapSession) -> V2RuntimeCapabilitySnapshot {
+        var capabilities: [V2RuntimeCapability] = []
+        let caps = session.capabilities
+        let runtime = session.agent.id
+
+        func append(
+            _ id: String,
+            state: AAPCapabilityState?,
+            scope: V2CapabilityScope = .session,
+            parameters: JSONValue = .object([:])
+        ) {
+            guard let state else { return }
+            let supported = state.supported
+            let available = supported && state.available
+            let allowed = supported && available
+            capabilities.append(V2RuntimeCapability(
+                capabilityId: id,
+                version: "1",
+                scope: scope,
+                runtime: runtime,
+                sessionId: session.id,
+                supported: supported,
+                available: available,
+                allowed: allowed,
+                unavailableReason: state.reason,
+                parameters: parameters
+            ))
+        }
+
+        append("session.send_message", state: caps["send"])
+        let steerAttachments = (caps["input_file"]?.supported ?? false) || (caps["input_image"]?.supported ?? false)
+        append(
+            "session.steer",
+            state: caps["steer"],
+            parameters: .object(["attachments": .bool(steerAttachments)])
+        )
+        append("session.queue", state: caps["queue"])
+        append("session.interrupt", state: caps["interrupt"])
+        append("session.rename", state: caps["rename"])
+        append("session.delete", state: caps["delete"])
+        append("session.fork", state: caps["fork"])
+        append("session.rewind", state: caps["rewind"])
+        append("session.set_selections", state: caps["set_selections"])
+        let runCommandState = caps["run_command"]
+            ?? (session.commands.isEmpty ? nil : AAPCapabilityState(supported: true, available: true))
+        append("session.commands", state: runCommandState)
+
+        if caps["input_file"] != nil || caps["input_image"] != nil || caps["input_audio"] != nil {
+            let inputStates = ["input_file", "input_image", "input_audio"].compactMap { caps[$0] }
+            let supported = inputStates.contains { $0.supported }
+            let available = inputStates.contains { $0.supported && $0.available }
+            let reason = inputStates.first(where: { $0.supported && !$0.available })?.reason
+            let parameters: JSONValue = .object([
+                "file": .bool(caps["input_file"]?.supported ?? false),
+                "image": .bool(caps["input_image"]?.supported ?? false),
+                "audio": .bool(caps["input_audio"]?.supported ?? false),
+            ])
+            capabilities.append(V2RuntimeCapability(
+                capabilityId: "runtime.attachment",
+                version: "1",
+                scope: .runtime,
+                runtime: runtime,
+                sessionId: session.id,
+                supported: supported,
+                available: available,
+                allowed: supported && available,
+                unavailableReason: available ? nil : reason,
+                parameters: parameters
+            ))
+        }
+
+        let hasUsage = session.usage.map {
+            $0.contextUsedTokens != nil || $0.contextLimitTokens != nil
+        } ?? false
+        capabilities.append(V2RuntimeCapability(
+            capabilityId: "session.context_usage",
+            version: "1",
+            scope: .session,
+            runtime: runtime,
+            sessionId: session.id,
+            supported: hasUsage,
+            available: hasUsage,
+            allowed: hasUsage,
+            unavailableReason: nil,
+            parameters: .object([:])
+        ))
+
+        if session.selections.contains(where: { selectionScopeKey($0) == "model" }) {
+            capabilities.append(V2RuntimeCapability(
+                capabilityId: "catalog.model",
+                version: "1",
+                scope: .runtime,
+                runtime: runtime,
+                sessionId: session.id,
+                supported: true,
+                available: true,
+                allowed: true,
+                unavailableReason: nil,
+                parameters: .object([:])
+            ))
+        }
+        if session.selections.contains(where: { selectionScopeKey($0) == "permission" }) {
+            capabilities.append(V2RuntimeCapability(
+                capabilityId: "catalog.permission",
+                version: "1",
+                scope: .runtime,
+                runtime: runtime,
+                sessionId: session.id,
+                supported: true,
+                available: true,
+                allowed: true,
+                unavailableReason: nil,
+                parameters: .object([:])
+            ))
+        }
+
+        return V2RuntimeCapabilitySnapshot(revision: 1, capabilities: capabilities)
+    }
+
+    // MARK: - Usage
+
+    public func mapUsage(_ session: AapSession) -> V2ContextUsage? {
+        guard let usage = session.usage,
+              usage.contextUsedTokens != nil || usage.contextLimitTokens != nil else {
+            return nil
+        }
+        let model = session.selections
+            .first(where: { selectionScopeKey($0) == "model" })?
+            .value?.stringValue
+        return V2ContextUsage(
+            runtime: session.agent.id,
+            totalTokens: usage.contextUsedTokens ?? 0,
+            model: model,
+            maxTokens: usage.contextLimitTokens,
+            percentage: nil,
+            detail: "summary",
+            source: "runtime",
+            measuredAt: session.updatedAt,
+            categories: [],
+            mcpTools: [],
+            memoryFiles: [],
+            agents: [],
+            skills: []
+        )
+    }
+
+    // MARK: - Interactions
+
+    public func mapInteraction(
+        _ interaction: AapInteraction,
+        sessionID: String,
+        slots: [AapSlotSummary] = [],
+        slotDocuments: [String: String] = [:]
+    ) -> AapMappedInteraction {
+        let planText = resolvePlanText(interaction, slots: slots, slotDocuments: slotDocuments)
+        let notice = mapNotice(interaction, sessionID: sessionID, planText: planText, slots: slots)
+        let approval = mapApproval(interaction, sessionID: sessionID, planText: planText)
+        return AapMappedInteraction(notice: notice, approval: approval)
+    }
+
+    // MARK: - Slots / active SubAgent cards
+
+    public func mapActiveAgentCards(
+        sessionID: String,
+        slots: [AapSlotSummary],
+        turns: [AapTurn] = [],
+        sessionUpdatedAt: String = "",
+        confirmedAt: Date = Date()
+    ) -> [V2ActiveAgentCard] {
+        let ordered = orderedItems(turns)
+        var parentOrder: [String: Int] = [:]
+        for entry in ordered {
+            parentOrder[entry.item.id] = entry.orderSeq
+            if let stableID = entry.item.stableID, !stableID.isEmpty {
+                parentOrder[stableID] = entry.orderSeq
+            }
+        }
+        let maxOrderSeq = ordered.last?.orderSeq ?? 0
+        var fallbackOffset = 1
+        var cards: [V2ActiveAgentCard] = []
+        for slot in slots where slot.role == "subagent" || slot.role == "task" {
+            let status = mapSlotStatus(slot.status)
+            guard status != .done && status != .failed && status != .interrupted else { continue }
+            let orderSeq = slot.parentItemID.flatMap { parentOrder[$0] } ?? (maxOrderSeq + fallbackOffset)
+            fallbackOffset += 1
+            let updatedAt = slot.updatedAt.isEmpty ? sessionUpdatedAt : slot.updatedAt
+            guard let item = makeSlotItem(
+                sessionID: sessionID,
+                slot: slot,
+                status: status,
+                orderSeq: orderSeq,
+                updatedAt: updatedAt
+            ) else { continue }
+            cards.append(V2ActiveAgentCard(item: item, confirmedAt: confirmedAt))
+        }
+        return cards
+    }
+
+    // MARK: - Private helpers
+
+    private struct OrderedItemEntry {
+        let turn: AapTurn
+        let item: AapTimelineItem
+        let orderSeq: Int
+    }
+
+    private struct MappedItemPayload {
+        let type: String
+        let role: String?
+        let status: String
+        let content: JSONValue
+    }
+
+    private func sortedTurns(_ turns: [AapTurn]) -> [AapTurn] {
+        turns.enumerated().sorted { lhs, rhs in
+            if lhs.element.seq != rhs.element.seq { return lhs.element.seq < rhs.element.seq }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+
+    private func orderedItems(_ turns: [AapTurn]) -> [OrderedItemEntry] {
+        var result: [OrderedItemEntry] = []
+        for turn in sortedTurns(turns) {
+            let items = turn.items.enumerated().sorted { lhs, rhs in
+                if lhs.element.seq != rhs.element.seq { return lhs.element.seq < rhs.element.seq }
+                return lhs.offset < rhs.offset
+            }.map(\.element)
+            for item in items {
+                result.append(OrderedItemEntry(
+                    turn: turn,
+                    item: item,
+                    orderSeq: AapSnapshotMapper.orderSeq(turnSeq: turn.seq, itemSeq: item.seq)
+                ))
+            }
+        }
+        return result
+    }
+
+    private func selectionScopeKey(_ selection: AAPSelection) -> String {
+        let role = selection.role.lowercased()
+        let id = selection.id.lowercased()
+        if role == "mode" || role == "permission" || id == "mode" || id == "permission" { return "permission" }
+        if role == "model" || id == "model" { return "model" }
+        if role == "effort" || id == "effort" { return "effort" }
+        return selection.role.isEmpty ? selection.id : selection.role
+    }
+
+    private func itemUpdatedAt(turn: AapTurn, sessionUpdatedAt: String) -> String {
+        if let ended = turn.endedAt, !ended.isEmpty { return ended }
+        if !turn.startedAt.isEmpty { return turn.startedAt }
+        return sessionUpdatedAt
+    }
+
+    private func mapTimelineItem(
+        _ item: AapTimelineItem,
+        turn: AapTurn,
+        sessionID: String,
+        sessionUpdatedAt: String,
+        orderSeq: Int
+    ) -> V2TimelineItem? {
+        let payload = item.payload
+        let mapped = mapPayload(item, payload: payload, turn: turn)
+        var source: [String: JSONValue] = [
+            "turnId": .string(turn.id),
+            "turnSeq": .int(Int64(turn.seq)),
+            "itemSeq": .int(Int64(item.seq)),
+            "itemType": .string(item.type),
+            "rawType": .string(item.type),
+        ]
+        if let stableID = item.stableID, !stableID.isEmpty { source["stableId"] = .string(stableID) }
+        if let ext = item.ext { source["ext"] = .object(ext) }
+        if case let .user(clientMsgID, _, _) = payload, let clientMsgID {
+            source["clientMessageId"] = .string(clientMsgID)
+        }
+        let createdAt = turn.startedAt.isEmpty ? sessionUpdatedAt : turn.startedAt
+        let updatedAt = itemUpdatedAt(turn: turn, sessionUpdatedAt: sessionUpdatedAt)
+        let completedAt: String? = {
+            guard turn.status != "running", let ended = turn.endedAt, !ended.isEmpty else { return nil }
+            return ended
+        }()
+        let itemID = item.stableID.flatMap { $0.isEmpty ? nil : $0 } ?? item.id
+        var object: [String: JSONValue] = [
+            "id": .string(itemID),
+            "sessionId": .string(sessionID),
+            "turnId": .string(turn.id),
+            "type": .string(mapped.type),
+            "status": .string(mapped.status),
+            "content": mapped.content,
+            "source": .object(source),
+            "orderSeq": .int(Int64(orderSeq)),
+            "revision": .int(1),
+            "contentHash": .string(StableContentHash.hash(mapped.content)),
+            "updatedSeq": .int(Int64(orderSeq)),
+            "createdAt": .string(createdAt),
+            "updatedAt": .string(updatedAt),
+        ]
+        if let role = mapped.role { object["role"] = .string(role) }
+        if let completedAt { object["completedAt"] = .string(completedAt) }
+        return try? V2TimelineItem(json: .object(object))
+    }
+
+    private func mapPayload(
+        _ item: AapTimelineItem,
+        payload: AapTimelineItemPayload,
+        turn: AapTurn
+    ) -> MappedItemPayload {
+        switch payload {
+        case let .user(_, command, parts):
+            return MappedItemPayload(
+                type: "message",
+                role: "user",
+                status: "done",
+                content: mapMessageContent(parts: parts, command: command)
+            )
+        case let .message(parts):
+            return MappedItemPayload(
+                type: "message",
+                role: "assistant",
+                status: "done",
+                content: mapMessageContent(parts: parts, command: nil)
+            )
+        case let .thinking(text, redacted):
+            var content: [String: JSONValue] = [
+                "kind": .string("reasoning"),
+                "text": .string(text),
+                "rawText": .string(text),
+            ]
+            if redacted { content["redacted"] = .bool(true) }
+            return MappedItemPayload(type: "reasoning", role: "assistant", status: "done", content: .object(content))
+        case let .tool(tool):
+            return MappedItemPayload(
+                type: "tool",
+                role: "assistant",
+                status: mapToolStatus(tool.status).rawValue,
+                content: mapToolContent(tool, item: item)
+            )
+        case let .slotRef(slotRef):
+            let content: [String: JSONValue] = [
+                "kind": .string("slot_ref"),
+                "title": .string(slotRef.title),
+                "text": .string(slotRef.title),
+                "slotId": .string(slotRef.slotID),
+                "role": .string(slotRef.role ?? "other"),
+                "variant": .string("slot"),
+            ]
+            return MappedItemPayload(type: "marker", role: nil, status: "done", content: .object(content))
+        case let .notice(notice):
+            return mapNoticeItem(notice)
+        case let .custom(type, title, data):
+            let content: [String: JSONValue] = [
+                "kind": .string(type),
+                "title": .string(title),
+                "data": data,
+            ]
+            return MappedItemPayload(type: "unknown", role: nil, status: "done", content: .object(content))
+        case let .unknown(raw):
+            let content: [String: JSONValue] = [
+                "kind": .string(item.type),
+                "raw": raw,
+            ]
+            return MappedItemPayload(type: "unknown", role: nil, status: "done", content: .object(content))
+        }
+    }
+
+    private func mapNoticeItem(_ notice: AapNoticeItem) -> MappedItemPayload {
+        if notice.kind == "compaction" || notice.kind == "compact" {
+            var content: [String: JSONValue] = [
+                "kind": .string("compact"),
+                "title": .string(notice.title),
+                "text": .string(notice.detail ?? notice.title),
+            ]
+            if let detail = notice.detail { content["detail"] = .string(detail) }
+            return MappedItemPayload(type: "marker", role: nil, status: "done", content: .object(content))
+        }
+        var content: [String: JSONValue] = [
+            "kind": .string(notice.kind == "error" ? "error" : "notice"),
+            "noticeKind": .string(notice.kind),
+            "title": .string(notice.title),
+            "text": .string(notice.detail ?? notice.title),
+        ]
+        if let detail = notice.detail { content["detail"] = .string(detail) }
+        return MappedItemPayload(
+            type: "marker",
+            role: nil,
+            status: notice.kind == "error" ? "failed" : "done",
+            content: .object(content)
+        )
+    }
+
+    private func mapMessageContent(parts: [AAPContentPart], command: AAPCommandInvocation?) -> JSONValue {
+        var texts: [String] = []
+        var attachments: [JSONValue] = []
+        var otherParts: [JSONValue] = []
+        for part in parts {
+            switch part {
+            case let .text(text):
+                texts.append(text)
+            case let .snippet(text, language, sourcePath):
+                texts.append(text)
+                var raw: [String: JSONValue] = [
+                    "type": .string("snippet"),
+                    "text": .string(text),
+                ]
+                if let language { raw["language"] = .string(language) }
+                if let sourcePath { raw["source_path"] = .string(sourcePath) }
+                otherParts.append(.object(raw))
+            case let .fileRef(path, label, startLine, endLine):
+                var raw: [String: JSONValue] = [
+                    "type": .string("file_ref"),
+                    "path": .string(path),
+                ]
+                if let label { raw["label"] = .string(label) }
+                if let startLine { raw["start_line"] = .int(Int64(startLine)) }
+                if let endLine { raw["end_line"] = .int(Int64(endLine)) }
+                otherParts.append(.object(raw))
+                var attachment: [String: JSONValue] = ["path": .string(path)]
+                if let label { attachment["name"] = .string(label) }
+                attachments.append(.object(attachment))
+            case let .attachment(path, mediaType, name, sizeBytes):
+                var raw: [String: JSONValue] = [
+                    "type": .string("attachment"),
+                    "path": .string(path),
+                ]
+                if let mediaType { raw["media_type"] = .string(mediaType) }
+                if let name { raw["name"] = .string(name) }
+                if let sizeBytes { raw["size_bytes"] = .int(Int64(sizeBytes)) }
+                otherParts.append(.object(raw))
+                var attachment: [String: JSONValue] = ["path": .string(path)]
+                if let name { attachment["name"] = .string(name) }
+                if let mediaType { attachment["mediaType"] = .string(mediaType) }
+                if let sizeBytes { attachment["size"] = .int(Int64(sizeBytes)) }
+                attachments.append(.object(attachment))
+            case let .unknown(raw):
+                otherParts.append(raw)
+            }
+        }
+        var content: [String: JSONValue] = [
+            "kind": .string("markdown"),
+            "format": .string("markdown"),
+            "text": .string(texts.joined(separator: "\n\n")),
+        ]
+        if !attachments.isEmpty { content["attachments"] = .array(attachments) }
+        if !otherParts.isEmpty { content["parts"] = .array(otherParts) }
+        if let command { content["command"] = encodeJSON(command) }
+        return .object(content)
+    }
+
+    private func mapToolContent(_ tool: AapToolItem, item: AapTimelineItem) -> JSONValue {
+        let toolName = AapExtKeys.toolName(in: item.ext) ?? tool.title
+        let wireKind = v2ToolKind(aapKind: tool.kind, toolName: toolName)
+        var content: [String: JSONValue] = [
+            "kind": .string(wireKind),
+            "aapKind": .string(tool.kind),
+            "aapStatus": .string(tool.status),
+            "title": .string(tool.title),
+            "name": .string(toolName),
+            "toolName": .string(toolName),
+        ]
+        if let input = tool.input, input != .null { content["input"] = input }
+        if let output = tool.output, output != .null { content["output"] = output }
+        if let ext = item.ext { content["ext"] = .object(ext) }
+        if !tool.locations.isEmpty { content["locations"] = encodeJSON(tool.locations) }
+        if !tool.diffs.isEmpty { content["diffs"] = encodeJSON(tool.diffs) }
+        let inputObject = tool.input?.objectValue
+        if wireKind == "command" {
+            if let command = inputObject?["command"]?.stringValue ?? inputObject?["cmd"]?.stringValue {
+                content["command"] = .string(command)
+            }
+        }
+        if wireKind == "web_search" {
+            if let query = inputObject?["query"]?.stringValue ?? inputObject?["q"]?.stringValue {
+                content["query"] = .string(query)
+            }
+            if let url = inputObject?["url"]?.stringValue { content["url"] = .string(url) }
+        }
+        if wireKind == "mcp", toolName.hasPrefix("mcp__") {
+            let components = toolName.components(separatedBy: "__")
+            if components.count >= 3 {
+                content["server"] = .string(components[1])
+                content["tool"] = .string(components.dropFirst(2).joined(separator: "__"))
+            }
+        }
+        if wireKind == "file_change" {
+            content["changes"] = .array(mapFileChanges(
+                tool: tool,
+                toolName: toolName,
+                aapKind: tool.kind,
+                input: tool.input
+            ))
+        }
+        return .object(content)
+    }
+
+    private func v2ToolKind(aapKind: String, toolName: String) -> String {
+        switch aapKind {
+        case "execute":
+            return "command"
+        case "edit", "write", "delete":
+            return "file_change"
+        case "mcp":
+            return "mcp"
+        case "fetch":
+            return "web_search"
+        case "search":
+            let lower = toolName.lowercased()
+            if lower.contains("websearch") || lower.contains("web_search")
+                || lower.contains("webfetch") || lower.contains("web_fetch") {
+                return "web_search"
+            }
+            return "tool_call"
+        default:
+            return "tool_call"
+        }
+    }
+
+    private func mapToolStatus(_ raw: String) -> V2TimelineItemStatus {
+        switch raw {
+        case "pending": return .pending
+        case "in_progress": return .running
+        case "completed": return .done
+        case "failed": return .failed
+        default: return .unknown
+        }
+    }
+
+    private func mapFileChanges(
+        tool: AapToolItem,
+        toolName: String,
+        aapKind: String,
+        input: JSONValue?
+    ) -> [JSONValue] {
+        let inputObject = input?.objectValue
+        let fallbackPath = inputObject?["file_path"]?.stringValue
+            ?? inputObject?["notebook_path"]?.stringValue
+            ?? inputObject?["path"]?.stringValue
+            ?? tool.locations.first?.path
+            ?? ""
+        let action: String
+        switch aapKind {
+        case "write": action = "add"
+        case "delete": action = "delete"
+        default: action = "update"
+        }
+        var changes: [JSONValue] = []
+        for diff in tool.diffs {
+            var entry: [String: JSONValue] = [
+                "path": .string(diff.path),
+                "action": .string(action),
+                "toolName": .string(toolName),
+            ]
+            if let patch = unifiedDiff(path: diff.path, oldText: diff.oldText, newText: diff.newText) {
+                entry["diff"] = .string(patch)
+            }
+            changes.append(.object(entry))
+        }
+        if changes.isEmpty, !fallbackPath.isEmpty {
+            var entry: [String: JSONValue] = [
+                "path": .string(fallbackPath),
+                "action": .string(action),
+                "toolName": .string(toolName),
+            ]
+            if aapKind == "write", let newText = inputObject?["content"]?.stringValue,
+               let patch = unifiedDiff(path: fallbackPath, oldText: nil, newText: newText) {
+                entry["diff"] = .string(patch)
+            }
+            changes.append(.object(entry))
+        }
+        return changes
+    }
+
+    private func unifiedDiff(path: String, oldText: String?, newText: String) -> String? {
+        let oldLines = splitLines(oldText ?? "")
+        let newLines = splitLines(newText)
+        guard oldText != nil || !newLines.isEmpty else { return nil }
+        var lines: [String] = [
+            "--- a/\(path)",
+            "+++ b/\(path)",
+            "@@ -1,\(oldLines.count) +1,\(newLines.count) @@",
+        ]
+        lines.append(contentsOf: oldLines.map { "-\($0)" })
+        lines.append(contentsOf: newLines.map { "+\($0)" })
+        return lines.joined(separator: "\n")
+    }
+
+    private func splitLines(_ text: String) -> [String] {
+        guard !text.isEmpty else { return [] }
+        var lines = text.components(separatedBy: "\n")
+        if lines.last == "" { lines.removeLast() }
+        return lines
+    }
+
+    private func resolvePlanText(
+        _ interaction: AapInteraction,
+        slots: [AapSlotSummary],
+        slotDocuments: [String: String]
+    ) -> String? {
+        if let slotID = interaction.slotID, let document = slotDocuments[slotID], !document.isEmpty {
+            return document
+        }
+        if interaction.role == "plan_approval", let summary = nonEmpty(interaction.summary) {
+            return summary
+        }
+        if let slotID = interaction.slotID,
+           let slot = slots.first(where: { $0.id == slotID }),
+           slot.kind == "document",
+           let summary = nonEmpty(slot.summary) {
+            return summary
+        }
+        return nil
+    }
+
+    private func mapApproval(
+        _ interaction: AapInteraction,
+        sessionID: String,
+        planText: String?
+    ) -> V2Approval? {
+        guard interaction.role == "permission" || interaction.role == "plan_approval" else { return nil }
+        var payload = encodeJSON(interaction)
+        if let planText {
+            var object = payload.objectValue ?? [:]
+            object["plan"] = .string(planText)
+            object["slotText"] = .string(planText)
+            payload = .object(object)
+        }
+        return V2Approval(
+            id: interaction.id,
+            sessionId: sessionID,
+            turnId: interaction.turnID,
+            status: "open",
+            kind: interaction.role,
+            targetItemId: interaction.itemID,
+            title: interaction.title,
+            description: planText ?? interaction.summary,
+            payload: payload,
+            choices: interaction.actions.map(\.id),
+            source: mapNoticeSource(interaction),
+            createdAt: interaction.createdAt,
+            resolvedAt: nil,
+            updatedSeq: 0
+        )
+    }
+
+    private func mapNotice(
+        _ interaction: AapInteraction,
+        sessionID: String,
+        planText: String?,
+        slots: [AapSlotSummary]
+    ) -> V2RuntimeNotice {
+        let severity: String
+        switch interaction.role {
+        case "permission", "plan_approval": severity = "warning"
+        default: severity = "info"
+        }
+        let message = nonEmpty(interaction.summary) ?? planText
+        var context: [String: JSONValue] = ["aapRole": .string(interaction.role)]
+        if let turnID = interaction.turnID { context["turnId"] = .string(turnID) }
+        if let itemID = interaction.itemID {
+            context["itemId"] = .string(itemID)
+            context["timelineItemId"] = .string(itemID)
+        }
+        if let slotID = interaction.slotID {
+            context["slotId"] = .string(slotID)
+            if let slot = slots.first(where: { $0.id == slotID }) {
+                context["slotKind"] = .string(slot.kind)
+                context["slotRole"] = .string(slot.role)
+            }
+        }
+        if let planText { context["plan"] = .string(planText) }
+        if let toolName = AapExtKeys.toolName(in: interaction.ext) {
+            context["toolName"] = .string(toolName)
+        }
+        if let toolInput = AapExtKeys.toolInput(in: interaction.ext) {
+            context["toolInput"] = toolInput
+            if let object = toolInput.objectValue,
+               let command = object["command"]?.stringValue ?? object["cmd"]?.stringValue {
+                context["command"] = .string(command)
+            }
+        }
+        var metadata: [String: JSONValue] = [
+            "source": .string("aap"),
+            "role": .string(interaction.role),
+        ]
+        if let ext = interaction.ext { metadata["ext"] = .object(ext) }
+        if let badge = interaction.badge { metadata["badge"] = encodeJSON(badge) }
+        if let metrics = interaction.metrics { metadata["metrics"] = encodeJSON(metrics) }
+        let actions = interaction.actions.map {
+            mapNoticeAction($0, role: interaction.role, actions: interaction.actions)
+        }
+        return V2RuntimeNotice(
+            raw: encodeJSON(interaction),
+            noticeId: interaction.id,
+            type: "interaction",
+            sessionId: sessionID,
+            source: mapNoticeSource(interaction),
+            title: interaction.title,
+            message: message,
+            severity: severity,
+            status: .open,
+            interactionType: mapInteractionType(interaction.role),
+            blocking: interaction.blocking
+                ? V2RuntimeNoticeBlocking(scope: "session", targetId: sessionID)
+                : nil,
+            responseRequired: !interaction.actions.isEmpty,
+            actions: actions,
+            context: .object(context),
+            metadata: .object(metadata),
+            expiresAt: interaction.expiresAt,
+            revision: 1,
+            createdAt: interaction.createdAt,
+            resolvedAt: nil
+        )
+    }
+
+    private func mapNoticeSource(_ interaction: AapInteraction) -> JSONValue {
+        var source: [String: JSONValue] = [
+            "component": .string("aap.\(interaction.role)"),
+            "aapRole": .string(interaction.role),
+        ]
+        if let itemID = interaction.itemID { source["timelineItemId"] = .string(itemID) }
+        if let turnID = interaction.turnID { source["turnId"] = .string(turnID) }
+        if let slotID = interaction.slotID { source["slotId"] = .string(slotID) }
+        if let toolName = AapExtKeys.toolName(in: interaction.ext) {
+            source["toolName"] = .string(toolName)
+        }
+        return .object(source)
+    }
+
+    private func mapInteractionType(_ role: String) -> String {
+        switch role {
+        case "permission", "plan_approval": return "approval"
+        case "question": return "input_request"
+        case "external_action": return "confirmation"
+        default: return "unknown"
+        }
+    }
+
+    private func mapNoticeAction(
+        _ action: AapInteractionAction,
+        role: String,
+        actions: [AapInteractionAction]
+    ) -> V2RuntimeNoticeAction {
+        V2RuntimeNoticeAction(
+            actionId: action.id,
+            label: action.label,
+            style: mapTone(action.tone),
+            input: mapActionInput(action, role: role, actions: actions)
+        )
+    }
+
+    private func mapTone(_ tone: String?) -> String {
+        switch tone {
+        case "accent", "primary": return "primary"
+        case "danger": return "danger"
+        default: return "secondary"
+        }
+    }
+
+    private func mapActionInput(
+        _ action: AapInteractionAction,
+        role: String,
+        actions: [AapInteractionAction]
+    ) -> V2RuntimeNoticeActionInput {
+        switch action.kind {
+        case "text_input":
+            return V2RuntimeNoticeActionInput(
+                required: true,
+                schema: textInputSchema(action),
+                uiSchema: nil
+            )
+        case "form":
+            let fields = action.fields ?? []
+            if role == "question" {
+                return V2RuntimeNoticeActionInput(
+                    required: true,
+                    schema: nil,
+                    uiSchema: inputRequestUISchema(fields: fields, actions: actions)
+                )
+            }
+            let (schema, uiSchema) = genericFormSchema(fields: fields)
+            return V2RuntimeNoticeActionInput(
+                required: !fields.isEmpty,
+                schema: schema,
+                uiSchema: uiSchema
+            )
+        case "open_url":
+            var uiSchema: [String: JSONValue] = ["component": .string("open_url")]
+            if let url = action.url { uiSchema["url"] = .string(url) }
+            if let confirmLabel = action.confirmLabel { uiSchema["confirmLabel"] = .string(confirmLabel) }
+            return V2RuntimeNoticeActionInput(
+                required: false,
+                schema: nil,
+                uiSchema: .object(uiSchema)
+            )
+        default:
+            return V2RuntimeNoticeActionInput(required: false, schema: nil, uiSchema: nil)
+        }
+    }
+
+    private func textInputSchema(_ action: AapInteractionAction) -> JSONValue {
+        var property: [String: JSONValue] = [
+            "type": .string("string"),
+            "title": .string(action.label),
+        ]
+        if let placeholder = action.placeholder { property["description"] = .string(placeholder) }
+        if let initialValue = action.initialValue { property["default"] = .string(initialValue) }
+        return .object([
+            "type": .string("object"),
+            "required": .array([.string("text")]),
+            "properties": .object(["text": .object(property)]),
+        ])
+    }
+
+    private func inputRequestUISchema(
+        fields: [AAPFormField],
+        actions: [AapInteractionAction]
+    ) -> JSONValue {
+        let questions: [JSONValue] = fields.map { field in
+            var question: [String: JSONValue] = [
+                "id": .string(field.id),
+                "prompt": .string(field.label),
+            ]
+            if let description = field.description, !description.isEmpty {
+                question["header"] = .string(description)
+            }
+            switch field.input.type {
+            case "single_select":
+                question["multiple"] = .bool(false)
+                question["allowCustom"] = .bool(field.input.allowCustom ?? false)
+                question["options"] = .array(selectionOptions(field.input.options))
+            case "multi_select":
+                question["multiple"] = .bool(true)
+                question["allowCustom"] = .bool(field.input.allowCustom ?? false)
+                question["options"] = .array(selectionOptions(field.input.options))
+            default:
+                question["multiple"] = .bool(false)
+                question["allowCustom"] = .bool(true)
+                question["options"] = .array([])
+            }
+            return .object(question)
+        }
+        var uiSchema: [String: JSONValue] = [
+            "component": .string("inputRequest"),
+            "version": .int(1),
+            "questions": .array(questions),
+        ]
+        if actions.contains(where: {
+            $0.kind == "button" && ["decline", "cancel", "skip"].contains($0.id)
+        }) {
+            uiSchema["allowSkip"] = .bool(true)
+        }
+        return .object(uiSchema)
+    }
+
+    private func selectionOptions(_ options: [AAPSelectChoice]?) -> [JSONValue] {
+        (options ?? []).map { option in
+            var object: [String: JSONValue] = [
+                "id": .string(option.value),
+                "label": .string(option.label),
+            ]
+            if let description = option.description, !description.isEmpty {
+                object["description"] = .string(description)
+            }
+            return .object(object)
+        }
+    }
+
+    private func genericFormSchema(fields: [AAPFormField]) -> (JSONValue?, JSONValue?) {
+        var properties: [String: JSONValue] = [:]
+        var required: [JSONValue] = []
+        var ui: [String: JSONValue] = [:]
+        for field in fields {
+            var property: [String: JSONValue] = ["title": .string(field.label)]
+            if let description = field.description, !description.isEmpty {
+                property["description"] = .string(description)
+            }
+            switch field.input.type {
+            case "text":
+                property["type"] = .string("string")
+                if let defaultValue = field.input.defaultValue {
+                    property["default"] = .string(defaultValue)
+                }
+                if field.input.secret == true {
+                    ui[field.id] = .object(["component": .string("password")])
+                }
+            case "single_select":
+                property["type"] = .string("string")
+                property["enum"] = .array((field.input.options ?? []).map { .string($0.value) })
+                if let defaultValue = field.input.defaultValue {
+                    property["default"] = .string(defaultValue)
+                }
+            case "multi_select":
+                property["type"] = .string("array")
+                property["items"] = .object([
+                    "type": .string("string"),
+                    "enum": .array((field.input.options ?? []).map { .string($0.value) }),
+                ])
+            default:
+                property["type"] = .string("string")
+            }
+            properties[field.id] = .object(property)
+            if field.required == true { required.append(.string(field.id)) }
+        }
+        var schema: [String: JSONValue] = [
+            "type": .string("object"),
+            "properties": .object(properties),
+        ]
+        if !required.isEmpty { schema["required"] = .array(required) }
+        let uiSchema: JSONValue? = ui.isEmpty ? nil : .object(ui)
+        return (.object(schema), uiSchema)
+    }
+
+    private func mapSlotStatus(_ raw: String) -> V2TimelineItemStatus {
+        switch raw {
+        case "running": return .running
+        case "waiting_interaction": return .waitingApproval
+        case "ready", "completed": return .done
+        case "failed": return .failed
+        case "cancelled": return .interrupted
+        default: return .unknown
+        }
+    }
+
+    private func makeSlotItem(
+        sessionID: String,
+        slot: AapSlotSummary,
+        status: V2TimelineItemStatus,
+        orderSeq: Int,
+        updatedAt: String
+    ) -> V2TimelineItem? {
+        var content: [String: JSONValue] = [
+            "kind": .string("agent_call"),
+            "name": .string(slot.title),
+            "title": .string(slot.title),
+            "description": .string(slot.title),
+            "slotId": .string(slot.id),
+            "slotKind": .string(slot.kind),
+            "slotRole": .string(slot.role),
+        ]
+        if let summary = slot.summary { content["summary"] = .string(summary) }
+        if let parent = slot.parentItemID { content["parentItemId"] = .string(parent) }
+        if let agentType = AapExtKeys.subagentType(in: slot.ext) { content["agentType"] = .string(agentType) }
+        if let agentID = AapExtKeys.agentID(in: slot.ext) { content["agentId"] = .string(agentID) }
+        if let capabilities = slot.capabilities { content["capabilities"] = encodeJSON(capabilities) }
+        if let ext = slot.ext { content["ext"] = .object(ext) }
+        var source: [String: JSONValue] = [
+            "slotId": .string(slot.id),
+            "itemType": .string("slot_summary"),
+            "slotKind": .string(slot.kind),
+            "slotRole": .string(slot.role),
+        ]
+        if let turnID = slot.parentTurnID { source["turnId"] = .string(turnID) }
+        let contentValue = JSONValue.object(content)
+        var object: [String: JSONValue] = [
+            "id": .string(slot.id),
+            "sessionId": .string(sessionID),
+            "type": .string("tool"),
+            "status": .string(status.rawValue),
+            "role": .string("assistant"),
+            "content": contentValue,
+            "source": .object(source),
+            "orderSeq": .int(Int64(orderSeq)),
+            "revision": .int(1),
+            "contentHash": .string(StableContentHash.hash(contentValue)),
+            "updatedSeq": .int(Int64(orderSeq)),
+            "createdAt": .string(updatedAt),
+            "updatedAt": .string(updatedAt),
+        ]
+        if let turnID = slot.parentTurnID { object["turnId"] = .string(turnID) }
+        return try? V2TimelineItem(json: .object(object))
+    }
+
+    private func mapCatalogs(session: AapSession) -> [String: JSONValue] {
+        [
+            "selections": encodeJSON(session.selections),
+            "commands": encodeJSON(session.commands),
+            "actions": encodeJSON(session.actions),
+        ]
+    }
+
+    private func nonEmpty(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        return value
+    }
+
+    private func encodeJSON<T: Encodable>(_ value: T) -> JSONValue {
+        (try? JSONValue(encoding: value)) ?? .null
+    }
+}
+
+enum AapExtKeys {
+    static let toolNameKeys = ["claude/tool"]
+    static let toolInputKeys = ["claude/input"]
+    static let subagentTypeKeys = ["claude/subagent_type"]
+    static let agentIDKeys = ["claude/agent_id"]
+
+    static func toolName(in ext: [String: JSONValue]?) -> String? {
+        firstString(in: ext, keys: toolNameKeys)
+    }
+
+    static func toolInput(in ext: [String: JSONValue]?) -> JSONValue? {
+        guard let ext else { return nil }
+        for key in toolInputKeys {
+            if let value = ext[key], value != .null { return value }
+        }
+        return nil
+    }
+
+    static func subagentType(in ext: [String: JSONValue]?) -> String? {
+        firstString(in: ext, keys: subagentTypeKeys)
+    }
+
+    static func agentID(in ext: [String: JSONValue]?) -> String? {
+        firstString(in: ext, keys: agentIDKeys)
+    }
+
+    private static func firstString(in ext: [String: JSONValue]?, keys: [String]) -> String? {
+        guard let ext else { return nil }
+        for key in keys {
+            if let value = ext[key]?.stringValue, !value.isEmpty { return value }
+        }
+        return nil
+    }
+}
+
+enum StableContentHash {
+    static func hash(_ value: JSONValue) -> String {
+        guard let data = try? value.jsonData() else { return "" }
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in data {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100000001b3
+        }
+        return String(hash, radix: 16)
+    }
+}

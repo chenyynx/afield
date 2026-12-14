@@ -316,3 +316,6 @@ jobs:
       - name: Run AfieldClientCore Swift 6 tests
         working-directory: ios-v1/Packages/AfieldClientCore
         run: swift test
+      - name: Run AfieldData Swift 6 tests
+        working-directory: ios-v1/Packages/AfieldData
+        run: swift test
