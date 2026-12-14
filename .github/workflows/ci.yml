@@ -282,10 +282,8 @@ jobs:
     name: iOS v1 core & contract checks
     needs: changes
     if: needs.changes.outputs.ios_v1 == 'true'
-    # arm64 hosted runners are currently capacity-constrained and miss the
-    # queue window; the Swift packages also run on the Intel image.
-    runs-on: macos-15-intel
-    timeout-minutes: 30
+    runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
