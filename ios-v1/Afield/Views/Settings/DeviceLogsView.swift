@@ -273,19 +273,25 @@ struct DeviceLogsView: View {
 
     @MainActor
     private func prepare() async {
-        guard let session else {
-            setupError = String(localized: "Sign in to load device logs.")
-            isPreparing = false
-            return
-        }
         isPreparing = true
         setupError = nil
         defer { isPreparing = false }
+        if let model {
+            await model.refresh(filter: currentFilter)
+            if Task.isCancelled { model.stop() }
+            return
+        }
+        guard let session else {
+            setupError = String(localized: "Sign in to load device logs.")
+            return
+        }
         do {
             let source = try await session.logsSource(for: device.id)
+            guard !Task.isCancelled else { return }
             let created = DeviceLogsModel(source: source)
             model = created
             await created.refresh(filter: currentFilter)
+            if Task.isCancelled { created.stop() }
         } catch {
             setupError = error.localizedDescription
         }

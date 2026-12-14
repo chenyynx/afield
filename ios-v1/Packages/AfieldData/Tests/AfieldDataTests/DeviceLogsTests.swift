@@ -1,4 +1,5 @@
 import Foundation
+import AfieldClientCore
 import MeshCall
 import Testing
 @testable import AfieldData
@@ -84,8 +85,8 @@ private func makeStream() -> (
     return (stream, continuation)
 }
 
-@MainActor
-@Suite struct DeviceLogsModelTests {
+@Suite @MainActor
+struct DeviceLogsModelTests {
     private func waitUntil(_ condition: () -> Bool) async -> Bool {
         for _ in 0..<100 {
             if condition() { return true }

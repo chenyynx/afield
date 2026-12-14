@@ -86,7 +86,7 @@ actor DeviceDiagnosticsSession {
             refreshToken: nil,
             expiresIn: Self.accessTokenTTL(accessToken)
         )
-        try await auth.completeTokenLogin(serverURL: serverURL.absoluteString, response: response)
+        _ = try await auth.completeTokenLogin(serverURL: serverURL.absoluteString, response: response)
         let control = ControlPlaneClient(auth: auth)
         let pool = DeviceTunnelPool(issuer: control, trust: trust, identity: identity)
         await pool.setClientUserName(displayName)
