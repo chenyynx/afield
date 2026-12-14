@@ -1,4 +1,5 @@
 import Foundation
+import AfieldClientCore
 
 /// Error raised when a timeline slice cannot be merged into a session view.
 public enum AapSessionViewStateError: Error, LocalizedError, Sendable, Equatable {
