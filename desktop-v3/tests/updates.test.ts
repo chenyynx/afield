@@ -537,7 +537,7 @@ test("primary generic feed 404 falls back cleanly to GitHub Releases in packaged
     config: {
       feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
       prereleaseFeedUrl: "https://afield.pipicore.cn/api/download/v3/update/prerelease",
-      github: { owner: "chenyynx", repo: "Afield" },
+      github: { owner: "chenyynx", repo: "afield" },
     },
     fetcher: async (input) => {
       if (String(input).endsWith("/healthz")) {
@@ -623,7 +623,7 @@ test("unpackaged GitHub Releases Atom fallback resolves beta-mac.yml and prefers
     initialAutoDownload: false,
     config: {
       feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
-      github: { owner: "chenyynx", repo: "Afield" },
+      github: { owner: "chenyynx", repo: "afield" },
     },
     fetcher: async (input) => {
       const url = String(input);
@@ -679,7 +679,7 @@ test("stable channel treats X-AFIELD-Update-Status: no-release and older GitHub 
     initialAllowPrerelease: false,
     config: {
       feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
-      github: { owner: "chenyynx", repo: "Afield" },
+      github: { owner: "chenyynx", repo: "afield" },
     },
     fetcher: async () =>
       fakeResponse('{"error":"no_stable_v3_release"}', {
@@ -714,7 +714,7 @@ test("stable channel treats X-AFIELD-Update-Status: no-release and older GitHub 
     initialAllowPrerelease: false,
     config: {
       feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
-      github: { owner: "chenyynx", repo: "Afield" },
+      github: { owner: "chenyynx", repo: "afield" },
     },
     fetcher: async () => fakeResponse("", { status: 404 }),
     openInstaller: async () => undefined,
