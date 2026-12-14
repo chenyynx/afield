@@ -14,7 +14,7 @@ import dev.afield.v1.push.NotificationChannels
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Application entry point for Afield v3 Android.
+ * Application entry point for Afield Android.
  *
  * Notice: JPush SDK is deliberately NOT initialized here (privacy compliance invariant);
  * [AppState.pushCoordinator] activates it lazily only after user consent and `/push/config`.

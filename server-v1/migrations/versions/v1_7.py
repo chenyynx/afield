@@ -1,7 +1,7 @@
 """Add account-level synced model providers table (`user_model_providers`).
 
-Revision ID: v3_7
-Revises: v3_6
+Revision ID: v1_7
+Revises: v1_6
 Create Date: 2026-12-10
 """
 
@@ -12,8 +12,8 @@ from alembic import op
 
 from afield_control.infra.db import schema
 
-revision = "v3_7"
-down_revision = "v3_6"
+revision = "v1_7"
+down_revision = "v1_6"
 branch_labels = None
 depends_on = None
 

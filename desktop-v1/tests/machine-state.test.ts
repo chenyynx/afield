@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import {
   desktopInstallation,
-  desktopV3InstallPath,
+  desktopV1InstallPath,
   MachineStateStore,
   machineStatePath,
   resolveDesktopExecutablePath,
@@ -356,7 +356,7 @@ test("MachineStateStore writes v3 desktop-v1.json with silentLaunchArgs, is idem
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "afield-v1-desktop-install-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const runtimeFile = machineStatePath(home);
-  const v3File = desktopV3InstallPath(home);
+  const v3File = desktopV1InstallPath(home);
   assert.equal(v3File, path.join(home, ".afield", "desktop-v1.json"));
 
   // Create a fake packaged executable (and .app bundle layout on macOS).

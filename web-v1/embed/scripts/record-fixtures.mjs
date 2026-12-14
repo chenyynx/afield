@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Record real `afield.v1.Sessions/watch` events (and a terminal attach) from a running local v3 stack into fixtures for
-// the embed harness (web-v1/embed/harness). Client path as scripts/v3-e2e-agents.mjs (branch chore/v3/local-stack):
+// Record real `afield.v1.Sessions/watch` events (and a terminal attach) from a running local v1 stack into fixtures for
+// the embed harness (web-v1/embed/harness). Client path as scripts/v1-e2e-agents.mjs (branch chore/v1/local-stack):
 // control-plane login → client Router token → watch_devices → open_tunnel → Sessions create / watch / send → delete.
 //
 //   node embed/scripts/record-fixtures.mjs [agent]        (run from web-v1/)
 //
-// Env: AFIELD_V3_CONTROL (http://127.0.0.1:8790), AFIELD_V3_ADMIN_EMAIL, AFIELD_V3_ADMIN_PASSWORD, AFIELD_V3_KEEP_SESSIONS=1,
-// AFIELD_V3_SKIP_SESSION=1 (terminal only).
+// Env: AFIELD_V1_CONTROL (http://127.0.0.1:8790), AFIELD_V1_ADMIN_EMAIL, AFIELD_V1_ADMIN_PASSWORD, AFIELD_V1_KEEP_SESSIONS=1,
+// AFIELD_V1_SKIP_SESSION=1 (terminal only).
 // Never starts, stops or restarts the stack: it only acts as one more client. The raw recordings are turned into the
 // harness fixtures by `embed/scripts/build-fixtures.mjs`.
 import { mkdtemp, writeFile } from "node:fs/promises"
@@ -18,10 +18,10 @@ import { Mesh, Router } from "meshcall"
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(HERE, "..", "fixtures", "raw")
-const CONTROL = process.env.AFIELD_V3_CONTROL ?? "http://127.0.0.1:8790"
-const EMAIL = process.env.AFIELD_V3_ADMIN_EMAIL ?? "dev@afield.local"
-const PASSWORD = process.env.AFIELD_V3_ADMIN_PASSWORD ?? "afield-dev-password"
-const TURN_TIMEOUT_MS = Number(process.env.AFIELD_V3_TURN_TIMEOUT_MS ?? 240_000)
+const CONTROL = process.env.AFIELD_V1_CONTROL ?? "http://127.0.0.1:8790"
+const EMAIL = process.env.AFIELD_V1_ADMIN_EMAIL ?? "dev@afield.local"
+const PASSWORD = process.env.AFIELD_V1_ADMIN_PASSWORD ?? "afield-dev-password"
+const TURN_TIMEOUT_MS = Number(process.env.AFIELD_V1_TURN_TIMEOUT_MS ?? 240_000)
 const CLIENT_ID = "embed-fixture-recorder"
 
 async function http(pathname, body, token) {
@@ -60,7 +60,7 @@ const cwd = await mkdtemp(path.join(os.tmpdir(), "afield-embed-fixture-"))
 await writeFile(path.join(cwd, "README.md"), "# Demo\n\nA tiny project used to record renderer fixtures.\n\n- add(a, b) returns the sum\n")
 await writeFile(path.join(cwd, "math.ts"), "export function add(a: number, b: number) {\n  return a + b\n}\n")
 
-if (process.env.AFIELD_V3_SKIP_SESSION !== "1") {
+if (process.env.AFIELD_V1_SKIP_SESSION !== "1") {
   const session = await call("afield.v1.Sessions", "create", { agent, cwd, title: `embed fixture ${agent}` })
   const started = Date.now()
   const events = []
@@ -107,7 +107,7 @@ if (process.env.AFIELD_V3_SKIP_SESSION !== "1") {
     ) + "\n"
   )
   console.log(`watch: ${events.length} events, ${page.messages.length} messages → fixtures/raw/watch-${slug}.json`)
-  if (!process.env.AFIELD_V3_KEEP_SESSIONS) await call("afield.v1.Sessions", "delete", { id: session.id }).catch(() => undefined)
+  if (!process.env.AFIELD_V1_KEEP_SESSIONS) await call("afield.v1.Sessions", "delete", { id: session.id }).catch(() => undefined)
 }
 
 // ── Terminal ──

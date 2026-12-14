@@ -4132,7 +4132,7 @@ class AppState(
         val demoSessions = listOf(
             MergedSessionSummary(
                 id = "antigravity:s0",
-                title = "Android v3 全量图标与液态玻璃对齐",
+                title = "Android v1 全量图标与液态玻璃对齐",
                 agent = "antigravity",
                 deviceId = "dev-mac",
                 cwd = "/Users/t4wefan/code/Afield",
@@ -4303,7 +4303,7 @@ class AppState(
                                                     listOf(
                                                         buildJsonObject {
                                                             put("type", "text")
-                                                            put("text", "请帮我把 Android v3 的液态玻璃交互、HarmonyOS Sans SC 字体和隧道防竞态机制全部对齐到最新 iOS v1。")
+                                                            put("text", "请帮我把 Android v1 的液态玻璃交互、HarmonyOS Sans SC 字体和隧道防竞态机制全部对齐到最新 iOS v1。")
                                                         },
                                                     ),
                                                 ),
@@ -4337,7 +4337,7 @@ class AppState(
                                                             put("type", "text")
                                                             put(
                                                                 "text",
-                                                                "已完成 **Android v3** 核心链路与界面精修，与 `ios-v1` 保持高度一致：\n\n" +
+                                                                "已完成 **Android v1** 核心链路与界面精修，与 `ios-v1` 保持高度一致：\n\n" +
                                                                     "- **单份鸿蒙黑体**：`HarmonyOS Sans SC` 通过本地 TTF 同时驱动 Compose 与 `WebViewAssetLoader /fonts/*`，正文与导航栏字形完全统一。\n" +
                                                                     "- **液态玻璃壳层**：顶栏、排队消息条与 Plan B 输入框保持一致的 `14dp` 边距、`24dp` 连续曲率圆角与临界阻尼形变动画。\n" +
                                                                     "- **隧道并发防竞态**：已按连接实例 ID 精确 `invalidate(ifMatching)` 并启用单飞建连，切后台再唤醒不再出现 `Client is closed`。\n\n" +
@@ -4466,7 +4466,7 @@ class AppState(
                     ),
                 )
                 activeTodoEntries = listOf(
-                    AapChecklistEntry("t1", "同步最新 v3 契约并跑通 25 项核心单测", "completed"),
+                    AapChecklistEntry("t1", "同步最新 v1 契约并跑通 25 项核心单测", "completed"),
                     AapChecklistEntry("t2", "统一 Compose 与 WebView 鸿蒙黑体", "completed"),
                     AapChecklistEntry("t3", "构建并校验 Android Debug APK", "in_progress"),
                     AapChecklistEntry("t4", "在模拟器实测明暗主题与交互手感", "pending"),
@@ -4509,7 +4509,7 @@ class AppState(
     }
 
     companion object {
-        private const val TAG = "AfieldV3State"
+        private const val TAG = "AfieldV1State"
         const val NORMAL_DOWNGRADE_BLOCKED_MSG = "此设备已切换为标准保护，但本机仍要求端到端加密连接。"
         private const val SLICE_PERSIST_DEBOUNCE_MS = 600L
         private const val HEALTHY_WATCH_RESET_MS = 10_000L

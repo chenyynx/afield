@@ -12,7 +12,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** Shared JSON configuration for Afield v3 HTTP, cache, AAP metadata, and `afield.native/3` bridge frames. */
+/** Shared JSON configuration for Afield HTTP, cache, AAP metadata, and `afield.native/3` bridge frames. */
 val AfieldJson: Json = Json {
     ignoreUnknownKeys = true
     encodeDefaults = false

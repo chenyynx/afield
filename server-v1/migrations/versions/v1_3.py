@@ -1,7 +1,7 @@
 """Store per-user Tokens Anywhere site origin on assistant_tokens_connections.
 
-Revision ID: v3_3
-Revises: v3_2
+Revision ID: v1_3
+Revises: v1_2
 Create Date: 2026-12-07
 """
 
@@ -10,8 +10,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "v3_3"
-down_revision = "v3_2"
+revision = "v1_3"
+down_revision = "v1_2"
 branch_labels = None
 depends_on = None
 

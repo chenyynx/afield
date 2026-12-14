@@ -1,4 +1,4 @@
-// Typed HTTP client for Afield v3 control plane (`server-v1`).
+// Typed HTTP client for Afield control plane (`server-v1`).
 // Supports simple password auth (local mode), OIDC client Bearer tokens (oidc mode),
 // Cloud Drive presigned S3 transfers, Assistant sync/SSE/KEK-DEK/Tokens, and MCP grants.
 

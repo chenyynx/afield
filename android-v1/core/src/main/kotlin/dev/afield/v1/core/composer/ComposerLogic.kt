@@ -17,7 +17,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 
 /**
- * Pure JVM logic for the v3 Composer:
+ * Pure JVM logic for the v1 Composer:
  * - Selection partitioning (model / thought / permission mode / overflow) & clean model names
  * - Responsive chip layout solver (fold Permission icon before folding Model)
  * - `/` slash command matcher + `@` file mention token extraction

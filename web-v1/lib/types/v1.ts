@@ -1,4 +1,4 @@
-// Afield v3 unified TypeScript types:
+// Afield unified TypeScript types:
 // - contracts/afield-v1/1.0/control.schema.json
 // - contracts/afield-v1/1.0/pairing.schema.json
 // - connector-v1/src/core/timeline.ts & rpc/*.ts
@@ -585,7 +585,7 @@ export interface AgentEntry {
   usage?: boolean
   /** True when the agent supports non-interactive sign-out on this device. */
   can_sign_out?: boolean
-  /** v3 lifecycle state from `afield.v1.Agents/list`. */
+  /** v1 lifecycle state from `afield.v1.Agents/list`. */
   status?: "disabled" | "starting" | "running" | "error"
   sleeping?: boolean
   restart_required?: boolean

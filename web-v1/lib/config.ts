@@ -8,7 +8,7 @@ function cleanLegalUrl(raw: string | undefined, fallback: string): string {
 
 export const APP_CONFIG = {
   brandName: "Afield",
-  description: "Local-first cross-device Agent Workbench with Orches (v3).",
+  description: "Local-first cross-device Agent Workbench with Orches (v1).",
   defaultLocale: "zh-CN" as "en" | "zh-CN",
   enableAdminConsole: true,
   cloudServerUrl:

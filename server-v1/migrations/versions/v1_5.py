@@ -1,7 +1,7 @@
 """Persist device indicator color on devices.
 
-Revision ID: v3_5
-Revises: v3_4
+Revision ID: v1_5
+Revises: v1_4
 Create Date: 2026-12-09
 """
 
@@ -10,8 +10,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "v3_5"
-down_revision = "v3_4"
+revision = "v1_5"
+down_revision = "v1_4"
 branch_labels = None
 depends_on = None
 

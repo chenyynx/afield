@@ -1,6 +1,6 @@
-# Afield v3 — iOS / iPadOS Client (`ios-v1/`)
+# Afield — iOS / iPadOS Client (`ios-v1/`)
 
-原生 Swift 6 / SwiftUI + UIKit 客户端（iOS 18+，iOS 26 原生 Liquid Glass 优先并向后兼容 `.ultraThinMaterial`），完整接入 Afield v3 架构（`server-v1` + `connector-v1` + AAP v0.1 + Commit-Reveal 8 位 SAS + 纯 `Noise_IK` E2EE + APNs/JPush 双通道推送 + 与 Android 共享的 `web-v1` 纯 Next.js 静态嵌入包）。
+原生 Swift 6 / SwiftUI + UIKit 客户端（iOS 18+，iOS 26 原生 Liquid Glass 优先并向后兼容 `.ultraThinMaterial`），完整接入 Afield 架构（`server-v1` + `connector-v1` + AAP v0.1 + Commit-Reveal 8 位 SAS + 纯 `Noise_IK` E2EE + APNs/JPush 双通道推送 + 与 Android 共享的 `web-v1` 纯 Next.js 静态嵌入包）。
 
 架构设计详见 [docs/v1/ios-v1-architecture.md](../docs/v1/ios-v1-architecture.md)，跨端桥接契约见 `docs/v1/mobile-bridge-v1.md`。
 

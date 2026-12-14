@@ -17,8 +17,8 @@ export type DesktopInstallation = {
   dataDir?: string;
 };
 
-/** Standalone v3 desktop install discovery record (`docs/v1/desktop-install.md`). */
-export type DesktopV3InstallRecord = {
+/** Standalone v1 desktop install discovery record (`docs/v1/desktop-install.md`). */
+export type DesktopV1InstallRecord = {
   v: 1;
   appId: string;
   scheme: string;
@@ -37,8 +37,8 @@ export type DesktopV3InstallRecord = {
 export const machineStatePath = (home = os.userInfo().homedir): string =>
   path.join(home, ".afield", "connector-runtime.json");
 
-/** Canonical v3-exclusive Desktop installation discovery path (`docs/v1/desktop-install.md`). */
-export const desktopV3InstallPath = (home = os.userInfo().homedir): string =>
+/** Canonical v1-exclusive Desktop installation discovery path (`docs/v1/desktop-install.md`). */
+export const desktopV1InstallPath = (home = os.userInfo().homedir): string =>
   path.join(home, ".afield", "desktop-v1.json");
 
 export function resolveDesktopExecutablePath(options: {
@@ -153,21 +153,21 @@ function stripUpdatedAt(record: Record<string, unknown>): Record<string, unknown
  * Publishes Desktop installation metadata to:
  * 1. `~/.afield/connector-runtime.json` (`contracts/local-machine/2.0`, preserving
  *    Connector IDs, runtime ownership, onboarding state, and unknown fields), and
- * 2. `~/.afield/desktop-v1.json` (`docs/v1/desktop-install.md`, v3-exclusive
+ * 2. `~/.afield/desktop-v1.json` (`docs/v1/desktop-install.md`, v1-exclusive
  *    install & silent-launch capability record immune to legacy v2 overwrites).
  *
  * Unpackaged development launches (`packaged: false`) never overwrite a live packaged installation.
  */
 export class MachineStateStore {
-  readonly desktopV3FilePath: string;
+  readonly desktopV1FilePath: string;
 
   constructor(
     readonly filePath = machineStatePath(),
     private readonly warn?: (message: string) => void,
-    desktopV3FilePath?: string,
+    desktopV1FilePath?: string,
   ) {
-    this.desktopV3FilePath =
-      desktopV3FilePath ?? path.join(path.dirname(filePath), "desktop-v1.json");
+    this.desktopV1FilePath =
+      desktopV1FilePath ?? path.join(path.dirname(filePath), "desktop-v1.json");
   }
 
   private normalizeInstallation(input: DesktopInstallation): DesktopInstallation {
@@ -225,11 +225,11 @@ export class MachineStateStore {
       return { value: null, changed: true };
     });
 
-    await this.recordDesktopV3Install(desktop);
+    await this.recordDesktopV1Install(desktop);
   }
 
-  private async recordDesktopV3Install(desktop: DesktopInstallation): Promise<void> {
-    const record: DesktopV3InstallRecord = {
+  private async recordDesktopV1Install(desktop: DesktopInstallation): Promise<void> {
+    const record: DesktopV1InstallRecord = {
       v: 1,
       appId: desktop.appId ?? "dev.afield.desktop.v1",
       scheme: desktop.scheme ?? desktop.appId ?? "dev.afield.desktop.v1",
@@ -245,19 +245,19 @@ export class MachineStateStore {
     };
 
     await withMachineStateLock(
-      this.desktopV3FilePath,
+      this.desktopV1FilePath,
       () => {
         let existing: Record<string, unknown> | null = null;
-        if (fs.existsSync(this.desktopV3FilePath)) {
+        if (fs.existsSync(this.desktopV1FilePath)) {
           try {
             const parsed: unknown = JSON.parse(
-              fs.readFileSync(this.desktopV3FilePath, "utf8").replace(/^\uFEFF/, ""),
+              fs.readFileSync(this.desktopV1FilePath, "utf8").replace(/^\uFEFF/, ""),
             );
             if (isPlainObject(parsed)) {
               existing = parsed;
             }
           } catch {
-            // A damaged v3 discovery file is replaced by a fresh valid record written by Desktop itself.
+            // A damaged v1 discovery file is replaced by a fresh valid record written by Desktop itself.
             existing = null;
           }
         }
@@ -270,7 +270,7 @@ export class MachineStateStore {
         ) {
           return;
         }
-        writeAtomicJsonFile(this.desktopV3FilePath, record);
+        writeAtomicJsonFile(this.desktopV1FilePath, record);
       },
       { warn: this.warn },
     );

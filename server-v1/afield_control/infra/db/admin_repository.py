@@ -1,4 +1,4 @@
-"""Dedicated read/management repository for the Afield v3 Admin Console & Analytics.
+"""Dedicated read/management repository for the Afield Admin Console & Analytics.
 
 Strictly metadata- and count-only: NEVER reads conversation messages, ciphertext,
 or encrypted device contents.

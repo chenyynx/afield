@@ -340,7 +340,7 @@ def create_app(
             if owns_engine:
                 await _safe_close("db_engine", db_engine.dispose())
 
-    app = FastAPI(title="Afield v3 Control Plane", version=APP_VERSION, lifespan=lifespan)
+    app = FastAPI(title="Afield Control Plane", version=APP_VERSION, lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(cfg.cors_origins),

@@ -1,6 +1,6 @@
-# Afield v3 Web Workbench (`web-v1`) — Agent Guidelines
+# Afield Web Workbench (`web-v1`) — Agent Guidelines
 
-`web-v1/` is the Afield v3 Web Workbench & Portable Assistant (Pi Lite) built on **Next.js 16 (App Router) + Tailwind CSS v4 + Base UI + Afield UI + MeshCall v0.4 (`meshcall/web`)**.
+`web-v1/` is the Afield Web Workbench & Portable Assistant (Pi Lite) built on **Next.js 16 (App Router) + Tailwind CSS v4 + Base UI + Afield UI + MeshCall v0.4 (`meshcall/web`)**.
 
 Read [`.agents/skills/afield-ui/SKILL.md`](./.agents/skills/afield-ui/SKILL.md) before adding or modifying UI components.
 
@@ -27,7 +27,7 @@ Read [`.agents/skills/afield-ui/SKILL.md`](./.agents/skills/afield-ui/SKILL.md) 
 
 ## Hard Product & Design Guardrails
 
-- **Afield v3 Auth Boundary**: Afield only supports simple password login (`local` mode), role permissions (`admin` / `member`), and acting as an OAuth/OIDC client (`oidc` mode + Tokens Anywhere client). Do NOT add IdP or general OAuth provider UI to `web-v1`.
+- **Afield Auth Boundary**: Afield only supports simple password login (`local` mode), role permissions (`admin` / `member`), and acting as an OAuth/OIDC client (`oidc` mode + Tokens Anywhere client). Do NOT add IdP or general OAuth provider UI to `web-v1`.
 - **Web Grey Lock**: Encrypted devices in a browser MUST render the grey lock tier (`trust_tier: "web_browser"`), NEVER green lock, and NEVER fall back to plaintext when locally pinned (`require_e2ee: true`). Only the bundle shipped inside Desktop (`isDesktopApp()` in `lib/platform/desktop.ts`) is a verified app and renders the green lock (`verified_app`).
 - **Any-Password Assistant E2EE**: NEVER enforce an artificial minimum password length or block weak passwords on assistant encryption; only show a calm advisory for short passwords.
 - **Afield UI Discipline (enforced by `tests/design-discipline.test.ts` & `tests/i18n.test.ts`)**:

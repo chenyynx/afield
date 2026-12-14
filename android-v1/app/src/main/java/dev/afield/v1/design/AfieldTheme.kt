@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.afield.v1.R
 
-/** The Afield design system on Compose foundation (no Material): tokens from v3poc/design/tokens.json, iOS look. */
+/** The Afield design system on Compose foundation (no Material): tokens from v1poc/design/tokens.json, iOS look. */
 val LocalAAColors = staticCompositionLocalOf { AALightColors }
 val LocalDark = staticCompositionLocalOf { false }
 val LocalContentColor = staticCompositionLocalOf { Color.Black }
@@ -385,7 +385,7 @@ fun AfieldWordmark(fontSize: Float = AfieldFonts.wordmark.size, modifier: Modifi
 }
 
 /**
- * Global Web/iOS-aligned Lucide `Loader2` thin arc spinner (`mobile-v3-lessons-and-android-playbook.md` §5.2).
+ * Global Web/iOS-aligned Lucide `Loader2` thin arc spinner (`mobile-v1-lessons-and-android-playbook.md` §5.2).
  *
  * When [active] (or [LocalSpinnersActive]) is `false`, renders a static arc without creating an
  * `InfiniteTransition` so offscreen drawers or hidden badges never cause continuous GPU wakeups.

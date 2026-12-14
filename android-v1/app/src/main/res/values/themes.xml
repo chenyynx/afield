@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Zero-flash cold-start SplashScreen theme (Android 12+ native + backport to API 29). -->
-    <style name="Theme.AfieldV3.Starting" parent="Theme.SplashScreen">
+    <style name="Theme.AfieldV1.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/afield_background</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
-        <item name="postSplashScreenTheme">@style/Theme.AfieldV3</item>
+        <item name="postSplashScreenTheme">@style/Theme.AfieldV1</item>
     </style>
 
     <!-- No Material: a bare platform theme; Compose draws everything (iOS look). The window background matches the first screen. -->
-    <style name="Theme.AfieldV3" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+    <style name="Theme.AfieldV1" parent="android:Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">@color/afield_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

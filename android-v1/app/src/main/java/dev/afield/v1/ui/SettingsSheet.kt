@@ -1532,7 +1532,7 @@ private fun SettingsAboutPage(hairline: Color, onOpenPrivacy: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             AfieldWordmark(fontSize = 30f)
-            AfieldText("版本 $APP_VERSION_LABEL · Android v3", font = AfieldFonts.footnote, color = c.secondaryLabel)
+            AfieldText("版本 $APP_VERSION_LABEL · Android v1", font = AfieldFonts.footnote, color = c.secondaryLabel)
         }
 
         Column(

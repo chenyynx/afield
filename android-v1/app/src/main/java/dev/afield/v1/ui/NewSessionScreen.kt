@@ -122,7 +122,7 @@ private enum class NewSessionPicker {
  * - Serves as the default signed-in Home page (and `+ 新对话` destination), replacing any static empty screen.
  * - Top bar: `[TextAlignStart]` glass button (hidden in split layout) + Caveat `Afield` wordmark
  *   + top-right circular `AccountAvatar` button opening `SettingsSheet`.
- * - Centered `新对话` hero + 3 Web-v3 outlined wireframe capsules (`设备` · `Agent` · `工作目录`)
+ * - Centered `新对话` hero + 3 Web-v1 outlined wireframe capsules (`设备` · `Agent` · `工作目录`)
  *   + status notices + full 120Hz morphing Liquid Glass `Composer` honoring `composerPlacement` (`auto`/`center`/`bottom`).
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -463,7 +463,7 @@ fun NewSessionScreen(
                             )
                         }
 
-                        // 3 Web-v3 Outlined Wireframe Capsules (`设备` · `Agent` · `工作目录`)
+                        // 3 Web-v1 Outlined Wireframe Capsules (`设备` · `Agent` · `工作目录`)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             verticalArrangement = Arrangement.spacedBy(8.dp),

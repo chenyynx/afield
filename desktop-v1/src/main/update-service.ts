@@ -629,7 +629,7 @@ export class DesktopUpdateService {
           }
         }
 
-        // Track 1: Primary Generic HTTPS Feed (`afield.pipicore.cn/api/download/v3/update*`
+        // Track 1: Primary Generic HTTPS Feed (`afield.pipicore.cn/api/download/v1/update*`
         // or server-advertised mirror). Preferred over `/healthz` version fallback whenever it
         // reports a newer update.
         const feedUrl = this.effectiveFeedUrl();
@@ -1347,7 +1347,7 @@ export class DesktopUpdateService {
           releaseDate: info.releaseDate ?? null,
         };
       } catch (err) {
-        // Legacy stable releases (e.g. v2.x) lack v3 `latest-*.yml` assets; if GitHub's latest
+        // Legacy stable releases (e.g. v2.x) lack v1 `latest-*.yml` assets; if GitHub's latest
         // stable tag is older than or equal to the installed version, treat as up-to-date.
         const missingTag = extractTagFromChannelNotFoundError(err);
         if (missingTag && !this.state.allowPrerelease) {

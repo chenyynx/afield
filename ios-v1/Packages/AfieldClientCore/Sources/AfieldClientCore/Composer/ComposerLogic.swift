@@ -1,6 +1,6 @@
-// Pure business logic for the v3 Composer, Slash Commands, Responsive Chip Layout,
+// Pure business logic for the v1 Composer, Slash Commands, Responsive Chip Layout,
 // Per-Session Draft Persistence, and Session Context Export.
-// 1:1 aligned with `web-v1/components/conversation/config-pickers.tsx` and `v3-client-design-and-pitfalls.md`.
+// 1:1 aligned with `web-v1/components/conversation/config-pickers.tsx` and `v1-client-design-and-pitfalls.md`.
 
 import Foundation
 import MeshCall

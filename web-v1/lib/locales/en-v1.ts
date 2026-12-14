@@ -1,4 +1,4 @@
-export const enV3 = {
+export const enV1 = {
   "shell.backToWorkbench": "Back to workbench",
 
   // Desktop Local-First, Ownership, SSO & Explicit Enrollment
@@ -1117,7 +1117,7 @@ export const enV3 = {
   "admin.analytics.prewarmStatusOn": "Prewarmer active",
   "admin.analytics.prewarmStatusOff": "Prewarmer off",
 
-  // First-run onboarding (v2 editorial style + live v3 setup steps)
+  // First-run onboarding (v2 editorial style + live v1 setup steps)
   "onboarding.step.welcome": "Welcome",
   "onboarding.step.identity": "Name & color",
   "onboarding.step.device": "Enable agents",

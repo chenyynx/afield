@@ -58,7 +58,7 @@ oauth_accounts = Table(
 )
 
 # ---------------------------------------------------------------------------
-# Afield v3 control-plane core tables (ZERO conversation content)
+# Afield control-plane core tables (ZERO conversation content)
 # ---------------------------------------------------------------------------
 
 refresh_tokens = Table(

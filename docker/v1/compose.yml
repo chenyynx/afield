@@ -1,4 +1,4 @@
-# Afield v3 production & self-hosted stack (single primary domain)
+# Afield production & self-hosted stack (single primary domain)
 # Services: Caddy (HTTPS) -> web-v1 · server-v1 (single worker) · meshcall-router (v0.5.1),
 # backed by PostgreSQL 17 and Redis 8.
 # Optional profiles:

@@ -100,7 +100,7 @@ object AttachmentCrypto {
 }
 
 /**
- * Symmetric attachment transfer matching unified v3 10 MiB boundary (mirrored from iOS & Web v1 PR #1070):
+ * Symmetric attachment transfer matching unified v1 10 MiB boundary (mirrored from iOS & Web v1 PR #1070):
  * - `<= 10 MiB`: inline over device tunnel via `afield.v1.Device/save_attachment`.
  * - `> 10 MiB`: presigned Cloud Drive PUT to `/Transfers` with 1-second progress reporting +
  *   `afield.v1.Device/fetch_drive_file` (encrypted devices seal locally with one-time AES-256-GCM using

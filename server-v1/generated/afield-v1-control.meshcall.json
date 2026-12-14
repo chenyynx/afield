@@ -10,7 +10,7 @@
         "kind": "round_robin",
         "key": null
       },
-      "description": "Afield v3 control plane MeshCall service.",
+      "description": "Afield control plane MeshCall service.",
       "targeted": false,
       "methods": [
         {

@@ -14,7 +14,7 @@ import java.io.File
  * and external links so the embedded WebView never navigates away from its local origin.
  */
 object CustomTabsLauncher {
-    private const val TAG = "AfieldV3Tabs"
+    private const val TAG = "AfieldV1Tabs"
 
     fun open(context: Context, rawUrl: String, darkTheme: Boolean = false): Boolean {
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false

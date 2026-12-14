@@ -535,8 +535,8 @@ test("primary generic feed 404 falls back cleanly to GitHub Releases in packaged
     isPackaged: true,
     initialAutoDownload: false,
     config: {
-      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
-      prereleaseFeedUrl: "https://afield.pipicore.cn/api/download/v3/update/prerelease",
+      feedUrl: "https://afield.pipicore.cn/api/download/v1/update",
+      prereleaseFeedUrl: "https://afield.pipicore.cn/api/download/v1/update/prerelease",
       github: { owner: "chenyynx", repo: "afield" },
     },
     fetcher: async (input) => {
@@ -572,8 +572,8 @@ test("primary feed failure is NOT swallowed as fake upToDate when /healthz only 
     platform: "darwin",
     isPackaged: false,
     config: {
-      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
-      prereleaseFeedUrl: "https://afield.pipicore.cn/api/download/v3/update/prerelease",
+      feedUrl: "https://afield.pipicore.cn/api/download/v1/update",
+      prereleaseFeedUrl: "https://afield.pipicore.cn/api/download/v1/update/prerelease",
     },
     fetcher: async (input) => {
       if (String(input).endsWith("/healthz")) {
@@ -622,13 +622,13 @@ test("unpackaged GitHub Releases Atom fallback resolves beta-mac.yml and prefers
     isPackaged: false,
     initialAutoDownload: false,
     config: {
-      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
+      feedUrl: "https://afield.pipicore.cn/api/download/v1/update",
       github: { owner: "chenyynx", repo: "afield" },
     },
     fetcher: async (input) => {
       const url = String(input);
       requestedUrls.push(url);
-      if (url === "https://afield.pipicore.cn/api/download/v3/update/beta-mac.yml") {
+      if (url === "https://afield.pipicore.cn/api/download/v1/update/beta-mac.yml") {
         return fakeResponse("not found", { status: 404 });
       }
       if (url === "https://github.com/chenyynx/afield/releases.atom") {
@@ -661,7 +661,7 @@ test("unpackaged GitHub Releases Atom fallback resolves beta-mac.yml and prefers
   assert.equal(checked.status, "available");
   assert.equal(checked.latestVersion, "3.0.0-beta.5");
   assert.equal(checked.releaseNotes, "Fix updater & scrolling");
-  assert.ok(requestedUrls.includes("https://afield.pipicore.cn/api/download/v3/update/beta-mac.yml"));
+  assert.ok(requestedUrls.includes("https://afield.pipicore.cn/api/download/v1/update/beta-mac.yml"));
   assert.ok(requestedUrls.includes("https://github.com/chenyynx/afield/releases.atom"));
 });
 
@@ -678,11 +678,11 @@ test("stable channel treats X-AFIELD-Update-Status: no-release and older GitHub 
     isPackaged: false,
     initialAllowPrerelease: false,
     config: {
-      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
+      feedUrl: "https://afield.pipicore.cn/api/download/v1/update",
       github: { owner: "chenyynx", repo: "afield" },
     },
     fetcher: async () =>
-      fakeResponse('{"error":"no_stable_v3_release"}', {
+      fakeResponse('{"error":"no_stable_v1_release"}', {
         status: 404,
         headers: { "x-afield-update-status": "no-release" },
       }),
@@ -713,7 +713,7 @@ test("stable channel treats X-AFIELD-Update-Status: no-release and older GitHub 
     isPackaged: true,
     initialAllowPrerelease: false,
     config: {
-      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
+      feedUrl: "https://afield.pipicore.cn/api/download/v1/update",
       github: { owner: "chenyynx", repo: "afield" },
     },
     fetcher: async () => fakeResponse("", { status: 404 }),

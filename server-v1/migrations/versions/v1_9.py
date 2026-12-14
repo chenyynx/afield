@@ -1,7 +1,7 @@
 """Add device_shares and device_share_invites tables for cross-user device sharing.
 
-Revision ID: v3_9
-Revises: v3_8
+Revision ID: v1_9
+Revises: v1_8
 Create Date: 2026-12-13
 """
 
@@ -10,8 +10,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "v3_9"
-down_revision = "v3_8"
+revision = "v1_9"
+down_revision = "v1_8"
 branch_labels = None
 depends_on = None
 

@@ -1,6 +1,6 @@
-# Afield v3 Control Plane (`server-v1`)
+# Afield Control Plane (`server-v1`)
 
-Lightweight, privacy-preserving control plane for Afield v3. Hosts HTTP auth/device/drive/assistant/MCP/preview/admin APIs on FastAPI and the MeshCall v0.5 `afield.v1.Control` RPC service.
+Lightweight, privacy-preserving control plane for Afield. Hosts HTTP auth/device/drive/assistant/MCP/preview/admin APIs on FastAPI and the MeshCall v0.5 `afield.v1.Control` RPC service.
 
 ## Implemented Capabilities
 

@@ -1,10 +1,10 @@
-name: Release v3
+name: Release v1
 
-# End-to-end build and delivery workflow for Afield v3:
+# End-to-end build and delivery workflow for Afield:
 #   1. Desktop v1 installers (Windows x64, Linux x64 & arm64; macOS signed/notarized builds run locally)
 #      using desktop-v1/scripts/dist-desktop.mjs and the existing env-var signing scheme.
 #      When signing secrets are omitted, builds proceed unsigned cleanly without failing.
-#   2. Android v3 signed Release APK & Play App Bundle (.aab) with bundled web-v1 mobile embed,
+#   2. Android v1 signed Release APK & Play App Bundle (.aab) with bundled web-v1 mobile embed,
 #      signed via ANDROID_KEYSTORE_* secrets (falls back to unsigned dry-run when omitted).
 #   3. Multi-arch Docker images (linux/amd64 + linux/arm64 built natively without QEMU)
 #      published to GHCR: afield-control (server-v1), afield-web (web-v1), afield-router (meshcall-router).
@@ -18,7 +18,7 @@ name: Release v3
 on:
   push:
     tags:
-      - "v3.*"
+      - "v*.*.*"
   workflow_dispatch:
     inputs:
       components:
@@ -27,15 +27,15 @@ on:
         options: [all, desktop, android, docker, npm]
         default: all
       publish_docker:
-        description: Push Docker images to GHCR (manual run; always true on v3.* tag)
+        description: Push Docker images to GHCR (manual run; always true on v*.*.* tag)
         type: boolean
         default: false
       publish_npm:
-        description: Publish @afield/connector to npm (manual run; auto on v3.* tag)
+        description: Publish @afield/connector to npm (manual run; auto on v*.*.* tag)
         type: boolean
         default: false
       create_release:
-        description: Create or update GitHub Release (manual run; always true on v3.* tag)
+        description: Create or update GitHub Release (manual run; always true on v*.*.* tag)
         type: boolean
         default: false
       release_tag:
@@ -47,7 +47,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-v3-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  group: release-v1-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: false
 
 env:
@@ -102,7 +102,7 @@ jobs:
 
           if (connVer !== deskVer || connVer !== webVer) {
             console.error(
-              `Version mismatch across v3 JS packages: connector-v1=${connVer}, desktop-v1=${deskVer}, web-v1=${webVer}`,
+              `Version mismatch across v1 JS packages: connector-v1=${connVer}, desktop-v1=${deskVer}, web-v1=${webVer}`,
             );
             process.exit(1);
           }
@@ -114,7 +114,7 @@ jobs:
             : (process.env.INPUT_RELEASE_TAG || "").trim() || expectedTag;
 
           if (isTag && tag !== expectedTag) {
-            console.error(`Tag ${tag} does not match v3 package.json version (${expectedTag})`);
+            console.error(`Tag ${tag} does not match v1 package.json version (${expectedTag})`);
             process.exit(1);
           }
 
@@ -277,7 +277,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # ── 1b. Android v3 Release (signed APK + Play AAB with web-v1 mobile static embed) ─────────────────────────────
+  # ── 1b. Android v1 Release (signed APK + Play AAB with web-v1 mobile static embed) ─────────────────────────────
 
   android:
     name: Android (APK + AAB)
@@ -419,7 +419,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # ── 2. v3 Docker images (native linux/amd64 + linux/arm64, merged multi-arch manifest on GHCR) ─────────────────
+  # ── 2. v1 Docker images (native linux/amd64 + linux/arm64, merged multi-arch manifest on GHCR) ─────────────────
 
   docker-native:
     name: Docker ${{ matrix.image }} (${{ matrix.platform }})

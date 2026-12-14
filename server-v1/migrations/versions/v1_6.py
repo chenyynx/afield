@@ -1,7 +1,7 @@
 """Persist per-user announcement read timestamp for cross-device dismissal sync.
 
-Revision ID: v3_6
-Revises: v3_5
+Revision ID: v1_6
+Revises: v1_5
 Create Date: 2026-12-10
 """
 
@@ -10,8 +10,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "v3_6"
-down_revision = "v3_5"
+revision = "v1_6"
+down_revision = "v1_5"
 branch_labels = None
 depends_on = None
 

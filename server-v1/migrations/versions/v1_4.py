@@ -1,7 +1,7 @@
 """Persist synced OAuth/OIDC plan and entitlements on users.
 
-Revision ID: v3_4
-Revises: v3_3
+Revision ID: v1_4
+Revises: v1_3
 Create Date: 2026-12-08
 """
 
@@ -10,8 +10,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "v3_4"
-down_revision = "v3_3"
+revision = "v1_4"
+down_revision = "v1_3"
 branch_labels = None
 depends_on = None
 

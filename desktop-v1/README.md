@@ -1,6 +1,6 @@
-# Afield v3 Desktop（`desktop-v1`）
+# Afield Desktop（`desktop-v1`）
 
-`desktop-v1` 是 Afield v3 架构的第二层（Electron 桌面宿主壳），负责托管或附着本机 `connector-v1`、以 `app://afield/`（`verified_app` 绿锁）承载共用前端 `web-v1` 静态导出并反代控制面 HTTP、通过 OS Keychain（`safeStorage`）保护端侧密钥，以及通过原生系统通知与托盘驱动跨设备 SAS 配对审批。
+`desktop-v1` 是 Afield 架构的第二层（Electron 桌面宿主壳），负责托管或附着本机 `connector-v1`、以 `app://afield/`（`verified_app` 绿锁）承载共用前端 `web-v1` 静态导出并反代控制面 HTTP、通过 OS Keychain（`safeStorage`）保护端侧密钥，以及通过原生系统通知与托盘驱动跨设备 SAS 配对审批。
 
 ## 已实现功能
 
@@ -19,7 +19,7 @@
 - **OS Keychain & Deep Link**：
   - `SecureStore`（[secure-store.ts](src/main/secure-store.ts)）：`0600` 原子密文存储，Linux 下显式拒绝 `basic_text` 明文回退。
   - Deep Link（[deep-link.ts](src/main/deep-link.ts)）：支持 `dev.afield.desktop.v1://` 路由（含 `/oauth/tokens/callback`、`/auth/oidc/callback`、`/claim`、`/orches`、`/devices/...`、`/sessions/...`）。
-  - 本机安装登记（[machine-state.ts](src/main/machine-state.ts)）：启动时同步写入 v3 专属发现文件 `~/.afield/desktop-v1.json`（含 `version`、`appId`、`scheme`、`silentLaunchArgs: ["--hidden"]` 与 `dataDir`，见 [desktop-install.md](../docs/v1/desktop-install.md)）及兼容记录 `~/.afield/connector-runtime.json`（开发模式不会覆盖已安装的打包版记录），供 DSH 插件识别安装状态并静默拉起桌面端。
+  - 本机安装登记（[machine-state.ts](src/main/machine-state.ts)）：启动时同步写入 v1 专属发现文件 `~/.afield/desktop-v1.json`（含 `version`、`appId`、`scheme`、`silentLaunchArgs: ["--hidden"]` 与 `dataDir`，见 [desktop-install.md](../docs/v1/desktop-install.md)）及兼容记录 `~/.afield/connector-runtime.json`（开发模式不会覆盖已安装的打包版记录），供 DSH 插件识别安装状态并静默拉起桌面端。
   - 退出确认（[quit-flow.ts](src/main/quit-flow.ts)）：托盘、菜单或 `Cmd+Q` 退出前弹窗提醒本机将离线并提示可直接关闭窗口留在托盘；系统关机/注销、更新重启与冲突弹窗「退出」自动跳过确认。
 - **契约自动生成**：`generated/local-admin.ts` 直接由 `../connector-v1/generated/afield-v1-connector.meshcall.json` 通过 `meshcall generate` 生成，并由 `yarn contracts:check` 校验防漂移。
 
@@ -68,6 +68,6 @@ corepack yarn dist:linux    # 生成 AppImage / deb + latest-linux.yml
 
 ## 相关文档
 
-- [Afield v3 新版全栈架构整理方案（§2 Desktop）](../docs/v1/next-architecture-proposal.md)
-- [v3 CI/CD 编译与发布指南](../docs/v1/release-cicd.md)
+- [Afield 新版全栈架构整理方案（§2 Desktop）](../docs/v1/next-architecture-proposal.md)
+- [v1 CI/CD 编译与发布指南](../docs/v1/release-cicd.md)
 - [connector-v1 说明](../connector-v1/README.md)

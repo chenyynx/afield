@@ -1,16 +1,16 @@
 {
   "defaultControlUrl": "https://afield.pipicore.cn/api/control",
   "updates": {
-    "feedUrl": "https://afield.pipicore.cn/api/download/v3/update",
-    "prereleaseFeedUrl": "https://afield.pipicore.cn/api/download/v3/update/prerelease",
+    "feedUrl": "https://afield.pipicore.cn/api/download/v1/update",
+    "prereleaseFeedUrl": "https://afield.pipicore.cn/api/download/v1/update/prerelease",
     "github": {
       "owner": "chenyynx",
       "repo": "Afield"
     },
     "downloadUrls": {
-      "darwin": "https://afield.pipicore.cn/api/download/v3/mac/latest?from=update",
-      "win32": "https://afield.pipicore.cn/api/download/v3/windows/latest?from=update",
-      "linux": "https://afield.pipicore.cn/api/download/v3/linux/latest?from=update"
+      "darwin": "https://afield.pipicore.cn/api/download/v1/mac/latest?from=update",
+      "win32": "https://afield.pipicore.cn/api/download/v1/windows/latest?from=update",
+      "linux": "https://afield.pipicore.cn/api/download/v1/linux/latest?from=update"
     },
     "healthTimeoutMs": 10000
   }

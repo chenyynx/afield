@@ -30,13 +30,13 @@ tasks.test {
     useJUnitPlatform()
     // Shared cross-language test vectors in contracts/afield-v1/ (sas-vectors.json, session-merge-vectors.json).
     systemProperty("afield.contracts", rootDir.resolve("../contracts/afield-v1").absolutePath)
-    // Live integration tests run only when AFIELD_V3_CONTROL_URL points at a running stack.
-    listOf("AFIELD_V3_CONTROL_URL", "AFIELD_V3_EMAIL", "AFIELD_V3_PASSWORD", "AFIELD_V3_AGENT").forEach { k ->
+    // Live integration tests run only when AFIELD_V1_CONTROL_URL points at a running stack.
+    listOf("AFIELD_V1_CONTROL_URL", "AFIELD_V1_EMAIL", "AFIELD_V1_PASSWORD", "AFIELD_V1_AGENT").forEach { k ->
         System.getenv(k)?.let { environment(k, it) }
     }
     testLogging {
         events("passed", "failed", "skipped")
-        showStandardStreams = System.getenv("AFIELD_V3_CONTROL_URL") != null
+        showStandardStreams = System.getenv("AFIELD_V1_CONTROL_URL") != null
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }

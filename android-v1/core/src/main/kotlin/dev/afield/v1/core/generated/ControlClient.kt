@@ -338,7 +338,7 @@ public data class PushNotificationAck(
     @SerialName("content_stripped") val contentStripped: Boolean,
 )
 
-/** Afield v3 control plane MeshCall service. */
+/** Afield control plane MeshCall service. */
 public class ControlClient(private val rpc: MeshCallRpc) {
     /** A view of this client with [options] applied to every call. */
     public fun withOptions(options: CallOptions): ControlClient = ControlClient(rpc.withOptions(options))

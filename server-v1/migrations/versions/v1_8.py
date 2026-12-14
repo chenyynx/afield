@@ -1,7 +1,7 @@
 """Extend user_model_providers for v2 multi-protocol profiles and add Tokens model overrides.
 
-Revision ID: v3_8
-Revises: v3_7
+Revision ID: v1_8
+Revises: v1_7
 Create Date: 2026-12-11
 """
 
@@ -10,8 +10,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "v3_8"
-down_revision = "v3_7"
+revision = "v1_8"
+down_revision = "v1_7"
 branch_labels = None
 depends_on = None
 

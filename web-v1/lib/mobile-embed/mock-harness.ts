@@ -28,7 +28,7 @@ export function buildMockAapSnapshot(): AapSnapshot {
     session: {
       id: MOCK_SESSION_ID,
       agent: { id: "claude", title: "Claude Code" },
-      title: "Mobile Embed Bridge v3",
+      title: "Mobile Embed Bridge v1",
       cwd: MOCK_CWD,
       branch: "feat/fe/mobile-embed-next",
       status: "idle",
@@ -529,7 +529,7 @@ export function attachMockNativeHarness(
       case "afield.v1.Device/fs_read":
         ok({
           path: String(msg.payload.file_path || `${MOCK_CWD}/README.md`),
-          content: `# Afield v3\n\nMobile embed preview rendered via \`afield.native/3\` RPC proxy.\n`,
+          content: `# Afield\n\nMobile embed preview rendered via \`afield.native/3\` RPC proxy.\n`,
           encoding: "utf8",
           size_bytes: 88,
           truncated: false,

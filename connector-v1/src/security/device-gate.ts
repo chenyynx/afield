@@ -225,7 +225,7 @@ function isLocalAdminPrincipal(principal: string | null): boolean {
 
 /**
  * Enforces `LocalMesh` vs `RemoteMesh` physical separation and device security policy
- * per Afield v3 architecture spec §1.1, §1.2, and §1.9.
+ * per Afield architecture spec §1.1, §1.2, and §1.9.
  *
  * - `LocalMesh`: `afield.v1.LocalAdmin` requires local admin credentials (never a tunnel);
  *   the 7 business services (`aap.v1.Agents`, `aap.v1.Sessions`, `afield.{Agents,Terminals,Device,Logs,Previews}`)

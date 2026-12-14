@@ -135,7 +135,7 @@ nonisolated final class TimelineDatabase {
                 table.column("value", .text).notNull()
             }
         }
-        migrator.registerMigration("v3_last_opened") { db in
+        migrator.registerMigration("v1_last_opened") { db in
             // Whole-session eviction orders by when the user last opened a
             // session, not by when a save last touched it. Existing rows
             // start from their last access.

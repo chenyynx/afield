@@ -1,4 +1,4 @@
-/* Afield v3 Service Worker — offline Web Push delivery & notification click navigation.
+/* Afield Service Worker — offline Web Push delivery & notification click navigation.
  *
  * Intentionally does NOT register a `fetch` handler so Next.js static assets, API calls, and app
  * updates are never trapped behind a stale cache.

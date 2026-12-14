@@ -8,8 +8,8 @@ import {
   DSH_PLUGIN_PACKAGE,
   DshPluginInstallSection,
 } from "@/components/workbench/agent-install-dialog"
-import { enV3 } from "@/lib/locales/en-v1"
-import { zhCNV3 } from "@/lib/locales/zh-CN-v1"
+import { enV1 } from "@/lib/locales/en-v1"
+import { zhCNV1 } from "@/lib/locales/zh-CN-v1"
 import type { AgentEntry } from "@/lib/types/v1"
 
 const dshEntry: AgentEntry = {
@@ -132,8 +132,8 @@ describe("DSH plugin install flow in AgentInstallDialog", () => {
       "install.dsh.notDetectedYet",
     ] as const
     for (const key of dshKeys) {
-      expect(zhCNV3[key]).toBeTruthy()
-      expect(enV3[key]).toBeTruthy()
+      expect(zhCNV1[key]).toBeTruthy()
+      expect(enV1[key]).toBeTruthy()
     }
   })
 })

@@ -1,4 +1,4 @@
-# Afield v3 Android 客户端架构设计方案
+# Afield Android 客户端架构设计方案
 
 > 状态：**架构定稿（M0 落地中）** · 2026-12-10
 > 目标目录：仓库根目录新建独立 `android-v1/`（与 `ios-v1/`、`connector-v1/`、`server-v1/`、`web-v1/`、`desktop-v1/` 对齐，保留 `android/` 供 v2 维护）。
@@ -9,7 +9,7 @@
 ## 1. 设计目标与核心原则
 
 1. **一眼看不出来是网页套出来的 App，且 Android 与 iOS 保持高度一致**：
-   - 完整保留并升级 `feat/ios+apk+fe/v3-poc` 分支中专门为 Android 打磨的 **Liquid Glass 液态玻璃设计系统**与**卡片式左侧滑抽屉**（`design/Glass.kt`、`AfieldTokens.kt`、`AfieldIcons.kt`、`AfieldTheme.kt`、`AfieldShapes.kt`、`Sheet.kt`、`Menu.kt`、`Switch.kt`、`ui/SidebarDrawer.kt`、`ui/Composer.kt`、`ui/ApprovalDock.kt`、`ui/Root.kt`）：通过 `io.github.kyant0:backdrop`（硬件层 WebView 采样 + vibrancy + 动态模糊半径 + Android 13+ 透镜折射 + iOS 测量高光与外缘阴影）及 `io.github.kyant0:shapes`（连续曲率圆角）在 Android 上还原与 iOS 26 Liquid Glass 一致的视觉层次，同时在 Android 11 及以下、省电模式、高对比度或关闭玻璃开关时自动优雅降级为不透明语义色面。
+   - 完整保留并升级 `feat/ios+apk+fe/v1-poc` 分支中专门为 Android 打磨的 **Liquid Glass 液态玻璃设计系统**与**卡片式左侧滑抽屉**（`design/Glass.kt`、`AfieldTokens.kt`、`AfieldIcons.kt`、`AfieldTheme.kt`、`AfieldShapes.kt`、`Sheet.kt`、`Menu.kt`、`Switch.kt`、`ui/SidebarDrawer.kt`、`ui/Composer.kt`、`ui/ApprovalDock.kt`、`ui/Root.kt`）：通过 `io.github.kyant0:backdrop`（硬件层 WebView 采样 + vibrancy + 动态模糊半径 + Android 13+ 透镜折射 + iOS 测量高光与外缘阴影）及 `io.github.kyant0:shapes`（连续曲率圆角）在 Android 上还原与 iOS 26 Liquid Glass 一致的视觉层次，同时在 Android 11 及以下、省电模式、高对比度或关闭玻璃开关时自动优雅降级为不透明语义色面。
    - **所有页面统一使用原生顶部液态玻璃导航栏**：无论是对话页、对话侧栏 Sheet，还是直接用 WebView 承载的**设备页、云盘页、长尾功能页**，顶部的菜单/返回钮、标题、状态/绿锁及右上角操作按钮**一律由原生 Jetpack Compose 液态玻璃组件渲染**（通过 `chrome.actions` 协议动态绑定），WebView 内容平滑滚过玻璃顶栏下方，绝不在页面内出现第二套 Web 顶栏。
    - **高频交互与安全/入口页全原生，重内容与长尾功能页复用本地 `web-v1`**：左侧滑菜单、设置、登录、Commit-Reveal 8 位 SAS 配对、新建对话 Sheet、顶栏、输入框 Composer、审批 Dock、回到底部胶囊、终端原生扩展键栏全部使用 Jetpack Compose 原生组件；对话消息流、对话侧栏内容、设备详情页、云盘页直接复用本地打包的 `web-v1` 嵌入静态包（`AFIELD_MOBILE_EMBED=1`）。
 2. **与 iOS v1、`web-v1` 视觉、信息架构和共享契约 100% 对齐**：
@@ -68,7 +68,7 @@ flowchart TB
     JPush["JPushAdapter (极光 SDK 绑定 + afield_alerts / afield_activity 渠道)"]
   end
 
-  subgraph Cloud["Afield v3 后端与工作设备"]
+  subgraph Cloud["Afield 后端与工作设备"]
     Server["server-v1 (HTTP + afield.v1.Control + Push + Drive)"]
     Router["云端边缘 Router (meshcall-jvm 0.5.1 自动故障转移)"]
     Conn["connector-v1 (7 业务服务: AAP + Agents/Device/Terminals/Logs/Previews)"]
@@ -104,7 +104,7 @@ flowchart TB
 
 | 层级 | 模块 / 页面 | 原生部分（Jetpack Compose + Liquid Glass） | WebView 部分（本地打包 `web-v1`） |
 | --- | --- | --- | --- |
-| **一层：全原生简洁/安全/入口页** | **左侧滑抽屉菜单**（`SidebarDrawer` + `Sidebar`） | 完整复用 `v3poc/android` 卡片侧滑手势、圆角与阴影（对齐 iOS 实测参数）；信息架构对齐 iOS 与 `web-v1`：搜索、新建对话、置顶、设备列表（8 色语义圆点 + 绿锁）、项目→对话、`recent`/`manual` 排序、云盘入口、设置入口 | 无 |
+| **一层：全原生简洁/安全/入口页** | **左侧滑抽屉菜单**（`SidebarDrawer` + `Sidebar`） | 完整复用 `v1poc/android` 卡片侧滑手势、圆角与阴影（对齐 iOS 实测参数）；信息架构对齐 iOS 与 `web-v1`：搜索、新建对话、置顶、设备列表（8 色语义圆点 + 绿锁）、项目→对话、`recent`/`manual` 排序、云盘入口、设置入口 | 无 |
 | | **设置 / 登录 / SAS 配对 / 新建对话** | 全原生 Compose 页面/Sheet：Local + OIDC Chrome Custom Tabs、大号 `XXXX-XXXX` Commit-Reveal SAS 配对页、选设备/Agent/项目新建对话 Sheet、账号/外观/玻璃模糊度/语言/推送/已配对设备/缓存清理设置页 | 无 |
 | **二层：原生交互壳 + WebView 桥接页** | **对话页**（`ConversationPage`） | 原生液态玻璃顶栏（抽屉钮、标题、状态/绿锁、右侧栏钮、更多菜单）；底层全屏铺满硬件层 WebView（`layerBackdrop` 供液态玻璃采样）；底部原生兄弟层叠加 **审批 Dock**（固定在输入框上方）、原生 **输入框 Composer**（附件/相册、模型/推理/权限胶囊、排队/长按插话、停止）、**回到底部玻璃胶囊**，随 `imePadding()` 顺滑联动 | 全屏铺满的主 `WebView`（`WebViewAssetLoader`），渲染流式对话线程（AAP v0.1 → `timeline-adapter` → Markdown/Shiki/思考/工具/Diff/附件卡片/Slot 入口） |
 | | **对话侧栏 / 复杂表单全高 Sheet**（`ConversationPanelSheet`） | 原生液态玻璃 Sheet 外壳（内层走实色不叠双层模糊）+ 原生顶栏（标题、标签切换、关闭钮）+ **终端原生扩展键栏**（Esc/Tab/Ctrl 锁存/方向键/控制权胶囊）；PDF/Office 下载到私有缓存后经 `FileProvider` 调系统 `Intent.ACTION_VIEW` 预览/分享 | 辅助 `WebView`（**懒创建 + 关闭后无活跃终端则定时回收**，控制中端机内存），直接渲染 `web-v1` 侧栏组件（文件树、代码/Markdown/HTML/图片预览、Git Status & Diff、xterm.js 终端、Slot）以及 11 个 Agent 复杂配置表单 / 云盘目录移动选择器等复杂子视图（杜绝 WebView 里弹居中小网页弹窗） |
@@ -131,7 +131,7 @@ flowchart TB
    - 注入 `-webkit-tap-highlight-color: transparent`、`-webkit-touch-callout: none`；
    - 非文本区域严格 `user-select: none`，仅对话正文、代码块、日志允许选择复制；屏蔽触摸屏 `:hover` 粘滞与非预期双指缩放（`setSupportZoom(false)`）。
 6. **手势所有权隔离 + 全链路原生触感**：
-   - 复用 `v3poc/android` 的 `SidebarDrawer` 边缘手势隔离机制，确保 WebView 内代码块/表格/Diff 横向滚动与左侧滑抽屉 100% 零打架；
+   - 复用 `v1poc/android` 的 `SidebarDrawer` 边缘手势隔离机制，确保 WebView 内代码块/表格/Diff 横向滚动与左侧滑抽屉 100% 零打架；
    - 关键交互经 `haptic` 映射 `HapticFeedbackConstants`（selection / light / success / warning / error）。
 7. **表单键盘防放大与原生化**：
    - 聊天主输入 100% 原生 Compose Composer；WebView 功能页 `<input>` / `<textarea>` 强制 `font-size >= 16px`，简单输入优先走 `ui.prompt`。
@@ -230,7 +230,7 @@ android-v1/
 ├── settings.gradle.kts                 # Google Maven Central 镜像 + includeBuild(meshcall-jvm) + :core, :app
 ├── build.gradle.kts                    # AGP 9.5.1 / Kotlin 2.4.21 / Compose / Serialization
 ├── gradle.properties                   # TLS 1.2 固定 + UTF-8 + AndroidX
-├── gradle/wrapper/                     # Gradle 9.9.1 wrapper (与 v3poc/android 一致)
+├── gradle/wrapper/                     # Gradle 9.9.1 wrapper (与 v1poc/android 一致)
 ├── scripts/
 │   ├── sync-contracts.sh               # meshcall generate --language kotlin (--check 供 CI 校验)
 │   └── build-web-bundle.sh             # [M1] 构建并拷贝 web-v1 移动端静态包到 app assets
@@ -265,12 +265,12 @@ android-v1/
 │           ├── App.kt                  # Application + 核心依赖组装 + 通知渠道注册
 │           ├── MainActivity.kt         # Edge-to-Edge + OIDC Custom Tabs 回调 + 深链入口
 │           ├── data/                   # KeystoreSecureStore (AndroidKeyStore AES-256-GCM) / FileCacheStore
-│           ├── design/                 # 复用自 v3poc/android: AfieldTokens / AfieldTheme / AfieldShapes / AfieldIcons / Glass / GlassSettings / Sheet / Menu / Switch
+│           ├── design/                 # 复用自 v1poc/android: AfieldTokens / AfieldTheme / AfieldShapes / AfieldIcons / Glass / GlassSettings / Sheet / Menu / Switch
 │           ├── push/                   # JPushAdapter & 通知渠道
 │           ├── bridge/                 # [M1] WebViewPool / WebViewAssetLoader / NativeBridgeHost
 │           └── ui/                     # [M1+] SidebarDrawer / Sidebar / ConversationPage / EmbeddedWebPage / Composer / ApprovalDock / SignIn / SasPairing / Settings
-├── tools/                              # [M1+] 复用自 v3poc/android: deploy.sh / shot.sh / compare.sh
-└── stress/                             # [M1+] 复用自 v3poc/android: 帧率与手势压测脚本
+├── tools/                              # [M1+] 复用自 v1poc/android: deploy.sh / shot.sh / compare.sh
+└── stress/                             # [M1+] 复用自 v1poc/android: 帧率与手势压测脚本
 ```
 
 ---
@@ -280,7 +280,7 @@ android-v1/
 | 阶段 | 核心交付 | 必须通过的真实闭环验证 |
 | --- | --- | --- |
 | **M0：底座与契约打通（当前）** | `android-v1/` 多模块骨架、`meshcall-jvm 0.5.1` `includeBuild`、`sync-contracts.sh`（Kotlin 6 客户端生成）、`:core` 全套核心模块（Auth/OIDC + Control + DeviceTunnelPool + AAP v0.1 + Commit-Reveal SAS + SessionMerge + PushCoordinator + LocalCache + `afield.native/3` Bridge）与 `:app` Keystore + Liquid Glass 设计底座 | `sync-contracts.sh --check` 通过；`./gradlew :core:test` 全绿（含 `sas-vectors.json` 与 `session-merge-vectors.json` 全部向量）；`./gradlew :app:assembleDebug` 成功出包 |
-| **M1：核心对话与原生壳闭环** | 接入 `web-v1` `AFIELD_MOBILE_EMBED=1` 嵌入静态包与 `WebViewAssetLoader`；`afield.native/3` Android Bridge 宿主；完整复用 `v3poc/android` 的 `SidebarDrawer` + Liquid Glass 顶栏 + Composer + ApprovalDock + 登录/SAS 配对/新建对话页 | Android 模拟器/真机连本地真实 `server-v1` + `connector-v1`：登录 → 侧栏选设备/项目/对话 → 流式对话 → 原生审批通过 → 加密设备 8 位 SAS 配对拿绿锁 |
+| **M1：核心对话与原生壳闭环** | 接入 `web-v1` `AFIELD_MOBILE_EMBED=1` 嵌入静态包与 `WebViewAssetLoader`；`afield.native/3` Android Bridge 宿主；完整复用 `v1poc/android` 的 `SidebarDrawer` + Liquid Glass 顶栏 + Composer + ApprovalDock + 登录/SAS 配对/新建对话页 | Android 模拟器/真机连本地真实 `server-v1` + `connector-v1`：登录 → 侧栏选设备/项目/对话 → 流式对话 → 原生审批通过 → 加密设备 8 位 SAS 配对拿绿锁 |
 | **M2：侧栏 Sheet、设备页、终端与附件** | 双常驻 WebView 池（主视图 + 辅助 Sheet）；`EmbeddedWebPage`（设备页 + 原生液态玻璃顶栏与 `chrome.actions`）；对话侧栏（文件树/预览/Git Diff/xterm 终端 + 原生扩展键栏）；≤8 MiB & >8 MiB 云盘附件 + PDF Intent 预览 + Chrome Custom Tabs 端口预览 | 实测设备页启停 Agent、查看日志、打开端口预览、对话侧栏看 Diff 与敲终端命令、从相册/文件上传大小附件并被 Agent 读取 |
 | **M3：云盘集成、JPush 真机推送与离线韧性** | 云盘页（`EmbeddedWebPage` + 原生上传下载）；JPush Android SDK 正式接入与深链直达（普通/加密设备）；离线只读缓存、前后台 10 秒缓冲断流重连、`onRenderProcessGone` 自动恢复 | 真机实测 JPush 审批推送点击直达；断网切离线只读缓存再联网无缝恢复；WebView 进程崩溃自动恢复 |
 | **M4：双端像素对齐、压测与发布打包** | 通过 `tools/compare.sh` 与 iOS 逐屏并排对照校准亮暗色板、Liquid Glass 层次与间距；补齐中英双语资源；运行 `stress/` 手势与帧率压测；R8 Release 构建与签名验证 | 亮/暗/大字号/省电降级多态截图对照、与 iOS 并排核验通过、Release APK 安装冷启动走通 |

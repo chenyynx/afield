@@ -1,4 +1,4 @@
-# Afield v3 reverse proxy (Caddy 2)
+# Afield reverse proxy (Caddy 2)
 # Single primary domain architecture:
 #   https://{$AFIELD_DOMAIN}                 -> Web workbench (Next.js)
 #   https://{$AFIELD_DOMAIN}/api/control/*   -> Control plane (server-v1 HTTP / SSE / MCP)

@@ -1,7 +1,7 @@
 {
   "name": "@afield/web-v1",
   "version": "0.1.0",
-  "description": "Afield v3 Web Workbench & Portable Assistant (Pi Lite) built on Next.js App Router + Afield UI",
+  "description": "Afield Web Workbench & Portable Assistant (Pi Lite) built on Next.js App Router + Afield UI",
   "type": "module",
   "private": true,
   "packageManager": "yarn@4.6.0",

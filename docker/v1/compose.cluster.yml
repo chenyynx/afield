@@ -1,4 +1,4 @@
-# 3-Node HA Cluster Reference Topology for Afield v3
+# 3-Node HA Cluster Reference Topology for Afield
 #
 # Topology:
 #   - 3-node etcd quorum (etcd-1, etcd-2, etcd-3)

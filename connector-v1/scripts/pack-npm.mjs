@@ -102,7 +102,7 @@ function resolveDepSpec(pkgPath, depName, fallback) {
 function npmReadme(version) {
   return `# ${NPM_PACKAGE_NAME}
 
-Afield v3 Connector (\`afield-connector\`) and Orches orchestration CLI (\`orches\`).
+Afield Connector (\`afield-connector\`) and Orches orchestration CLI (\`orches\`).
 
 ## Requirements
 
@@ -276,7 +276,7 @@ runOrchesCli(process.argv.slice(2), {
     name: NPM_PACKAGE_NAME,
     version: pkg.version,
     description:
-      "Afield v3 Connector (afield-connector) and Orches orchestration CLI (orches)",
+      "Afield Connector (afield-connector) and Orches orchestration CLI (orches)",
     license: "Apache-2.0",
     homepage: "https://afield.pipicore.cn",
     repository: {

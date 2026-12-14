@@ -1,4 +1,4 @@
-# Afield v3 reverse proxy (Caddy 2) — Wildcard TLS edition for Port Previews
+# Afield reverse proxy (Caddy 2) — Wildcard TLS edition for Port Previews
 #
 # Use together with `compose.preview-wildcard.yml` so a standalone `preview-cert-renewer` container
 # (`acme.sh` + DNS-01, e.g. Volcengine `dns_volcengine`) issues and renews `*.{$AFIELD_PREVIEW_DOMAIN}`

@@ -1,4 +1,4 @@
-// Client-side timeline store adapted from v3poc/web/src/timeline/store.ts:
+// Client-side timeline store adapted from v1poc/web/src/timeline/store.ts:
 // snapshot + whole-item replacement by id, optimistic outgoing sends (`client_msg_id`),
 // pending/answered permission request memory, and turn-boundary head windowing.
 

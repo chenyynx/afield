@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 
 import { Dialog } from "@/components/ui/dialog"
 import { AgentInstallBody, WorkBuddySetupSection } from "@/components/workbench/agent-install-dialog"
-import { enV3 } from "@/lib/locales/en-v1"
-import { zhCNV3 } from "@/lib/locales/zh-CN-v1"
+import { enV1 } from "@/lib/locales/en-v1"
+import { zhCNV1 } from "@/lib/locales/zh-CN-v1"
 import type { AgentEntry } from "@/lib/types/v1"
 
 const workBuddyEntry: AgentEntry = {
@@ -80,8 +80,8 @@ describe("WorkBuddy setup flow in AgentInstallDialog", () => {
       "install.workbuddy.notDetectedYet",
     ] as const
     for (const key of keys) {
-      expect(zhCNV3[key]).toBeTruthy()
-      expect(enV3[key]).toBeTruthy()
+      expect(zhCNV1[key]).toBeTruthy()
+      expect(enV1[key]).toBeTruthy()
     }
   })
 })

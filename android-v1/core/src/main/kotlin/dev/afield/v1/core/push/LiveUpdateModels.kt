@@ -5,7 +5,7 @@ package dev.afield.v1.core.push
  * and visible-content equivalence (ignoring `updatedAtEpoch` to eliminate update storms).
  *
  * 1:1 Kotlin port of iOS `LiveActivityModels.swift` adapted to Android Live Updates principles
- * (`mobile-v3-lessons-and-android-playbook.md` §5.3):
+ * (`mobile-v1-lessons-and-android-playbook.md` §5.3):
  * - Minimal icon-only compact state; NEVER display inaccurate stopwatch timers.
  * - Expanded view NEVER duplicates "正在运行" in both status chip and detail line.
  * - Encrypted devices strictly redact session ID, agent ID, title, and todo counts.

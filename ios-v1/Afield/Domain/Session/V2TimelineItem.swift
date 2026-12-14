@@ -240,7 +240,7 @@ nonisolated struct V2MessageContent: Hashable {
 /// Per-API-call token usage the connector attaches to a timeline item's
 /// content (context-usage-ring §1.1): camelCase counters, not a turn total.
 /// The engine's self-reported `model` and `contextWindow` ride along when the
-/// connector knows them (§8 v3), so the ring's window travels with the
+/// connector knows them (§8 v1), so the ring's window travels with the
 /// measurement that produced it instead of being inferred from the session's
 /// nominal catalog entry.
 struct V2MessageUsage: Hashable {

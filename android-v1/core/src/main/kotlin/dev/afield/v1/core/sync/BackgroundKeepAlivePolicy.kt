@@ -1,7 +1,7 @@
 package dev.afield.v1.core.sync
 
 /**
- * Pure, deterministic on-demand Foreground Service keep-alive policy for Android v3
+ * Pure, deterministic on-demand Foreground Service keep-alive policy for Android v1
  * (`targetSdk = 36`, Play Store compliant `FOREGROUND_SERVICE_DATA_SYNC`).
  *
  * Design invariants:

@@ -33,7 +33,7 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 - **Views 冻结**：已调教的时间线/页脚/composer/Code 页等不重写，只换数据源；`Views/` 以外新增数据层。
 - **不得使用上游 UI**：产品面任何界面（官方壳/WebView 页/web 组件/桌面界面）不得直接使用；新功能页面一律用我们的原生 SwiftUI 与视觉重写。
 - **禁止按 Agent 硬编码**：不得出现 `if agent == "claude"` 之类分支；一律读 caps / `AuthMethod` / `Selection` / `AgentDescriptor`。静态显示名与图标用集中表驱动。
-- UI 冻结允许的四类改动：数据绑定换源、v3 新功能页面、登录入口/品牌、能力位驱动的显隐/置灰。
+- UI 冻结允许的四类改动：数据绑定换源、v1 新功能页面、登录入口/品牌、能力位驱动的显隐/置灰。
 
 ### 命名标准化（零 AA 残留）
 
@@ -41,7 +41,7 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 
 | 类别 | 改为 |
 | --- | --- |
-| 控制面服务名 | `afield.v1.*`（`aa.v3.*` 全部改） |
+| 控制面服务名 | `afield.v1.*`（`aa.v1.*` 全部改） |
 | 协议服务名/符号 | `aap.v1.*`、`AapClient`/`AapHandler`/`AAP_METHODS` **保持**（AAP = Afield Agent Protocol） |
 | 协议包 scope | `@afield/aap`、`@afield/aap-adapter-*` |
 | Python 包 | `afield_control`（原 `aa_control`） |
@@ -90,7 +90,7 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 
 ## 上游同步（内部操作事实）
 
-- 本仓库由官方 v3 快照起步；`upstream` remote 指向上游官方仓库，`UPSTREAM_BASE` 记录当前基线 commit 与协议基线。
+- 本仓库由官方 v1 快照起步；`upstream` remote 指向上游官方仓库，`UPSTREAM_BASE` 记录当前基线 commit 与协议基线。
 - 同步步骤：fetch upstream → 合并/快照 → 重跑改名脚本（服务名/包名/AA 残留）→ 重新生成 vendor AAP tgz 与契约 → 重新生成 lockfile → 全组件编译/测试 → 提交 `chore(sync): upstream <sha> — <摘要>`。
 - 官方 adapter 更新频繁；AAP 协议仓库同样保留 `upstream` remote，改 scope/文档后重新打包 `vendor/aap/*.tgz`（`scripts/verify-vendor-aap.sh` 校验）。
 

@@ -548,7 +548,7 @@ class _DriveNamespace:
 
 
 class ControlRepository:
-    """Async PostgreSQL repository for the Afield v3 lightweight control plane."""
+    """Async PostgreSQL repository for the Afield lightweight control plane."""
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -1823,7 +1823,7 @@ class ControlRepository:
             return [_to_drive_file(r) for r in rows]
 
     # ------------------------------------------------------------------
-    # Drive filesystem: folders, paths, moves and recursive deletes (v3_3)
+    # Drive filesystem: folders, paths, moves and recursive deletes (v1_3)
     # ------------------------------------------------------------------
 
     async def get_drive_folder(self, folder_id: str) -> DriveFolderRow | None:

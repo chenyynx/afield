@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest"
 
 import { Dialog } from "@/components/ui/dialog"
 import { KeychainAccessDialogBody, KeychainAccessDialogView } from "@/components/desktop/keychain-access-dialog"
-import { enV3 } from "@/lib/locales/en-v1"
-import { zhCNV3 } from "@/lib/locales/zh-CN-v1"
+import { enV1 } from "@/lib/locales/en-v1"
+import { zhCNV1 } from "@/lib/locales/zh-CN-v1"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -53,8 +53,8 @@ describe("KeychainAccessDialog", () => {
       "desktop.keychainNoticeContinue",
       "desktop.keychainNoticeAuthorizing",
     ] as const) {
-      expect(zhCNV3[key]).toBeTruthy()
-      expect(enV3[key]).toBeTruthy()
+      expect(zhCNV1[key]).toBeTruthy()
+      expect(enV1[key]).toBeTruthy()
     }
   })
 })

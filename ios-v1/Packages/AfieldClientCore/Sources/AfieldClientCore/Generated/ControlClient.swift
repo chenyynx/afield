@@ -801,7 +801,7 @@ public struct PushNotificationAck: Codable, Sendable, Hashable {
     }
 }
 
-/// Afield v3 control plane MeshCall service.
+/// Afield control plane MeshCall service.
 public struct ControlClient: Sendable {
     /// The service these calls address.
     public static let serviceName = "afield.v1.Control"

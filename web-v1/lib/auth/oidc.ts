@@ -1,5 +1,5 @@
 // Browser OAuth 2.1 / OIDC PKCE S256 client for consuming `afield-auth` or any standard OIDC IdP.
-// Afield v3 is strictly an OAuth/OIDC client — it does NOT provide IdP/OAuth provider services.
+// Afield is strictly an OAuth/OIDC client — it does NOT provide IdP/OAuth provider services.
 
 import { ControlApiError, fetchAuthConfig, fetchMe, normalizeServerUrl } from "@/lib/api/control-http"
 import { sha256Base64Url } from "@/lib/crypto/webcrypto"

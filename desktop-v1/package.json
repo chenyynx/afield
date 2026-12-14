@@ -3,7 +3,7 @@
   "productName": "Afield",
   "private": true,
   "version": "0.1.0",
-  "description": "Afield v3 Desktop: Electron host shell, managed/attached connector-v1 supervisor, app://afield/ workbench protocol and OS keychain bridge",
+  "description": "Afield Desktop: Electron host shell, managed/attached connector-v1 supervisor, app://afield/ workbench protocol and OS keychain bridge",
   "homepage": "https://afield.pipicore.cn",
   "packageManager": "yarn@4.6.0",
   "type": "module",
@@ -154,7 +154,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://afield.pipicore.cn/api/download/v3/update"
+        "url": "https://afield.pipicore.cn/api/download/v1/update"
       }
     ],
     "afterPack": "scripts/after-pack.cjs"

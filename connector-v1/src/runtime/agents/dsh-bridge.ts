@@ -1,5 +1,5 @@
 /**
- * Direct client connection from Afield v3 `connector-v1` to `@afield/dsh-agent-bridge`'s
+ * Direct client connection from Afield `connector-v1` to `@afield/dsh-agent-bridge`'s
  * local `meshcall-router`, discovering live DSH instances under
  * `~/.afield/dsh-agent-bridge/endpoints/*.json`.
  */

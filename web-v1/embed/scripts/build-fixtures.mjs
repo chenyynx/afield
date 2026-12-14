@@ -77,7 +77,7 @@ function conversationFixture(raw) {
   }
   return {
     name: `conversation-${raw.agent}`,
-    description: `Real afield.v1.Sessions/watch events of a ${raw.agent} session (two turns: reading files, then an edit), recorded ${raw.recorded_at.slice(0, 10)} from the local v3 stack.`,
+    description: `Real afield.v1.Sessions/watch events of a ${raw.agent} session (two turns: reading files, then an edit), recorded ${raw.recorded_at.slice(0, 10)} from the local v1 stack.`,
     steps,
     responders: { older: { messages: [], page_size: 0 }, files: {} },
   }

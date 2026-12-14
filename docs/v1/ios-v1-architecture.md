@@ -1,4 +1,4 @@
-# Afield v3 iOS / iPadOS 客户端架构设计方案
+# Afield iOS / iPadOS 客户端架构设计方案
 
 > 状态：**设计提案（待评审确认）** · 2026-12-10
 > 目标目录：仓库根目录新建独立 `ios-v1/`（与 `connector-v1/`、`server-v1/`、`web-v1/`、`desktop-v1/` 对齐，保留 `ios/` 供 v2 维护）。
@@ -9,7 +9,7 @@
 ## 1. 设计目标与核心原则
 
 1. **保留 v2 标志性的原生质感外壳，复杂页面尽量复用 `web-v1` 省事**：
-   - **完整保留 v2 / `v3poc` 的标志性体验**：`ShellViewController` 的卡片式左侧滑抽屉（手机端主卡片带圆角与阴影滑开露出后方侧栏，iPad 自动分栏；仅 20pt 左边缘兄弟条响应手势，零触摸冲突）以及系统级 **Liquid Glass 液态玻璃组件**（`AppGlassButton`、悬浮胶囊、顶栏 `setContentScrollView` 玻璃滚动穿透效果）。
+   - **完整保留 v2 / `v1poc` 的标志性体验**：`ShellViewController` 的卡片式左侧滑抽屉（手机端主卡片带圆角与阴影滑开露出后方侧栏，iPad 自动分栏；仅 20pt 左边缘兄弟条响应手势，零触摸冲突）以及系统级 **Liquid Glass 液态玻璃组件**（`AppGlassButton`、悬浮胶囊、顶栏 `setContentScrollView` 玻璃滚动穿透效果）。
    - **所有页面统一使用原生顶部液态玻璃导航栏**：无论是对话页、对话侧栏 Sheet，还是直接用 WebView 承载的**设备页、云盘页、端口预览页**，顶部的菜单钮、返回钮、标题、右上角操作按钮**一律由原生 `UINavigationBar` / Liquid Glass 按钮渲染**，WebView 内容平滑滚过玻璃顶栏下方。
    - **高频交互与简洁/安全页全原生，重内容与长尾功能页复用 WebView**：输入框（Composer）、审批区（Approval Dock）、终端扩展键栏、左侧滑菜单、设置、登录、SAS 配对、新建对话均用原生组件；对话消息流、右侧栏/对话 Sheet、设备页、云盘页直接复用本地打包的 `web-v1` 组件。
 2. **与 `web-v1` 视觉与信息架构严格一致**：
@@ -59,7 +59,7 @@ flowchart TB
     Push["PushCoordinator<br/>APNsDirectAdapter + JPushAdapter (按 /push/config 路由)"]
   end
 
-  subgraph Cloud["Afield v3 后端与工作设备"]
+  subgraph Cloud["Afield 后端与工作设备"]
     Server["server-v1 (HTTP + afield.v1.Control + Push + Drive)"]
     Router["云端边缘 Router (自动故障转移)"]
     Conn["connector-v1 (7 业务服务: AAP + Agents/Device/Terminals/Logs/Previews)"]
@@ -96,7 +96,7 @@ flowchart TB
 
 | 层级 | 模块 / 页面 | 原生部分（SwiftUI / UIKit + Liquid Glass） | WebView 部分（本地打包 `web-v1`） |
 | --- | --- | --- | --- |
-| **一层：全原生简洁/安全/入口页** | **左侧滑抽屉菜单**（`SidebarView`） | 完整保留 v2/`v3poc` 视觉与手势（卡片推开、底部悬浮液态玻璃「新会话」主胶囊 + 圆形头像按钮）；数据对齐 `web-v1`：搜索、设备列表（色标圆点+绿锁）、置顶、项目→对话、`recent`/`manual` 排序、云盘入口 | 无 |
+| **一层：全原生简洁/安全/入口页** | **左侧滑抽屉菜单**（`SidebarView`） | 完整保留 v2/`v1poc` 视觉与手势（卡片推开、底部悬浮液态玻璃「新会话」主胶囊 + 圆形头像按钮）；数据对齐 `web-v1`：搜索、设备列表（色标圆点+绿锁）、置顶、项目→对话、`recent`/`manual` 排序、云盘入口 | 无 |
 | | **设置 / 登录 / SAS 配对 / 新建对话** | 全原生 Sheet/页面：Local + OIDC `ASWebAuthenticationSession`、大号 `XXXX-XXXX` SAS 核对码配对、选设备/Agent/项目新建对话、账号/外观/语言/推送/已配对设备/缓存清理设置 | 无 |
 | **二层：原生交互壳 + WebView 桥接页** | **对话页**（`ConversationViewController`） | 顶部液态玻璃导航栏（左：侧滑菜单钮；中：标题与状态/绿锁；右：侧栏 Sheet 钮 + 更多菜单）；底部 `ChromeLayerView` 兄弟层叠加原生 **审批 Dock**、原生 `UITextView` **输入框**（附件/相册、模型/推理/权限胶囊、排队/长按插话、停止）、**回到底部玻璃胶囊**，随 `keyboardLayoutGuide` 联动 | 全屏铺满的主 `WKWebView`（`setContentScrollView` 绑定顶栏穿透），渲染对话流式线程（AAP v0.1 → `timeline-adapter` → Markdown/Shiki/思考/工具/Diff/附件卡片/Slot 入口） |
 | | **对话侧栏 / 对话 Sheet**（`ConversationPanelSheet`） | 原生 Liquid Glass Sheet 外壳 + 原生顶部导航栏（标题、标签切换、关闭钮）+ **终端原生扩展键栏**（Esc/Tab/Ctrl 锁存/方向键/控制权胶囊）；PDF/Office 点开转原生 **`QLPreviewController`** | 辅助常驻 `WKWebView`（不销毁底层对话滚动位），直接渲染 `web-v1` 右侧栏组件（文件树、代码/Markdown/HTML/图片预览、Git Status & Diff、xterm.js 终端、子 Agent/计划/清单 Slot） |
@@ -112,7 +112,7 @@ flowchart TB
 - **单一语义 Token 映射**：`AppTheme.swift` 严格对照 `web-v1/app/globals.css` 与 `afield-ui` 的浅/深语义变量（背景、表面、浮层、边框、主次文字、成功/警告/错误状态色、设备 8 色语义色板），不使用硬编码杂色。
 - **材质与圆角**：iOS 26 使用系统 `glassEffect` 悬浮顶栏、底部输入框和审批区；iOS 18–25 降级为 `.ultraThinMaterial`；「减弱透明度」时自动退回不透明语义背景，「增强对比度」时加 0.5pt 语义描边并向 WebView 同步 `high_contrast: true`。
 - **内容穿透与安全区**：主 WebView 铺满全屏（Edge-to-Edge），原生顶栏、审批区、输入框叠在其上方；原生层实时测量顶/底遮挡高度 + 键盘高度，通过 `chrome.theme.insets` 同步为 CSS `--afield-inset-top` / `--afield-inset-bottom`，保证消息流平滑穿过玻璃下方且滚到底部时精准停在输入框上方。
-- **图标与双语**：复用 `web-v1` 同一套 Agent SVG 图标（已在 `v3poc/ios` 有资产沉淀），文案使用 `Localizable.xcstrings`（保持 `zh-CN` 与 `en` 键 100% 对齐，注意不 `sort_keys`），并同步遵循 `apple-ux-writing` 规范。
+- **图标与双语**：复用 `web-v1` 同一套 Agent SVG 图标（已在 `v1poc/ios` 有资产沉淀），文案使用 `Localizable.xcstrings`（保持 `zh-CN` 与 `en` 键 100% 对齐，注意不 `sort_keys`），并同步遵循 `apple-ux-writing` 规范。
 
 ### 3.3 消除「网页套壳感」的 8 项原生化精修铁律
 
@@ -142,7 +142,7 @@ flowchart TB
    - 非文本区域（按钮、标签、卡片头、列表行）严格 `user-select: none`，仅对话正文、代码块、日志允许选择复制；
    - 屏蔽触摸设备上的 `:hover` 粘滞态，仅保留贴合 iOS 的 `:active` 按压反馈；关闭页面双指缩放与 `allowsBackForwardNavigationGestures`。
 6. **手势所有权隔离 + 全链路原生触感**：
-   - 完整继承 `v3poc/ios` 压测通过的 `ShellViewController` 20pt 左边缘兄弟条手势，确保 WebView 内代码块/表格横向滚动与左侧滑抽屉 100% 零打架；
+   - 完整继承 `v1poc/ios` 压测通过的 `ShellViewController` 20pt 左边缘兄弟条手势，确保 WebView 内代码块/表格横向滚动与左侧滑抽屉 100% 零打架；
    - 关键操作（开关切换、审批、复制、折叠展开、报错）均经 `haptic` 触发对应 iOS 震动反馈（selection / light / success / warning）。
 7. **表单键盘防放大与原生化**：
    - 聊天主输入 100% 用原生 `NativeComposerEditor`（`UITextView`）；
@@ -162,7 +162,7 @@ flowchart TB
 
 ### 4.1 纯 Next.js 移动端静态导出：`AFIELD_MOBILE_EMBED=1` + `/embed`（零 Vite，iOS & Android 共用）
 
-旧版 Vite `web-v1/embed/` 停留在 v3 重写前的 `afield.render/2` 旧模型且只含简化版对话与终端，**直接淘汰**（后续移入 `_deprecated/`）。**不再引入或维护第二套 Vite 构建体系**，统一复用 `web-v1` 现有的 Next.js 16 静态导出流水线：
+旧版 Vite `web-v1/embed/` 停留在 v1 重写前的 `afield.render/2` 旧模型且只含简化版对话与终端，**直接淘汰**（后续移入 `_deprecated/`）。**不再引入或维护第二套 Vite 构建体系**，统一复用 `web-v1` 现有的 Next.js 16 静态导出流水线：
 
 1. **在 `web-v1/next.config.ts` 新增 `AFIELD_MOBILE_EMBED=1`**（与现有 `AFIELD_DESKTOP_EXPORT=1` 完全并列）：
    - `output: "export"`、`distDir: ".next-mobile"`、`images: { unoptimized: true }`、`env: { NEXT_PUBLIC_AFIELD_MOBILE_EMBED: "1" }`；
@@ -327,15 +327,15 @@ ios-v1/
 │       └── Tests/AfieldClientCoreTests/   # 单测 + SAS 跨语言向量 + Live 联调测试
 ├── Afield/                    # App 宿主（SwiftUI + UIKit）
 │   ├── App/                           # AfieldApp / AppModel / DebugLaunch(复用) / DeepLink
-│   ├── Shell/                         # ShellViewController(迁移自 v3poc/ios 卡片侧滑) / SidebarView / EmbeddedWebPageViewController(通用顶栏+WebView页)
-│   ├── Conversation/                  # ConversationViewController(迁移自 v3poc/ios) / ApprovalDock / Composer / ConversationPanelSheet
+│   ├── Shell/                         # ShellViewController(迁移自 v1poc/ios 卡片侧滑) / SidebarView / EmbeddedWebPageViewController(通用顶栏+WebView页)
+│   ├── Conversation/                  # ConversationViewController(迁移自 v1poc/ios) / ApprovalDock / Composer / ConversationPanelSheet
 │   ├── Terminal/                      # TerminalExtraKeysBar
 │   ├── Views/                         # SignInView / SASPairingView / NewConversationSheet / SettingsView
 │   ├── Web/                           # WebViewPool / StaticBundleSchemeHandler / NativeWebBridgeHost
-│   ├── Design/                        # AppTheme / AfieldTokens / AppGlassButton / AppSymbol(迁移自 v3poc/ios)
+│   ├── Design/                        # AppTheme / AfieldTokens / AppGlassButton / AppSymbol(迁移自 v1poc/ios)
 │   ├── Resources/                     # Assets.xcassets(复用 Agent SVG & 图标) / Localizable.xcstrings / WebBundle(构建产物,不提交)
 │   └── Push/                          # AppDelegate 推送回调与 JPush 适配胶水
-├── UITests/                           # 继承 v3poc/ios 的手势压测与关键路径 UI 测试
+├── UITests/                           # 继承 v1poc/ios 的手势压测与关键路径 UI 测试
 └── scripts/
     ├── bootstrap.sh                   # [复用] 链接 ../meshcall/meshcall-swift → Vendor/meshcall-swift
     ├── sync-contracts.sh              # [新] 从 connector-v1 & server-v1 契约生成 Swift 客户端
@@ -349,7 +349,7 @@ ios-v1/
 | 阶段 | 核心交付 | 必须通过的真实闭环验证 |
 | --- | --- | --- |
 | **M0：底座与契约打通** | `ios-v1/` 工程骨架、`meshcall-swift v0.5.1` 接入、`sync-contracts.sh`、`server-v1` 补 `GET /push/config`、`AfieldClientCore`（Auth/OIDC + Control + Tunnel + AAP + Commit-Reveal SAS + LocalCache） | `swift test` 全绿（含 SAS 跨语言向量）；针对本地真实 `server-v1` + `connector-v1` 跑通 Live 集成测试（登录 → 列表 → SAS 配对 → `Noise_IK` 发消息收流） |
-| **M1：核心对话与原生壳闭环** | `web-v1` 新增 `AFIELD_MOBILE_EMBED=1` 嵌入模式与 `NativeBridgeTransport`；`afield.native/3` 双向桥接；原生 `ShellViewController` 左滑抽屉 + 顶栏 + Composer + ApprovalDock + SAS 配对页 + 新建对话 Sheet | iOS 模拟器连真实本地 v3 栈：登录 → 侧栏选设备/项目/对话 → 真实流式对话 → 原生审批通过 → 加密设备 SAS 核对码配对拿绿锁 |
+| **M1：核心对话与原生壳闭环** | `web-v1` 新增 `AFIELD_MOBILE_EMBED=1` 嵌入模式与 `NativeBridgeTransport`；`afield.native/3` 双向桥接；原生 `ShellViewController` 左滑抽屉 + 顶栏 + Composer + ApprovalDock + SAS 配对页 + 新建对话 Sheet | iOS 模拟器连真实本地 v1 栈：登录 → 侧栏选设备/项目/对话 → 真实流式对话 → 原生审批通过 → 加密设备 SAS 核对码配对拿绿锁 |
 | **M2：右侧栏、设备页、终端与附件** | 双常驻 `WKWebView` 池（主视图 + 辅助 Sheet）；设备详情页（Agent 开关/设置/日志/预览）与右侧栏（文件树/预览/Git Diff/xterm 终端 + 原生扩展键栏）；≤8 MiB & >8 MiB 云盘附件 + QuickLook + `SFSafariViewController` 端口预览 | 实测打开设备页启停 Agent、看日志、开预览、在对话里弹右侧栏看 Diff 与敲终端命令、从相册/文件上传大小附件并被 Agent 真实读取 |
 | **M3：云盘集成、双推送与离线韧性** | 云盘页（WebView + 原生上传下载）；APNs + JPush 双通道按 `/push/config` 自动切换与深链跳转；离线只读缓存、前后台重连、Jetsam 自动恢复 | 实测真机收到审批推送（普通与加密设备各测）点击直达会话；断网切离线读缓存再恢复在线无缝同步；模拟内存警告自动恢复 |
-| **M4：视觉精修、双语与 TestFlight** | 逐屏对照 `web-v1` 校准亮暗色板、Liquid Glass 层次、iPad 分栏布局；中英 `Localizable.xcstrings` 100% 补齐；继承 `v3poc/ios` 手势压测；App 图标与 TestFlight 签名打包 | 亮/暗/大字号/减弱透明度多态截图核验、iPhone + iPad 双端真机手势压测、TestFlight 安装首开完整走通 |
+| **M4：视觉精修、双语与 TestFlight** | 逐屏对照 `web-v1` 校准亮暗色板、Liquid Glass 层次、iPad 分栏布局；中英 `Localizable.xcstrings` 100% 补齐；继承 `v1poc/ios` 手势压测；App 图标与 TestFlight 签名打包 | 亮/暗/大字号/减弱透明度多态截图核验、iPhone + iPad 双端真机手势压测、TestFlight 安装首开完整走通 |

@@ -1,10 +1,10 @@
 "use client"
 
-// Full-viewport Afield v2-style editorial onboarding adapted cleanly for Afield v3:
+// Full-viewport Afield v2-style editorial onboarding adapted cleanly for Afield:
 //   Page 0 — Welcome ("欢迎来到 Afield / 您的跨设备 Agent 工作台。")
 //   Page 1 — Step 1: Name this computer & choose its signature color (persisted on device + cloud)
-//   Page 2 — Step 2: Enable needed Agents on this computer (live v3 <DeviceAgents />)
-//   Page 3 — Step 3: Sign in to your account (live v3 <SignInFlowBody /> or signed-in summary)
+//   Page 2 — Step 2: Enable needed Agents on this computer (live v1 <DeviceAgents />)
+//   Page 3 — Step 3: Sign in to your account (live v1 <SignInFlowBody /> or signed-in summary)
 //   Page 4 — Complete ("You are all set.")
 import "@/components/onboarding/onboarding.css"
 
@@ -40,7 +40,7 @@ import { isPlaceholderDeviceName, resolveSuggestedDeviceName } from "@/lib/workb
 import { agentLabel } from "@/lib/workbench/tree"
 import { useDeviceAgents } from "@/lib/workbench/use-device-agents"
 
-export const ONBOARDING_STORAGE_KEY = "afield.onboarding.v3.seen"
+export const ONBOARDING_STORAGE_KEY = "afield.onboarding.v1.seen"
 
 export interface OnboardingStepMeta {
   id: "welcome" | "identity" | "device" | "account" | "complete"
@@ -330,7 +330,7 @@ function OnboardingFlow({ onClose }: { onClose: () => void }) {
     void deviceInfoCache.load(tunnelManager, tunnelDevice, true)
   }, [deviceAgents, deviceOnline, tunnelDevice, tunnelManager])
 
-  // Live v3 Sign-in controller for Step 3.
+  // Live v1 Sign-in controller for Step 3.
   const handleSignInSuccess = useCallback(() => {
     void navigate(4)
   }, [navigate])

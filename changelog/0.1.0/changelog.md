@@ -1,6 +1,6 @@
 ---
 date: 2026-12-14
-title: Afield v3 基线
+title: Afield 基线
 ---
 
 ### 初始

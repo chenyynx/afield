@@ -335,7 +335,7 @@ function formatErrorObject(err: unknown): { exitCode: number; error: Record<stri
 
 function usageText(): string {
   return [
-    `afield-connector v${CONNECTOR_VERSION} — Afield v3 Connector CLI`,
+    `afield-connector v${CONNECTOR_VERSION} — Afield Connector CLI`,
     "",
     "Usage: afield-connector [global flags] <command> [args...]",
     "",

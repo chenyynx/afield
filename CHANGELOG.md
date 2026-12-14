@@ -4,4 +4,4 @@
 
 ## [Unreleased]
 
-- 建立 Afield v3 产品仓库（多 Agent 远程工作台：iOS 原生 App + Connector + 控制面）。
+- 建立 Afield 产品仓库（多 Agent 远程工作台：iOS 原生 App + Connector + 控制面）。

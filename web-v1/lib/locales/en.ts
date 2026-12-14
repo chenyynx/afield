@@ -220,7 +220,7 @@ export const en = {
   "shell.backToAssistantList": "Back to Orches",
   "shell.openOrchesFullPage": "Open in full page",
 
-  // Sign-in (Afield v3: simple password login in local mode, or OIDC client in oidc mode)
+  // Sign-in (Afield: simple password login in local mode, or OIDC client in oidc mode)
   "signIn.sessionExpired": "Your session has expired. Please sign in again.",
   "signIn.title": "Sign in",
   "signIn.titleBrand": "Sign in to",

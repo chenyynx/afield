@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Root Compose hierarchy for Afield v3 Android:
+ * Root Compose hierarchy for Afield Android:
  * - Provides MiSans VF + Liquid Glass theme tokens, `GlassMode`, `GlassFrost`, and `OverlayCount`.
  * - Layer 1: `SignInScreen` (+ `QrCodeLoginSheet` + `ManualLoginSheet` + `PrivacyPolicySheet`),
  *   adaptive `SidebarDrawer` + `Sidebar`, `NewSessionScreen` (+ pickers), `SettingsSheet`,

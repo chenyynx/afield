@@ -1,6 +1,6 @@
-# Afield v3 Web Workbench (`web-v1`)
+# Afield Web Workbench (`web-v1`)
 
-Afield v3 的新一代跨端工作台前端，基于 **Next.js 16 (App Router) + React 19 + TypeScript + Afield UI + MeshCall v0.5 (`meshcall/web`) + 第一方 AAP v0.1 (`@afield/aap`) + Orches (`@earendil-works/pi-agent-core` / `@earendil-works/pi-ai`)** 构建。同一套源码同时以 **Web Standalone**（灰锁 `web_browser`）和 **Desktop 静态导出**（`AFIELD_DESKTOP_EXPORT=1`，`app://afield/`，绿锁 `verified_app`）双形态运行。
+Afield 的新一代跨端工作台前端，基于 **Next.js 16 (App Router) + React 19 + TypeScript + Afield UI + MeshCall v0.5 (`meshcall/web`) + 第一方 AAP v0.1 (`@afield/aap`) + Orches (`@earendil-works/pi-agent-core` / `@earendil-works/pi-ai`)** 构建。同一套源码同时以 **Web Standalone**（灰锁 `web_browser`）和 **Desktop 静态导出**（`AFIELD_DESKTOP_EXPORT=1`，`app://afield/`，绿锁 `verified_app`）双形态运行。
 
 ## 快速运行
 

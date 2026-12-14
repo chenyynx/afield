@@ -1,6 +1,6 @@
-# Afield v3 移动端嵌入式 WebView 桥接协议（`afield.native/3`）
+# Afield 移动端嵌入式 WebView 桥接协议（`afield.native/3`）
 
-> 状态：**v3 跨端唯一协议真相** · 2026-12-11
+> 状态：**v1 跨端唯一协议真相** · 2026-12-11
 > 适用端：`web-v1`（纯 Next.js 16 静态导出 `AFIELD_MOBILE_EMBED=1`，输出 `web-v1/out-mobile/`）、`ios-v1`（`AfieldClientCore/Bridge/NativeWebBridge.swift` + `WKWebView`）、`android-v1`（`:core` + `WebViewAssetLoader` + `WebMessageListener` / `@JavascriptInterface`）。
 > 取代旧版 `afield.render/2`（`docs/v1/mobile-bridge.md` 与 Vite `web-v1/embed/`）。
 

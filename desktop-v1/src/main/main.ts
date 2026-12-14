@@ -1,5 +1,5 @@
 /**
- * Afield v3 Desktop — Electron main process (spec §2).
+ * Afield Desktop — Electron main process (spec §2).
  *
  * - Serves bundled `web-v1` static export at `app://afield/` (verified_app green lock) with strict CSP
  *   and allowlisted `/api/control/*` + `/api/remote` reverse proxy (no SSRF / localhost CSRF).

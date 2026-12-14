@@ -9,7 +9,7 @@ export function fallbackPageHtml(): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Afield v3 Desktop (Host Diagnostic)</title>
+  <title>Afield Desktop (Host Diagnostic)</title>
   <style>
     :root { color-scheme: dark light; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
     body { margin: 0; padding: 52px 28px 28px; background: #000000; color: #fafafa; line-height: 1.5; }
@@ -31,7 +31,7 @@ export function fallbackPageHtml(): string {
 </head>
 <body>
   <div class="wrap">
-    <h1>Afield v3 Desktop — 宿主诊断页</h1>
+    <h1>Afield Desktop — 宿主诊断页</h1>
     <p>当前未检测到 <code>web-v1</code> 静态导出（<code>build/web/index.html</code>），正在显示内建宿主诊断页。下方展示 <code>window.afieldDesktop</code> 实时状态。</p>
     <div class="bar">
       <button id="refresh">刷新状态</button>

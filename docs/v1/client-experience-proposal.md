@@ -1,4 +1,4 @@
-# Afield v3 客户端体验：信息架构、界面模式与附件
+# Afield 客户端体验：信息架构、界面模式与附件
 
 状态：定稿草案（2026-11-23 夜间整理，待 t4wefan 确认）。适用于 Web、Desktop、iOS、Android 四端。视觉规范以 [afield-ui](https://github.com/chenyynx/afield-ui) 为准（`docs/design-system.md`、`templates/console-next`），终端交互见 [terminal-proposal.md](terminal-proposal.md)，Orches（编排）见 [assistant-and-files-proposal.md](assistant-and-files-proposal.md)。
 
@@ -150,4 +150,4 @@ Orches 的附件进它自己的云端工作区（本地 OPFS / IndexedDB 热缓�
 - `afield.v1.Device/save_attachment` 增加 `session_id`，由设备按 3.1 决定保存目录。
 - 新增 `afield.v1.Device/fetch_drive_file({ session_id, file_id, name, mime?, sha256?, file_key? })`：设备用设备凭据向控制面换云盘下载链接，下载、校验 `sha256`、（有 `file_key` 时）解密后保存，返回 `{ path, name, mime, size }`。
 - 删除对话时清理附件目录。
-- 云盘成为文件系统（已实现，`server-v1` 迁移 `v3_3`）：文件有绝对路径、文件夹是显式记录，新增列出文件夹、新建文件夹、重命名 / 移动、递归删除和按路径或 `drive:/…` 引用解析的接口，上传可以指定目标路径；原有接口不变。详见 [assistant-and-files-proposal.md](assistant-and-files-proposal.md) 6.1–6.3。
+- 云盘成为文件系统（已实现，`server-v1` 迁移 `v1_3`）：文件有绝对路径、文件夹是显式记录，新增列出文件夹、新建文件夹、重命名 / 移动、递归删除和按路径或 `drive:/…` 引用解析的接口，上传可以指定目标路径；原有接口不变。详见 [assistant-and-files-proposal.md](assistant-and-files-proposal.md) 6.1–6.3。

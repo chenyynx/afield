@@ -1,4 +1,4 @@
-# Afield v3 移动端 WebView bridge（`afield.render/2`）
+# Afield 移动端 WebView bridge（`afield.render/2`）
 
 状态：定稿草案（2026-11-23，待确认）。iOS（`ios-v1/`）和 Android（`android-v1/`）用同一份 web-v1 渲染包（`web-v1/embed/`，构建为单个 HTML 文件）绘制消息流和终端；原生层持有 MeshCall 连接、`watch` 流和缓存，WebView 自己不联网。界面分工见 [client-experience-proposal.md](client-experience-proposal.md)，终端见 [terminal-proposal.md](terminal-proposal.md)。
 

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import { evaluateRemoteLogoutSeq } from "@/lib/platform/remote-logout"
 import { en } from "@/lib/locales/en"
-import { enV3 } from "@/lib/locales/en-v1"
+import { enV1 } from "@/lib/locales/en-v1"
 import { enWorkbench } from "@/lib/locales/en-workbench"
 import { zhCN } from "@/lib/locales/zh-CN"
-import { zhCNV3 } from "@/lib/locales/zh-CN-v1"
+import { zhCNV1 } from "@/lib/locales/zh-CN-v1"
 import { zhCNWorkbench } from "@/lib/locales/zh-CN-workbench"
 
 describe("remote device sign-out (在此设备上登出)", () => {
@@ -49,13 +49,13 @@ describe("remote device sign-out (在此设备上登出)", () => {
   it("uses consistent '在此设备上登出' / 'Sign out on this device' copy across locales", () => {
     expect(zhCNWorkbench["device.delete"]).toBe("在此设备上登出")
     expect(zhCNWorkbench["device.signOutConfirm"]).toBe("登出")
-    expect(zhCNV3["desktop.unbindDevice"]).toBe("在此设备上登出")
+    expect(zhCNV1["desktop.unbindDevice"]).toBe("在此设备上登出")
     expect(zhCN["devices.deleteConfirmTitle"]).toContain("登出")
     expect(zhCN["devices.deleteConfirmDesc"]).toContain("离线模式")
 
     expect(enWorkbench["device.delete"]).toBe("Sign out on this device")
     expect(enWorkbench["device.signOutConfirm"]).toBe("Sign out")
-    expect(enV3["desktop.unbindDevice"]).toBe("Sign out on this device")
+    expect(enV1["desktop.unbindDevice"]).toBe("Sign out on this device")
     expect(en["devices.deleteConfirmTitle"]).toMatch(/Sign out/i)
     expect(en["devices.deleteConfirmDesc"]).toMatch(/offline mode/i)
   })

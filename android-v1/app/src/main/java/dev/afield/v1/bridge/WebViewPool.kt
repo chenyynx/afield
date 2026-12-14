@@ -6,7 +6,7 @@ import android.util.Log
 
 /**
  * Single-persistent-WebView manager adhering strictly to iOS v1 thermal & memory lessons
- * (`mobile-v3-lessons-and-android-playbook.md` §2 坑 3 & 坑 4):
+ * (`mobile-v1-lessons-and-android-playbook.md` §2 坑 3 & 坑 4):
  *
  * - [main]: the ONE persistent hardware-layer WebView across the entire app (reparented across
  *   compact Drawer ↔ expanded Split layouts with zero recreation, SPA-routing across Chat / Device / Drive).
@@ -20,7 +20,7 @@ class WebViewPool(private val app: Application) {
     val main: NativeWebViewBridge = NativeWebViewBridge(
         app = app,
         hardwareLayerForBackdrop = true,
-        tag = "AfieldV3MainWV",
+        tag = "AfieldV1MainWV",
         blobStore = sharedBlobStore,
     )
 
@@ -51,7 +51,7 @@ class WebViewPool(private val app: Application) {
             app = app,
             // Hardware layer lets Kyant Liquid Glass ([+ ×] pill & TerminalExtraKeysBar) refract cleanly over the panel WebView.
             hardwareLayerForBackdrop = true,
-            tag = "AfieldV3SheetWV",
+            tag = "AfieldV1SheetWV",
             blobStore = sharedBlobStore,
         )
         created.deviceFileReader = deviceFileReader
@@ -81,6 +81,6 @@ class WebViewPool(private val app: Application) {
     }
 
     companion object {
-        private const val TAG = "AfieldV3WebPool"
+        private const val TAG = "AfieldV1WebPool"
     }
 }

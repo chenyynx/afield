@@ -3,7 +3,7 @@
  * control-plane HTTP (`/api/control/*` and `/api/remote?url=...`) so the renderer needs no CORS
  * allowance from the control plane.
  *
- * Key fix over legacy v3 (spec §2): `resolveStaticFile` ALWAYS checks exact real static files
+ * Key fix over legacy v1 (spec §2): `resolveStaticFile` ALWAYS checks exact real static files
  * BEFORE falling back to Next.js dynamic `_` placeholders so static sibling routes (e.g.
  * `/devices/claim`, `/orches`, `/admin/previews`) are never shadowed by `/devices/_` or `/orches/_`.
  */

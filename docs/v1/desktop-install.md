@@ -1,10 +1,10 @@
-# Afield v3 Desktop 本机安装发现契约（`desktop-v1.json` v1）
+# Afield Desktop 本机安装发现契约（`desktop-v1.json` v1）
 
-本文档定义 Afield v3 Desktop（`desktop-v1`）在本机发布的安装与静默启动能力发现文件，供 DSH 插件（`@afield/dsh-agent-bridge`）及其他本机集成方只读发现桌面端是否已安装、如何静默拉起以及如何与本机 Connector 协同。
+本文档定义 Afield Desktop（`desktop-v1`）在本机发布的安装与静默启动能力发现文件，供 DSH 插件（`@afield/dsh-agent-bridge`）及其他本机集成方只读发现桌面端是否已安装、如何静默拉起以及如何与本机 Connector 协同。
 
 ## 路径与权限
 
-- **主路径（v3 专属）**：`<OS user home>/.afield/desktop-v1.json`
+- **主路径（v1 专属）**：`<OS user home>/.afield/desktop-v1.json`
   - 始终基于操作系统用户主目录（Node 使用 `os.userInfo().homedir`），不随 `AFIELD_CONNECTOR_DATA_DIR` 改变，确保外部集成方始终可在固定位置只读发现。
   - 目录权限 `0700`，文件权限 `0600`，使用临时文件 + `fsync` + 原子 `rename` 写入，并经短期文件锁（`<file>.lock.json`）串行化并发写入。
 - **兼容路径**：`desktop-v1` 启动时仍同步更新 `<OS user home>/.afield/connector-runtime.json` 的 `desktop` 字段（见 `contracts/local-machine/2.0/README.md`），保持对现有只读消费者与旧版插件的向后兼容。

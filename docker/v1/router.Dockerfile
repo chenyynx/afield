@@ -1,4 +1,4 @@
-# MeshCall Router v0.5.1 for the Afield v3 stack (static Go binary from npm platform package).
+# MeshCall Router v0.5.1 for the Afield stack (static Go binary from npm platform package).
 FROM node:22-alpine AS fetch
 ARG MESHCALL_VERSION=0.5.1
 ARG TARGETARCH

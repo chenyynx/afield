@@ -1,4 +1,4 @@
-// Symmetric attachment transfer matching unified v3 10 MiB boundary:
+// Symmetric attachment transfer matching unified v1 10 MiB boundary:
 // - ≤ 10 MiB: inline over device tunnel via `afield.v1.Device/save_attachment`.
 // - > 10 MiB: presigned Cloud Drive upload to `/Transfers/` + `afield.v1.Device/fetch_drive_file`.
 //   For encrypted devices, encrypts locally with a random one-time 256-bit AES-GCM key before uploading;

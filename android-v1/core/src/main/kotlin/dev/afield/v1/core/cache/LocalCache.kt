@@ -38,7 +38,7 @@ class InMemoryCacheStore : CacheStore {
  * - Device list (`devices`)
  * - Per-device session & project summary slices (`slice_<deviceId>`)
  *
- * Per iOS lesson #3 (`mobile-v3-lessons-and-android-playbook.md` §2 坑 3):
+ * Per iOS lesson #3 (`mobile-v1-lessons-and-android-playbook.md` §2 坑 3):
  * Full conversation timeline snapshots are intentionally NOT persisted to disk so opening a
  * conversation never flashes stale historical messages before jumping to the live stream.
  * Call [purgeLegacySnapshots] on sign-in to clean up any leftover files from earlier builds.

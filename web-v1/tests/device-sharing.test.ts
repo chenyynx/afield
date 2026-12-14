@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest"
 
 import { mapAapTurnsToMessages } from "@/lib/aap/timeline-adapter"
 import { translate } from "@/lib/i18n"
-import { enV3 } from "@/lib/locales/en-v1"
-import { zhCNV3 } from "@/lib/locales/zh-CN-v1"
+import { enV1 } from "@/lib/locales/en-v1"
+import { zhCNV1 } from "@/lib/locales/zh-CN-v1"
 import { isSharedDevice, type DeviceRecord } from "@/lib/types/v1"
 import { resolveMessageAuthorLabel } from "@/lib/workbench/authors"
 import {
@@ -149,7 +149,7 @@ describe("Device sharing core helpers & UX invariants", () => {
   })
 
   it("keeps full zh-CN / en locale parity for all sharing & collaborator SAS keys", () => {
-    const shareKeys = Object.keys(enV3).filter(
+    const shareKeys = Object.keys(enV1).filter(
       (k) =>
         k.startsWith("sharing.") ||
         k.startsWith("devices.shared") ||
@@ -160,8 +160,8 @@ describe("Device sharing core helpers & UX invariants", () => {
     )
     expect(shareKeys.length).toBeGreaterThanOrEqual(50)
     for (const key of shareKeys) {
-      const enVal = enV3[key as keyof typeof enV3]
-      const zhVal = zhCNV3[key as keyof typeof zhCNV3]
+      const enVal = enV1[key as keyof typeof enV1]
+      const zhVal = zhCNV1[key as keyof typeof zhCNV1]
       expect(typeof enVal).toBe("string")
       expect(typeof zhVal).toBe("string")
       expect(zhVal.trim().length).toBeGreaterThan(0)

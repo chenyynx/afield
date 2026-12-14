@@ -81,7 +81,7 @@ class KeystoreSecureStore(context: Context) : SecureStore {
     }
 
     private companion object {
-        const val TAG = "AfieldV3Sec"
+        const val TAG = "AfieldV1Sec"
         const val KEYSTORE = "AndroidKeyStore"
         const val ALIAS = "afield.secure.master"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -90,12 +90,12 @@ class KeystoreSecureStore(context: Context) : SecureStore {
 }
 
 /**
- * Atomic file-backed offline cache in app-private storage (`files/cache-v3/<key>.json`).
+ * Atomic file-backed offline cache in app-private storage (`files/cache-v1/<key>.json`).
  * Excluded from system backups via `android:allowBackup="false"`. Stores non-secret read-only snapshots only.
  */
 class FileCacheStore(context: Context, accountScope: String = "default") : CacheStore {
     private val safeScope = accountScope.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "default" }
-    private val dir = File(File(context.filesDir, "cache-v3"), safeScope).apply { mkdirs() }
+    private val dir = File(File(context.filesDir, "cache-v1"), safeScope).apply { mkdirs() }
 
     private fun fileFor(key: String): File =
         File(dir, key.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json")

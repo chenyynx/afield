@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 class NativeWebViewBridge(
     private val app: Application,
     private val hardwareLayerForBackdrop: Boolean = true,
-    private val tag: String = "AfieldV3Bridge",
+    private val tag: String = "AfieldV1Bridge",
     val blobStore: BinaryBlobStore = BinaryBlobStore(),
 ) {
     sealed interface Phase {
@@ -306,7 +306,7 @@ class NativeWebViewBridge(
 
     /**
      * Stops native `OverScroller` fling inertia BEFORE sending `scroll: bottom` so decelerating
-     * momentum never overrides the Web scroll-to-bottom jump (`mobile-v3-lessons-and-android-playbook.md` §2 坑 3).
+     * momentum never overrides the Web scroll-to-bottom jump (`mobile-v1-lessons-and-android-playbook.md` §2 坑 3).
      */
     fun scrollToBottom() {
         main.post {

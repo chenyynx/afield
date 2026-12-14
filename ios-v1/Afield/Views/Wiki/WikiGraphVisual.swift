@@ -25,7 +25,7 @@ import UIKit
 // - Reduce Motion: no welcome, spin, drift, twinkle or firing.
 //
 // v2 (2026-11-30, real vault):
-// - Layout: see v3 below (original composition, crowded islands grown, relaxed so no two notes overlap).
+// - Layout: see v1 below (original composition, crowded islands grown, relaxed so no two notes overlap).
 // - Collision: notes that touch (a drag, a ripple) push apart gently.
 // - Labels: map-style. Type shrinks as you zoom out and grows as you zoom in, labels never overlap each other or
 //   the bigger notes, try four spots, fade instead of popping, and stay put while you pan (hysteresis).
@@ -36,7 +36,7 @@ import UIKit
 //   activates (fluorescence with a soft attack, a damped swell) and stays refractory for a moment, so the wave
 //   spreads outward instead of echoing. Linked notes stay faintly lit while a note is selected.
 // - Performance: faint stars, motes and light-mode dust are batched into a few paths instead of thousands of sprites.
-// v3 (2026-11-30 20:21): the user's original composition kept (13 islands over the 166 disc), crowded islands grown
+// v1 (2026-11-30 20:21): the user's original composition kept (13 islands over the 166 disc), crowded islands grown
 //   just enough to stop overlaps; motion in four layers: tide → island wake → signals → avalanche.
 //   Each island has its own temperament: breathing rate/depth by size, a slow wander, its wash turning its own way.
 // art1 (2026-12-01): watercolour + touch.

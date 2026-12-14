@@ -1,4 +1,4 @@
-// One pooled MeshCall tunnel per device covering the 7 v3 business services:
+// One pooled MeshCall tunnel per device covering the 7 v1 business services:
 // `aap.v1.Agents`, `aap.v1.Sessions`, `afield.v1.Agents`, `afield.v1.Device`, `afield.v1.Terminals`, `afield.v1.Logs`, `afield.v1.Previews`.
 //
 // Security invariants (docs/v1/next-architecture-proposal.md):
@@ -368,7 +368,7 @@ public actor DeviceTunnelPool {
                 tunnelID: response.tunnelID,
                 e2eKey: pinned.devicePub
             )
-            // Pure Noise_IK mutual authentication (IKpsk2 is permanently retired in v3).
+            // Pure Noise_IK mutual authentication (IKpsk2 is permanently retired in v1).
             let e2eIdentity = E2EIdentity(privateKey: privateKey, instanceID: deviceID)
             do {
                 let mesh = try Mesh(tunnel: grant, identity: e2eIdentity, options: currentMeshOptions())

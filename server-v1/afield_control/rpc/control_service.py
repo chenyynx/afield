@@ -123,7 +123,7 @@ _T = TypeVar("_T")
 
 @service("afield.v1.Control")
 class ControlRpcService:
-    """Afield v3 control plane MeshCall service."""
+    """Afield control plane MeshCall service."""
 
     def __init__(
         self,

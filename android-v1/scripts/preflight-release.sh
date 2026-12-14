@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Release & CI preflight gate for Android v3 (mirrors ios-v1/scripts/preflight-release.sh).
+# Release & CI preflight gate for Android v1 (mirrors ios-v1/scripts/preflight-release.sh).
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANDROID_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$ANDROID_DIR/.." && pwd)"
@@ -67,4 +67,4 @@ if [ -d "$ANDROID_DIR/app/src/main/assets/web-embed/_next/static" ]; then
   fi
 fi
 
-echo "Android v3 preflight PASSED."
+echo "Android v1 preflight PASSED."

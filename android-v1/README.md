@@ -1,6 +1,6 @@
-# Afield v3 — Android 客户端 (`android-v1`)
+# Afield — Android 客户端 (`android-v1`)
 
-Afield v3 Android 原生客户端，与 `ios-v1` 共享 **Liquid Glass 液态玻璃设计系统**、**MeshCall v0.5.1 + 第一方 AAP v0.1 + Commit-Reveal 8 位 SAS 端到端加密协议**，以及 **纯 Next.js 移动端静态导出嵌入包（`AFIELD_MOBILE_EMBED=1` + `afield.native/3` 双向桥接）**。
+Afield Android 原生客户端，与 `ios-v1` 共享 **Liquid Glass 液态玻璃设计系统**、**MeshCall v0.5.1 + 第一方 AAP v0.1 + Commit-Reveal 8 位 SAS 端到端加密协议**，以及 **纯 Next.js 移动端静态导出嵌入包（`AFIELD_MOBILE_EMBED=1` + `afield.native/3` 双向桥接）**。
 
 > 完整架构设计与三端契约见：[docs/v1/android-v1-architecture.md](../docs/v1/android-v1-architecture.md)
 

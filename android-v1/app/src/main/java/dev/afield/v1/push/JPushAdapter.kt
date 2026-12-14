@@ -86,7 +86,7 @@ class AndroidJPushTokenProvider(private val appContext: Context) : PushTokenProv
     }
 
     companion object {
-        private const val TAG = "AfieldV3Push"
+        private const val TAG = "AfieldV1Push"
 
         /** Extracts deep-link target from a notification launch [Intent] (supports JPush `afield_*` extras). */
         fun parseIntent(intent: Intent?): PushNotificationDestination? {

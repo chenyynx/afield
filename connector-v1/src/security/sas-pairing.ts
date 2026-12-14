@@ -280,7 +280,7 @@ function toView(record: InternalPairingRecord): SasPairingView {
 
 /**
  * Commit-Reveal + 8-char Crockford Base32 SAS (`XXXX-XXXX`) pairing state machine
- * per Afield v3 architecture spec §1.9.
+ * per Afield architecture spec §1.9.
  *
  * Security invariants enforced locally regardless of untrusted relay / Server behavior:
  * - Every `pairingId` is single-use (never reused, reveal allowed at most once).

@@ -1,4 +1,4 @@
-// Offline cache for v3 devices, per-device session slices and raw AAP v0.1 conversation snapshots.
+// Offline cache for v1 devices, per-device session slices and raw AAP v0.1 conversation snapshots.
 // Stored under Application Support per account, atomic writes, iOS Data Protection, excluded from iCloud backups.
 
 import Foundation

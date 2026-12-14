@@ -1,12 +1,12 @@
-# Afield v3 CI/CD 编译与发布指南
+# Afield CI/CD 编译与发布指南
 
-v3 的自动编译、打包与发布由 [`.github/workflows/release-v1.yml`](../../.github/workflows/release-v1.yml) 统一编排，覆盖三类交付产物与 GitHub Release 聚合：
+v1 的自动编译、打包与发布由 [`.github/workflows/release-v1.yml`](../../.github/workflows/release-v1.yml) 统一编排，覆盖三类交付产物与 GitHub Release 聚合：
 
 | 产物 | 构建内容 | 交付目标 |
 | --- | --- | --- |
 | **Desktop v1（CI）** | Windows x64（NSIS `.exe` + `latest.yml`）、Linux x64 & arm64（`.AppImage` / `.deb` + `latest-linux*.yml`）；**macOS Universal 签名公证包改为本地编译上传** | GitHub Actions Artifact + GitHub Release（含 `SHA256SUMS.txt`） |
-| **Android v3（CI）** | 原生 Jetpack Compose + Liquid Glass 客户端（内嵌 `web-v1/out-mobile` 静态包与 `MiSans VF`），签名产出 `.apk` 与 `.aab` | GitHub Actions Artifact + GitHub Release（含 `SHA256SUMS.txt`） |
-| **iOS / iPadOS v3（本地）** | 原生 Swift 6 客户端 + 通知服务扩展 + 灵动岛扩展（内嵌 `web-v1/out-mobile` 静态包与 `PrivacyInfo.xcprivacy`） | TestFlight / App Store Connect（本地 Xcode Archive 上传） |
+| **Android v1（CI）** | 原生 Jetpack Compose + Liquid Glass 客户端（内嵌 `web-v1/out-mobile` 静态包与 `MiSans VF`），签名产出 `.apk` 与 `.aab` | GitHub Actions Artifact + GitHub Release（含 `SHA256SUMS.txt`） |
+| **iOS / iPadOS v1（本地）** | 原生 Swift 6 客户端 + 通知服务扩展 + 灵动岛扩展（内嵌 `web-v1/out-mobile` 静态包与 `PrivacyInfo.xcprivacy`） | TestFlight / App Store Connect（本地 Xcode Archive 上传） |
 | **Server v1 Docker** | `afield-control`（`server-v1`）、`afield-web`（`web-v1`）、`afield-router`（`meshcall-router`），原生双架构 `linux/amd64` + `linux/arm64` 合并 Manifest | `ghcr.io/chenyynx/afield-{control,web,router}` |
 | **Connector & Orches CLI** | `@afield/connector`（提供 `afield-connector` 与 `orches` 命令，自动打包 vendored AAP 并执行独立 `npm install` + 真实 `serve --rpc` 冒烟测试） | npm Registry（`--provenance --access public`）+ GitHub Release `.tgz` 附件 |
 
@@ -16,7 +16,7 @@ v3 的自动编译、打包与发布由 [`.github/workflows/release-v1.yml`](../
 
 ### 1. 打版本 Tag 正式 / 预发布（推荐）
 
-先对齐各 v3 子项目版本号：
+先对齐各 v1 子项目版本号：
 
 - `connector-v1/package.json`（及 `connector-v1/src/common/version.ts`）
 - `desktop-v1/package.json`
@@ -24,22 +24,22 @@ v3 的自动编译、打包与发布由 [`.github/workflows/release-v1.yml`](../
 - `server-v1/pyproject.toml`（基础 `X.Y.Z` 需一致，预发布可写成 `3.0.0` 或 PEP 440 `3.0.0b5`）
 - `ios-v1/Info.plist`（`AADisplayVersion`，如 `3.0.0-beta.5`）与 `ios-v1/Afield.xcodeproj/project.pbxproj`（三个目标统一的 `MARKETING_VERSION` 如 `3.0.0` 与递增整数 `CURRENT_PROJECT_VERSION`）
 
-推送 `v3.*` Tag 后自动触发全量构建与发布：
+推送 `v1.*` Tag 后自动触发全量构建与发布：
 
 ```bash
-git tag v3.0.0-beta.2
-git push origin v3.0.0-beta.2
+git tag v1.0.0-beta.2
+git push origin v1.0.0-beta.2
 ```
 
 - 带 `-beta` / `-rc` / `-alpha` 后缀的 Tag 会自动：
   - 标记 GitHub Release 为 **Pre-release**
   - 以 `--tag beta`（或对应预发布通道）发布 npm，不覆盖 `latest`
   - Docker 推送 `:<version>`、`:v<version>`、`:beta`、`:sha-<8位>` 标签
-- 正式版（如 `v3.0.0`）会自动发布 npm `latest` 与 Docker `latest` / `3.0` / `3` 标签。
+- 正式版（如 `v1.0.0`）会自动发布 npm `latest` 与 Docker `latest` / `3.0` / `3` 标签。
 
 ### 2. 手动按需编译（`workflow_dispatch`）
 
-在 GitHub → **Actions** → **Release v3** → **Run workflow** 中可随时单跑任意分支：
+在 GitHub → **Actions** → **Release v1** → **Run workflow** 中可随时单跑任意分支：
 
 - `components`：`all` / `desktop` / `android` / `docker` / `npm`
 - `publish_docker` / `publish_npm` / `create_release`：默认均为 `false`（仅编译验证并上传 Actions Artifact，不对外发布），勾选后才推送。
@@ -68,7 +68,7 @@ set -a && source .env.release.local && set +a
 cd desktop-v1 && corepack yarn dist:mac
 
 # 发版时上传 macOS 产物到已创建的 GitHub Release
-gh release upload v3.0.0-beta.x \
+gh release upload v1.0.0-beta.x \
   release/Afield-*-mac-universal.dmg \
   release/Afield-*-mac-universal.zip \
   release/Afield-*-mac-universal.zip.blockmap \
@@ -119,7 +119,7 @@ cd desktop-v1 && corepack yarn dist
 
 ---
 
-## iOS / iPadOS v3 本地归档与 TestFlight 发布
+## iOS / iPadOS v1 本地归档与 TestFlight 发布
 
 iOS v1 依赖 Xcode 26/27 SDK（原生 Liquid Glass），因此由具备 Apple Developer 签名凭据的本地 Mac 执行 Archive 并上传 TestFlight / App Store Connect：
 

@@ -1,6 +1,6 @@
-import type { enV3 } from "./en-v1"
+import type { enV1 } from "./en-v1"
 
-export const zhCNV3: Record<keyof typeof enV3, string> = {
+export const zhCNV1: Record<keyof typeof enV1, string> = {
   "shell.backToWorkbench": "返回工作台",
 
   // Desktop 本机优先、托管模式、单点登录与显式加密上线
@@ -1119,7 +1119,7 @@ export const zhCNV3: Record<keyof typeof enV3, string> = {
   "admin.analytics.prewarmStatusOn": "定时预热已开启",
   "admin.analytics.prewarmStatusOff": "定时预热未开启",
 
-  // 首次启动欢迎引导（沿用 v2 排版与动效，接入 v3 设备 Agent 与登录组件）
+  // 首次启动欢迎引导（沿用 v2 排版与动效，接入 v1 设备 Agent 与登录组件）
   "onboarding.step.welcome": "欢迎",
   "onboarding.step.identity": "命名与选色",
   "onboarding.step.device": "启用 Agent",

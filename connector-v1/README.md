@@ -1,6 +1,6 @@
-# Afield v3 Connector（`connector-v1`）
+# Afield Connector（`connector-v1`）
 
-`connector-v1` 是 Afield v3 架构的第一层（工作设备侧主机进程）：基于 TypeScript / Node.js 22+、`meshcall@0.5.0`、第一方 AAP v0.1（`@afield/aap` + `@afield/aap-adapter-acp`）与内置 `node:sqlite` 双库底座构建。
+`connector-v1` 是 Afield 架构的第一层（工作设备侧主机进程）：基于 TypeScript / Node.js 22+、`meshcall@0.5.0`、第一方 AAP v0.1（`@afield/aap` + `@afield/aap-adapter-acp`）与内置 `node:sqlite` 双库底座构建。
 
 ## 核心能力（已实现）
 
@@ -67,10 +67,10 @@ node dist/src/cli.js local-token [--scopes s1,s2] [--tunnel]
 
 - **单写入者原则**：当 `serve` 正在运行时，所有 CLI 子命令一律走本机 `LocalAdmin` / 业务 RPC，绝不绕过进程直改 SQLite；若已有活体实例在跑，第二次 `serve` 默认以退出码 `4`（`already_running`）退出，仅显式传 `--replace` 时优雅替换。
 - **不提交 lockfile 与产物**：`yarn.lock`、`dist/`、`*.db` 均被 `.gitignore` 忽略，请勿手动加入版本控制。
-- **外部控制面联调边界**：`CloudClient` 里的 `/auth/device/*`、`/devices/*`、`/previews` 按 RFC 8628 及 v3 架构提案实现，待 `server-v1` 落地后做真实联调。
+- **外部控制面联调边界**：`CloudClient` 里的 `/auth/device/*`、`/devices/*`、`/previews` 按 RFC 8628 及 v1 架构提案实现，待 `server-v1` 落地后做真实联调。
 
 ## 相关文档
 
-- [Afield v3 新版全栈架构整理方案](../docs/v1/next-architecture-proposal.md)
-- [v3 CI/CD 编译与发布指南](../docs/v1/release-cicd.md)
+- [Afield 新版全栈架构整理方案](../docs/v1/next-architecture-proposal.md)
+- [v1 CI/CD 编译与发布指南](../docs/v1/release-cicd.md)
 - [跨语言 SAS 测试向量](../contracts/afield-v1/sas-vectors.json)

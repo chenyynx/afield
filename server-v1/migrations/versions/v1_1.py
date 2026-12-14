@@ -1,6 +1,6 @@
-"""Initial clean Afield v3 control plane schema.
+"""Initial clean Afield control plane schema.
 
-Revision ID: v3_1
+Revision ID: v1_1
 Revises:
 Create Date: 2026-12-06
 """
@@ -12,7 +12,7 @@ from alembic import op
 
 from afield_control.infra.db.schema import metadata
 
-revision = "v3_1"
+revision = "v1_1"
 down_revision = None
 branch_labels = None
 depends_on = None

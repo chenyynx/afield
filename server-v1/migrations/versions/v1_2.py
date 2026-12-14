@@ -1,7 +1,7 @@
 """Add large-scale admin search indexes and analytics daily rollups table.
 
-Revision ID: v3_2
-Revises: v3_1
+Revision ID: v1_2
+Revises: v1_1
 Create Date: 2026-12-07
 """
 
@@ -12,12 +12,12 @@ from alembic import op
 
 from afield_control.infra.db import schema
 
-revision = "v3_2"
-down_revision = "v3_1"
+revision = "v1_2"
+down_revision = "v1_1"
 branch_labels = None
 depends_on = None
 
-# Standard B-tree indexes introduced in v3_2 (table_name, index_name, columns).
+# Standard B-tree indexes introduced in v1_2 (table_name, index_name, columns).
 _STANDARD_INDEXES: tuple[tuple[str, str, list[str]], ...] = (
     ("users", "idx_users_created_at", ["created_at"]),
     ("users", "idx_users_role_disabled_created", ["role", "disabled", "created_at"]),
