@@ -15,7 +15,7 @@ const host = window as unknown as BridgeHost
 const bridge = new Bridge({ host, version: __AFIELD_EMBED_VERSION__, capabilities: CAPABILITIES }).install()
 const controller = new EmbedController(bridge)
 // Debugging aid (Safari Web Inspector / chrome://inspect): window.afield.controller.
-Object.assign(host.aa ?? {}, { controller })
+Object.assign(host.afield ?? {}, { controller })
 
 createRoot(document.getElementById("root")!).render(<App controller={controller} />)
 bridge.ready()
