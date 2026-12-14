@@ -219,6 +219,48 @@ public struct AAPSessionsClient: Sendable {
         ).session
     }
 
+    /// Rewind the session by truncating all turns after `afterTurnID` (or clear
+    /// all turns when `nil`). `after_turn_id` is a required nullable field on
+    /// the wire, so `nil` must encode as an explicit JSON `null` rather than
+    /// omitting the key (a missing key fails request validation).
+    public func rewind(
+        sessionID: String,
+        afterTurnID: String? = nil,
+        mode: String? = nil,
+        options: CallOptions = CallOptions()
+    ) async throws -> String {
+        struct Request: Encodable {
+            let session_id: String
+            let after_turn_id: String?
+            let mode: String?
+
+            enum CodingKeys: String, CodingKey {
+                case session_id
+                case after_turn_id
+                case mode
+            }
+
+            func encode(to encoder: Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                try container.encode(session_id, forKey: .session_id)
+                if let after_turn_id {
+                    try container.encode(after_turn_id, forKey: .after_turn_id)
+                } else {
+                    try container.encodeNil(forKey: .after_turn_id)
+                }
+                try container.encodeIfPresent(mode, forKey: .mode)
+            }
+        }
+        struct Response: Decodable { let epoch: String }
+        return try await rpc.unary(
+            AAPServiceName.sessions,
+            "rewind",
+            Request(session_id: sessionID, after_turn_id: afterTurnID, mode: mode),
+            as: Response.self,
+            options: options
+        ).epoch
+    }
+
     /// Raw snapshot JSON for direct forwarding to WebView + lightweight metadata extraction.
     public func getSnapshotRaw(
         sessionID: String,
