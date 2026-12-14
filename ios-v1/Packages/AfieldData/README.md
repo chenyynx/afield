@@ -23,9 +23,16 @@ macOS CI without compiling the app target.
   (`LogsClientDeviceLogsSource`), paging/live model (`DeviceLogsModel`), and
   `DeviceLogEntry` formatting. The local `ClientDiagnosticsLog` stays in the
   app; device logs are read explicitly over the device tunnel.
+- `Sources/AfieldData/Transport/` — AAP read transport
+  (`AapSessionTransport`, `AapsClientSessionBackend`) and pure client reducer
+  (`AapSessionViewState`); write actions (`AapSessionActions`) and
+  `AapInteractionInputCodec` converting the frozen v2 notice payload back to
+  AAP interact input shapes.
 - `Tests/AfieldDataTests/` — golden tests over the real captured fixtures in
   `ios-v1/Fixtures/AAP/` (loaded relative to the test source via `#filePath`;
-  no fixture copy is kept in the package), plus device-log paging/live tests.
+  no fixture copy is kept in the package), device-log paging/live tests,
+  transport/reducer/action tests, and a raw snapshot → LocalCache → mapper
+  roundtrip test.
 
 ## Mapping decisions
 
