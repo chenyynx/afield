@@ -197,6 +197,16 @@ final class AppState {
         return token
     }
 
+    func makeDeviceDiagnosticsSession() -> DeviceDiagnosticsSession? {
+        guard let serverURL, let token = accessToken(), !token.isEmpty else { return nil }
+        return DeviceDiagnosticsSession(
+            serverURL: serverURL,
+            accessToken: token,
+            userID: me?.userId ?? "",
+            displayName: me?.displayName
+        )
+    }
+
     func restoreSession() async {
         let epoch = authenticationEpoch
         guard let serverValue = UserDefaults.standard.string(forKey: serverDefaultsKey),
