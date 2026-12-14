@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "protocol": "afield-v1/sas",
-  "spec": "docs/v3/next-architecture-proposal.md#19-跨设备-sas-配对协议加密模式",
+  "spec": "docs/v1/next-architecture-proposal.md#19-跨设备-sas-配对协议加密模式",
   "framing": {
     "description": "Every domain tag and variable-length UTF-8 string field is framed as uint32be(utf8_byte_length) || utf8_bytes. Fixed-length 32-byte public keys and nonces are appended verbatim as raw 32 bytes with no length prefix.",
     "hash": "SHA-256",

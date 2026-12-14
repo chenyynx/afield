@@ -8,7 +8,7 @@ description: |
 
 Use the **`orches`** CLI (also available as `afield-connector orches`) to orchestrate coding agents, files, Cloud Drive transfers, shell commands, and persistent terminals across connected machines.
 
-`orches` shares your local Afield Connector credentials (`~/.afield/connector-v3`):
+`orches` shares your local Afield Connector credentials (`~/.afield/connector-v1`):
 - **Default Natural Language output (recommended for agents)**: concise, low-token summaries with exact inline IDs/paths, explicit read-only/approval constraints, and ready-to-run `Next:` CLI commands. Omit `--json` unless you explicitly need strict JSON for a shell pipeline (`jq`).
 - **Smart transport routing (`auto`, default)**: routes local-machine calls directly over loopback `127.0.0.1` Local MCP (~10–25ms, also available on encrypted devices when local MCP is explicitly enabled on that machine) and cross-device / Cloud Drive calls over Cloud `/mcp` using cached OAuth tokens (encrypted devices are strictly excluded from Cloud `/mcp` by design). Force either channel with `--local` or `--cloud`.
 

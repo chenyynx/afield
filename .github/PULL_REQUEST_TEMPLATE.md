@@ -4,10 +4,10 @@
 
 ## Scope
 
-- [ ] iOS (`ios-v3/Afield`, `ios-v3/Packages/AfieldClientCore`)
-- [ ] Connector (`connector-v3`)
-- [ ] Server (`server-v3`)
-- [ ] Web (`web-v3`)
+- [ ] iOS (`ios-v1/Afield`, `ios-v1/Packages/AfieldClientCore`)
+- [ ] Connector (`connector-v1`)
+- [ ] Server (`server-v1`)
+- [ ] Web (`web-v1`)
 - [ ] Protocol / vendor AAP (`vendor/aap`)
 - [ ] Cloud / deployment (`docker/`)
 - [ ] Docs / repo

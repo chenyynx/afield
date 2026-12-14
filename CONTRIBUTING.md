@@ -8,27 +8,27 @@ Each component installs and validates independently:
 
 ```bash
 # Connector (Node >= 22.5)
-cd connector-v3
+cd connector-v1
 corepack yarn install
 corepack yarn check
 
 # Control plane (Python 3.12)
-cd server-v3
+cd server-v1
 uv sync
 uv run ruff check afield_control tests
 uv run pytest -q   # requires AFIELD_CONTROL_TEST_DB_URL and AFIELD_CONTROL_TEST_REDIS_URL
 
 # Web (internal workbench)
-cd web-v3
+cd web-v1
 corepack yarn install
 corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check
 
 # iOS core package
-cd ios-v3/Packages/AfieldClientCore
+cd ios-v1/Packages/AfieldClientCore
 swift test
 ```
 
-iOS App builds with Xcode (`ios-v3/Afield.xcodeproj`).
+iOS App builds with Xcode (`ios-v1/Afield.xcodeproj`).
 
 ## Commits
 

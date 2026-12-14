@@ -2,7 +2,7 @@
 
 ## 1. Connecting with Orches CLI (Recommended)
 
-`orches` (native Go CLI shipped with Afield Desktop, with Node fallback via `afield-connector orches`) is a fast CLI proxy over Afield MCP. It reuses your existing Afield Connector credentials (`~/.afield/connector-v3`, shared with Afield Desktop and `afield-connector`), eliminating incompatible MCP client & OAuth setup across different coding agents.
+`orches` (native Go CLI shipped with Afield Desktop, with Node fallback via `afield-connector orches`) is a fast CLI proxy over Afield MCP. It reuses your existing Afield Connector credentials (`~/.afield/connector-v1`, shared with Afield Desktop and `afield-connector`), eliminating incompatible MCP client & OAuth setup across different coding agents.
 
 By default, `orches` outputs **compact Natural Language** designed for both coding agents and humans (exact inline IDs/paths, explicit read-only/approval constraints, and CLI-native `Next:` hints). Pass `--json` whenever you want strict machine-readable JSON.
 
@@ -21,7 +21,7 @@ By default, `orches` outputs **compact Natural Language** designed for both codi
 ### Global CLI Flags
 - `--json`: emit strict structured JSON (`{ "ok": true, "mode": "cloud"|"local"|"direct", "tool": "...", "data": ... }`) instead of default compact Natural Language
 - `--cloud` / `--local`: force Cloud `/mcp` or Local Connector MCP
-- `--data-dir <dir>`: override Connector data directory (default `~/.afield/connector-v3`, or `AFIELD_CONNECTOR_DATA_DIR`)
+- `--data-dir <dir>`: override Connector data directory (default `~/.afield/connector-v1`, or `AFIELD_CONNECTOR_DATA_DIR`)
 - `--scopes <s1,s2,...>`: override Cloud MCP scopes (default `devices:read,sessions:read,sessions:write,approvals:answer`, or `ORCHES_MCP_SCOPES`)
 - `--non-interactive`: never block or prompt interactively
 

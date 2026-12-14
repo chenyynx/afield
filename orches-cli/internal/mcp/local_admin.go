@@ -13,7 +13,7 @@ import (
 	"github.com/chenyynx/afield/orches-cli/internal/config"
 )
 
-// LocalAdminUser mirrors connector-v3 LocalAdmin user metadata.
+// LocalAdminUser mirrors connector-v1 LocalAdmin user metadata.
 type LocalAdminUser struct {
 	ID    string `json:"id"`
 	Email string `json:"email,omitempty"`

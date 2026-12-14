@@ -14,11 +14,11 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上运行 Connec
 
 | 目录 | 内容 |
 | --- | --- |
-| `ios-v3/Afield/` | Afield iOS App（SwiftUI） |
-| `ios-v3/Packages/AfieldClientCore/` | iOS 客户端核心：认证、隧道、AAP 客户端、缓存、安全、推送、共享 |
-| `connector-v3/` | 工作设备侧 Connector（Node.js / TypeScript） |
-| `server-v3/` | 控制面服务端（Python / FastAPI / PostgreSQL / Redis） |
-| `web-v3/` | Web 工作台（内部管理与调试用） |
+| `ios-v1/Afield/` | Afield iOS App（SwiftUI） |
+| `ios-v1/Packages/AfieldClientCore/` | iOS 客户端核心：认证、隧道、AAP 客户端、缓存、安全、推送、共享 |
+| `connector-v1/` | 工作设备侧 Connector（Node.js / TypeScript） |
+| `server-v1/` | 控制面服务端（Python / FastAPI / PostgreSQL / Redis） |
+| `web-v1/` | Web 工作台（内部管理与调试用） |
 | `vendor/aap/` | Afield Agent Protocol 与适配器包（源码在 `afield-agent-protocol` 仓库） |
 | `contracts/` | 跨端契约与 fixtures |
 | `docker/` | 自托管部署配置 |
@@ -28,17 +28,17 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上运行 Connec
 
 ```bash
 # Connector
-cd connector-v3
+cd connector-v1
 corepack yarn install
 corepack yarn build
 
 # 控制面（PostgreSQL + Redis）
-cd server-v3
+cd server-v1
 uv sync
 uv run python -m afield_control.main
 ```
 
-iOS App 使用 Xcode 打开 `ios-v3/Afield.xcodeproj` 构建。
+iOS App 使用 Xcode 打开 `ios-v1/Afield.xcodeproj` 构建。
 
 ## 许可
 

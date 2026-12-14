@@ -2,7 +2,7 @@
 
 `@afield/aap`, `@afield/aap-adapter-acp`, `@afield/aap-adapter-agy`,
 `@afield/aap-adapter-claude` and `@afield/aap-adapter-codex`, packed as tarballs because
-the packages are not published on a registry. `connector-v3`, `web-v3` and `desktop-v3` install them with
+the packages are not published on a registry. `connector-v1`, `web-v1` and `desktop-v1` install them with
 `file:../vendor/aap/…`.
 
 **The source is not in this repository.** It is `chenyynx/afield-agent-protocol`
@@ -43,6 +43,6 @@ checkout.
 2. Build and pack the changed packages (`npm run build`, then in `packages/aap-ts`, `adapters/acp`, `adapters/agy`,
    `adapters/claude` and/or `adapters/codex`: `npm pack --pack-destination <dir>`), copy the tarballs here under the
    same names.
-3. Update the commit and the hashes in this file, run the check above, then reinstall in `connector-v3`, `web-v3` and
-   `desktop-v3`.
+3. Update the commit and the hashes in this file, run the check above, then reinstall in `connector-v1`, `web-v1` and
+   `desktop-v1`.
 4. Commit the tarballs and this file together; say in the commit message which source commit they are.

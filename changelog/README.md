@@ -46,9 +46,9 @@ title: 可选版本副标题
 
 ## 编译期过滤规则
 
-执行 `cd web-v3 && corepack yarn build`（或 `corepack yarn changelog:generate`）时：
+执行 `cd web-v1 && corepack yarn build`（或 `corepack yarn changelog:generate`）时：
 
-1. 自动读取 `web-v3/package.json` 中的 `version` 作为当前构建版本。
+1. 自动读取 `web-v1/package.json` 中的 `version` 作为当前构建版本。
 2. 仅编译版本号 **小于或等于当前构建版本** 的 `changelog/<version>/changelog.md`，按 SemVer 从新到旧排序。
 3. 尚未发布的更高版本目录不会被打入旧版本产物。
-4. 生成产物位于 `web-v3/lib/generated/changelog.ts`，CI 通过 `corepack yarn changelog:check` 校验同步状态。
+4. 生成产物位于 `web-v1/lib/generated/changelog.ts`，CI 通过 `corepack yarn changelog:check` 校验同步状态。

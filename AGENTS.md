@@ -4,7 +4,7 @@
 
 ## 项目是什么
 
-Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connector**（`connector-v3/`）驱动 Claude Code、Codex、DeepSeek Harness、Antigravity、WorkBuddy 及 ACP 长尾 Agent；**控制面**（`server-v3/`）负责账号、设备、隧道签发、推送、云盘与预览，不存储对话正文；**iOS App**（`ios-v3/Afield/`）是原生 SwiftUI 客户端；`web-v3/` 仅作内部管理与调试。
+Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connector**（`connector-v1/`）驱动 Claude Code、Codex、DeepSeek Harness、Antigravity、WorkBuddy 及 ACP 长尾 Agent；**控制面**（`server-v1/`）负责账号、设备、隧道签发、推送、云盘与预览，不存储对话正文；**iOS App**（`ios-v1/Afield/`）是原生 SwiftUI 客户端；`web-v1/` 仅作内部管理与调试。
 
 架构要点：Local-First、MeshCall 隧道（标准模式 / E2EE）、**AAP（Afield Agent Protocol）** 快照 + 整项幂等更新、能力位驱动 UI。
 
@@ -12,19 +12,19 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 
 | 目录 | 内容 | 技术栈 / 检查 |
 | --- | --- | --- |
-| `ios-v3/Afield/` | 我们的 iOS App（UI 冻结区，见下） | Swift 6 / SwiftUI / Xcode |
-| `ios-v3/Packages/AfieldClientCore/` | 客户端核心（认证/隧道/AAP/缓存/安全/推送/共享） | `cd ios-v3/Packages/AfieldClientCore && swift test` |
-| `connector-v3/` | 工作设备侧 Connector（`afield.v1.*` 服务、AAP `aap.v1.*`） | `cd connector-v3 && corepack yarn check` |
-| `server-v3/` | 控制面（`afield_control` 包） | `uv run ruff check afield_control tests && uv run pytest -q`（需 `AFIELD_CONTROL_TEST_DB_URL`、`AFIELD_CONTROL_TEST_REDIS_URL`） |
-| `web-v3/` | Web 工作台（内部用） | `cd web-v3 && corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check` |
+| `ios-v1/Afield/` | 我们的 iOS App（UI 冻结区，见下） | Swift 6 / SwiftUI / Xcode |
+| `ios-v1/Packages/AfieldClientCore/` | 客户端核心（认证/隧道/AAP/缓存/安全/推送/共享） | `cd ios-v1/Packages/AfieldClientCore && swift test` |
+| `connector-v1/` | 工作设备侧 Connector（`afield.v1.*` 服务、AAP `aap.v1.*`） | `cd connector-v1 && corepack yarn check` |
+| `server-v1/` | 控制面（`afield_control` 包） | `uv run ruff check afield_control tests && uv run pytest -q`（需 `AFIELD_CONTROL_TEST_DB_URL`、`AFIELD_CONTROL_TEST_REDIS_URL`） |
+| `web-v1/` | Web 工作台（内部用） | `cd web-v1 && corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check` |
 | `vendor/aap/` | Afield Agent Protocol 与适配器 tgz（源码在 `afield-agent-protocol` 仓库） | 修改流程见 `vendor/aap/README.md` |
 | `contracts/` | 跨端契约与 fixtures | JSON Schema / 文档 |
 | `docker/` | 自托管部署配置 | Docker Compose |
 | `docs/` | 使用与开发文档 | — |
 
-扩展隔离：我们的新 connector 模块只放 `connector-v3/src/afield/`，server 扩展只放 `server-v3/afield_control/afield/`，数据库新表用 `afield_*` 前缀、新增 Alembic 迁移，不改官方表/服务语义。
+扩展隔离：我们的新 connector 模块只放 `connector-v1/src/afield/`，server 扩展只放 `server-v1/afield_control/afield/`，数据库新表用 `afield_*` 前缀、新增 Alembic 迁移，不改官方表/服务语义。
 
-不维护：`_deprecated/`、`_reference/`、v2 遗留目录（`android/`、`ios/`、`connector/`、`server/`、`web-next/`、`desktop-workbench/`、`desktop-next/`、`dsh-bridge/`、`dsh-bridge-next/`）不参与构建；不要从中导入。`android-v3/`、`desktop-v3/`、`orches-cli/` 不在首发范围（是否保留待定，不要新增依赖它们的功能）。
+不维护：`_deprecated/`、`_reference/`、v2 遗留目录（`android/`、`ios/`、`connector/`、`server/`、`web-next/`、`desktop-workbench/`、`desktop-next/`、`dsh-bridge/`、`dsh-bridge-next/`）不参与构建；不要从中导入。`android-v1/`、`desktop-v1/`、`orches-cli/` 不在首发范围（是否保留待定，不要新增依赖它们的功能）。
 
 ## 硬规则
 
@@ -54,7 +54,7 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 | AAP 扩展键 | `afield/pinned`、`afield/sort_key`、`afield/unread`、`afield/archived`、`afield/hidden` 等（原 `aa/*`） |
 | 权益键 | `afield.max_devices`、`afield.drive_quota_mb` 等（原 `aa.*`） |
 | 契约/fixtures 路径 | `contracts/afield-v1/`、`generated/afield-v1-*.meshcall.json` |
-| 工程/目录名 | `ios-v3/Afield/`、`Afield.xcodeproj`、`AfieldApp.swift` |
+| 工程/目录名 | `ios-v1/Afield/`、`Afield.xcodeproj`、`AfieldApp.swift` |
 | 文案/文档/注释 | `Afield` |
 
 ### 版本与构建号
@@ -77,7 +77,7 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 - 生成物不手改：改服务签名后重新生成契约客户端与 `generated/` 快照并一起提交：
   - connector：`corepack yarn contracts:generate` → `contracts:check`
   - server：`uv run python scripts/export_contracts.py` → `--check`
-  - iOS：`ios-v3/scripts/sync-contracts.sh` → `--check`
+  - iOS：`ios-v1/scripts/sync-contracts.sh` → `--check`
   - Web：`corepack yarn contracts:sync` → `contracts:check`
 - 跨端改动先定契约（`contracts/`），再改所有消费端；旧字段先加后删，解码宽容未知字段。
 
@@ -96,11 +96,11 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 
 ## 验证命令（headless 通过 ≠ 真机通过，汇报写明未验证项）
 
-- Connector：`cd connector-v3 && corepack yarn check`
-- Server：`cd server-v3 && uv run ruff check afield_control tests && uv run pytest -q`（测试库必须是名字含 `test` 的一次性库）
-- Web：`cd web-v3 && corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check`
-- iOS 核心：`cd ios-v3/Packages/AfieldClientCore && swift test`；iOS App 构建在 Xcode 完成
-- 契约一致性：`connector-v3` / `web-v3` / `server-v3` / `ios-v3` 的 `--check` 脚本
+- Connector：`cd connector-v1 && corepack yarn check`
+- Server：`cd server-v1 && uv run ruff check afield_control tests && uv run pytest -q`（测试库必须是名字含 `test` 的一次性库）
+- Web：`cd web-v1 && corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check`
+- iOS 核心：`cd ios-v1/Packages/AfieldClientCore && swift test`；iOS App 构建在 Xcode 完成
+- 契约一致性：`connector-v1` / `web-v1` / `server-v1` / `ios-v1` 的 `--check` 脚本
 
 ## 文档与知识
 

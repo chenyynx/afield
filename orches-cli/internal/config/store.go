@@ -35,7 +35,7 @@ type CachedMcpAuth struct {
 	UpdatedAt   string   `json:"updated_at"`
 }
 
-// LocalMcpDiscovery mirrors connector-v3 <dataDir>/local-mcp.json.
+// LocalMcpDiscovery mirrors connector-v1 <dataDir>/local-mcp.json.
 type LocalMcpDiscovery struct {
 	V          int    `json:"v"`
 	PID        int    `json:"pid"`
@@ -46,7 +46,7 @@ type LocalMcpDiscovery struct {
 	UpdatedAt  string `json:"updated_at"`
 }
 
-// LocalAdminDiscovery mirrors connector-v3 <dataDir>/local-admin.json.
+// LocalAdminDiscovery mirrors connector-v1 <dataDir>/local-admin.json.
 type LocalAdminDiscovery struct {
 	V                int    `json:"v"`
 	PID              int    `json:"pid"`

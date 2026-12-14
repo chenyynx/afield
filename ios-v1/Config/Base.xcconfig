@@ -1,0 +1,9 @@
+// Shared build defaults for all Afield iOS targets.
+// Do NOT commit personal Apple Team IDs or custom distribution Bundle IDs here.
+// Instead, copy `Config/LocalSigning.xcconfig.example` to `Config/LocalSigning.xcconfig`
+// (ignored by git) and override `DEVELOPMENT_TEAM` / `AFIELD_BUNDLE_ID_PREFIX` locally.
+
+DEVELOPMENT_TEAM =
+AFIELD_BUNDLE_ID_PREFIX = dev.afield.v1
+
+#include? "LocalSigning.xcconfig"

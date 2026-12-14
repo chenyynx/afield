@@ -632,7 +632,7 @@ Global flags:
   -r, --raw                Raw text output (files read / term read)
   --cloud                  Force Cloud /mcp (cross-device; requires full login)
   --local                  Force Local Connector MCP (127.0.0.1 loopback)
-  --data-dir <dir>         Override Connector data directory (~/.afield/connector-v3)
+  --data-dir <dir>         Override Connector data directory (~/.afield/connector-v1)
   --scopes <s1,s2,...>     Override Cloud MCP scopes
   --endpoint <url>         Direct MCP endpoint override (pair with --token)
   -v, --version            Print version

@@ -1,6 +1,6 @@
 # Orches CLI (`orches`)
 
-Zero-dependency native Go CLI for Afield orchestration (thin MCP proxy sharing `~/.afield/connector-v3` credentials).
+Zero-dependency native Go CLI for Afield orchestration (thin MCP proxy sharing `~/.afield/connector-v1` credentials).
 
 ## Why Go?
 

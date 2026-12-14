@@ -52,5 +52,5 @@ _reference/*
 # Package dependencies are local, including linked worktree dependencies.
 **/node_modules
 
-# Compiled Go Orches CLI binaries (staged into desktop-v3/build/connector/bin at package time).
+# Compiled Go Orches CLI binaries (staged into desktop-v1/build/connector/bin at package time).
 orches-cli/bin/
