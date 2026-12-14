@@ -33,8 +33,8 @@ public struct CachedAAPSnapshot: Codable, Sendable, Hashable {
 }
 
 public actor LocalCache {
-    public let directory: URL
-    public let retention: LocalCacheRetentionPolicy
+    public nonisolated let directory: URL
+    public nonisolated let retention: LocalCacheRetentionPolicy
     private let encoder: JSONEncoder = {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
