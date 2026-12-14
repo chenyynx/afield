@@ -1,0 +1,67 @@
+# AfieldData
+
+Standalone Swift package for the Afield Agent Protocol (AAP v0.1) → v2 client
+model data layer. It has no SwiftUI/UIKit dependency so `swift test` runs on
+macOS CI without compiling the app target.
+
+## Contents
+
+- `Sources/AfieldData/AAP/` — full Codable wire DTOs (`AapSnapshot`,
+  `AapSession`, `AapTurn`, `AapTimelineItem`, `AapInteraction`, `AapSlotSummary`,
+  `AapSlotSnapshot`, `AapTimelineSlice`, `AapWatchEvent`, `AapCommand`, ...).
+  Lossless leaf types that already exist in `AfieldClientCore` (`AAPSelection`,
+  `AAPUsageSummary`, `AAPCapabilityState`, `AAPContentPart`, `AAPLoadState`,
+  `AAPQueuedMessage`, `AAPFormField` / `AAPSelectChoice` / `AAPChecklistEntry`, ...) are reused.
+- `Sources/AfieldData/Models/` — standalone copies of the v2 client model
+  shapes (`V2SessionMeta`, `V2SessionSnapshot`, `V2TimelineItem`, `V2Approval`,
+  `V2RuntimeNotice`, `V2RuntimeCapabilitySnapshot`, `V2RuntimeState`,
+  `V2ContextUsage`, ...) that the mapper targets. Slice A moves the app onto
+  these definitions.
+- `Sources/AfieldData/Mapping/AapSnapshotMapper.swift` — deterministic
+  snapshot/session/interaction/slot/capability/usage mapping.
+- `Tests/AfieldDataTests/` — golden tests over the real captured fixtures in
+  `ios-v1/Fixtures/AAP/` (loaded relative to the test source via `#filePath`;
+  no fixture copy is kept in the package).
+
+## Mapping decisions
+
+- `orderSeq = turn.seq * 1_000_000 + item.seq`, so row order is deterministic
+  and incremental item upserts keep stable positions.
+- AAP snapshots are whole-item idempotent overwrites: mapped rows carry
+  `revision = 1`, `updatedSeq = orderSeq`, and a stable content hash.
+- `Session.status`: `idle | running | waiting_interaction | error` maps to
+  `V2RuntimeStatus`; `waiting_interaction` becomes `waitingApproval` when a
+  `permission` / `plan_approval` interaction is pending, otherwise `waiting`.
+- Timeline mapping: `user`/`message` → `V2MessageContent`; `thinking` →
+  `V2ReasoningContent`; `tool` → v2 tool kinds (`execute`→`command`,
+  `edit|write|delete`→`file_change`, `fetch`→`web_search`, `mcp`→`mcp`, other →
+  `tool_call`) plus a unified diff synthesized from AAP `diffs`; `slot_ref` and
+  non-compaction `notice` → marker rows; `custom:*` → unknown rows.
+- Compact notices map to the v2 `compact` marker kind.
+- Interactions map to `V2RuntimeNotice` for all roles and to `V2Approval` for
+  `permission` / `plan_approval`. Role → `interactionType`: `permission` /
+  `plan_approval` → `approval`, `question` → `input_request`,
+  `external_action` → `confirmation`.
+  - `question` form fields become the v2 `inputRequest` uiSchema consumed by
+    the existing QuestionCard.
+  - `text_input` / non-question `form` actions become JSON schemas consumed by
+    `NoticeActionForm`.
+  - Plan document text comes from `slotDocuments[slot_id]` (from `get_slot`)
+    when supplied, else the interaction summary.
+- Capability ids follow M0 §5.2 plus the direct session keys:
+  `send`→`session.send_message`, `steer`→`session.steer` (with derived
+  `parameters.attachments`), `queue`, `interrupt`, `rename`, `delete`, `fork`,
+  `rewind`, `set_selections` → `session.*`, `run_command`→`session.commands`,
+  `input_file`/`input_image`/`input_audio` → `runtime.attachment`,
+  `usage`→`session.context_usage`, model/mode selections → `catalog.model` /
+  `catalog.permission`.
+- `Session.usage` → `V2ContextUsage` summary (used/limit; model from the model
+  selection); the raw usage also rides in `V2RuntimeState.metadata["usage"]`.
+- SubAgent slots (`role == "subagent" | "task"`, non-terminal) map to synthetic
+  `agent_call` tool items in `activeAgents` / `V2ActiveAgentCard`.
+
+## Test
+
+```bash
+cd ios-v1/Packages/AfieldData && swift test
+```

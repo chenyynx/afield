@@ -76,6 +76,9 @@ pass "Versions aligned across all 3 targets: MARKETING_VERSION=$marketing_versio
 echo "--- Running AfieldClientCore swift test ---"
 (cd "$here/Packages/AfieldClientCore" && swift test)
 pass "AfieldClientCore swift test passed"
+echo "--- Running AfieldData swift test ---"
+(cd "$here/Packages/AfieldData" && swift test)
+pass "AfieldData swift test passed"
 
 # 6. Contract drift check (best-effort when meshcall CLI is available)
 if "$here/scripts/sync-contracts.sh" --check >/dev/null 2>&1; then
