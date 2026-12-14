@@ -18,10 +18,10 @@ val allowUnsignedRelease = resolveBuildOption("afield.allowUnsignedRelease", "AF
     ?.lowercase() in setOf("true", "1", "yes")
 
 val releaseSigningInputs = mapOf(
-    "ANDROID_KEYSTORE_PATH (-Paa.keystorePath)" to releaseKeystorePath,
-    "ANDROID_KEYSTORE_PASSWORD (-Paa.keystorePassword)" to releaseKeystorePassword,
-    "ANDROID_KEY_ALIAS (-Paa.keyAlias)" to releaseKeyAlias,
-    "ANDROID_KEY_PASSWORD (-Paa.keyPassword)" to releaseKeyPassword,
+    "ANDROID_KEYSTORE_PATH (-Pafield.keystorePath)" to releaseKeystorePath,
+    "ANDROID_KEYSTORE_PASSWORD (-Pafield.keystorePassword)" to releaseKeystorePassword,
+    "ANDROID_KEY_ALIAS (-Pafield.keyAlias)" to releaseKeyAlias,
+    "ANDROID_KEY_PASSWORD (-Pafield.keyPassword)" to releaseKeyPassword,
 )
 val hasAllReleaseSigning = releaseSigningInputs.values.all { it != null }
 val hasAnyReleaseSigning = releaseSigningInputs.values.any { it != null }
@@ -30,14 +30,14 @@ val releaseKeystoreFile: File? = releaseKeystorePath?.let { raw ->
     if (f.isAbsolute) f else rootProject.file(raw)
 }
 
-val resolvedVersionName = resolveBuildOption("afield.versionName", "AFIELD_ANDROID_VERSION_NAME") ?: "3.0.0-beta.6"
+val resolvedVersionName = resolveBuildOption("afield.versionName", "AFIELD_ANDROID_VERSION_NAME") ?: "0.1.0"
 val resolvedVersionCode = resolveBuildOption("afield.versionCode", "AFIELD_ANDROID_VERSION_CODE")?.let { raw ->
     val parsed = raw.toIntOrNull()
     if (parsed == null || parsed <= 0) {
         throw GradleException("Invalid afield.versionCode / AFIELD_ANDROID_VERSION_CODE: '$raw' (must be a positive integer).")
     }
     parsed
-} ?: 300002006
+} ?: 1
 
 android {
     namespace = "dev.afield.v3"
@@ -53,7 +53,7 @@ android {
         versionCode = resolvedVersionCode
         versionName = resolvedVersionName
 
-        // Optional JPush AppKey supplied via -Paa.jpushAppKey=... or AFIELD_JPUSH_APP_KEY env var.
+        // Optional JPush AppKey supplied via -Pafield.jpushAppKey=... or AFIELD_JPUSH_APP_KEY env var.
         val jpushAppKey = resolveBuildOption("afield.jpushAppKey", "AFIELD_JPUSH_APP_KEY") ?: ""
         buildConfigField("String", "JPUSH_APP_KEY", "\"${jpushAppKey.replace("\"", "")}\"")
     }
@@ -169,14 +169,14 @@ tasks.register("verifyReleaseSigningConfig") {
                 if (ksFile == null || !ksFile.isFile) {
                     throw GradleException(
                         "Release keystore file not found: ${ksFile?.absolutePath ?: "(null)"}. " +
-                            "Check ANDROID_KEYSTORE_PATH / -Paa.keystorePath.",
+                            "Check ANDROID_KEYSTORE_PATH / -Pafield.keystorePath.",
                     )
                 }
             }
             anyPresent -> {
                 throw GradleException(
                     "Incomplete release signing configuration. Missing: ${missingKeys.joinToString(", ")}. " +
-                        "Provide all four signing values or remove partial values when using -Paa.allowUnsignedRelease=true.",
+                        "Provide all four signing values or remove partial values when using -Pafield.allowUnsignedRelease=true.",
                 )
             }
             allowUnsigned -> {
@@ -186,8 +186,8 @@ tasks.register("verifyReleaseSigningConfig") {
                 throw GradleException(
                     "Release signing credentials are required for Release builds (debug keystore fallback is disabled). " +
                         "Set ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD " +
-                        "(or -Paa.keystorePath / -Paa.keystorePassword / -Paa.keyAlias / -Paa.keyPassword), " +
-                        "or pass -Paa.allowUnsignedRelease=true (AFIELD_ALLOW_UNSIGNED_RELEASE=1) for an unsigned CI dry-run.",
+                        "(or -Pafield.keystorePath / -Pafield.keystorePassword / -Pafield.keyAlias / -Pafield.keyPassword), " +
+                        "or pass -Pafield.allowUnsignedRelease=true (AFIELD_ALLOW_UNSIGNED_RELEASE=1) for an unsigned CI dry-run.",
                 )
             }
         }

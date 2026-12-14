@@ -28,7 +28,7 @@ Afield v3 Android 原生客户端，与 `ios-v3` 共享 **Liquid Glass 液态玻
     ```properties
     sdk.dir=/Users/<you>/Library/Android/sdk
     ```
-- **Sibling `meshcall-jvm` 0.5.1**：`settings.gradle.kts` 查找顺序为 `MESHCALL_JVM_DIR` 环境变量 → `-Paa.meshcallJvmDir` → `local.properties` `meshcall.jvm.dir` → `../../meshcall/meshcall-jvm` → `mavenLocal()`。
+- **Sibling `meshcall-jvm` 0.5.1**：`settings.gradle.kts` 查找顺序为 `MESHCALL_JVM_DIR` 环境变量 → `-Pafield.meshcallJvmDir` → `local.properties` `meshcall.jvm.dir` → `../../meshcall/meshcall-jvm` → `mavenLocal()`。
 - **网络与镜像**：`settings.gradle.kts` 已内置 Google Maven Central 镜像，`gradle.properties` 已固定 TLS 1.2，不提交 lockfile。
 
 ## 常用开发命令
@@ -58,15 +58,15 @@ Release 构建（`:app:assembleRelease` / `:app:bundleRelease`）**严禁静默�
 
 | 用途 | 环境变量 | Gradle 属性（优先级更高） | 说明 |
 | --- | --- | --- | --- |
-| Keystore 路径 | `ANDROID_KEYSTORE_PATH` | `-Paa.keystorePath` | 正式签名 `.jks` / `.keystore` 文件路径（绝对路径或相对 `android-v3/`） |
-| Keystore 密码 | `ANDROID_KEYSTORE_PASSWORD` | `-Paa.keystorePassword` | Keystore 密码 |
-| Key Alias | `ANDROID_KEY_ALIAS` | `-Paa.keyAlias` | 签名密钥别名 |
-| Key 密码 | `ANDROID_KEY_PASSWORD` | `-Paa.keyPassword` | 私钥密码 |
-| 允许未签名 Dry-Run | `AFIELD_ALLOW_UNSIGNED_RELEASE=1` | `-Paa.allowUnsignedRelease=true` | 仅限未配置任何正式签名变量时的 CI dry-run；缺签名且未显式允许时构建直接失败 |
-| 版本名 | `AFIELD_ANDROID_VERSION_NAME` | `-Paa.versionName` | 默认 `3.0.0-alpha.1` |
-| 版本号 | `AFIELD_ANDROID_VERSION_CODE` | `-Paa.versionCode` | 正整数（默认 `1`），供 CI 按发版递增或基于 semver/run_number 注入 |
-| JPush AppKey | `AFIELD_JPUSH_APP_KEY` | `-Paa.jpushAppKey` | 可选；未配置时推送自动降级为 NoOp |
-| MeshCall JVM 源码目录 | `MESHCALL_JVM_DIR` | `-Paa.meshcallJvmDir` | Linux CI 检出 `meshcall-jvm` 0.5.1 的路径 |
+| Keystore 路径 | `ANDROID_KEYSTORE_PATH` | `-Pafield.keystorePath` | 正式签名 `.jks` / `.keystore` 文件路径（绝对路径或相对 `android-v3/`） |
+| Keystore 密码 | `ANDROID_KEYSTORE_PASSWORD` | `-Pafield.keystorePassword` | Keystore 密码 |
+| Key Alias | `ANDROID_KEY_ALIAS` | `-Pafield.keyAlias` | 签名密钥别名 |
+| Key 密码 | `ANDROID_KEY_PASSWORD` | `-Pafield.keyPassword` | 私钥密码 |
+| 允许未签名 Dry-Run | `AFIELD_ALLOW_UNSIGNED_RELEASE=1` | `-Pafield.allowUnsignedRelease=true` | 仅限未配置任何正式签名变量时的 CI dry-run；缺签名且未显式允许时构建直接失败 |
+| 版本名 | `AFIELD_ANDROID_VERSION_NAME` | `-Pafield.versionName` | 默认 `0.1.0` |
+| 版本号 | `AFIELD_ANDROID_VERSION_CODE` | `-Pafield.versionCode` | 正整数（默认 `1`），供 CI 按发版递增或基于 semver/run_number 注入 |
+| JPush AppKey | `AFIELD_JPUSH_APP_KEY` | `-Pafield.jpushAppKey` | 可选；未配置时推送自动降级为 NoOp |
+| MeshCall JVM 源码目录 | `MESHCALL_JVM_DIR` | `-Pafield.meshcallJvmDir` | Linux CI 检出 `meshcall-jvm` 0.5.1 的路径 |
 
 > `.gitignore` 已屏蔽 `local.properties`、`keystore.properties`、`*.jks`、`*.keystore`、`*.p12`，`preflight-release.sh` 也会拦截任何被误跟踪的密钥文件。
 
@@ -98,14 +98,14 @@ export MESHCALL_JVM_DIR=/path/to/meshcall-jvm
 未配置签名凭据时若只需跑 CI dry-run（产出 `app-release-unsigned.apk`）：
 
 ```bash
-(cd android-v3 && ./gradlew :app:assembleRelease -Paa.allowUnsignedRelease=true)
+(cd android-v3 && ./gradlew :app:assembleRelease -Pafield.allowUnsignedRelease=true)
 ```
 
 ## 推送通知（JPush 极光推送）
 
 - 应用启动时**绝不**在 `Application.onCreate()` 初始化极光 SDK。
 - 仅在用户显式同意隐私政策、登录成功、且控制面 `GET /push/config` 返回 `android_route == "jpush"` 时，才通过 `AndroidJPushTokenProvider` 延迟初始化并上报 `PUT /push/token`（`platform: "android"`）。
-- 构建带 JPush Key 的包时，通过 `AFIELD_JPUSH_APP_KEY` 或 `-Paa.jpushAppKey=<your-app-key>` 传入（未配置时自动降级为 NoOp）。
+- 构建带 JPush Key 的包时，通过 `AFIELD_JPUSH_APP_KEY` 或 `-Pafield.jpushAppKey=<your-app-key>` 传入（未配置时自动降级为 NoOp）。
 
 ## 安全边界
 

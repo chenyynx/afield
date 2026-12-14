@@ -1,3 +1,3 @@
 """Afield v3 lightweight control plane."""
 
-__version__ = "3.0.0-beta.6"
+__version__ = "0.1.0"

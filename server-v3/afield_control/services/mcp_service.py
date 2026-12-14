@@ -785,7 +785,7 @@ class McpService:
                 {
                     "protocolVersion": negotiated_ver,
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "afield-v3", "version": "3.0.0"},
+                    "serverInfo": {"name": "afield-v3", "version": "0.1.0"},
                     "instructions": MCP_SERVER_INSTRUCTIONS,
                 },
             )

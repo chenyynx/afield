@@ -57,7 +57,7 @@ from afield_control.infra.db.repositories import ControlRepository, UserRow
 from afield_control.infra.redis_store import RedisControlStore
 from afield_control.infra.router_pool import RouterPoolPort
 
-APP_VERSION = "3.0.0"
+APP_VERSION = "0.1.0"
 
 _LIVE_CACHE_KEY = "live"
 _SINGLE_FLIGHT_POLL_ATTEMPTS = 4

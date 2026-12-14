@@ -736,7 +736,7 @@ class RegisterDeviceRequest(BaseModel):
     color: str | None = Field(default=None, pattern=r"^[a-z0-9_-]{1,32}$")
     platform: DevicePlatform
     mode_hint: DeviceMode
-    connector_version: str = Field(default="3.0.0", min_length=1, max_length=64)
+    connector_version: str = Field(default="0.1.0", min_length=1, max_length=64)
     e2e_public_key_hint: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{43}$")
 
     @model_validator(mode="after")

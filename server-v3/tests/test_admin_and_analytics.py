@@ -75,7 +75,7 @@ async def test_admin_console_management_analytics_and_announcements(app, http_cl
     # 2. Service runtime info & system settings + announcement.
     svc_info = await http_client.get("/admin/service", headers=admin_hdr)
     assert svc_info.status_code == 200
-    assert svc_info.json()["version"] == "3.0.0"
+    assert svc_info.json()["version"] == "0.1.0"
 
     assert (await http_client.get("/announcement")).json()["announcement"] is None
     empty_ann = await http_client.patch(
