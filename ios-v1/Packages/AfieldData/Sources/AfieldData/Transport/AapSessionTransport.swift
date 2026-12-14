@@ -1,0 +1,215 @@
+import Foundation
+import MeshCall
+import AfieldClientCore
+
+/// Read side of one AAP session, isolated from MeshCall so views and tests can
+/// drive snapshot/timeline/slot/watch without a live device tunnel.
+public protocol AapSessionBackend: Sendable {
+    /// Fetches a full session snapshot (newest turns + session metadata).
+    func snapshot(
+        sessionID: String,
+        maxTurns: Int?,
+        includeCommands: Bool?,
+        slotKinds: [String]?
+    ) async throws -> AapSnapshot
+
+    /// Fetches one older timeline page, optionally scoped to a slot.
+    func timeline(
+        sessionID: String,
+        slotID: String?,
+        epoch: String?,
+        beforeTurnSeq: Int?,
+        maxTurns: Int
+    ) async throws -> AapTimelineSlice
+
+    /// Fetches a polymorphic slot snapshot (timeline/document/checklist/log).
+    func slotSnapshot(
+        sessionID: String,
+        slotID: String,
+        maxTurns: Int?
+    ) async throws -> AapSlotSnapshot
+
+    /// Streams session watch events until the server closes or the consumer cancels.
+    func watch(
+        sessionID: String,
+        maxTurns: Int?,
+        includeCommands: Bool?,
+        slotKinds: [String]?
+    ) async throws -> AsyncThrowingStream<AapWatchEvent, any Error>
+}
+
+/// `AAPSessionsClient` over a device tunnel; raw JSON frames are decoded into
+/// the full AfieldData DTOs (AfieldClientCore only decodes lightweight metadata).
+public struct AapsClientSessionBackend: AapSessionBackend {
+    private let client: AAPSessionsClient
+
+    /// Wraps an `AAPSessionsClient` bound to a device tunnel.
+    public init(client: AAPSessionsClient) {
+        self.client = client
+    }
+
+    public func snapshot(
+        sessionID: String,
+        maxTurns: Int?,
+        includeCommands: Bool?,
+        slotKinds: [String]?
+    ) async throws -> AapSnapshot {
+        let raw = try await client.getSnapshotRaw(
+            sessionID: sessionID,
+            maxTurns: maxTurns,
+            includeCommands: includeCommands,
+            slotKinds: slotKinds
+        )
+        return try raw.decode(as: AapSnapshot.self)
+    }
+
+    public func timeline(
+        sessionID: String,
+        slotID: String?,
+        epoch: String?,
+        beforeTurnSeq: Int?,
+        maxTurns: Int
+    ) async throws -> AapTimelineSlice {
+        let raw = try await client.getTimelineRaw(
+            sessionID: sessionID,
+            slotID: slotID,
+            epoch: epoch,
+            beforeTurnSeq: beforeTurnSeq,
+            maxTurns: maxTurns
+        )
+        return try raw.decode(as: AapTimelineSlice.self)
+    }
+
+    public func slotSnapshot(
+        sessionID: String,
+        slotID: String,
+        maxTurns: Int?
+    ) async throws -> AapSlotSnapshot {
+        let raw = try await client.getSlotRaw(
+            sessionID: sessionID,
+            slotID: slotID,
+            maxTurns: maxTurns
+        )
+        return try raw.decode(as: AapSlotSnapshot.self)
+    }
+
+    public func watch(
+        sessionID: String,
+        maxTurns: Int?,
+        includeCommands: Bool?,
+        slotKinds: [String]?
+    ) async throws -> AsyncThrowingStream<AapWatchEvent, any Error> {
+        let stream = try await client.watchRaw(
+            sessionID: sessionID,
+            maxTurns: maxTurns,
+            includeCommands: includeCommands,
+            slotKinds: slotKinds
+        )
+        return AsyncThrowingStream<AapWatchEvent, any Error> { continuation in
+            let task = Task {
+                do {
+                    for try await frame in stream {
+                        try Task.checkCancellation()
+                        continuation.yield(try frame.decode(as: AapWatchEvent.self))
+                    }
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    if Task.isCancelled {
+                        continuation.finish()
+                    } else {
+                        continuation.finish(throwing: error)
+                    }
+                }
+            }
+            continuation.onTermination = { @Sendable _ in
+                task.cancel()
+                Task { await stream.cancel() }
+            }
+        }
+    }
+}
+
+/// Typed read facade over `AapSessionBackend`, with optional parameters matching
+/// the AAP wire defaults so callers can pass only what they need.
+public struct AapSessionTransport: Sendable {
+    private let backend: any AapSessionBackend
+
+    /// Uses a custom backend (for tests or alternative transports).
+    public init(backend: any AapSessionBackend) {
+        self.backend = backend
+    }
+
+    /// Uses the MeshCall-backed `AAPSessionsClient`.
+    public init(client: AAPSessionsClient) {
+        self.backend = AapsClientSessionBackend(client: client)
+    }
+
+    /// Fetches a full session snapshot.
+    public func snapshot(
+        sessionID: String,
+        maxTurns: Int? = nil,
+        includeCommands: Bool? = nil,
+        slotKinds: [String]? = nil
+    ) async throws -> AapSnapshot {
+        try await backend.snapshot(
+            sessionID: sessionID,
+            maxTurns: maxTurns,
+            includeCommands: includeCommands,
+            slotKinds: slotKinds
+        )
+    }
+
+    /// Fetches an older timeline slice.
+    public func timeline(
+        sessionID: String,
+        slotID: String? = nil,
+        epoch: String? = nil,
+        beforeTurnSeq: Int? = nil,
+        maxTurns: Int = 20
+    ) async throws -> AapTimelineSlice {
+        try await backend.timeline(
+            sessionID: sessionID,
+            slotID: slotID,
+            epoch: epoch,
+            beforeTurnSeq: beforeTurnSeq,
+            maxTurns: maxTurns
+        )
+    }
+
+    /// Fetches a slot snapshot.
+    public func slotSnapshot(
+        sessionID: String,
+        slotID: String,
+        maxTurns: Int? = nil
+    ) async throws -> AapSlotSnapshot {
+        try await backend.slotSnapshot(
+            sessionID: sessionID,
+            slotID: slotID,
+            maxTurns: maxTurns
+        )
+    }
+
+    /// Streams session watch events.
+    public func watch(
+        sessionID: String,
+        maxTurns: Int? = nil,
+        includeCommands: Bool? = nil,
+        slotKinds: [String]? = nil
+    ) async throws -> AsyncThrowingStream<AapWatchEvent, any Error> {
+        try await backend.watch(
+            sessionID: sessionID,
+            maxTurns: maxTurns,
+            includeCommands: includeCommands,
+            slotKinds: slotKinds
+        )
+    }
+}
+
+extension DeviceTunnelPool {
+    /// Returns a read transport bound to the pooled tunnel for `deviceID`.
+    public func aapSessionTransport(for deviceID: String) async throws -> AapSessionTransport {
+        AapSessionTransport(client: try await aapSessions(for: deviceID))
+    }
+}
