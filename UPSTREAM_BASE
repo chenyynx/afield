@@ -1,5 +1,0 @@
-upstream_repo=anywhere-labs/Agents-Anywhere
-upstream_commit=3b60d9879574bebc1a012e1854401d8871268cf9
-upstream_version=3.0.0-beta.6
-protocol_repo=anywhere-labs/anywhere-agent-protocol
-protocol_commit=24d92b4cfc7b88cfc3f99ea1e2a00bb1487b11b2

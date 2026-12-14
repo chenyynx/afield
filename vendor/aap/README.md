@@ -11,7 +11,7 @@ change behavior there, then re-vendor. Do not edit the tarballs by hand.
 
 | Tarball | Built from | Source directory |
 | --- | --- | --- |
-| `afield-aap-0.1.0.tgz` | `00b95e3` (Afield Agent Protocol, snapshot of upstream 24d92b4 + Afield rename) | `packages/aap-ts` |
+| `afield-aap-0.1.0.tgz` | `00b95e3` | `packages/aap-ts` |
 | `afield-aap-adapter-acp-0.1.0.tgz` | `00b95e3` | `adapters/acp` |
 | `afield-aap-adapter-agy-0.1.0.tgz` | `00b95e3` | `adapters/agy` |
 | `afield-aap-adapter-claude-0.1.0.tgz` | `00b95e3` | `adapters/claude` |
