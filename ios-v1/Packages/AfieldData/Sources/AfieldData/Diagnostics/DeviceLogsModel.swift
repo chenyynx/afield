@@ -104,7 +104,6 @@ public final class DeviceLogsModel {
                 let stream = try await source.watch(tail: nil, afterSeq: afterSeq, filter: filter)
                 guard let self, self.generation == gen, !Task.isCancelled else { return }
                 for try await entry in stream {
-                    guard let self else { return }
                     guard self.generation == gen, !Task.isCancelled else { return }
                     self.entries = Self.merge(self.entries, [entry])
                 }

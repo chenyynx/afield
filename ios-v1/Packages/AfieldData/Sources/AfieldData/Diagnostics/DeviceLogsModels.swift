@@ -136,7 +136,7 @@ public protocol DeviceLogsSource: Sendable {
         tail: Int?,
         afterSeq: Int?,
         filter: DeviceLogsFilter
-    ) async throws -> AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>
+    ) async throws -> AsyncThrowingStream<DeviceLogEntry, any Error>
 }
 
 public struct LogsClientDeviceLogsSource: DeviceLogsSource {
@@ -163,14 +163,14 @@ public struct LogsClientDeviceLogsSource: DeviceLogsSource {
         tail: Int?,
         afterSeq: Int?,
         filter: DeviceLogsFilter
-    ) async throws -> AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure> {
+    ) async throws -> AsyncThrowingStream<DeviceLogEntry, any Error> {
         let stream = try await client.watch(
             tail: tail,
             afterSeq: afterSeq,
             minLevel: filter.minLevel?.rawValue,
             source: filter.source
         )
-        return AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure> { continuation in
+        return AsyncThrowingStream<DeviceLogEntry, any Error> { continuation in
             let task = Task {
                 do {
                     for try await entry in stream {

@@ -18,14 +18,14 @@ private actor FakeDeviceLogsSource: DeviceLogsSource {
     }
 
     private var listResponses: [Result<DeviceLogsPage, DeviceLogsFailure>]
-    private let watchResult: Result<AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>, DeviceLogsFailure>
+    private let watchResult: Result<AsyncThrowingStream<DeviceLogEntry, any Error>, DeviceLogsFailure>
     private(set) var listCalls: [ListCall] = []
     private(set) var watchCalls: [WatchCall] = []
 
     init(
         listResponses: [Result<DeviceLogsPage, DeviceLogsFailure>],
-        watchResult: Result<AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>, DeviceLogsFailure> = .success(
-            AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure> { $0.finish() }
+        watchResult: Result<AsyncThrowingStream<DeviceLogEntry, any Error>, DeviceLogsFailure> = .success(
+            AsyncThrowingStream<DeviceLogEntry, any Error> { $0.finish() }
         )
     ) {
         self.listResponses = listResponses
@@ -44,7 +44,7 @@ private actor FakeDeviceLogsSource: DeviceLogsSource {
         tail: Int?,
         afterSeq: Int?,
         filter: DeviceLogsFilter
-    ) async throws -> AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure> {
+    ) async throws -> AsyncThrowingStream<DeviceLogEntry, any Error> {
         watchCalls.append(WatchCall(tail: tail, afterSeq: afterSeq, filter: filter))
         return try watchResult.get()
     }
@@ -68,15 +68,15 @@ private func logEntry(
 }
 
 private final class StreamBox: @unchecked Sendable {
-    var continuation: AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>.Continuation?
+    var continuation: AsyncThrowingStream<DeviceLogEntry, any Error>.Continuation?
 }
 
 private func makeStream() -> (
-    stream: AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>,
-    continuation: AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>.Continuation
+    stream: AsyncThrowingStream<DeviceLogEntry, any Error>,
+    continuation: AsyncThrowingStream<DeviceLogEntry, any Error>.Continuation
 ) {
     let box = StreamBox()
-    let stream = AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure> { continuation in
+    let stream = AsyncThrowingStream<DeviceLogEntry, any Error> { continuation in
         box.continuation = continuation
     }
     guard let continuation = box.continuation else {
