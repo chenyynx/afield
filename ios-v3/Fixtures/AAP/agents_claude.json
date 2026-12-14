@@ -1,0 +1,38 @@
+{
+  "agents": [
+    {
+      "id": "claude",
+      "title": "Claude Code",
+      "version": "2.1.316",
+      "protocol_version": "0.1",
+      "status": "ready",
+      "auth": {
+        "status": "authenticated",
+        "methods": []
+      },
+      "capabilities": {
+        "create_session": {
+          "supported": true,
+          "available": true
+        },
+        "get_sessions": {
+          "supported": true,
+          "available": true
+        },
+        "watch_sessions": {
+          "supported": true,
+          "available": true
+        },
+        "inspect_context": {
+          "supported": true,
+          "available": true
+        }
+      },
+      "ext": {
+        "afield/process_status": "running",
+        "afield/sleeping": false,
+        "afield/restart_required": false
+      }
+    }
+  ]
+}

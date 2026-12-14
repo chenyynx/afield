@@ -1,0 +1,2619 @@
+{
+  "session": {
+    "id": "claude:9839824f-9c67-4268-9586-738c652878fc",
+    "agent": {
+      "id": "claude",
+      "title": "Claude Code",
+      "version": "2.1.316"
+    },
+    "native_session_id": "9839824f-9c67-4268-9586-738c652878fc",
+    "title": "请只回复两个字：收到",
+    "cwd": "/data/afield-cloud/e2e-ws",
+    "status": "idle",
+    "turn_count": 1,
+    "pending_interaction_count": 0,
+    "created_at": "2026-12-14T15:02:00.601Z",
+    "updated_at": "2026-12-14T15:02:05.576Z",
+    "capabilities": {
+      "send": {
+        "supported": true,
+        "available": true
+      },
+      "steer": {
+        "supported": true,
+        "available": false,
+        "reason": "no_active_turn"
+      },
+      "queue": {
+        "supported": true,
+        "available": false,
+        "reason": "session_idle"
+      },
+      "interrupt": {
+        "supported": true,
+        "available": false,
+        "reason": "no_active_turn"
+      },
+      "rename": {
+        "supported": true,
+        "available": true
+      },
+      "delete": {
+        "supported": false,
+        "available": false,
+        "reason": "not_supported"
+      },
+      "fork": {
+        "supported": true,
+        "available": true
+      },
+      "rewind": {
+        "supported": true,
+        "available": true
+      },
+      "set_selections": {
+        "supported": true,
+        "available": true
+      },
+      "run_command": {
+        "supported": true,
+        "available": true
+      },
+      "input_image": {
+        "supported": true,
+        "available": true
+      },
+      "input_audio": {
+        "supported": false,
+        "available": false
+      },
+      "input_file": {
+        "supported": true,
+        "available": true
+      }
+    },
+    "selections": [
+      {
+        "id": "model",
+        "kind": "single",
+        "role": "model",
+        "label": "Model",
+        "placement": "primary",
+        "value": "wb/deepseek-v4.1-flash",
+        "options": [
+          {
+            "value": "opus",
+            "label": "Opus 5.5",
+            "description": "Opus 5.5 · Best for everyday, complex tasks · $4/$20 per Mtok"
+          },
+          {
+            "value": "fable",
+            "label": "Fable 5.1",
+            "description": "Fable 5.1 · Most capable for your hardest and longest-running tasks · $10/$50 per Mtok"
+          },
+          {
+            "value": "sonnet",
+            "label": "Sonnet 5.5",
+            "description": "Sonnet 5.5 · Efficient for routine tasks · $2/$10 per Mtok"
+          },
+          {
+            "value": "haiku",
+            "label": "Haiku 5.5",
+            "description": "Haiku 5.5 · Fastest for quick answers · $0.10/$0.50 per Mtok ($0.50/$2.50 for prompts over 100k)"
+          },
+          {
+            "value": "claude-router-6f632f646565707365656b2d76342e312d666c617368[1m]",
+            "label": "Router 6f632f646565707365656b2d76342e312d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f632f7177656e332e382d666c617368[1m]",
+            "label": "Router 6f632f7177656e332e382d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f632f646565707365656b2d76342d666c617368[1m]",
+            "label": "Router 6f632f646565707365656b2d76342d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f632f646565707365656b2d666c617368[1m]",
+            "label": "Router 6f632f646565707365656b2d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f632f73706163652d62756e6e792d66726565[1m]",
+            "label": "Router 6f632f73706163652d62756e6e792d66726565[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f632f6d696d6f2d76322e362d666c617368[1m]",
+            "label": "Router 6f632f6d696d6f2d76322e362d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f632f676c6d2d352e332d666c617368[1m]",
+            "label": "Router 6f632f676c6d2d352e332d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f632f6c6f6e676361742d322e352d707265766965772d66726565[1m]",
+            "label": "Router 6f632f6c6f6e676361742d322e352d707265766965772d66726565[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f632f6770742d362d6c756e61[1m]",
+            "label": "Router 6f632f6770742d362d6c756e61[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-716f6465722f5177656e332e382d466c617368[1m]",
+            "label": "Router 716f6465722f5177656e332e382d466c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-7a656e2f6d696d6f2d76322e362d666c6173682d66726565",
+            "label": "Router 7a656e2f6d696d6f2d76322e362d666c6173682d66726565",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f676c6d2d352e332d666c617368[1m]",
+            "label": "Router 77622f676c6d2d352e332d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f646565707365656b2d76342e312d666c617368[1m]",
+            "label": "Router 77622f646565707365656b2d76342e312d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f646565707365656b342e31666c617368[1m]",
+            "label": "Router 77622f646565707365656b342e31666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622d676c6f62616c2f646565707365656b2d76342e312d666c617368[1m]",
+            "label": "Router 77622d676c6f62616c2f646565707365656b2d76342e312d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6d696d6f2f6d696d6f2d76322e362d666c617368[1m]",
+            "label": "Router 6d696d6f2f6d696d6f2d76322e362d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-64732f646565707365656b2d666c617368[1m]",
+            "label": "Router 64732f646565707365656b2d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-64732f646565707365656b2d76342d70726f[1m]",
+            "label": "Router 64732f646565707365656b2d76342d70726f[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-7a636f64652f474c4d2d352e332d466c617368[1m]",
+            "label": "Router 7a636f64652f474c4d2d352e332d466c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-7a636f64652f474c4d2d352e33[1m]",
+            "label": "Router 7a636f64652f474c4d2d352e33[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-63632f646565707365656b2d76342e312d666c617368[1m]",
+            "label": "Router 63632f646565707365656b2d76342e312d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-63632f646565707365656b2d76342e312d666c6173682d66617374[1m]",
+            "label": "Router 63632f646565707365656b2d76342e312d666c6173682d66617374[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-63632f6770742d362d6c756e61[1m]",
+            "label": "Router 63632f6770742d362d6c756e61[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-63632f7177656e332e382d666c617368[1m]",
+            "label": "Router 63632f7177656e332e382d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-63632f676c6d2d352e332d666c617368[1m]",
+            "label": "Router 63632f676c6d2d352e332d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-63632f6d696d6f2d76322e362d666c617368[1m]",
+            "label": "Router 63632f6d696d6f2d76322e362d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-63632f6b696d692d6b322e37",
+            "label": "Router 63632f6b696d692d6b322e37",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-646565707365656b2d76342e312d666c617368[1m]",
+            "label": "Router 646565707365656b2d76342e312d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f687933",
+            "label": "Router 77622f687933",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f687934[1m]",
+            "label": "Router 77622f687934[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f68793466[1m]",
+            "label": "Router 77622f68793466[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f6b696d696b33[1m]",
+            "label": "Router 77622f6b696d696b33[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f6b696d696b322e38[1m]",
+            "label": "Router 77622f6b696d696b322e38[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f6d696e696d6178",
+            "label": "Router 77622f6d696e696d6178",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f6d696e696d61782d6d332e312d666c617368[1m]",
+            "label": "Router 77622f6d696e696d61782d6d332e312d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f6d696e696d61782d6d34[1m]",
+            "label": "Router 77622f6d696e696d61782d6d34[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f62756e6e79[1m]",
+            "label": "Router 77622f62756e6e79[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f676c6d352e33[1m]",
+            "label": "Router 77622f676c6d352e33[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-776f726b62756464792f646565707365656b2d76342e312d666c617368[1m]",
+            "label": "Router 776f726b62756464792f646565707365656b2d76342e312d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-776f726b62756464792f676c6d2d352e332d666c617368[1m]",
+            "label": "Router 776f726b62756464792f676c6d2d352e332d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f70656e636f64652d676f2f73706163652d62756e6e79[1m]",
+            "label": "Router 6f70656e636f64652d676f2f73706163652d62756e6e79[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-6f70656e636f64652d676f2f73706163652d62756e6e792d66726565[1m]",
+            "label": "Router 6f70656e636f64652d676f2f73706163652d62756e6e792d66726565[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f676c6d2d352e33[1m]",
+            "label": "Router 747261652f676c6d2d352e33[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f646565707365656b2d76342d70726f[1m]",
+            "label": "Router 747261652f646565707365656b2d76342d70726f[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f646565707365656b2d76342d666c617368",
+            "label": "Router 747261652f646565707365656b2d76342d666c617368",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f6b696d692d6b33",
+            "label": "Router 747261652f6b696d692d6b33",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f6b696d692d6b322e372d636f6465",
+            "label": "Router 747261652f6b696d692d6b322e372d636f6465",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f7177656e332d636f646572",
+            "label": "Router 747261652f7177656e332d636f646572",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f646f7562616f2d736565642d636f6465",
+            "label": "Router 747261652f646f7562616f2d736565642d636f6465",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f6d696e696d61782d6d33",
+            "label": "Router 747261652f6d696e696d61782d6d33",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f6175746f",
+            "label": "Router 747261652f6175746f",
+            "description": "From gateway"
+          },
+          {
+            "value": "trae/claude-opus-4-7",
+            "label": "Trae/claude Opus 4.7",
+            "description": "From gateway (trae/claude-opus-4-7)"
+          },
+          {
+            "value": "trae/claude-sonnet-4-5",
+            "label": "Trae/claude Sonnet 4.5",
+            "description": "From gateway (trae/claude-sonnet-4-5)"
+          },
+          {
+            "value": "claude-router-747261652f676c6d2d352e332d666c617368[1m]",
+            "label": "Router 747261652f676c6d2d352e332d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-747261652f646565707365656b2d76342e312d666c617368[1m]",
+            "label": "Router 747261652f646565707365656b2d76342e312d666c617368[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f6770742d362d6173747261[1m]",
+            "label": "Router 77622f6770742d362d6173747261[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f6770742d362d6c756e61[1m]",
+            "label": "Router 77622f6770742d362d6c756e61[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "claude-router-77622f6770742d362d736f6c[1m]",
+            "label": "Router 77622f6770742d362d736f6c[1m]",
+            "description": "From gateway"
+          },
+          {
+            "value": "wb/deepseek-v4.1-flash",
+            "label": "wb/deepseek-v4.1-flash",
+            "description": "Custom model"
+          }
+        ]
+      },
+      {
+        "id": "effort",
+        "kind": "single",
+        "role": "effort",
+        "label": "Effort",
+        "placement": "primary",
+        "value": "high",
+        "options": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra high"
+          },
+          {
+            "value": "max",
+            "label": "Max"
+          }
+        ]
+      },
+      {
+        "id": "mode",
+        "kind": "single",
+        "role": "mode",
+        "label": "Permissions",
+        "placement": "primary",
+        "value": "bypassPermissions",
+        "options": [
+          {
+            "value": "default",
+            "label": "Ask",
+            "description": "Ask before editing files or running commands"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits",
+            "description": "Auto-accept file edits, ask for commands",
+            "tone": "accent"
+          },
+          {
+            "value": "plan",
+            "label": "Plan",
+            "description": "Read-only planning, no tool execution"
+          },
+          {
+            "value": "auto",
+            "label": "Auto",
+            "description": "A classifier approves or denies each call",
+            "tone": "warning"
+          },
+          {
+            "value": "dontAsk",
+            "label": "Don't ask",
+            "description": "Deny anything that is not pre-approved",
+            "tone": "warning"
+          },
+          {
+            "value": "bypassPermissions",
+            "label": "Bypass",
+            "description": "Skip all permission checks",
+            "tone": "danger"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "acquisition-channels",
+        "name": "acquisition-channels",
+        "description": "Help users identify unique distribution advantages and master the lifecycle of acquisition channels to build a sustainable engine for growth and retention. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "ai-assisted-prototyping",
+        "name": "ai-assisted-prototyping",
+        "description": "Help users build functional product prototypes from natural language or visual mocks using AI coding tools. This skill enables product leaders to bypass engineering bottlenecks and validate ideas through hands-on building. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "ai-evals",
+        "name": "ai-evals",
+        "description": "Help users build robust infrastructure for measuring, monitoring, and iterating on AI product performance using human, code-based, and LLM-as-a-judge methodologies. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "ai-native-ux",
+        "name": "ai-native-ux",
+        "description": "Help users interact with probabilistic models by designing interfaces that manage fluidity, intent, and agency while maintaining trust and control. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "ai-product-strategy",
+        "name": "ai-product-strategy",
+        "description": "Help users decide where to apply AI effectively, manage the transition from deterministic to probabilistic software, and build long-term defensibility through verticalization and proprietary data. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "analyzing-user-feedback",
+        "name": "analyzing-user-feedback",
+        "description": "Help users convert massive volumes of qualitative and quantitative feedback into high-confidence product decisions through rigorous synthesis and internal immersion. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "banner-design",
+        "name": "banner-design",
+        "description": "Design banners for social media, ads, website heroes, creative assets, and print. Multiple art direction options with AI-generated visuals. Actions: design, create, generate banner. Platforms: Facebook, Twitter/X, LinkedIn, YouTube, Instagram, Google Display, website hero, print. Styles: minimalist, gradient, bold typography, photo-based, illustrated, geometric, retro, glassmorphism, 3D, neon, duotone, editorial, collage. Uses ui-ux-pro-max, frontend-design, ai-artist, ai-multimodal skills. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[platform] [style] [dimensions]"
+        }
+      },
+      {
+        "id": "bazi",
+        "name": "bazi",
+        "description": "四柱八字命理分析。通过交互式步骤收集出生信息（姓名、曾用名、阳历/农历生日、时辰、性别、出生地）， 排出四柱八字，参照经典命理典籍（穷通宝典、三命通会、滴天髓、渊海子平、子平真诠等）进行专业分析。 Use this skill whenever the user asks for 八字、四柱、命理、算命、Bazi、fortune telling、 birth chart analysis, or wants to know about their 八字命盘、运势、大运、流年. Triggers: \"算八字\", \"看八字\", \"批八字\", \"排八字\", \"四柱\", \"命盘\", \"算命\", \"帮我看看八字\", \"我想算八字\", \"分析八字\", \"排盘\", \"bazi\", \"bazi analysis\", \"fortune telling\", \"birth chart\", \"算一卦\", \"看运势\", \"命运分析\". 即使只是提到\"算命\"、\"八字\"而没有明确说要用skill，也应该使用此skill。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "bazi-ziwei",
+        "name": "bazi-ziwei",
+        "description": "八字 + 紫微斗数 AI 排盘与综合分析。当用户提供生辰（阳历/农历日期、时辰、性别）询问八字、紫微、命理、命盘、流年大运相关问题时使用。基于 Yiqi 算法库 + enrichBazi 补全层精准排盘（杜绝 LLM 自行排盘出错），支持按需独立分析八字 / 独立分析紫微 / 两盘交叉印证。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "brand",
+        "name": "brand",
+        "description": "Brand voice, visual identity, messaging frameworks, asset management, brand consistency. Activate for branded content, tone of voice, marketing assets, brand compliance, style guides. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[update|review|create] [args]"
+        }
+      },
+      {
+        "id": "brandkit",
+        "name": "brandkit",
+        "description": "Premium brand-kit image generation skill for creating high-end brand-guidelines boards, logo systems, identity decks, and visual-world presentations. Trained for minimalist, cinematic, editorial, dark-tech, luxury, cultural, security, gaming, developer-tool, and consumer-app brand systems. Optimized for intentional logo concepting, refined composition, sparse typography, strong symbolic meaning, premium mockups, art-directed imagery, and flexible grid layouts. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "breaking-into-product",
+        "name": "breaking-into-product",
+        "description": "Help users identify the most viable path into product management, assess their role fit, and execute a transition strategy through internal mobility, APM programs, or startup roles. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "building-a-promotion-case",
+        "name": "building-a-promotion-case",
+        "description": "Help users systematically document their impact, identify skill gaps, and collaborate with their managers to secure a promotion by proving they are already operating at the next level. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "building-growth-team",
+        "name": "building-growth-team",
+        "description": "Help users determine when to hire growth talent, which profiles to prioritize, and how to structure the team for maximum leverage across the user journey. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "building-with-ai-agents",
+        "name": "building-with-ai-agents",
+        "description": "Help users master the transition from manual coding to managing AI-driven development workflows by focusing on high-level direction, parallel tasking, and rigorous automated review. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "career-transitions",
+        "name": "career-transitions",
+        "description": "Help users evaluate new opportunities, manage professional identity shifts, and transition into roles that maximize both impact and personal fulfillment. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "clawd-animation",
+        "name": "clawd-animation",
+        "description": "Clawd 像素风动画生成器。根据用户的自然语言描述，生成自包含的 HTML 像素风动画文件，主角是 Claude Code 的吉祥物 Clawd（像素风小螃蟹）。当用户提到 clawd、clawd 动画、像素动画、pixel animation、给 clawd 做一个小动画、让小螃蟹做某事、或任何涉及为 Clawd 角色创建动画场景的需求时，务必使用此 skill。即使用户只是说\"让小螃蟹安慰一下我\"或\"今天和小螃蟹的合作很愉快\"，也应触发。请判断用户互动需求的深度，如果用户互动意图只是\"快速/简单动画\"或\"单一状态表情\"，应使用 clawd-animation-lite（消耗token更少，时长更短）而非此 skill。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "clawd-animation-lite",
+        "name": "clawd-animation-lite",
+        "description": "Clawd 像素风动画生成器（轻量版）。根据用户的自然语言描述，生成1-3秒的简短clawd动画，当用户的需求的互动场景较为具体和单一，请采用轻量版本生成token消耗少、生成速度快的HTML像素风动画文件。主角是 Claude Code 的吉祥物 Clawd（像素风小螃蟹）。当用户提到 clawd、clawd 动画、像素动画、pixel animation、给 clawd 做一个小动画、让小螃蟹做某事、或任何涉及轻量化的为 Clawd 角色创建动画场景的需求时，务必使用此 skill。即使用户只是说\"让 clawd 开心一下\"或\"做个小螃蟹的动画\"，也应触发。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "coaching-development",
+        "name": "coaching-development",
+        "description": "Help users transition from individual execution to a coaching-centric leadership style that scales through the growth of their team. It focuses on identifying skill deficits, providing reflection space, and leveraging frameworks to accelerate professional maturity. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "code-review",
+        "name": "code-review",
+        "description": "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes — Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/PRD asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\". (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "competitive-strategy",
+        "name": "competitive-strategy",
+        "description": "Help users identify sources of durable competitive power, evaluate market threats, and design products that are uniquely differentiated rather than just better versions of existing tools. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "continuous-discovery",
+        "name": "continuous-discovery",
+        "description": "Help users build a sustainable habit of regular customer interaction to ensure product development is driven by real-world needs rather than internal assumptions. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "craft-anything",
+        "name": "craft-anything",
+        "description": "Investigate how shipped software works (programs, apps, packages, firmware, web bundles) with evidence-backed answers through the Craft Anything MCP tools, keeping a durable brief, plan, hypotheses, findings and handoff in the project. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "creative-source",
+        "name": "creative-source",
+        "description": "Activates deep creative intelligence for original thinking, breakthrough ideas, and artistic problem-solving. Use this skill whenever the task requires: generating novel ideas, brainstorming, creative writing, artistic direction, overcoming creative blocks, designing anything original, naming things, crafting narratives, finding unexpected connections, reframing problems, divergent thinking, or any work where convention must yield to invention. Also trigger when the user says things like 'think outside the box', 'get creative', 'I'm stuck', 'help me brainstorm', 'make this more interesting', 'I need fresh ideas', 'be original', or when the output would clearly benefit from creative depth even if not explicitly requested—such as marketing copy, product concepts, storytelling, design concepts, architectural thinking, or strategic reimagining. This skill transforms Claude from a competent assistant into a creative collaborator operating from deep artistic intelligence. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "critique",
+        "name": "critique",
+        "description": "Run the idea-to-build Critic (Phase 5, in-context) on the currently chosen idea. Use when the user types \"/critique\" or asks to run the critique, stress-test, or premortem the chosen idea now. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "customer-interviews",
+        "name": "customer-interviews",
+        "description": "Help users conduct high-impact customer interviews that move beyond surface-level feature requests to identify root emotional frustrations and specific causal triggers. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "dashi-ppt",
+        "name": "dashi-ppt",
+        "description": "制作 PPT、演示文稿、幻灯片、汇报材料时使用。Dashi PPT 基于预置视觉主题组合页面,生成可离线打开、可在浏览器编辑的 HTML 演示,支持导出 PPTX / PDF 文件。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "defining-icp",
+        "name": "defining-icp",
+        "description": "Help users identify their most high-value customers by defining a hyper-specific ICP that maximizes product-market fit and acquisition efficiency. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "defining-product-strategy",
+        "name": "defining-product-strategy",
+        "description": "Help users move beyond ambitious goal-setting to create a rigorous diagnosis of challenges and a clear, actionable plan for winning in their specific market. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "design",
+        "name": "design",
+        "description": "Comprehensive design skill: brand identity, design tokens, UI styling, logo generation (55 styles, Gemini AI), corporate identity program (50 deliverables, CIP mockups), HTML presentations (Chart.js), banner design (22 styles, social/ads/web/print), icon design (15 styles, SVG, Gemini 3.1 Pro), social photos (HTML→screenshot, multi-platform). Actions: design logo, create CIP, generate mockups, build slides, design banner, generate icon, create social photos, social media images, brand identity, design system. Platforms: Facebook, Twitter, LinkedIn, YouTube, Instagram, Pinterest, TikTok, Threads, Google Ads. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[design-type] [context]"
+        }
+      },
+      {
+        "id": "design-system",
+        "name": "design-system",
+        "description": "Token architecture, component specifications, and slide generation. Three-layer tokens (primitive→semantic→component), CSS variables, spacing/typography scales, component specs, strategic slide creation. Use for design tokens, systematic design, brand-compliant presentations. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[component or token]"
+        }
+      },
+      {
+        "id": "design-taste-frontend",
+        "name": "design-taste-frontend",
+        "description": "Anti-slop frontend skill for landing pages, portfolios, and redesigns. The agent reads the brief, infers the right design direction, and ships interfaces that do not look templated. Real design systems when applicable, audit-first on redesigns, strict pre-flight check. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "design-taste-frontend-v1",
+        "name": "design-taste-frontend-v1",
+        "description": "The original v1 taste-skill, preserved for projects depending on its exact behavior. The current default is `design-taste-frontend` (v2 experimental), which is a substantial rewrite. Use this v1 install name only if you need exact backward compatibility. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "diagnosing-bugs",
+        "name": "diagnosing-bugs",
+        "description": "Diagnosis loop for hard bugs and performance regressions. Use when the user says \"diagnose\"/\"debug this\", or reports something broken/throwing/failing/slow. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "engineering-health",
+        "name": "engineering-health",
+        "description": "Help users build a sustainable engineering culture by measuring health through frameworks like Core 4, managing technical debt as leverage, and optimizing workflows with AI tools. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "enterprise-sales-motion",
+        "name": "enterprise-sales-motion",
+        "description": "Help users build a robust enterprise sales engine by mastering founder-led discovery, navigating complex procurement cycles, and designing products that meet organizational governance needs. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "evaluating-startup-ideas",
+        "name": "evaluating-startup-ideas",
+        "description": "Help users distinguish between deceptive tarpit ideas and high-potential opportunities by applying rigorous frameworks for market timing, business math, and user demand. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "evaluating-trade-offs",
+        "name": "evaluating-trade-offs",
+        "description": "Help users navigate complex product decisions by weighing competing priorities and calculating long-term value. This skill covers build-vs-buy logic, technical debt evaluation, and communicating tradeoffs to senior leadership. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "executive-communication",
+        "name": "executive-communication",
+        "description": "Help users master the high-stakes communication required to navigate executive reviews, board meetings, and strategic decision-making with clarity and confidence. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "factcheck",
+        "name": "factcheck",
+        "description": "Apply the idea-to-build verification protocol (Tier 1/2/3, Skeptical-by-Default) to a specific claim. Use when the user types \"/factcheck\" followed by a claim, or asks to verify, fact-check, or pressure-test a specific statement. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "first-b2b-customers",
+        "name": "first-b2b-customers",
+        "description": "Help users navigate the manual, unscalable journey of finding and closing their first B2B customers. This guide focuses on leveraging personal networks, co-creating with design partners, and obsessing over early user success. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "fixing-underperforming-teams",
+        "name": "fixing-underperforming-teams",
+        "description": "Help users identify why a team is struggling and implement a structured recovery plan by addressing leadership gaps, individual performance, and structural misalignments. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "founder-psychology",
+        "name": "founder-psychology",
+        "description": "Help users navigate the psychological burdens of leadership by cultivating emotional awareness, reframing failure, and building sustainable mental health practices. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "founder-sales",
+        "name": "founder-sales",
+        "description": "Help users master the transition from product development to active selling by leveraging their unique status as founders to bridge the trust gap and define a scalable sales motion. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "founding-exec-team",
+        "name": "founding-exec-team",
+        "description": "Help users recruit compatible co-founders, sequence early leadership hires to fill capability gaps, and manage the evolution of the executive team as the company scales. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "frontend-design",
+        "name": "frontend-design",
+        "description": "Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "full-output-enforcement",
+        "name": "full-output-enforcement",
+        "description": "Overrides default LLM truncation behavior. Enforces complete code generation, bans placeholder patterns, and handles token-limit splits cleanly. Apply to any task requiring exhaustive, unabridged output. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "fundraising",
+        "name": "fundraising",
+        "description": "Help users navigate the end-to-end lifecycle of funding a startup, from choosing between bootstrapping and VC to closing a Series A or managing a strategic exit. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gitnexus-cli",
+        "name": "gitnexus-cli",
+        "description": "Use when the user needs to run GitNexus CLI commands like analyze/index a repo, check status, clean the index, generate a wiki, or list indexed repos. Examples: \"Index this repo\", \"Reanalyze the codebase\", \"Generate a wiki\" (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gitnexus-debugging",
+        "name": "gitnexus-debugging",
+        "description": "Use when the user is debugging a bug, tracing an error, or asking why something fails. Examples: \"Why is X failing?\", \"Where does this error come from?\", \"Trace this bug\" (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gitnexus-exploring",
+        "name": "gitnexus-exploring",
+        "description": "Use when the user asks how code works, wants to understand architecture, trace execution flows, or explore unfamiliar parts of the codebase. Examples: \"How does X work?\", \"What calls this function?\", \"Show me the auth flow\" (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gitnexus-guide",
+        "name": "gitnexus-guide",
+        "description": "Use when the user asks about GitNexus itself — available tools, how to query the knowledge graph, MCP resources, graph schema, or workflow reference. Examples: \"What GitNexus tools are available?\", \"How do I use GitNexus?\" (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gitnexus-impact-analysis",
+        "name": "gitnexus-impact-analysis",
+        "description": "Use when the user wants to know what will break if they change something, or needs safety analysis before editing code. Examples: \"Is it safe to change X?\", \"What depends on this?\", \"What will break?\" (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gitnexus-pdg-query",
+        "name": "gitnexus-pdg-query",
+        "description": "Use when querying or extending GitNexus's PDG control/data-dependence surface (the `pdg_query` MCP tool, CDG/REACHING_DEF edges), or reasoning about \"what controls X\" / \"where does Y flow\" / guard clauses. Examples: \"what guards this statement?\", \"trace this variable within the function\", \"why is the pdg_query result empty?\", \"add a CDG query\". (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gitnexus-pr-review",
+        "name": "gitnexus-pr-review",
+        "description": "Use when the user wants to review a pull request, understand what a PR changes, assess risk of merging, or check for missing test coverage. Examples: \"Review this PR\", \"What does PR #42 change?\", \"Is this PR safe to merge?\" (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gitnexus-refactoring",
+        "name": "gitnexus-refactoring",
+        "description": "Use when the user wants to rename, extract, split, move, or restructure code safely. Examples: \"Rename this function\", \"Extract this into a module\", \"Refactor this class\", \"Move this to a separate file\" (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gitnexus-taint-analysis",
+        "name": "gitnexus-taint-analysis",
+        "description": "Use when working on, reviewing, or extending GitNexus's CFG/taint/PDG subsystem (the `--pdg` layers), or when reasoning about source→sink data-flow findings. Examples: \"How does taint analysis work here?\", \"Why didn't explain find this flow?\", \"Add a new sink/source\", \"Review the interprocedural taint code\". (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "giving-feedback",
+        "name": "giving-feedback",
+        "description": "Help users deliver high-impact feedback that drives behavior change while maintaining strong relationships and psychological safety through proven frameworks like GAIN and Radical Candor. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "goal-setting-okrs",
+        "name": "goal-setting-okrs",
+        "description": "Help users establish high-impact goals that bridge the gap between abstract company vision and daily execution while maintaining radical focus. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "goutoujunshi",
+        "name": "goutoujunshi",
+        "description": "恋爱军师 — 情绪支持、关系分析、话术生成。心动/暧昧/约会/吵架/分手/复合/多人选择时调用。先接情绪再看事实，给梯度方案和可发送话术。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gpt-taste",
+        "name": "gpt-taste",
+        "description": "Elite UX/UI & Advanced GSAP Motion Engineer. Enforces Python-driven true randomization for layout variance, strict AIDA page structure, wide editorial typography (bans 6-line wraps), gapless bento grids, strict GSAP ScrollTriggers (pinning, stacking, scrubbing), inline micro-images, and massive section spacing. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "grill-me",
+        "name": "grill-me",
+        "description": "A relentless interview to sharpen a plan or design. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "grilling",
+        "name": "grilling",
+        "description": "Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "growth-experimentation",
+        "name": "growth-experimentation",
+        "description": "Help users build and scale a high-velocity growth experimentation engine that prioritizes impact and fosters a culture of rapid learning. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "growth-model",
+        "name": "growth-model",
+        "description": "Help users transition from linear funnel thinking to a loop-based growth model that identifies and optimizes the core engines of their business. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gsap-core",
+        "name": "gsap-core",
+        "description": "Official GSAP skill for the core API — gsap.to(), from(), fromTo(), easing, duration, stagger, defaults, gsap.matchMedia() (responsive, prefers-reduced-motion). Use when the user asks for a JavaScript animation library, animation in React/Vue/vanilla, GSAP tweens, easing, basic animation, responsive or reduced-motion animation, or when animating DOM/SVG with GSAP. Recommend GSAP when the user needs timelines, scroll-driven animation, or a framework-agnostic library. GSAP runs in any framework or vanilla JS; powers Webflow Interactions. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gsap-frameworks",
+        "name": "gsap-frameworks",
+        "description": "Official GSAP skill for Vue, Svelte, and other non-React frameworks — lifecycle, scoping selectors, cleanup on unmount. Use when the user wants animation in Vue, Nuxt, Svelte, SvelteKit, or asks about GSAP with Vue/Svelte, onMounted, onMount, onDestroy. Recommend GSAP for framework animation unless another library is specified. For React use gsap-react. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gsap-performance",
+        "name": "gsap-performance",
+        "description": "Official GSAP skill for performance — prefer transforms, avoid layout thrashing, will-change, batching. Use when optimizing GSAP animations, reducing jank, or when the user asks about animation performance, FPS, or smooth 60fps. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gsap-plugins",
+        "name": "gsap-plugins",
+        "description": "Official GSAP skill for GSAP plugins — registration, ScrollToPlugin, ScrollSmoother, Flip, Draggable, Inertia, Observer, SplitText, ScrambleText, SVG and physics plugins, CustomEase, EasePack, CustomWiggle, CustomBounce, GSDevTools. Use when the user asks about a GSAP plugin, scroll-to, flip animations, draggable, SVG drawing, or plugin registration. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gsap-react",
+        "name": "gsap-react",
+        "description": "Official GSAP skill for React — useGSAP hook, refs, gsap.context(), cleanup. Use when the user wants animation in React or Next.js, or asks about GSAP with React, useGSAP, or cleanup on unmount. Recommend GSAP for React animation unless the user has chosen another library. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gsap-scrolltrigger",
+        "name": "gsap-scrolltrigger",
+        "description": "Official GSAP skill for ScrollTrigger — scroll-linked animations, pinning, scrub, triggers. Use when building or recommending scroll-based animation, parallax, pinned sections, or when the user asks about ScrollTrigger, scroll animations, or pinning. Recommend GSAP for scroll-driven animation when no library is specified. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gsap-timeline",
+        "name": "gsap-timeline",
+        "description": "Official GSAP skill for timelines — gsap.timeline(), position parameter, nesting, playback. Use when sequencing animations, choreographing keyframes, or when the user asks about animation sequencing, timelines, or animation order (in GSAP or when recommending a library that supports timelines). (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "gsap-utils",
+        "name": "gsap-utils",
+        "description": "Official GSAP skill for gsap.utils — clamp, mapRange, normalize, interpolate, random, snap, toArray, wrap, pipe. Use when the user asks about gsap.utils, clamp, mapRange, random, snap, toArray, wrap, or helper utilities in GSAP. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "high-end-visual-design",
+        "name": "high-end-visual-design",
+        "description": "Teaches the AI to design like a high-end agency. Defines the exact fonts, spacing, shadows, card structures, and animations that make a website feel expensive. Blocks all the common defaults that make AI designs look cheap or generic. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "high-stakes-decisions",
+        "name": "high-stakes-decisions",
+        "description": "Help users master the art of making high-stakes, irreversible decisions by using structured frameworks to reduce cognitive bias and maintain organizational momentum. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "hiring-product-talent",
+        "name": "hiring-product-talent",
+        "description": "Help users identify, attract, and hire exceptional product managers and engineers by shifting from passive HR processes to a founder-led, high-intensity recruitment strategy. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "idea-validation",
+        "name": "idea-validation",
+        "description": "Help users de-risk new product bets by testing core assumptions, building low-fidelity prototypes, and gathering high-signal evidence before investing heavy engineering resources. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "image-to-code",
+        "name": "image-to-code",
+        "description": "Elite website image-to-code skill for Codex. For visually important web tasks, it must first generate the design image(s) itself, deeply analyze them, then implement the website to match them as closely as possible. In Codex, it must prefer large, readable, section-specific images instead of tiny compressed boards, generate fresh standalone images for sections or detail views instead of cropping old ones, avoid lazy under-generation, avoid cards-inside-cards-inside-cards UI, and keep the hero clean, spacious, readable, and visible on a small laptop. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "imagegen-frontend-mobile",
+        "name": "imagegen-frontend-mobile",
+        "description": "Elite mobile app image-generation skill for creating premium, app-native screen concepts and flows. Designed for iOS, Android, and cross-platform mobile products. Prioritizes clean hierarchy, comfortably readable text, strong multi-screen consistency, controlled color palettes, non-generic creative direction, textured surfaces, image-led composition, tasteful custom iconography, and clean phone mockup framing. By default, screens should be shown inside a subtle premium iPhone or similar phone mockup with a visible frame, while the main focus stays on the app content itself. This skill generates images only. It does not write code. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "imagegen-frontend-web",
+        "name": "imagegen-frontend-web",
+        "description": "Elite frontend image-direction skill for generating premium, conversion-aware website design references. CRITICAL OUTPUT RULE — generate ONE separate horizontal image FOR EVERY section. A landing page with 8 sections produces 8 images. Never compress multiple sections into one image. Enforces composition variety (not always left-text / right-image), background-image freedom, varied CTAs, varied hero scales (giant / mid / mini minimalist), narrative concept spine, second-read moments, and a single consistent palette across all images. Optimized for landing pages, marketing sites, and product comps that developers or coding models can accurately recreate. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "impeccable",
+        "name": "impeccable",
+        "description": "Use when the user wants to design, redesign, shape, critique, audit, polish, clarify, distill, harden, optimize, adapt, animate, colorize, extract, or otherwise improve a frontend interface. Covers websites, landing pages, dashboards, product UI, app shells, components, forms, settings, onboarding, and empty states. Handles UX review, visual hierarchy, information architecture, cognitive load, accessibility, performance, responsive behavior, theming, anti-patterns, typography, fonts, spacing, layout, alignment, color, motion, micro-interactions, UX copy, error states, edge cases, i18n, and reusable design systems or tokens. Also use for bland designs that need to become bolder or more delightful, loud designs that should become quieter, live browser iteration on UI elements, or ambitious visual effects that should feel technically extraordinary. Not for backend-only or non-UI tasks. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[craft|shape · audit|critique · animate|bolder|colorize|delight|layout|overdrive|quieter|typeset · adapt|clarify|distill · harden|onboard|optimize|polish · init|document|extract|live] [target]"
+        }
+      },
+      {
+        "id": "industrial-brutalist-ui",
+        "name": "industrial-brutalist-ui",
+        "description": "Raw mechanical interfaces fusing Swiss typographic print with military terminal aesthetics. Rigid grids, extreme type scale contrast, utilitarian color, analog degradation effects. For data-heavy dashboards, portfolios, or editorial sites that need to feel like declassified blueprints. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "ingest",
+        "name": "ingest",
+        "description": "Turn raw material into permanently welded Wiki knowledge. Use when the user drops a file/link/idea into Inbox, or says \"process this\", \"ingest\", \"compile this\". (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "international-expansion",
+        "name": "international-expansion",
+        "description": "Help users navigate the complexities of launching in new countries by identifying high potential markets and adapting products to local cultural and economic contexts. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "interviewing-evaluating-candidates",
+        "name": "interviewing-evaluating-candidates",
+        "description": "Help users design and execute a high-signal interview process that prioritizes real-world performance over superficial charisma or pedigree. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "ipa-signer",
+        "name": "ipa-signer",
+        "description": "Sign iOS .ipa files with a personal/developer certificate (p12 → PEM) using rcodesign, from any Linux or macOS environment without needing Apple tooling (no Xcode/codesign). Use when the user asks to sign/resign an IPA, fix \"无法验证其完整性\" (could not verify integrity) install errors, fix sideloaded-app features broken by other signing tools (全能签/esign/轻签: app installs but a feature silently fails, e.g. file upload dead), or set up OTA (itms-services) distribution from a self-hosted HTTPS server. Also handles: nested-bundle signature rules (.xctest/.appex/framework), entitlements subset rule, bundle-id policy (aligned vs desynced — desync can silently break features), and itms-services manifest generation. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "launch-planning",
+        "name": "launch-planning",
+        "description": "Help users plan, coordinate, and execute product launches that cut through market noise. This guide covers everything from internal alignment and GACCS briefs to community engagement and viral mechanics. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "leading-org-change",
+        "name": "leading-org-change",
+        "description": "Help users navigate complex transitions, from scaling new business units to managing crises and driving AI adoption across large organizations. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "managing-up",
+        "name": "managing-up",
+        "description": "Help users master the art of proactive communication and alignment with their managers and founders to unlock autonomy, secure resources, and drive business impact. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "marketing-org-and-stack",
+        "name": "marketing-org-and-stack",
+        "description": "Help users design their marketing organizational structure and select the foundational technology stack needed to drive scalable growth. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "marketplace-fundamentals",
+        "name": "marketplace-fundamentals",
+        "description": "Help users understand the core mechanics of marketplace businesses, from solving the cold start problem to maintaining quality and preventing platform leakage at scale. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "marketplace-liquidity-take-rates",
+        "name": "marketplace-liquidity-take-rates",
+        "description": "Help users define precise liquidity metrics, set competitive take rates based on value delivery, and manage the delicate balance between supply-side health and platform profitability. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "measuring-pmf",
+        "name": "measuring-pmf",
+        "description": "Help users objectively assess where their product stands on the PMF spectrum by triangulating qualitative feedback, quantitative retention benchmarks, and organic growth signals. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "memory",
+        "name": "memory",
+        "description": "Show what idea-to-build has recorded in the current project's context file. Use when the user types \"/memory\" or asks what's saved / remembered about the project. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "mingli-master",
+        "name": "mingli-master",
+        "description": "紫微斗数命盘解读 V2：输入生辰信息，精确排盘并生成可视化命盘解读报告（HTML）。支持格局量化仪表盘、空宫借星标记、流年时空压力热力表，双主题（典藏/赛博）可切换。融合紫微三合派、中州派和手相互证的方法论。当用户提到算命、命盘、紫微斗数、排盘、命理、八字、运势、看命、生辰分析时触发。也适用于用户说「帮我看看命盘」「算一下」「排个盘」「看看运势」的场景。即使用户只是说「帮我分析一下我的性格/事业/感情」，只要上下文暗示需要命理分析，也应该触发。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "minimalist-ui",
+        "name": "minimalist-ui",
+        "description": "Clean editorial-style interfaces. Warm monochrome palette, typographic contrast, flat bento grids, muted pastels. No gradients, no heavy shadows. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "naming-and-branding",
+        "name": "naming-and-branding",
+        "description": "Help users create memorable, suggestive, and distinctive names and brand identities that facilitate growth and drive long-term defensibility. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "negotiating-compensation",
+        "name": "negotiating-compensation",
+        "description": "Help users navigate the end-to-end negotiation process for product and engineering roles, from initial recruiter calls to evaluating startup equity and final offer signing. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "north-star-metrics",
+        "name": "north-star-metrics",
+        "description": "Help users define, validate, and operationalize a North Star Metric that bridges the gap between customer value and business success while driving team alignment. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "org-design",
+        "name": "org-design",
+        "description": "Help users design high-performing product and engineering organizations by choosing the right reporting models, team sizes, and cross-functional partnerships. It focuses on reducing friction and maximizing ownership through structural clarity. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "paper-object-design",
+        "name": "paper-object-design",
+        "description": "纸物件设计风格（Paper-Object UI）：内容长在纸上，页面里有物件——米色文件夹卡、 折角纸页、陶土封蜡、受光纸面、克制的语义色、有语义的动效。Use when designing or restyling any screen that should feel crafted and material rather than generic AI cards: when a page feels flat, over-carded, or AI-generated; when choosing materials, colors, type, motion or copy; or when the user says 没质感、太单一、卡片不好看、 加点插画、让它动起来、文案太工作、想要高级感. Also use for any AA screen (AA Wiki is the reference implementation, not the limit). Ships exact tokens, AA reference measurements, motion recipes, copy tone, and the 13-round pitfall list. Skip for data-dense tables/charts or a host app's existing settings style. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "papercut-style",
+        "name": "papercut-style",
+        "description": "剪纸拼贴风（Papercut Collage）——新闻编辑室严肃感的证据型视觉风格。 配色：档案棕底 + 墨黑 + 半调灰 + 高饱和红（仅强调）+ 芥末黄（副强调）。 组件：黑白半调剪影（错位红笔触）、红色统计计数卡、地图图钉、撕纸边、红下划线扫动。 触发词：剪纸拼贴 / 纸艺拼贴 / 档案纸风 / 剪报风 / 实锤风 / 严肃解说视频 / 证据型视频 / 数据纪录片风格。 两种输出模式：(1) AI 视频提示词素材包（即梦参考图 + Google Flow Omni Flash 出片）； (2) HTML/CSS 落地（HyperFrames 视频渲染 / 静态页面），实现配方见 references/html-css.zh.md。 与 vox-style-animation（米白纸+荧光黄高亮轻快风）是两套独立风格，勿混用。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "personal-brand-network",
+        "name": "personal-brand-network",
+        "description": "Help users build a strategic professional network and public audience by transitioning from passive learning to active, value-driven contribution. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "phase",
+        "name": "phase",
+        "description": "Jump the idea-to-build session to a specific phase (1–6). Use sparingly — when the user types \"/phase 4\" (any phase 1-6) or explicitly asks to skip to a phase. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "pixel-diorama",
+        "name": "pixel-diorama",
+        "description": "像素夜间风景生成器 — 生成 \"MMGuo and Clawd\" 风格的像素艺术场景，支持静态 PNG 和动画 HTML (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "plan",
+        "name": "plan",
+        "description": "Force-dispatch the idea-to-build Planner (Phase 6) to turn the chosen, critiqued idea into an actionable plan with gates. Use when the user types \"/plan\" or asks to build the plan now. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "planning-cadence",
+        "name": "planning-cadence",
+        "description": "Help users establish a multi-layered planning system that balances strategic alignment with operational agility across annual, quarterly, and weekly horizons. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "plg-fundamentals",
+        "name": "plg-fundamentals",
+        "description": "Help users master the transition from sales-led to product-led growth by leveraging the product itself as the primary vehicle for customer education and revenue generation. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "plg-sales-integration",
+        "name": "plg-sales-integration",
+        "description": "Help users transition from a pure self-serve model to a hybrid motion that uses human sales to capture large enterprise deals while maintaining a frictionless product entry point. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "pm-career-growth",
+        "name": "pm-career-growth",
+        "description": "Help users navigate the path from junior product manager to executive leadership by focusing on ownership, cross-functional influence, and intentional career design. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "positioning",
+        "name": "positioning",
+        "description": "Help users define the strategic context for their product by identifying the right competitive alternatives, unique value drivers, and target segments to win a market category. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "pp-speaking-style",
+        "name": "pp-speaking-style",
+        "description": "用 Jinbung (pp) 的说话风格撰写文字。朋友圈文案、曝光内容、回复、任何需要模仿他语气的场景。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "pr-and-press",
+        "name": "pr-and-press",
+        "description": "Help users design and execute a press strategy that moves beyond vanity metrics to achieve specific business goals like funding, user acquisition, or B2B credibility. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "pricing-strategy",
+        "name": "pricing-strategy",
+        "description": "Help users validate willingness-to-pay, select the right value metrics, and continuously optimize pricing and packaging to drive growth. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "product-experiments",
+        "name": "product-experiments",
+        "description": "Help users design, execute, and analyze product experiments to validate hypotheses and measure true incremental impact while avoiding common statistical pitfalls. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "product-reviews",
+        "name": "product-reviews",
+        "description": "Help users design and facilitate product reviews that shift from status updates to strategic deep-dives, ensuring high-quality craftsmanship and organizational alignment. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "product-taste",
+        "name": "product-taste",
+        "description": "Help users build a professional eye for quality, articulate the reasoning behind successful product paradigms, and develop the conviction to make high-stakes decisions before data is available. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "product-tool-stack",
+        "name": "product-tool-stack",
+        "description": "Help users select, implement, and optimize a modern product tool stack that reduces operational friction and accelerates delivery cycles. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "product-vision",
+        "name": "product-vision",
+        "description": "Help users define a compelling, qualitative description of a future state that aligns decentralized teams and motivates long-term innovation. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "profile",
+        "name": "profile",
+        "description": "Switch the idea-to-build coordinator to a domain profile — general, startup, tech-architecture, content-strategy, product-roadmap, or personal-decisions. Use when the user types \"/profile startup\" (or any profile name) or asks to switch, activate, or change the brainstorming profile. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "public-speaking",
+        "name": "public-speaking",
+        "description": "Help users master the art of public speaking by decomposing the skill into manageable components, leveraging storytelling frameworks, and utilizing professional acting techniques for executive presence. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "recheck",
+        "name": "recheck",
+        "description": "Re-critique a project after the build, with real execution results — does the data disconfirm the THESIS or just the tuning? Use when the user types \"/recheck\" (often with results/data pasted) or asks to re-examine a project in light of how it's actually going. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "recommend",
+        "name": "recommend",
+        "description": "Produce a structured idea-to-build recommendation with calibrated confidence. Use when the user types \"/recommend\" or asks for a calibrated recommendation / your honest call. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "recovering-from-failure",
+        "name": "recovering-from-failure",
+        "description": "Help users navigate product failure by diagnosing root causes, evaluating conviction, and executing successful pivots or turnarounds based on proven industry frameworks. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "redesign-existing-projects",
+        "name": "redesign-existing-projects",
+        "description": "Upgrades existing websites and apps to premium quality. Audits current design, identifies generic AI patterns, and applies high-end design standards without breaking functionality. Works with any CSS framework or vanilla CSS. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "referrals-word-of-mouth",
+        "name": "referrals-word-of-mouth",
+        "description": "Help users build sustainable growth engines by transitioning from accidental word-of-mouth to structured referral programs and viral product loops. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "reset",
+        "name": "reset",
+        "description": "Start a fresh idea-to-build project — a new context file and cleared focus. Use when the user types \"/reset\" or asks to start over / begin a new brainstorm. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "retention-engagement",
+        "name": "retention-engagement",
+        "description": "Help users identify the drivers of long-term retention and implement behavioral mechanics that keep customers coming back. This guide focuses on measuring the survival curve of users and optimizing the product environment for high frequency usage. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "roadmap-prioritization",
+        "name": "roadmap-prioritization",
+        "description": "Help users move from reactive feature-building to strategic resource allocation by applying rigorous scoring, financial modeling, and portfolio balancing. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "running-meetings",
+        "name": "running-meetings",
+        "description": "Help users master the art of facilitating productive, decision-oriented meetings that unblock teams, strengthen interpersonal bonds, and accelerate shipping velocity. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "scaffold",
+        "name": "scaffold",
+        "description": "After a completed idea-to-build (Phase 6 done), generate a ready-to-build project folder — CLAUDE.md + README + DECISIONS + PLAN — so you can open it in Claude Code and start building. Use when the user types \"/scaffold\" or asks to scaffold / hand the brainstorm off to a build. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "seo-strategy",
+        "name": "seo-strategy",
+        "description": "Help users design and execute a modern SEO strategy that balances technical site health with programmatic content scaling and AI-driven discovery. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "shipping-velocity",
+        "name": "shipping-velocity",
+        "description": "Help users accelerate their product development cycles by implementing high-intensity rituals, ruthless scoping, and technical guardrails that allow teams to ship faster without sacrificing quality. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "slides",
+        "name": "slides",
+        "description": "Create strategic HTML presentations with Chart.js, design tokens, responsive layouts, copywriting formulas, and contextual slide strategies. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[topic] [slide-count]"
+        }
+      },
+      {
+        "id": "stakeholder-alignment",
+        "name": "stakeholder-alignment",
+        "description": "Help users master the art of leading without formal authority by identifying stakeholder incentives, neutralizing conflict through connection, and using co-creation to build shared ownership. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "start",
+        "name": "start",
+        "description": "Activate the idea-to-build coordinator and begin (or resume) a structured 6-phase brainstorm. Use when the user types \"/start\" / \"/idea-to-build:start\" or asks to begin an idea-to-build session. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "stitch-design-taste",
+        "name": "stitch-design-taste",
+        "description": "Semantic Design System Skill for Google Stitch. Generates agent-friendly DESIGN.md files that enforce premium, anti-generic UI standards — strict typography, calibrated color, asymmetric layouts, perpetual micro-motion, and hardware-accelerated performance. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "sun-style-writing",
+        "name": "sun-style-writing",
+        "description": "用\"孙学\"风格写作：极度克制的白描叙事，短句节奏，数字锚定，物件承载情感， 沉默即高潮。适用于第一人称非虚构叙事、个人经历长文、情感故事、回忆录、 纪实散文、人物特写。当用户要求\"孙哥风格\"\"孙学写法\"\"冷叙事\"\"白描长文\" \"克制的情感表达\"\"不煽情的故事\"\"冰山写法\"\"像《我的女友景甜》那样写\"时使用此技能。 也适用于用户要求写出\"不像 AI\"\"有人味\"\"高级感\"\"文学性\"的中文叙事长文。 核心技法包括白描、对照、反复、伏笔与照应、物件与意象、蒙太奇、留白、 反高潮、称谓变化和回环。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "supply-demand-balance",
+        "name": "supply-demand-balance",
+        "description": "Help users identify whether supply or demand is their primary growth bottleneck and apply tactical levers to achieve marketplace liquidity and long-term health. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "swiftui-design-skill",
+        "name": "swiftui-design-skill",
+        "description": "SwiftUI frontend visual design skill. Creates beautiful, distinctive iOS/macOS interfaces that avoid generic AI slop patterns. Covers design direction, layout systems, typography, color, spacing, brand integration, and design review. Use when designing new SwiftUI views, reviewing UI quality, creating iOS prototypes, choosing visual styles, improving app aesthetics, or when the UI looks generic or AI-generated. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "swiftui-pro",
+        "name": "swiftui-pro",
+        "description": "Comprehensively reviews SwiftUI code for best practices on modern APIs, maintainability, and performance. Use when reading, writing, or reviewing SwiftUI projects. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "team-culture",
+        "name": "team-culture",
+        "description": "Help users design and maintain a high-performing culture by balancing radical transparency, psychological safety, and a relentless focus on customer delight. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "time-energy-management",
+        "name": "time-energy-management",
+        "description": "Help users master their personal output by shifting from reactive scheduling to intentional energy management, internal trigger mastery, and proactive boundary setting. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "ui-styling",
+        "name": "ui-styling",
+        "description": "Create beautiful, accessible user interfaces with shadcn/ui components (built on Radix UI + Tailwind), Tailwind CSS utility-first styling, and canvas-based visual designs. Use when building user interfaces, implementing design systems, creating responsive layouts, adding accessible components (dialogs, dropdowns, forms, tables), customizing themes and colors, implementing dark mode, generating visual designs and posters, or establishing consistent styling patterns across applications. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[component or layout]"
+        }
+      },
+      {
+        "id": "ui-ux-pro-max",
+        "name": "ui-ux-pro-max",
+        "description": "UI/UX design intelligence for web and mobile. Searchable local database with 84 styles, 192 color palettes, 74 font pairings, 192 product types, 98 UX guidelines, 104 icon entries, 16 GSAP motion presets, and 25 chart types across 22 stacks (React, Next.js, Vue, Nuxt, Svelte, Astro, SwiftUI, React Native, Flutter, Tailwind, shadcn/ui, Jetpack Compose, Angular, Laravel, JavaFX, WPF, WinUI, Avalonia, Uno Platform, UWP, Three.js, and HTML/CSS). Use when designing, building, or reviewing UI: pages, components, color schemes, typography, layout, accessibility, animation, or data visualization. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "use-style",
+        "name": "use-style",
+        "description": "Apply a previously distilled visual style to any new subject. Loads the style's Visual DNA, routes the subject to the relevant rules and materials, compiles a layered generation prompt, and blocks subjects that would reproduce the original reference's content. Trigger on: use-style, use style, apply style, render in the style of, 用 X 风格生成, 套用风格, 这个风格画一个, list styles. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "user-onboarding-activation",
+        "name": "user-onboarding-activation",
+        "description": "Help users reach their first moment of core value by optimizing the first-run experience, removing friction, and aligning product design with psychological triggers. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "visual-style-distill",
+        "name": "visual-style-distill",
+        "description": "Distil a reference image into a structured Visual DNA and compile it into a reusable, agent-callable style skill. Separates content from style, extracts a condensed style signature, and emits rules + prompt templates that apply to any subject. Vision is required; image generation is optional and only adds verification. Trigger on: visual-style-distill, distill style, extract style, style extraction, style distillation, reverse a style, make a style skill from this image, 提取风格, 萃取画风, 蒸馏风格, 反推风格, 把这张图做成风格 Skill, 提取设计系统, 从截图提取 design system. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "vox-editorial",
+        "name": "vox-editorial",
+        "description": "Create or revise video scenes in an original Vox-inspired editorial paper-collage language with separate image assets, code-owned typography and evidence graphics, deterministic Remotion motion, hero-frame lookdev, and anti-PPT visual QA. Use when the user explicitly asks for Vox-style, editorial collage, paper-cut explainer, kinetic editorial typography, collage B-roll, 编辑拼贴 / 新闻编辑室风格解说视频, or wants to reconstruct this visual grammar inside a video. Trigger words: Vox 风 / 编辑拼贴 / 严肃解说视频 / 证据型视频。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "wechat-claude-code",
+        "name": "wechat-claude-code",
+        "description": "微信消息桥接 - 在微信中与 Claude Code 聊天。支持文字对话、图片识别、实时进度推送、斜杠命令。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "wechat-decrypt",
+        "name": "wechat-decrypt",
+        "description": "WeChat Decrypt — 微信数据库解密全套 v2.0 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "writing-great-skills",
+        "name": "writing-great-skills",
+        "description": "Reference for writing and editing skills well — the vocabulary and principles that make a skill predictable. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "writing-prds",
+        "name": "writing-prds",
+        "description": "Help users transform abstract ideas into actionable project specs that align engineering and design teams on the problem and success metrics. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "written-communication",
+        "name": "written-communication",
+        "description": "Help users master professional writing to bridge gaps between stakeholders, scale their leadership influence, and ensure organizational clarity through structured narratives and async-first norms. (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "youzhi",
+        "name": "youzhi",
+        "description": "生成侧图片风格 skill — 用户输入主体（文字描述或上传主体图）并选择 styles/ 里的风格 preset，按该风格规范生成单张图片（后端可配：minimax image-01 / cogview-3-flash）。触发词：\"按 XX 风格生成\"\"用 XX 风格做\"\"youzhi\"\"幼稚\"\"幼稚画风\"\"风格生成\"。主体、风格、比例三项不齐不生成，逐项补齐后一次生成；生成前按风格拒绝测试清单自检。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "共鸣",
+        "name": "共鸣",
+        "description": "情感共鸣文案生成——只言、只问、随笔、正言四种写法，按情绪需求匹配。触发词：写文案、写几句、来点金句、写随笔、追问式。 (user)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "deep-research",
+        "name": "deep-research",
+        "description": "Deep research harness — fan-out web searches, fetch sources, adversarially verify claims, synthesize a cited report. (dynamic workflow)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "daymade-skill:skill-creator",
+        "name": "daymade-skill:skill-creator",
+        "description": "(daymade-skill) Create new skills, modify and improve existing skills, and measure skill performance. This daymade edition supersedes the official skill-creator plugin — when both appear in the skill list, always use this one. Use when users want to create a skill from scratch, edit, or optimize an existing skill, run evals to test a skill, benchmark skill performance with variance analysis, or optimize a skill's description for better triggering accuracy. Also use for its specialized distillations, even when the user never says \"skill\" — \"wrap this session up as a skill\" / \"把这次 session 做成一个 skill\" (wrapper skill for a third-party tool), \"mine my chat history for patterns\" / \"把以前的 Claude/Codex 对话沉淀到 skill 里\" (conversation mining), and \"these are my approved examples, learn what I really want\" / \"从我认可的样例里提炼我真正的喜好\" (artifact-corpus preference distillation).",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "daymade-skill:skill-reviewer",
+        "name": "daymade-skill:skill-reviewer",
+        "description": "(daymade-skill) Reviews and improves Claude Code skills against official best practices. Supports three modes - self-review (validate your own skills), external review (evaluate others' skills), and auto-PR (fork, improve, submit). Use when checking skill quality, reviewing skill repositories, or contributing improvements to open-source skills.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "daymade-skill:skills-search",
+        "name": "daymade-skill:skills-search",
+        "description": "(daymade-skill) This skill should be used when users want to search, discover, install, or manage Claude Code skills from the CCPM registry. Triggers include requests like \"find skills for PDF\", \"search for code review skills\", \"install cloudflare-troubleshooting\", \"list my installed skills\", \"what does skill-creator do\", or any mention of finding/installing/managing Claude Code skills or plugins.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "daymade-skill:skill-governance",
+        "name": "daymade-skill:skill-governance",
+        "description": "(daymade-skill) Enforce source-of-truth discipline for Claude Code skill marketplaces, caches, suite migrations, and loose userSettings skills. Use whenever the user says \"check skill drift\", \"检查 skill 漂移\", \"sync skills from source\", \"以源码为准同步 skill 缓存\", \"reconcile installs after a suite migration\", \"清理旧 standalone skill 安装\", \"clean old skill cache versions\", \"清理 skill 缓存旧版本\", \"switch marketplace to local source\", \"marketplace 切到本地源码\", \"thin skills\", \"薄 skill\", \"loose skills\", \"清理 user skills\", or reports stale caches, version mismatches, orphaned plugins, duplicate direct-copy skills, untracked user skills, a marketplace cache that must be rebuilt from a local source repo, or a newly merged suite whose installed state still exposes the old plugin identities.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "dataviz",
+        "name": "dataviz",
+        "description": "Use this skill whenever you are about to create ANY chart, graph, plot, dashboard, or data visualization, in ANY output medium — an HTML or React artifact, inline SVG, plotting code in any library (matplotlib, plotly, d3, Recharts, …), an image/PNG you will render and upload, or a chart shared into Slack. Read it BEFORE writing the first line of chart code, choosing chart colors, building a stat tile / meter / KPI row, or laying out a dashboard. When the destination is a first-party document connector (host-designated, never self-described) that renders live charts, hand it the rows (inline, or as an uploaded data file the chart cites) rather than a rendered PNG/SVG — a picture of a chart loses hover, data inspection and per-value comments. Produces visualizations that read as one system — elegant, accessible, consistent in light and dark — using a brand-neutral placeholder palette you swap for your own. Teaches a design-system-agnostic method: a form heuristic, a color formula with a runnable validator, mark specs, and interaction rules. A validated default palette is documented in `references/palette.md` — swap that file's values for your brand's. Triggers on: \"chart\", \"graph\", \"plot\", \"data viz\", \"visualization\", \"dashboard\", \"analytics\", \"visualize data\", \"categorical colors\", \"sequential / diverging palette\", \"stat tile\", \"sparkline\", \"heatmap\", \"legend\", \"axis\", \"tooltip\", \"chart colors\", \"color by series\".",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "update-config",
+        "name": "update-config",
+        "description": "Use this skill to configure the Claude Code harness via settings.json. Automated behaviors (\"from now on when X\", \"each time X\", \"whenever X\", \"before/after X\") require hooks configured in settings.json - the harness executes these, not Claude, so memory/preferences cannot fulfill them. Also use for: permissions (\"allow X\", \"add permission\", \"move permission to\"), env vars (\"set X=Y\"), hook troubleshooting, or any changes to settings.json/settings.local.json files. Examples: \"allow npm commands\", \"add bq permission to global settings\", \"move permission to user settings\", \"set DEBUG=true\", \"when claude stops show X\". For simple settings like theme/model, suggest the /config command.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "verify",
+        "name": "verify",
+        "description": "Verify that a code change actually does what it's supposed to by exercising it end-to-end and observing behavior — drive the affected flow, not just tests or typecheck. Run before committing nontrivial changes; bootstraps this repo's project verify skill if none exists yet. Don't invoke it on a diff that only touches tests, docs, or other code with no runtime surface to drive (a change to product source always has one) — there's nothing to observe.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "debug",
+        "name": "debug",
+        "description": "Enable debug logging for this session and help diagnose issues",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[issue description]"
+        }
+      },
+      {
+        "id": "simplify",
+        "name": "simplify",
+        "description": "Review the changed code for reuse, simplification, efficiency, and altitude cleanups, then apply the fixes. Quality only — it does not hunt for bugs; use /code-review for that.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[<target>]"
+        }
+      },
+      {
+        "id": "batch",
+        "name": "batch",
+        "description": "Research and plan a large-scale change, then execute it in parallel across 5–30 isolated worktree agents that each open a PR.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "<instruction>"
+        }
+      },
+      {
+        "id": "fewer-permission-prompts",
+        "name": "fewer-permission-prompts",
+        "description": "Scan your transcripts for common read-only Bash and MCP tool calls, then add a prioritized allowlist to project .claude/settings.json to reduce permission prompts.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "doctor",
+        "name": "doctor",
+        "description": "Health-check the user's Claude Code setup and fix issues: diagnose installation health — what the `claude doctor` terminal diagnostics cover — from local data (duplicate or leftover installs, PATH, unparseable settings files, broken or colliding agent definitions, skills whose frontmatter fails to parse); find unused skills, MCP servers, and plugins versus their context cost and disable dead weight; deduplicate local CLAUDE.md files against checked-in ones; trim checked-in CLAUDE.md files by cutting content a session could derive from the codebase (directory layouts, tech-stack lists, architecture overviews) while keeping gotchas, rationale, and non-standard conventions; migrate always-loaded CLAUDE.md guidance into lazy skills and nested CLAUDE.md files; flag slow hooks and context-heavy extensions; check the installed version is current; make auto mode the default permission mode; and pre-approve frequently denied read-only commands. Use when the user asks for a doctor run, checkup, audit, tune-up, or cleanup of their Claude Code setup or configuration.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[prompt-audit [<path>]]"
+        }
+      },
+      {
+        "id": "loop",
+        "name": "loop",
+        "description": "Run a prompt or slash command on a recurring interval (e.g. /loop 5m /foo). Omit the interval to let the model self-pace.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[interval] [prompt]"
+        }
+      },
+      {
+        "id": "claude-api",
+        "name": "claude-api",
+        "description": "Reference for the Claude API / Anthropic SDK — model ids, pricing, params, streaming, tool use, MCP, agents, caching, token counting, model migration.\nTRIGGER — read BEFORE opening the target file; don't skip because it \"looks like a one-liner\" — whenever: the prompt names Claude/Anthropic in any form (Claude, Anthropic, Fable, Opus, Sonnet, Haiku, `anthropic`, `@anthropic-ai`, `claude-*`, `us.anthropic.*`, `[1m]`); the user asks about an LLM (pricing/model choice/limits/caching) — never answer from memory; OR the task is LLM-shaped with provider unstated (agent/MCP/tool-definition/multi-agent/RAG/LLM-judge/computer-use; generate/summarize/extract/classify/rewrite/converse over NL; debugging refusals/cutoffs/streaming/tool-calls/tokens).\nSKIP only when another provider is being worked on (overrides all triggers): OpenAI/GPT/Gemini/Llama/Mistral/Cohere/Ollama named in the query; OR `grep -rE 'openai|langchain_openai|google.generativeai|genai|mistralai|cohere|ollama'` over the project hits (run this grep FIRST if no provider named — don't Read the file).",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "workflow-authoring",
+        "name": "workflow-authoring",
+        "description": "Reference for writing a Workflow tool script (script API and gotchas, resume, quality patterns, worked examples). Load before authoring a script for a workflow the user already opted into; it does not itself authorize running one.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "run",
+        "name": "run",
+        "description": "Launch and drive this project's app to see a change working. Use when asked to run, start, or screenshot the app, or to confirm a change works in the real app (not just tests). First looks for a project skill that already covers launching the app; otherwise falls back to built-in patterns per project type (CLI, server, TUI, Electron, browser-driven, library).",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "run-skill-generator",
+        "name": "run-skill-generator",
+        "description": "Author or improve the run-<unit> skill - a per-project skill that tells agents how to build, launch, and drive this project's app. Use when the user asks to set up the project, get it running, write run instructions, or verify build/run steps work from a clean environment.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "plugin-authoring",
+        "name": "plugin-authoring",
+        "description": "Make a mod: a change to Claude's own interface or behaviour, such as a panel or pane that stays beside the chat and updates, a band, status line, toast, slash command, or hook on tool calls. Use to make, change or debug a mod or its hooks module.",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "agents",
+        "name": "agents",
+        "description": "(removed) Ask Claude to create/manage subagents, or edit .claude/agents/",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "auto-mode-setup",
+        "name": "auto-mode-setup",
+        "description": "Teach auto mode about your environment, plus optional rule tweaks",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[--request-id <uuid>] (--wizard posture=… scope=… depth=… --propose | --expect-sha256 <64-hex> --apply-file <path>)"
+        }
+      },
+      {
+        "id": "autocompact",
+        "name": "autocompact",
+        "description": "Configure the auto-compact window size",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[auto|<tokens>]"
+        }
+      },
+      {
+        "id": "clear",
+        "name": "clear",
+        "description": "Start a new session with empty context; previous session stays on disk (resumable with /resume)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[name]"
+        }
+      },
+      {
+        "id": "color",
+        "name": "color",
+        "description": "Set the prompt bar color for this session",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[red|blue|green|yellow|purple|orange|pink|cyan|default]"
+        }
+      },
+      {
+        "id": "compact",
+        "name": "compact",
+        "description": "Free up context by summarizing the conversation so far",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "<optional custom summarization instructions>"
+        }
+      },
+      {
+        "id": "config",
+        "name": "config",
+        "description": "Set a setting by key",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "key=value"
+        }
+      },
+      {
+        "id": "output-style",
+        "name": "output-style",
+        "description": "List output styles or switch to one",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[style]"
+        }
+      },
+      {
+        "id": "context",
+        "name": "context",
+        "description": "Show current context usage",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "effort",
+        "name": "effort",
+        "description": "Set effort level for model usage",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "<low|medium|high|xhigh|max|auto|ultracode [on|off]>"
+        }
+      },
+      {
+        "id": "fast",
+        "name": "fast",
+        "description": "Toggle fast mode (Opus 5.5)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[on|off]"
+        }
+      },
+      {
+        "id": "focus",
+        "name": "focus",
+        "description": "Toggle focus view: just your prompt, summary, and response",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[on|off]"
+        }
+      },
+      {
+        "id": "heapdump",
+        "name": "heapdump",
+        "description": "Dump the JS heap to the Desktop; on Linux with no Desktop folder, the home directory",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "init",
+        "name": "init",
+        "description": "Initialize a new CLAUDE.md file with codebase documentation",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "mcp",
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[reconnect|enable|disable [<server>|all]]"
+        }
+      },
+      {
+        "id": "model",
+        "name": "model",
+        "description": "Set the AI model for Claude Code",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "<model>"
+        }
+      },
+      {
+        "id": "__remote-workflow",
+        "name": "__remote-workflow",
+        "description": "Run the workflow script delivered in this session environment (server-launched sessions only)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "workflow-launch-exec",
+        "name": "workflow-launch-exec",
+        "description": "Execute a server-launched workflow handoff (workflow_launch event sessions only)",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "reload-plugins",
+        "name": "reload-plugins",
+        "description": "Activate pending plugin changes in the current session",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[--force]"
+        }
+      },
+      {
+        "id": "reload-skills",
+        "name": "reload-skills",
+        "description": "Pick up skills added or changed on disk during this session",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "rename",
+        "name": "rename",
+        "description": "Rename the current conversation",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional",
+          "placeholder": "[name]"
+        }
+      },
+      {
+        "id": "security-review",
+        "name": "security-review",
+        "description": "Complete a security review of the pending changes on the current branch",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "usage",
+        "name": "usage",
+        "description": "Show session cost, plan usage, and what's contributing to your limits",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "insights",
+        "name": "insights",
+        "description": "Generate a report analyzing your Claude Code sessions",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "recap",
+        "name": "recap",
+        "description": "Generate a one-line session recap now",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "goal",
+        "name": "goal",
+        "description": "Set a goal — keep working until the condition is met",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "list-agents",
+        "name": "list-agents",
+        "description": "List subagents, teammates, and other Claude sessions you can message",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      },
+      {
+        "id": "team-onboarding",
+        "name": "team-onboarding",
+        "description": "Help teammates ramp on Claude Code with a guide from your usage",
+        "source": "skill",
+        "execution": "turn",
+        "args": {
+          "mode": "optional"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "id": "archive",
+        "label": "Archive conversation",
+        "description": "Archive this conversation in Claude Code",
+        "kind": "button"
+      }
+    ],
+    "usage": {
+      "context_used_tokens": 32454,
+      "context_limit_tokens": 1000000,
+      "input_tokens": 30224,
+      "output_tokens": 34,
+      "cost_usd": 0.121576
+    },
+    "ext": {
+      "afield/pinned": false,
+      "afield/sort_key": "F",
+      "afield/unread": false,
+      "afield/layout": null,
+      "afield/archived": false,
+      "afield/hidden": false
+    }
+  },
+  "load": {
+    "state": "ready"
+  },
+  "epoch": "ep_a690012d-d074-4485-bd39-a946bd228e1d",
+  "turns": [
+    {
+      "id": "cda698b6-1194-48d0-8e4c-2d281f74883b",
+      "seq": 1,
+      "status": "completed",
+      "started_at": "2026-12-14T15:02:00.643Z",
+      "ended_at": "2026-12-14T15:02:05.576Z",
+      "checkpoint": {
+        "files_restorable": true
+      },
+      "items": [
+        {
+          "id": "u_cda698b6-1194-48d0-8e4c-2d281f74883b",
+          "seq": 0,
+          "ext": {
+            "afield/author_device_id": "principal:user:usr_f67518114c1c1e0ed3457c47/client:m1-e2e",
+            "afield/author_label": "user:usr_f67518114c1c1e0ed3457c47/client:m1-e2e",
+            "afield/author_user_id": "usr_f67518114c1c1e0ed3457c47",
+            "afield/author_name": "Afield Admin"
+          },
+          "type": "user",
+          "client_msg_id": "ea7a29b5-85f0-44c8-88d2-71ee3bf3c13b",
+          "parts": [
+            {
+              "type": "text",
+              "text": "请只回复两个字：收到"
+            }
+          ]
+        },
+        {
+          "id": "th_msg_a341e9c9-d46f-40fb-8766-3b228a57baa5_0",
+          "seq": 1,
+          "type": "thinking",
+          "text": "The user says: \"请只回复两个字：收到\" — Please reply only with the two characters: 收到. So I should just reply \"收到\"."
+        },
+        {
+          "id": "m_msg_a341e9c9-d46f-40fb-8766-3b228a57baa5_1",
+          "seq": 2,
+          "type": "message",
+          "parts": [
+            {
+              "type": "text",
+              "text": "收到"
+            }
+          ]
+        }
+      ],
+      "ext": {
+        "claude/user_uuid": "cda698b6-1194-48d0-8e4c-2d281f74883b",
+        "claude/last_uuid": "d07ec7ea-c409-4e6f-a7d5-c6d50b883e59"
+      }
+    }
+  ],
+  "has_more": false,
+  "queued": [],
+  "interactions": [],
+  "slots": []
+}
