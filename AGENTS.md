@@ -1,125 +1,108 @@
 # Afield — Agent 工作指南
 
-本文件写给在本仓库中工作的编码 Agent（Codex、Claude Code 等）。面向人的说明见 [docs/README.md](docs/README.md)；本文件只保留 Agent 做出正确修改所需的内容。
+本文件写给在本仓库中工作的编码 Agent（Claude Code、Codex 等），只保留做出正确修改所需的事实与硬规则。
 
 ## 项目是什么
 
-Afield 是一个跨设备的 Agent 工作台。工作设备上的 **Connector** 连接并运行 Codex、Claude Code、DSH 等 Runtime；**Server** 负责账号、会话、Timeline 和转发；**Desktop / Web / Android / iOS** 客户端通过 Server 查看会话、回复审批、管理文件与终端。当前产品版本为 2.x，API namespace 为 `/api/v2`。
+Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connector**（`connector-v3/`）驱动 Claude Code、Codex、DeepSeek Harness、Antigravity、WorkBuddy 及 ACP 长尾 Agent；**控制面**（`server-v3/`）负责账号、设备、隧道签发、推送、云盘与预览，不存储对话正文；**iOS App**（`ios-v3/Afield/`）是原生 SwiftUI 客户端；`web-v3/` 仅作内部管理与调试。
+
+架构要点：Local-First、MeshCall 隧道（标准模式 / E2EE）、**AAP（Afield Agent Protocol）** 快照 + 整项幂等更新、能力位驱动 UI。
 
 ## 目录地图
 
-| 目录 | 内容 | 技术栈 |
+| 目录 | 内容 | 技术栈 / 检查 |
 | --- | --- | --- |
-| `server/` | API、实时通道、存储；分层规则见 [Server 架构](docs/server-architecture.md) | Python 3.12、FastAPI、PostgreSQL、Redis、Alembic、uv |
-| `connector/` | 工作设备侧进程，连接 Server 并驱动 Runtime | Python、uv |
-| `web-next/` | Web 客户端（另有自己的 [AGENTS.md](web-next/AGENTS.md)） | Next.js、TypeScript、Yarn |
-| `desktop-workbench/` | **当前**桌面客户端，内含受管理的本机 Connector | Electron、TypeScript、Yarn |
-| `android/` | Android 客户端，见 `android/ARCHITECTURE.md` | Kotlin、Gradle、JDK 17 |
-| `ios/` | iOS / iPadOS 客户端，见 `ios/ARCHITECTURE.md` | Swift、Xcode |
-| `dsh-bridge-next/` | **当前** DSH 插件（npm 包，也随 DSH Desktop 分发） | TypeScript、Yarn |
-| `connector-v3/` | **v3 重写**的 Connector：MeshCall 服务、本机配对（SAS）、`serve --rpc` 与 CLI；契约由代码生成，见 [v3 架构提案](docs/v3/next-architecture-proposal.md)；接手 v3 工作先读[接手指南](docs/v3/agent-handoff.md) | TypeScript、Yarn、Node ≥ 22.5 |
-| `server-v3/` | v3 控制面服务端：账号/OIDC、设备路由发票、云盘、APNs/JPush 推送与灵动岛更新；契约在 `server-v3/generated/` | Python 3.12、FastAPI、PostgreSQL、Redis、Alembic、uv |
-| `web-v3/` | v3 Web 客户端，同时是 Desktop v3 与移动端 `out-mobile` 的静态导出源 | Next.js、TypeScript、Yarn |
-| `desktop-v3/` | v3 桌面客户端，托管或接入本机 `connector-v3` | Electron、TypeScript、Yarn |
-| `ios-v3/` | v3 原生 iOS / iPadOS / 折叠屏客户端（Liquid Glass 壳层、`AfieldClientCore`、灵动岛与推送扩展）；见 [ios-v3/README.md](ios-v3/README.md) | Swift 6、SwiftUI / UIKit、Xcode |
-| `android-v3/` | v3 原生 Android 手机 / 平板 / 折叠屏客户端（Jetpack Compose + Liquid Glass 壳层、`:core`、实时通知与按需后台保活）；见 [android-v3/README.md](android-v3/README.md) | Kotlin、Jetpack Compose、Gradle、JDK 17 |
-| `orches-cli/` | 原生 Go 编写的 `orches` CLI（零外部依赖、默认自然语言输出、本机回环直连快路径，并随 Desktop v3 打包分发） | Go ≥ 1.24（纯标准库） |
-| `vendor/aap/` | 打包好的 `@afield/aap` 与 `aap-adapter-acp`（只含编译产物；源码在 `chenyynx/afield-agent-protocol`），来源与校验见 [vendor/aap/README.md](vendor/aap/README.md) | tarball |
-| `contracts/` | 跨端契约与 fixtures，按 `<name>/<version>/` 组织 | JSON Schema / 文档 |
-| `docker/` | 自托管部署与本地数据库 compose | Docker Compose |
-| `docs/` | 使用、开发、API、Runtime 协议、发布说明 | — |
+| `ios-v3/Afield/` | 我们的 iOS App（UI 冻结区，见下） | Swift 6 / SwiftUI / Xcode |
+| `ios-v3/Packages/AfieldClientCore/` | 客户端核心（认证/隧道/AAP/缓存/安全/推送/共享） | `cd ios-v3/Packages/AfieldClientCore && swift test` |
+| `connector-v3/` | 工作设备侧 Connector（`afield.v1.*` 服务、AAP `aap.v1.*`） | `cd connector-v3 && corepack yarn check` |
+| `server-v3/` | 控制面（`afield_control` 包） | `uv run ruff check afield_control tests && uv run pytest -q`（需 `AFIELD_CONTROL_TEST_DB_URL`、`AFIELD_CONTROL_TEST_REDIS_URL`） |
+| `web-v3/` | Web 工作台（内部用） | `cd web-v3 && corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check` |
+| `vendor/aap/` | Afield Agent Protocol 与适配器 tgz（源码在 `afield-agent-protocol` 仓库） | 修改流程见 `vendor/aap/README.md` |
+| `contracts/` | 跨端契约与 fixtures | JSON Schema / 文档 |
+| `docker/` | 自托管部署配置 | Docker Compose |
+| `docs/` | 使用与开发文档 | — |
 
-不在当前主线上开发的目录：
+扩展隔离：我们的新 connector 模块只放 `connector-v3/src/afield/`，server 扩展只放 `server-v3/afield_control/afield/`，数据库新表用 `afield_*` 前缀、新增 Alembic 迁移，不改官方表/服务语义。
 
-- `desktop-next/`、`dsh-bridge/`：已分别被 `desktop-workbench/`、`dsh-bridge-next/` 取代，除非任务明确要求，否则不要修改。
-- `_deprecated/`、`_reference/`，以及各子项目内同名目录：历史代码或参考实现，不参与构建，不要从中导入。
-- 旧 v3 实现（`_deprecated/` 下的 `connector-v3/`、`server-v3/`、`web-v3/`、`desktop-v3/`、`contracts/afield-v1/1.0/`、`docker/v3/` 与 `scripts/v3-*`）：2026-11-26 起停用，v3 按 [docs/v3/next-architecture-proposal.md](docs/v3/next-architecture-proposal.md) 干净重写。新实现已回到根目录的 `connector-v3/`、`server-v3/`、`web-v3/`、`desktop-v3/`、`ios-v3/`、`android-v3/`。要复用 `_deprecated/` 里的某个模块时，把它移回新项目并按新架构改写，不要从 `_deprecated/` 导入或在原处修改。
-- `docs/` 中名字带 proposal、plan、target、gap 的文档，以及 `docs/migrations/`：描述设计或某个时间点的状态，使用前要和源码、契约核对。
+不维护：`_deprecated/`、`_reference/`、v2 遗留目录（`android/`、`ios/`、`connector/`、`server/`、`web-next/`、`desktop-workbench/`、`desktop-next/`、`dsh-bridge/`、`dsh-bridge-next/`）不参与构建；不要从中导入。`android-v3/`、`desktop-v3/`、`orches-cli/` 不在首发范围（是否保留待定，不要新增依赖它们的功能）。
 
-## 开发与验证
+## 硬规则
 
-完整说明见[开发指南](docs/development.md)，要点如下：
+### UI（iOS）
 
-- 仓库根目录**没有**统一的构建命令，每个子项目单独安装依赖、单独检查。
-- **不提交 lockfile**（`yarn.lock`、`uv.lock`、`package-lock.json` 等已被 `.gitignore` 忽略），不要把它们加回来。
-- 只运行和修改有关的 headless 检查：
-  - Server：`cd server && uv run ruff check . --exclude .venv && uv run pytest -q`（需要 `AGENT_SERVER_TEST_DB_URL`；`tests/test_connector_pipeline.py` 会导入 Connector 包，先执行一次 `uv pip install --python .venv/bin/python ../connector`）
-  - Connector：`cd connector && uv run ruff check connector tests && uv run pytest -q`
-  - Web：`cd web-next && yarn test && yarn typecheck && yarn protocol:check`
-  - Desktop：`cd desktop-workbench && yarn test:main && yarn renderer:typecheck`
-  - Connector v3：`cd connector-v3 && corepack yarn check`（类型检查、测试，并核对生成的契约；`yarn contracts:generate` 重新生成）
-  - Server v3：`cd server-v3 && uv run ruff check afield_control tests && uv run pytest -q`（需要 `AFIELD_CONTROL_TEST_DB_URL` 与 `AFIELD_CONTROL_TEST_REDIS_URL`）
-  - Web v3：`cd web-v3 && corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check`（`yarn contracts:sync` 从 Connector 的契约同步客户端；打包移动端嵌入包用 `AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build`）
-  - Desktop v3：`cd desktop-v3 && corepack yarn check`（测试会启动真实的 Connector，先在 `connector-v3` 里 `yarn install && yarn build`）
-  - iOS v3：`./ios-v3/scripts/preflight-release.sh` 或 `cd ios-v3/Packages/AfieldClientCore && swift test`（首次运行先执行 `./ios-v3/scripts/bootstrap.sh --clone`；本地签名 Team ID 写在被 `.gitignore` 忽略的 `ios-v3/Config/LocalSigning.xcconfig`，勿提交进 `project.pbxproj`）
-  - Android v3：`./android-v3/scripts/preflight-release.sh` 或 `cd android-v3 && ./gradlew :core:test :app:assembleDebug`（同步移动端嵌入包用 `./android-v3/scripts/sync-web-embed.sh --build`，同步 Kotlin 契约用 `./android-v3/scripts/sync-contracts.sh`；`local.properties`、`keystore.properties`、`*.jks`/`*.keystore` 与 `web-embed/` 均被忽略，勿提交）
-  - Orches CLI：`cd orches-cli && go vet ./... && go test -race ./... && CGO_ENABLED=0 go build ./cmd/orches`（同步 Skill 文档用 `cd connector-v3 && node scripts/sync-orches-skill.mjs generate`）
-  - DSH 插件：`cd dsh-bridge-next && corepack yarn check`（集成测试会在进程内拉起 Connector 探针和 Server，同样需要 `AGENT_SERVER_TEST_DB_URL`）
-- 本地联调用 `./local-up.sh`（Server + Web，可加 `--with-connector`）或 `./desktop-local-up.sh`。**不要**使用 `--reset-data`，除非用户明确要求，因为它会删除本地数据库。
-- Server 测试需要 PostgreSQL：通过 `AGENT_SERVER_TEST_DB_URL` 指向一个名字含 `test` 的一次性数据库（本地用 `docker/docker-compose.local.yml` 的 postgres，建库和环境变量见[开发指南](docs/development.md)）；测试会清空该库的所有表，绝不能指向开发库或生产库，也不要把生产 URL 带进测试进程。
-- Headless 检查通过，不等于真实安装、OAuth 回调或远程 Runtime 会话已经验证。汇报时要说明哪些验证没有做。
-- v3 的 CI 包含独立任务：`connector-v3/` 或 `vendor/aap/` 的改动会触发 Connector/Web/Desktop v3（修改 `connector-v3/generated/` 或 `server-v3/generated/` 也会触发 `ios-v3` 契约与 `AfieldClientCore` 校验）；改了 `vendor/aap/` 要先跑 `scripts/verify-vendor-aap.sh <afield-agent-protocol 检出路径>`。生成的契约和客户端（`connector-v3/generated/`、`server-v3/generated/`、`web-v3/lib/generated/`、`ios-v3/Packages/AfieldClientCore/Sources/AfieldClientCore/Generated/`、`android-v3/core/src/main/kotlin/dev/afield/v3/core/generated/`）一起提交，改了服务签名就要重新生成。
-- CI（`.github/workflows/ci.yml`）按改动路径运行 Connector、Server、Web、Desktop 的 headless 检查和 DSH 插件检查：`connector/` 的改动会连带触发 Server 与插件，`server/` 的改动会连带触发插件，`contracts/`、主 CI 与未知工作流触发全部；`setup-yarn` 仅触发 Web、Desktop 和插件，独立工作流按各自范围验证。ACP/Pi 验证脚本仅触发对应验证，Connector 通用代码仍触发三平台 ACP。CI 不跑 ruff（仓库里还有历史 lint 问题），也不覆盖 Android / iOS，这些要靠本地检查。
+- **Views 冻结**：已调教的时间线/页脚/composer/Code 页等不重写，只换数据源；`Views/` 以外新增数据层。
+- **不得使用上游 UI**：产品面任何界面（官方壳/WebView 页/web 组件/桌面界面）不得直接使用；新功能页面一律用我们的原生 SwiftUI 与视觉重写。
+- **禁止按 Agent 硬编码**：不得出现 `if agent == "claude"` 之类分支；一律读 caps / `AuthMethod` / `Selection` / `AgentDescriptor`。静态显示名与图标用集中表驱动。
+- UI 冻结允许的四类改动：数据绑定换源、v3 新功能页面、登录入口/品牌、能力位驱动的显隐/置灰。
 
-## 跨端修改的规则
+### 命名标准化（零 AA 残留）
 
-- **契约优先**：修改 API 字段、实时事件或 Runtime 协议时，先更新 `contracts/` 或 `docs/api/`，再同步修改 Server、Connector 和所有受影响的客户端。Web / Desktop 的 `protocol:check` 用来发现契约偏差。
-- **能力驱动**：各 Runtime 支持的功能不同，客户端应当根据有效能力（见 [capabilities](docs/api/capabilities.md)）显示或隐藏功能，不要按 provider 名称写死判断。
-- **Server 分层**：`core` 不能导入外层；`services` 不能导入 FastAPI、API 模块或具体的 `Store`。这些规则由 `server/tests/test_architecture_boundaries.py` 强制检查。
-- **数据库**：schema 变化需要新增 Alembic 迁移 `server/migrations/versions/v2_N.py`，编号接着现有最大值递增，不要修改已发布的迁移。并行 PR 撞号时，后合入的 PR 改号，步骤见[开发指南](docs/development.md#并行-pr-的数据库迁移)。
-- 多端功能（例如排队消息、计划审阅）通常要同时修改 Web、Desktop、Android、iOS。如果只修改了其中一部分，要在 PR 中写明哪些端还没有跟进。
+全仓库不得残留 `aa` / `agents-anywhere` / `Agents Anywhere` 命名（grep 验收白名单仅 `aap` / `AAP`，含义为 **Afield Agent Protocol**）。映射：
 
-## 版本号
+| 类别 | 改为 |
+| --- | --- |
+| 控制面服务名 | `afield.v1.*`（`aa.v3.*` 全部改） |
+| 协议服务名/符号 | `aap.v1.*`、`AapClient`/`AapHandler`/`AAP_METHODS` **保持**（AAP = Afield Agent Protocol） |
+| 协议包 scope | `@afield/aap`、`@afield/aap-adapter-*` |
+| Python 包 | `afield_control`（原 `aa_control`） |
+| 环境变量 | `AFIELD_*`（原 `AA_*`） |
+| 镜像 / 二进制 | `afield-control`、`afield-web`、`afield-router`、`afield-connector` |
+| Swift 包 | `AfieldClientCore` |
+| 桥接/URL scheme | `afield.native/3`、`afield-app://`、`afield://` |
+| 数据目录 | `~/.afield/...`、`<cwd>/.afield/attachments` |
+| bundle id | `com.afield.app`（及 `com.afield.*`） |
+| AAP 扩展键 | `afield/pinned`、`afield/sort_key`、`afield/unread`、`afield/archived`、`afield/hidden` 等（原 `aa/*`） |
+| 权益键 | `afield.max_devices`、`afield.drive_quota_mb` 等（原 `aa.*`） |
+| 契约/fixtures 路径 | `contracts/afield-v1/`、`generated/afield-v1-*.meshcall.json` |
+| 工程/目录名 | `ios-v3/Afield/`、`Afield.xcodeproj`、`AfieldApp.swift` |
+| 文案/文档/注释 | `Afield` |
 
-遵循[版本号规则](docs/versioning.md)：`2.0.x` 是各端独立的小版本更新，`2.x.0` 是接口更新，`x.0.0` 是架构变更。只有 PATCH 允许各端不同；修改跨端接口时不能只升 PATCH，并且升 MINOR 或 MAJOR 时要更新**所有端**的版本号（文件位置见该文档）。
+### 版本与构建号
 
-## 更新日志
+- 产品版本 SemVer：开发期 `0.x`（`0.1.0` 起）→ 首发 `1.0.0` → 之后 `1.x.y`。
+- 构建号：全局自增纯数字，不带字母前缀；iOS `CFBundleShortVersionString` = 产品版本，`CFBundleVersion` = 构建号。
+- 组件同版本同 tag（`vX.Y.Z`）；`UPSTREAM_BASE` 记录上游基线，不混进版本号。
 
-根目录的 [CHANGELOG.md](CHANGELOG.md) 写给用户和部署者，记录每个版本里他们能感知到的变化。`docs/releases/<版本>.md` 是发布说明，记录接口变化、各端最低配套版本、数据库迁移、已知限制和安装包记录。两份文档分工不同：一个改动可以同时出现在两边，但写法不同，不要互相照抄。
+### 提交、分支与 PR
 
-**什么时候更新**
+- Conventional Commits：`<type>(<scope>): <祈使句摘要>`；type ∈ `feat fix perf refactor docs test build ci chore revert`；scope ∈ `ios server connector web protocol cloud docs repo deps`。
+- 正文写「为什么」（除 docs 外必填，≥20 字符）；不加 `[cc]` 之类前缀；破坏性变更写 `BREAKING CHANGE:`。
+- 提交前先确认（遵守团队流程）；一个提交只做一件事；不改写已推送历史、不 force push。
+- `main` 受保护，只走 PR + CI；分支 `feat/<topic>` / `fix/<topic>` / `chore/<topic>`；PR squash 合入。
+- 上游同步单独提交：`chore(sync): upstream <sha> — <一句话>` 并更新 `UPSTREAM_BASE`。
 
-- 改动本身的 PR 里就更新 CHANGELOG.md，不要留到发版时再补。只有用户感知不到的改动可以不写：测试、CI、重构、版本号、只面向开发者的文档，以及被同一版本后续提交撤销的方案。
-- 同一个未发布版本里，后面的 PR 修正、扩展或推翻了已有条目时，直接改那一条并补上新的 PR 号，让它描述最终行为，不要另起一条「修复上一条」。被撤销的方案要从 CHANGELOG 里删掉。
-- PR 合并前，如果 main 上又合入了别的条目，按 main 的版本解决冲突，保留双方的条目。
-- 发版时，把「未发布」标题改成 `## x.y.z（YYYY-MM-DD）`，用 `git log v<上一版本>..main --no-merges` 核对有没有漏掉的用户可见改动，再在最上面新建下一个版本的「未发布」节。
+### 依赖与契约
 
-**写在哪里**
+- **lockfile 进 git**：`yarn.lock`、`uv.lock`、`Package.resolved` 等提交；同步上游后重新生成再提交。
+- 生成物不手改：改服务签名后重新生成契约客户端与 `generated/` 快照并一起提交：
+  - connector：`corepack yarn contracts:generate` → `contracts:check`
+  - server：`uv run python scripts/export_contracts.py` → `--check`
+  - iOS：`ios-v3/scripts/sync-contracts.sh` → `--check`
+  - Web：`corepack yarn contracts:sync` → `contracts:check`
+- 跨端改动先定契约（`contracts/`），再改所有消费端；旧字段先加后删，解码宽容未知字段。
 
-- 写进最上面的「未发布」版本节，放到对应分类下：升级须知、会话创建与消息交付、Codex 与 Claude、DSH 同步、Desktop、本机连接、所有权与日志、Web 与 Desktop 界面、Android、iOS、文档。现有分类都不合适时再新增；不要新建只有一条的分类。
-- 需要用户或部署者动手的变化写进「升级须知」，并在发布说明里写清楚细节。例如：必须一起升级的端、数据库迁移、删除的接口或配置、提高的最低版本。
-- 一个 PR 涉及多个分类时，每个分类各写一句与该分类有关的内容；只影响某一端的改动放进那一端的分类。
+### 许可与对外表述
 
-**怎么写**
+- 对外（README/官网/App/商店）只讲 Afield，不写血统叙事；不沿用上游名称/logo/商标。
+- 合规材料保留：`LICENSE`（Afield 专有）、`NOTICE`、`THIRD_PARTY_NOTICES.md`、`licenses/`；App「设置 → 关于 → 开源许可」展示第三方许可。
+- 修改过的上游文件在文件头注明 `Afield modification`（修改说明见提交信息）。
+- 不提交密钥、证书、`.env`、构建产物；日志不落密钥与用户内容。
 
-- 每项一句话，用中文写用户看到的结果或修好的现象，不写实现方式。修 bug 写「修复……」或「……不再……」，新功能写用户现在能做什么。
-- 主语是功能或用户。不出现函数名、文件路径、内部类型或协议字段；用户能直接用到的命令、设置项、界面文字和环境变量可以写，用反引号括起来，界面文字用「」。
-- 同一功能的多个 PR 合成一条。要点实在多时用子列表，PR 链接单独放在子列表后面一行。
-- 每项末尾用全角括号附 PR 链接，例如 `（[#452](https://github.com/chenyynx/afield/pull/452)）`，多个 PR 用「、」分隔；没有 PR 的直接提交，用 8 位提交哈希链接代替。
-- 示例：
-  - 好：「依赖下载失败时，可以在启动弹窗里切换 PyPI 镜像或清空缓存重试。」
-  - 不好：「`acquireOwnership` 失败时附加 `OwnershipRecovery`，renderer 渲染 MirrorChoices。」（写的是实现）
-  - 不好：「优化 Desktop 启动。」（看不出变化了什么）
+## 上游同步（内部操作事实）
 
-## 提交与 PR
+- 本仓库由官方 v3 快照起步；`upstream` remote 指向上游官方仓库，`UPSTREAM_BASE` 记录当前基线 commit 与协议基线。
+- 同步步骤：fetch upstream → 合并/快照 → 重跑改名脚本（服务名/包名/AA 残留）→ 重新生成 vendor AAP tgz 与契约 → 重新生成 lockfile → 全组件编译/测试 → 提交 `chore(sync): upstream <sha> — <摘要>`。
+- 官方 adapter 更新频繁；AAP 协议仓库同样保留 `upstream` remote，改 scope/文档后重新打包 `vendor/aap/*.tgz`（`scripts/verify-vendor-aap.sh` 校验）。
 
-- 从最新的 `main` 创建分支，分支名为 `<type>/<domain>/<topic>`：type 与提交信息的类型一致（`feat`、`fix`、`docs`、`chore`、`refactor` 等）；domain 用缩写：`fe`（Web）、`be`（Server）、`con`（Connector）、`dsk`（Desktop）、`apk`（Android）、`ios`、`dsh`、`docs`，同时涉及多个 domain 时用 `+` 连接。例如 `feat/con/codex-ipc-takeover`、`fix/ios/testflight-entry`、`feat/con+be/runtime-phase`。
-- 提交信息使用 Conventional Commits，并带上作用域，例如 `fix(dsh): ...`、`feat(android): ...`、`docs(ios): ...`。正文可以用中文或英文。
-- 用户能感知到的改动，要在同一个 PR 里更新 [CHANGELOG.md](CHANGELOG.md)，规则见上一节。
-- 一个 PR 只做一件事。不要顺手提交与任务无关的本地改动、部署检查点或调试产物（`.local-dev/`、截图、日志）。
-- 不要提交凭据、签名证书、`.env` 文件或生产地址中的密钥。签名、公证和发布流程见各子项目的 README。
+## 验证命令（headless 通过 ≠ 真机通过，汇报写明未验证项）
 
-## 文档
+- Connector：`cd connector-v3 && corepack yarn check`
+- Server：`cd server-v3 && uv run ruff check afield_control tests && uv run pytest -q`（测试库必须是名字含 `test` 的一次性库）
+- Web：`cd web-v3 && corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check`
+- iOS 核心：`cd ios-v3/Packages/AfieldClientCore && swift test`；iOS App 构建在 Xcode 完成
+- 契约一致性：`connector-v3` / `web-v3` / `server-v3` / `ios-v3` 的 `--check` 脚本
 
-- 面向用户的文档以中文为主；README 有中英两个版本（`README.md` / `README.en.md` / `README.zh-CN.md`），修改其中一个时要同步其他版本。
-- 功能或接口变化后，更新对应的 README、`docs/` 页面、发布说明或 CHANGELOG.md，不要让文档描述已经不存在的行为。
+## 文档与知识
 
-<!-- meshcall:begin -->
-## MeshCall
-
-This project uses MeshCall (typed RPC through a Router). Read
-`.agents/skills/meshcall/SKILL.md` before touching services or clients.
-Explore a running mesh with `meshcall router inspect`, call with
-`meshcall call svc.method '{json}'`, and set `MESHCALL_STRICT=1` while
-editing a service so contract warnings fail with a hint.
-<!-- meshcall:end -->
+- 仓库只放产品/开发/合规文档；内部 Bug 库、决策记录、个人偏好不进仓库。
+- 注释解释 why，不复述 what；对外文案与代码注释不使用上游名称。
