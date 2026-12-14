@@ -1,0 +1,217 @@
+"use client"
+
+// Small per-account workbench preferences kept in localStorage (they are UI memory, not secrets): pinned
+// conversations (the Connector has no pin RPC yet, so pins live in this browser and are merged with
+// `SessionSummary.pinned`), the last new-conversation choice (device → agent → directory), which devices are expanded
+// in the sidebar, and whether the conversation's side panel is open.
+
+import { useCallback, useSyncExternalStore } from "react"
+
+import type { SelectionValue } from "@/lib/aap/web-client"
+import { DEFAULT_PANEL_TABS, normalizePanelTabs, type PanelTabSpec } from "./panel-tabs"
+
+export interface LastStart {
+  deviceId: string
+  agent?: string
+  /** Per device: the last working directory used there. */
+  cwdByDevice?: Record<string, string>
+  /** Per device: the last agent used there. */
+  agentByDevice?: Record<string, string>
+  /** Per `${deviceId}:${agent}`: the last config selections picked on `/new` (model, effort, permission, toggles). */
+  configByDeviceAgent?: Record<string, Record<string, SelectionValue>>
+}
+
+export interface WorkbenchLocalPrefs {
+  pins: string[]
+  lastStart: LastStart | null
+  /** The conversation side panel: whether it is open, which tabs it holds, and the active tab's id. */
+  panel: { open: boolean; tabs: PanelTabSpec[]; active: string | null }
+  /** 展开程度 (Effi Cloud's chat preference): how much of a turn's steps starts unfolded. */
+  detail?: "minimal" | "compact" | "normal" | "verbose"
+  /** Default Enter behavior while a turn is running: queue after current turn (default) or steer immediately. */
+  sendWhileRunning?: "queue" | "steer"
+  /** Progressive frosted blur behind top overlay headers (defaults to true; false renders opacity gradient only). */
+  headerBlur?: boolean
+  /** In manual sort mode, move a conversation to the first slot of its project when sending a message (defaults to true). */
+  autoReorderSessionOnSend?: boolean
+  /** In manual sort mode, move a project to the first slot of the project list when sending a message (defaults to true). */
+  autoReorderProjectOnSend?: boolean
+  /** Master toggle for desktop/browser live notifications and unread badge updates (defaults to true). */
+  notificationsEnabled?: boolean
+  /** Notify when an Agent session or Orches run awaits approval / confirmation (defaults to true). */
+  notifyOnApproval?: boolean
+  /** Notify when a running turn finishes (defaults to true). */
+  notifyOnComplete?: boolean
+  /** Notify when an Agent session or Orches run fails with an error (defaults to true). */
+  notifyOnError?: boolean
+  /** Play a subtle Web Audio chime on notifications (defaults to true). */
+  notifySound?: boolean
+  /** Suppress notifications for a conversation that is currently open in a focused window (defaults to true). */
+  notifyOnlyWhenBackground?: boolean
+  /** Subscribe this browser / PWA to server-sent Web Push notifications (opt-in, defaults to false). */
+  webPushEnabled?: boolean
+  expandedDevices?: string[]
+  collapsedProjects?: string[]
+  devicesSectionOpen?: boolean
+  pinnedSectionOpen?: boolean
+  projectsSectionOpen?: boolean
+  recentSectionOpen?: boolean
+  unassignedSectionOpen?: boolean
+  expandedProjects?: string[]
+}
+
+const DEFAULTS: WorkbenchLocalPrefs = {
+  pins: [],
+  lastStart: null,
+  panel: { open: false, tabs: [...DEFAULT_PANEL_TABS], active: DEFAULT_PANEL_TABS[0]!.id },
+  expandedDevices: [],
+  collapsedProjects: [],
+  devicesSectionOpen: true,
+  pinnedSectionOpen: true,
+  projectsSectionOpen: true,
+  recentSectionOpen: true,
+  unassignedSectionOpen: true,
+  expandedProjects: [],
+}
+
+const listeners = new Set<() => void>()
+const cache = new Map<string, WorkbenchLocalPrefs>()
+
+const storageKey = (accountId: string) => `aa-v3.workbench.${accountId}`
+
+function read(accountId: string): WorkbenchLocalPrefs {
+  const hit = cache.get(accountId)
+  if (hit) return hit
+  let value = DEFAULTS
+  try {
+    const raw = window.localStorage.getItem(storageKey(accountId))
+    if (raw) {
+      // Legacy keys (`configByAgent`, `pinMobileAddressBar`) are dropped on read and not written back.
+      const saved = JSON.parse(raw) as Partial<WorkbenchLocalPrefs> & {
+        configByAgent?: unknown
+        pinMobileAddressBar?: unknown
+        // Before tabs, the panel stored one `tab` id ("files", "plan", …).
+        panel?: { open?: unknown; tabs?: unknown; active?: unknown; tab?: unknown }
+      }
+      delete saved.configByAgent
+      delete saved.pinMobileAddressBar
+      value = { ...DEFAULTS, ...saved }
+      if (saved.panel) {
+        const panel = normalizePanelTabs(saved.panel.tabs, saved.panel.tab, saved.panel.active)
+        value = { ...value, panel: { open: Boolean(saved.panel.open), ...panel } }
+      }
+    }
+  } catch {
+    value = DEFAULTS
+  }
+  cache.set(accountId, value)
+  return value
+}
+
+export function updateLocalPrefs(
+  accountId: string,
+  patch: Partial<WorkbenchLocalPrefs> | ((prev: WorkbenchLocalPrefs) => Partial<WorkbenchLocalPrefs>)
+) {
+  const prev = read(accountId)
+  const next = { ...prev, ...(typeof patch === "function" ? patch(prev) : patch) }
+  cache.set(accountId, next)
+  try {
+    window.localStorage.setItem(storageKey(accountId), JSON.stringify(next))
+  } catch {
+    // Private mode or quota: the in-memory copy still serves this tab.
+  }
+  for (const l of listeners) l()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  const onStorage = (e: StorageEvent) => {
+    if (e.key?.startsWith("aa-v3.workbench.")) {
+      cache.clear()
+      listener()
+    }
+  }
+  window.addEventListener("storage", onStorage)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener("storage", onStorage)
+  }
+}
+
+const OFFLINE_PREFS_ACCOUNT_ID = "local::offline"
+
+/** The account's local workbench preferences and a setter (defaults to offline local namespace when unsigned-in). */
+export function useLocalPrefs(accountId: string | null | undefined) {
+  const key = accountId || OFFLINE_PREFS_ACCOUNT_ID
+  const prefs = useSyncExternalStore(
+    subscribe,
+    () => read(key),
+    () => DEFAULTS
+  )
+  const update = useCallback(
+    (patch: Partial<WorkbenchLocalPrefs> | ((prev: WorkbenchLocalPrefs) => Partial<WorkbenchLocalPrefs>)) => {
+      updateLocalPrefs(key, patch)
+    },
+    [key]
+  )
+  return [prefs, update] as const
+}
+
+/** Toggle one entry of a string list (pins, expanded devices). */
+export function toggleIn(list: string[], value: string, on?: boolean): string[] {
+  const has = list.includes(value)
+  const want = on ?? !has
+  if (want === has) return list
+  return want ? [...list, value] : list.filter((v) => v !== value)
+}
+
+/**
+ * Immediately persist any selection made on `/new` (device, agent, directory, or model/effort/permission config)
+ * so the next visit defaults to the most recently picked options even if no conversation was created yet.
+ * - `cwd`: `string` sets the directory for `deviceId`; `null` clears it (temporary / no project); `undefined` leaves it unchanged.
+ * - `configPatch`: merges picked config options into `configByDeviceAgent[`${deviceId}:${agent}`]`.
+ */
+export function rememberStartSelection(
+  prev: LastStart | null,
+  patch: {
+    deviceId: string
+    agent?: string | null
+    cwd?: string | null
+    configPatch?: Record<string, SelectionValue>
+  }
+): LastStart {
+  const { deviceId, agent, cwd, configPatch } = patch
+  const dirs = { ...(prev?.cwdByDevice ?? {}) }
+  if (typeof cwd === "string" && cwd.length > 0) dirs[deviceId] = cwd
+  else if (cwd === null) delete dirs[deviceId]
+
+  const agentByDevice = { ...(prev?.agentByDevice ?? {}) }
+  if (agent) agentByDevice[deviceId] = agent
+
+  const resolvedAgent = agent ?? agentByDevice[deviceId] ?? prev?.agent
+  let configByDeviceAgent = prev?.configByDeviceAgent
+  if (configPatch && Object.keys(configPatch).length > 0 && agent) {
+    const key = `${deviceId}:${agent}`
+    configByDeviceAgent = {
+      ...(prev?.configByDeviceAgent ?? {}),
+      [key]: {
+        ...(prev?.configByDeviceAgent?.[key] ?? {}),
+        ...configPatch,
+      },
+    }
+  }
+
+  return {
+    deviceId,
+    ...(resolvedAgent ? { agent: resolvedAgent } : {}),
+    agentByDevice,
+    cwdByDevice: dirs,
+    ...(configByDeviceAgent ? { configByDeviceAgent } : {}),
+  }
+}
+
+/** Remember a started conversation's device, agent and directory for the next one. */
+/** `cwd`: the directory used (null: no project / temporary chat; undefined: unchanged). */
+export function rememberStart(prev: LastStart | null, deviceId: string, agent: string, cwd?: string | null): LastStart {
+  return rememberStartSelection(prev, { deviceId, agent, cwd })
+}

@@ -1,0 +1,849 @@
+name: Release v3
+
+# End-to-end build and delivery workflow for Agents Anywhere v3:
+#   1. Desktop v3 installers (Windows x64, Linux x64 & arm64; macOS signed/notarized builds run locally)
+#      using desktop-v3/scripts/dist-desktop.mjs and the existing env-var signing scheme.
+#      When signing secrets are omitted, builds proceed unsigned cleanly without failing.
+#   2. Android v3 signed Release APK & Play App Bundle (.aab) with bundled web-v3 mobile embed,
+#      signed via ANDROID_KEYSTORE_* secrets (falls back to unsigned dry-run when omitted).
+#   3. Multi-arch Docker images (linux/amd64 + linux/arm64 built natively without QEMU)
+#      published to GHCR: aa-control (server-v3), aa-web (web-v3), aa-router (meshcall-router).
+#   4. npm package @agents-anywhere/connector (aa-connector + orches CLIs), bundled cleanly
+#      without monorepo file:../vendor/aap dependencies, smoke-tested via isolated npm install +
+#      live `serve --rpc`, and published idempotently via `environment: npm` (NPM_TOKEN for initial
+#      publish, or npm Trusted Publishing OIDC with `--provenance`; skips gracefully if unconfigured).
+#   5. GitHub Release attaching all installers, Android APK/AAB, electron-updater yml/blockmaps,
+#      SHA256SUMS.txt, and the packed npm tarball.
+
+on:
+  push:
+    tags:
+      - "v3.*"
+  workflow_dispatch:
+    inputs:
+      components:
+        description: Components to build
+        type: choice
+        options: [all, desktop, android, docker, npm]
+        default: all
+      publish_docker:
+        description: Push Docker images to GHCR (manual run; always true on v3.* tag)
+        type: boolean
+        default: false
+      publish_npm:
+        description: Publish @agents-anywhere/connector to npm (manual run; auto on v3.* tag)
+        type: boolean
+        default: false
+      create_release:
+        description: Create or update GitHub Release (manual run; always true on v3.* tag)
+        type: boolean
+        default: false
+      release_tag:
+        description: Optional tag for manual Release / Docker tagging (defaults to v<package version>)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-v3-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22.23.2
+  GO_VERSION: "1.24"
+  YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
+
+jobs:
+  prepare:
+    name: Validate versions & release plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      is_prerelease: ${{ steps.plan.outputs.is_prerelease }}
+      npm_dist_tag: ${{ steps.plan.outputs.npm_dist_tag }}
+      docker_channel_tag: ${{ steps.plan.outputs.docker_channel_tag }}
+      run_desktop: ${{ steps.plan.outputs.run_desktop }}
+      run_android: ${{ steps.plan.outputs.run_android }}
+      android_version_code: ${{ steps.plan.outputs.android_version_code }}
+      run_docker: ${{ steps.plan.outputs.run_docker }}
+      run_npm: ${{ steps.plan.outputs.run_npm }}
+      do_publish_docker: ${{ steps.plan.outputs.do_publish_docker }}
+      do_publish_npm: ${{ steps.plan.outputs.do_publish_npm }}
+      do_release: ${{ steps.plan.outputs.do_release }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Resolve and validate release metadata
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_COMPONENTS: ${{ inputs.components }}
+          INPUT_PUBLISH_DOCKER: ${{ inputs.publish_docker }}
+          INPUT_PUBLISH_NPM: ${{ inputs.publish_npm }}
+          INPUT_CREATE_RELEASE: ${{ inputs.create_release }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE' >> "$GITHUB_OUTPUT"
+          const fs = require("node:fs");
+
+          const connVer = JSON.parse(fs.readFileSync("connector-v3/package.json", "utf8")).version;
+          const deskVer = JSON.parse(fs.readFileSync("desktop-v3/package.json", "utf8")).version;
+          const webVer = JSON.parse(fs.readFileSync("web-v3/package.json", "utf8")).version;
+          const srvText = fs.readFileSync("server-v3/pyproject.toml", "utf8");
+          const srvMatch = /^version\s*=\s*"([^"]+)"\s*$/m.exec(srvText);
+          const srvVer = srvMatch ? srvMatch[1] : "";
+
+          if (connVer !== deskVer || connVer !== webVer) {
+            console.error(
+              `Version mismatch across v3 JS packages: connector-v3=${connVer}, desktop-v3=${deskVer}, web-v3=${webVer}`,
+            );
+            process.exit(1);
+          }
+
+          const isTag = process.env.EVENT_NAME === "push";
+          const expectedTag = `v${connVer}`;
+          const tag = isTag
+            ? process.env.REF_NAME
+            : (process.env.INPUT_RELEASE_TAG || "").trim() || expectedTag;
+
+          if (isTag && tag !== expectedTag) {
+            console.error(`Tag ${tag} does not match v3 package.json version (${expectedTag})`);
+            process.exit(1);
+          }
+
+          // server-v3 uses PEP 440 (e.g. "3.0.0" or "3.0.0b1"); verify its X.Y.Z base matches.
+          const baseSemver = connVer.split("-")[0];
+          const baseServer = srvVer.replace(/(?:a|b|rc|\.dev|\.post)\d*$/i, "");
+          if (isTag && baseServer !== baseSemver) {
+            console.error(
+              `server-v3/pyproject.toml base version (${srvVer} -> ${baseServer}) does not match ${baseSemver}`,
+            );
+            process.exit(1);
+          }
+
+          const isPrerelease = connVer.includes("-");
+          let npmDistTag = "latest";
+          if (isPrerelease) {
+            if (connVer.includes("-alpha")) npmDistTag = "alpha";
+            else if (connVer.includes("-beta")) npmDistTag = "beta";
+            else if (connVer.includes("-rc")) npmDistTag = "rc";
+            else npmDistTag = "next";
+          }
+
+          const components = isTag ? "all" : (process.env.INPUT_COMPONENTS || "all");
+          const runDesktop = components === "all" || components === "desktop";
+          const runAndroid = components === "all" || components === "android";
+          const runDocker = components === "all" || components === "docker";
+          const runNpm = components === "all" || components === "npm";
+          const doPublishDocker = isTag || process.env.INPUT_PUBLISH_DOCKER === "true";
+          const doPublishNpm = isTag || process.env.INPUT_PUBLISH_NPM === "true";
+          const doRelease = isTag || process.env.INPUT_CREATE_RELEASE === "true";
+
+          // Monotonic positive Android versionCode derived from semver (alpha < beta < rc < stable):
+          //   3.0.0-beta.6 -> 300002006, 3.0.0 -> 300009000
+          const verMatch = /^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)(?:\.(\d+))?)?/.exec(connVer);
+          if (!verMatch) {
+            console.error(`Cannot derive Android versionCode from semver: ${connVer}`);
+            process.exit(1);
+          }
+          const major = Number(verMatch[1]);
+          const minor = Number(verMatch[2]);
+          const patch = Number(verMatch[3]);
+          const preTag = (verMatch[4] || "").toLowerCase();
+          const preNum = verMatch[5] ? Number(verMatch[5]) : 0;
+          const channelOffset =
+            !preTag ? 9000 : preTag === "alpha" ? 1000 : preTag === "beta" ? 2000 : preTag === "rc" ? 3000 : 4000;
+          const androidVersionCode = major * 100_000_000 + minor * 1_000_000 + patch * 10_000 + channelOffset + preNum;
+
+          const out = {
+            version: connVer,
+            tag,
+            is_prerelease: String(isPrerelease),
+            npm_dist_tag: npmDistTag,
+            docker_channel_tag: isPrerelease ? npmDistTag : "latest",
+            run_desktop: String(runDesktop),
+            run_android: String(runAndroid),
+            android_version_code: String(androidVersionCode),
+            run_docker: String(runDocker),
+            run_npm: String(runNpm),
+            do_publish_docker: String(doPublishDocker),
+            do_publish_npm: String(doPublishNpm),
+            do_release: String(doRelease),
+          };
+          for (const [k, v] of Object.entries(out)) {
+            console.log(`${k}=${v}`);
+          }
+          NODE
+
+  # ── 1. Desktop v3 installers (Windows x64, Linux x64 + arm64; macOS is built & notarized locally) ─────────────
+
+  desktop:
+    name: Desktop (${{ matrix.label }})
+    needs: prepare
+    if: needs.prepare.outputs.run_desktop == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            os: windows-latest
+            platform: win
+            arch_flag: --x64
+            artifact: desktop-win-x64
+          - label: Linux x64
+            os: ubuntu-24.04
+            platform: linux
+            arch_flag: --x64
+            artifact: desktop-linux-x64
+          - label: Linux arm64
+            os: ubuntu-24.04-arm
+            platform: linux
+            arch_flag: --arm64
+            artifact: desktop-linux-arm64
+    env:
+      # Electron binary download & native postinstall scripts must run when packaging Desktop.
+      YARN_ENABLE_SCRIPTS: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Go (for native Orches CLI binary)
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Install connector-v3 dependencies
+        uses: ./.github/actions/setup-yarn
+        with:
+          project: connector-v3
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install web-v3 dependencies
+        uses: ./.github/actions/setup-yarn
+        with:
+          project: web-v3
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install desktop-v3 dependencies
+        uses: ./.github/actions/setup-yarn
+        with:
+          project: desktop-v3
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Package Windows Desktop (Authenticode signed when secrets are configured)
+        if: matrix.platform == 'win'
+        working-directory: desktop-v3
+        shell: bash
+        env:
+          # Existing Windows env-var signing scheme (desktop-v3/scripts/release-credentials.mjs).
+          # Intentionally excludes macOS CSC_LINK/CSC_KEY_PASSWORD so an Apple .p12 never leaks into Windows signing.
+          WIN_CERT_P12_BASE64: ${{ secrets.WIN_CERT_P12_BASE64 }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          AA_DESKTOP_UPDATE_FEED_URL: ${{ vars.AA_DESKTOP_UPDATE_FEED_URL }}
+          AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL: ${{ vars.AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL }}
+        run: node scripts/dist-desktop.mjs win "${{ matrix.arch_flag }}"
+
+      - name: Package Linux Desktop
+        if: matrix.platform == 'linux'
+        working-directory: desktop-v3
+        shell: bash
+        env:
+          AA_DESKTOP_UPDATE_FEED_URL: ${{ vars.AA_DESKTOP_UPDATE_FEED_URL }}
+          AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL: ${{ vars.AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL }}
+        run: node scripts/dist-desktop.mjs linux "${{ matrix.arch_flag }}"
+
+      - name: Upload Desktop release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            desktop-v3/release/*.exe
+            desktop-v3/release/*.AppImage
+            desktop-v3/release/*.deb
+            desktop-v3/release/*.yml
+            desktop-v3/release/*.blockmap
+          if-no-files-found: error
+          retention-days: 14
+
+  # ── 1b. Android v3 Release (signed APK + Play AAB with web-v3 mobile static embed) ─────────────────────────────
+
+  android:
+    name: Android (APK + AAB)
+    needs: prepare
+    if: needs.prepare.outputs.run_android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK components (compileSdk 37, build-tools 36.0.0)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=""
+          for candidate in \
+            "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" \
+            "$(command -v sdkmanager 2>/dev/null || true)"; do
+            if [[ -n "$candidate" && -x "$candidate" ]]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "ERROR: sdkmanager not found under ${SDK_ROOT}" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          yes | "$SDKMANAGER" --sdk_root="${SDK_ROOT}" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="${SDK_ROOT}" "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
+
+      - name: Clone MeshCall JVM SDK (v0.5.1)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "${RUNNER_TEMP}/meshcall"
+          git clone --depth 1 --branch v0.5.1 https://github.com/t4wefan/meshcall.git "${RUNNER_TEMP}/meshcall"
+
+      - name: Install web-v3 dependencies
+        uses: ./.github/actions/setup-yarn
+        with:
+          project: web-v3
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Build and sync mobile web-embed bundle
+        shell: bash
+        run: ./android-v3/scripts/sync-web-embed.sh --build
+
+      - name: Run android-v3 :core unit tests
+        working-directory: android-v3
+        shell: bash
+        env:
+          MESHCALL_JVM_DIR: ${{ runner.temp }}/meshcall/meshcall-jvm
+        run: ./gradlew --no-daemon :core:test
+
+      - name: Assemble Android Release APK & AAB
+        working-directory: android-v3
+        shell: bash
+        env:
+          MESHCALL_JVM_DIR: ${{ runner.temp }}/meshcall/meshcall-jvm
+          AA_ANDROID_VERSION_NAME: ${{ needs.prepare.outputs.version }}
+          AA_ANDROID_VERSION_CODE: ${{ needs.prepare.outputs.android_version_code }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          AA_JPUSH_APP_KEY: ${{ secrets.AA_JPUSH_APP_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          KEYSTORE_PATH="${RUNNER_TEMP}/release.jks"
+          SIGNED=false
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]]; then
+            printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 --decode > "${KEYSTORE_PATH}"
+            chmod 600 "${KEYSTORE_PATH}"
+            export ANDROID_KEYSTORE_PATH="${KEYSTORE_PATH}"
+            SIGNED=true
+          else
+            echo "::warning::Android signing secrets not configured; building UNSIGNED release dry-run."
+            export AA_ALLOW_UNSIGNED_RELEASE=1
+          fi
+
+          ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease
+
+          if [[ "${SIGNED}" == "true" ]]; then
+            APK_SRC="app/build/outputs/apk/release/app-release.apk"
+            AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
+            APK_DST="release/AgentsAnywhere-${AA_ANDROID_VERSION_NAME}-android.apk"
+            AAB_DST="release/AgentsAnywhere-${AA_ANDROID_VERSION_NAME}-android.aab"
+          else
+            APK_SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
+            AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
+            APK_DST="release/AgentsAnywhere-${AA_ANDROID_VERSION_NAME}-android-unsigned.apk"
+            AAB_DST="release/AgentsAnywhere-${AA_ANDROID_VERSION_NAME}-android-unsigned.aab"
+          fi
+
+          if [[ ! -f "${APK_SRC}" || ! -f "${AAB_SRC}" ]]; then
+            echo "ERROR: Expected release outputs missing (${APK_SRC}, ${AAB_SRC})" >&2
+            ls -la app/build/outputs/apk/release app/build/outputs/bundle/release || true
+            exit 1
+          fi
+
+          if ! unzip -l "${APK_SRC}" | grep -F 'assets/web-embed/_next/static/' >/dev/null; then
+            echo "ERROR: Built APK is missing assets/web-embed/_next/static/!" >&2
+            exit 1
+          fi
+
+          if [[ "${SIGNED}" == "true" ]]; then
+            "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "${APK_SRC}"
+          fi
+
+          cp "${APK_SRC}" "${APK_DST}"
+          cp "${AAB_SRC}" "${AAB_DST}"
+          ls -lh release/
+
+      - name: Clean up temporary signing keystore
+        if: always()
+        shell: bash
+        run: rm -f "${RUNNER_TEMP}/release.jks"
+
+      - name: Upload Android release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: |
+            android-v3/release/*.apk
+            android-v3/release/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+  # ── 2. v3 Docker images (native linux/amd64 + linux/arm64, merged multi-arch manifest on GHCR) ─────────────────
+
+  docker-native:
+    name: Docker ${{ matrix.image }} (${{ matrix.platform }})
+    needs: prepare
+    if: needs.prepare.outputs.run_docker == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: aa-control
+            context: server-v3
+            file: server-v3/Dockerfile
+            platform: linux/amd64
+            arch: amd64
+            os: ubuntu-24.04
+          - image: aa-control
+            context: server-v3
+            file: server-v3/Dockerfile
+            platform: linux/arm64
+            arch: arm64
+            os: ubuntu-24.04-arm
+          - image: aa-web
+            context: .
+            file: docker/v3/web.Dockerfile
+            platform: linux/amd64
+            arch: amd64
+            os: ubuntu-24.04
+          - image: aa-web
+            context: .
+            file: docker/v3/web.Dockerfile
+            platform: linux/arm64
+            arch: arm64
+            os: ubuntu-24.04-arm
+          - image: aa-router
+            context: docker/v3
+            file: docker/v3/router.Dockerfile
+            platform: linux/amd64
+            arch: amd64
+            os: ubuntu-24.04
+          - image: aa-router
+            context: docker/v3
+            file: docker/v3/router.Dockerfile
+            platform: linux/arm64
+            arch: arm64
+            os: ubuntu-24.04-arm
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Compute lowercase GHCR image name
+        id: meta
+        shell: bash
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "repo=ghcr.io/${owner}/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: needs.prepare.outputs.do_publish_docker == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image (push by digest when publishing)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: ${{ matrix.platform }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
+          outputs: ${{ needs.prepare.outputs.do_publish_docker == 'true' && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', steps.meta.outputs.repo) || 'type=cacheonly' }}
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
+
+      - name: Export pushed digest
+        if: needs.prepare.outputs.do_publish_docker == 'true'
+        shell: bash
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+
+      - name: Upload pushed digest artifact
+        if: needs.prepare.outputs.do_publish_docker == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-digest-${{ matrix.image }}-${{ matrix.arch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  docker-merge:
+    name: Docker manifest (${{ matrix.image }})
+    needs: [prepare, docker-native]
+    if: needs.prepare.outputs.run_docker == 'true' && needs.prepare.outputs.do_publish_docker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [aa-control, aa-web, aa-router]
+    steps:
+      - name: Download per-arch digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: docker-digest-${{ matrix.image }}-*
+          path: /tmp/digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and push multi-arch manifest list
+        shell: bash
+        env:
+          IMAGE_NAME: ${{ matrix.image }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          CHANNEL_TAG: ${{ needs.prepare.outputs.docker_channel_tag }}
+          IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          repo="ghcr.io/${owner}/${IMAGE_NAME}"
+          sha_tag="sha-${SHORT_SHA:0:8}"
+
+          sources=()
+          for f in /tmp/digests/*; do
+            sources+=("${repo}@sha256:$(basename "$f")")
+          done
+          if [[ ${#sources[@]} -eq 0 ]]; then
+            echo "No image digests found for ${IMAGE_NAME}" >&2
+            exit 1
+          fi
+
+          tags=(
+            -t "${repo}:${VERSION}"
+            -t "${repo}:${TAG}"
+            -t "${repo}:${CHANNEL_TAG}"
+            -t "${repo}:${sha_tag}"
+          )
+          if [[ "${IS_PRERELEASE}" == "false" ]]; then
+            major_minor="$(echo "${VERSION}" | awk -F. '{print $1 "." $2}')"
+            major="$(echo "${VERSION}" | awk -F. '{print $1}')"
+            tags+=(-t "${repo}:${major_minor}" -t "${repo}:${major}")
+          fi
+
+          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+          docker buildx imagetools inspect "${repo}:${VERSION}"
+
+  # ── 3. npm package @agents-anywhere/connector (pack + isolated install smoke test + idempotent publish) ────────
+
+  npm-pack:
+    name: npm pack & smoke (@agents-anywhere/connector)
+    needs: prepare
+    if: needs.prepare.outputs.run_npm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # esbuild binary postinstall is required for bundling connector-v3 into dist-npm/.
+      YARN_ENABLE_SCRIPTS: "true"
+    defaults:
+      run:
+        working-directory: connector-v3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Go (for native Orches CLI binary)
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Install connector-v3 dependencies
+        uses: ./.github/actions/setup-yarn
+        with:
+          project: connector-v3
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Run connector-v3 full check suite
+        run: corepack yarn check
+
+      - name: Stage, pack, and smoke-test @agents-anywhere/connector
+        run: corepack yarn pack:npm --skip-build --smoke
+
+      - name: Upload packed npm tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-connector
+          path: |
+            connector-v3/dist-npm/*.tgz
+            connector-v3/dist-npm/package.json
+          if-no-files-found: error
+          retention-days: 14
+
+  npm-publish:
+    name: npm publish (@agents-anywhere/connector)
+    needs: [prepare, npm-pack]
+    if: needs.prepare.outputs.run_npm == 'true' && needs.prepare.outputs.do_publish_npm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Upgrade npm CLI for OIDC Trusted Publishing support
+        run: npm install -g npm@latest
+
+      - name: Download verified npm tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-connector
+          path: ${{ runner.temp }}/npm-connector
+
+      # Modeled on meshcall/.github/workflows/release.yml:
+      # - First release of a brand-new npm package uses NPM_TOKEN (a granular token allowed to publish new packages).
+      # - Once the package exists on npmjs.com and a Trusted Publisher is bound to this repo + workflow + `npm`
+      #   environment, delete NPM_TOKEN and OIDC (`id-token: write`) authenticates automatically.
+      # - Idempotent: skips cleanly if `name@version` already exists on npm.
+      # - Unconfigured credentials warn and skip without blocking Desktop / Docker releases.
+      - name: Publish @agents-anywhere/connector to npm
+        shell: bash
+        env:
+          NPM_TOKEN_VALUE: ${{ secrets.NPM_TOKEN }}
+          NPM_DIST_TAG: ${{ needs.prepare.outputs.npm_dist_tag }}
+          PKG_DIR: ${{ runner.temp }}/npm-connector
+        run: |
+          set -euo pipefail
+          name="$(node -p "require('${PKG_DIR}/package.json').name")"
+          version="$(node -p "require('${PKG_DIR}/package.json').version")"
+          tarball="$(ls "${PKG_DIR}"/*.tgz | head -n 1)"
+
+          if npm view "${name}@${version}" version >/dev/null 2>&1; then
+            echo "${name}@${version} is already published on npm; skipping."
+            exit 0
+          fi
+
+          if [[ -n "${NPM_TOKEN_VALUE:-}" ]]; then
+            npmrc_file="${RUNNER_TEMP}/publish.npmrc"
+            printf '//registry.npmjs.org/:_authToken=%s\nregistry=https://registry.npmjs.org/\n' "${NPM_TOKEN_VALUE}" > "$npmrc_file"
+            chmod 600 "$npmrc_file"
+            trap 'rm -f "$npmrc_file"' EXIT
+            echo "Publishing ${name}@${version} (--tag ${NPM_DIST_TAG}) via NPM_TOKEN with provenance..."
+            NPM_CONFIG_USERCONFIG="$npmrc_file" npm publish "${tarball}" --provenance --access public --tag "${NPM_DIST_TAG}"
+            exit 0
+          fi
+
+          # No NPM_TOKEN set: attempt npm Trusted Publishing (OIDC) only if package already exists on npmjs.com.
+          if ! npm view "${name}" name >/dev/null 2>&1; then
+            echo "::warning::Skipping npm publish for ${name}@${version}: package does not exist on npm yet and NPM_TOKEN secret is not configured. Configure NPM_TOKEN (in the 'npm' GitHub Environment) for the initial publish, then bind a Trusted Publisher on npmjs.com and remove NPM_TOKEN."
+            exit 0
+          fi
+
+          set +e
+          output="$(npm publish "${tarball}" --provenance --access public --tag "${NPM_DIST_TAG}" 2>&1)"
+          status=$?
+          set -e
+          echo "$output"
+          if [[ $status -eq 0 ]]; then
+            exit 0
+          fi
+          if echo "$output" | grep -qiE "ENEEDAUTH|E401|E403|E404|Access token expired|Unable to authenticate|requires you to be logged in"; then
+            echo "::warning::Skipping npm publish for ${name}@${version}: neither NPM_TOKEN nor npm Trusted Publishing OIDC is configured for this workflow yet."
+            exit 0
+          fi
+          exit "$status"
+
+  # ── 4. GitHub Release (aggregates Desktop installers, update feeds, SHA256SUMS, npm tarball) ───────────────────
+
+  release:
+    name: Publish GitHub Release
+    needs: [prepare, desktop, android, docker-native, docker-merge, npm-pack, npm-publish]
+    if: >-
+      always()
+      && needs.prepare.outputs.do_release == 'true'
+      && needs.prepare.result == 'success'
+      && (needs.desktop.result == 'success' || needs.desktop.result == 'skipped')
+      && (needs.android.result == 'success' || needs.android.result == 'skipped')
+      && (needs.docker-native.result == 'success' || needs.docker-native.result == 'skipped')
+      && (needs.docker-merge.result == 'success' || needs.docker-merge.result == 'skipped')
+      && (needs.npm-pack.result == 'success' || needs.npm-pack.result == 'skipped')
+      && (needs.npm-publish.result == 'success' || needs.npm-publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Download Desktop artifacts
+        if: needs.desktop.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Download Android artifacts
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: android-release
+          path: release-assets
+
+      - name: Download npm tarball
+        if: needs.npm-pack.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-connector
+          path: /tmp/npm-asset
+
+      - name: Assemble release assets & SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          if compgen -G "/tmp/npm-asset/*.tgz" >/dev/null 2>&1; then
+            cp /tmp/npm-asset/*.tgz release-assets/
+          fi
+          (
+            cd release-assets
+            shopt -s nullglob
+            files=(*.dmg *.zip *.exe *.AppImage *.deb *.apk *.aab *.tgz)
+            if [[ ${#files[@]} -gt 0 ]]; then
+              sha256sum "${files[@]}" > SHA256SUMS.txt
+            fi
+          )
+          ls -lh release-assets
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
+          NPM_DIST_TAG: ${{ needs.prepare.outputs.npm_dist_tag }}
+        run: |
+          set -euo pipefail
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          notes_file="${RUNNER_TEMP}/release-notes.md"
+          node - "$notes_file" "$owner" <<'NODE'
+          const fs = require("node:fs");
+          const [outFile, owner] = process.argv.slice(2);
+          const { TAG, VERSION, NPM_DIST_TAG } = process.env;
+          const body = [
+            `## Agents Anywhere ${TAG}`,
+            "",
+            "### Desktop Installers",
+            "Download the installer for your platform from the assets below (includes `latest*.yml` and `.blockmap` feeds for automatic updates, plus `SHA256SUMS.txt`).",
+            "",
+            "### Android Client",
+            "Download the signed `.apk` (direct install) or `.aab` (Play Store bundle) from the release assets below.",
+            "",
+            "### Connector & Orches CLI (`aa-connector` / `orches`)",
+            "```bash",
+            `npm install -g @agents-anywhere/connector@${NPM_DIST_TAG}`,
+            "```",
+            "*(Offline `.tgz` package is also attached in release assets.)*",
+            "",
+            "### Server v3 Docker Images (GHCR, `linux/amd64` + `linux/arm64`)",
+            "```bash",
+            `docker pull ghcr.io/${owner}/aa-control:${VERSION}`,
+            `docker pull ghcr.io/${owner}/aa-web:${VERSION}`,
+            `docker pull ghcr.io/${owner}/aa-router:${VERSION}`,
+            "```",
+            "",
+          ].join("\n");
+          fs.writeFileSync(outFile, body, "utf8");
+          NODE
+
+          shopt -s nullglob
+          assets=(release-assets/*)
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; uploading/updating assets..."
+            if [[ ${#assets[@]} -gt 0 ]]; then
+              gh release upload "${TAG}" "${assets[@]}" --clobber
+            fi
+          else
+            flags=(
+              --title "Agents Anywhere ${TAG}"
+              --notes-file "$notes_file"
+              --generate-notes
+            )
+            if [[ "${IS_PRERELEASE}" == "true" ]]; then
+              flags+=(--prerelease)
+            fi
+            if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+              flags+=(--target "${GITHUB_SHA}")
+            fi
+            gh release create "${TAG}" "${assets[@]}" "${flags[@]}"
+          fi

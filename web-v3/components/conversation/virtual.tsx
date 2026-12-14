@@ -1,0 +1,488 @@
+"use client"
+
+// Bounded memory for long threads, shared by the web app and the renderer (see README › 性能):
+//   - a turn far from the viewport is drawn as an empty block of its last measured height (its DOM is released), and
+//     drawn again when it comes near;
+//   - the store keeps a window of items (store.trimHead): far above the reader, whole turns are let go and come back as
+//     older pages (`loadOlder`), as the protocol's "the snapshot is the last ~100 items" already implies;
+//   - under memory pressure (host message `memoryPressure`) both get tighter.
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type * as React from 'react'
+import type { TimelineStore } from '@/lib/timeline/store'
+import { TIMELINE_HARD_CAP, TIMELINE_MIN_TURNS, WINDOW } from '@/lib/timeline/store'
+import { clearDiffMemo } from './diff'
+
+export type PressureLevel = 'normal' | 'warning' | 'critical'
+
+/** How far from the viewport a turn keeps its DOM, in viewport heights, by memory level. */
+const NEAR = { normal: 2.0, warning: 0.75, critical: 0.2 } as const
+
+/** Maximum number of remembered step-group / step open flags before evicting oldest entries. */
+const MAX_OPENED_ENTRIES = 1000
+/** Maximum number of remembered block/turn heights before evicting oldest entries. */
+const MAX_HEIGHT_ENTRIES = 4000
+
+/** What is remembered about turns/blocks no longer drawn: their heights, and step groups/steps toggled by hand. */
+export const threadMemory = {
+  level: 'normal' as PressureLevel,
+  heights: new Map<string, number>(),
+  opened: new Map<string, boolean>(),
+  userFold: new Map<string, { long: boolean; collapsedMaxPx: number }>(),
+  listeners: new Set<() => void>(),
+  setHeight(key: string, value: number) {
+    if (!(value > 0)) return
+    if (this.heights.has(key)) this.heights.delete(key)
+    // Keep 0.01px precision so @3x subpixel blocks unmount/remount at exact height without cumulative rounding drift.
+    this.heights.set(key, Math.round(value * 100) / 100)
+    if (this.heights.size > MAX_HEIGHT_ENTRIES) {
+      const oldest = this.heights.keys().next().value
+      if (oldest !== undefined) this.heights.delete(oldest)
+    }
+  },
+  setOpened(key: string, value: boolean) {
+    if (this.opened.has(key)) this.opened.delete(key)
+    this.opened.set(key, value)
+    if (this.opened.size > MAX_OPENED_ENTRIES) {
+      const oldest = this.opened.keys().next().value
+      if (oldest !== undefined) this.opened.delete(oldest)
+    }
+  },
+  setUserFold(key: string, value: { long: boolean; collapsedMaxPx: number }) {
+    if (this.userFold.has(key)) this.userFold.delete(key)
+    this.userFold.set(key, value)
+    if (this.userFold.size > MAX_OPENED_ENTRIES) {
+      const oldest = this.userFold.keys().next().value
+      if (oldest !== undefined) this.userFold.delete(oldest)
+    }
+  },
+  reset() {
+    this.heights.clear()
+    this.opened.clear()
+    this.userFold.clear()
+  },
+  setLevel(level: PressureLevel) {
+    this.level = level
+    for (const fn of this.listeners) fn()
+  },
+}
+
+/** The element that scrolls the thread (the web's Message Scroller viewport); null: the document (the renderer). */
+export const ScrollRootContext = createContext<() => Element | null>(() => null)
+
+type Watch = (near: boolean, height: number) => void
+
+/** One IntersectionObserver per scroll root and level, shared by every turn. */
+const observers = new Map<string, { key: string; io: IntersectionObserver; watchers: Map<Element, Watch> }>()
+const roots = new WeakMap<Element, number>()
+let rootIds = 0
+
+/** Exposed for tests to verify observer cleanup on unmount. */
+export function activeObserverCount(): number {
+  return observers.size
+}
+
+function observerFor(root: Element | null, level: PressureLevel) {
+  const rootKey = root ? (roots.get(root) ?? (roots.set(root, ++rootIds), rootIds)) : 0
+  const key = `${rootKey}:${level}`
+  let o = observers.get(key)
+  if (!o) {
+    const watchers = new Map<Element, Watch>()
+    const m = `${Math.round(NEAR[level] * 100)}%`
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          // Ignore synthetic non-intersecting callbacks fired while the scroll root itself is hidden (`display: none`).
+          if (!e.isIntersecting && e.rootBounds && e.rootBounds.width === 0 && e.rootBounds.height === 0) {
+            continue
+          }
+          watchers.get(e.target)?.(e.isIntersecting, e.boundingClientRect.height)
+        }
+      },
+      { root, rootMargin: `${m} 0px ${m} 0px` },
+    )
+    o = { key, io, watchers }
+    observers.set(key, o)
+  }
+  return o
+}
+
+function releaseObserver(o: { key: string; io: IntersectionObserver; watchers: Map<Element, Watch> }) {
+  if (o.watchers.size === 0 && observers.get(o.key) === o) {
+    o.io.disconnect()
+    observers.delete(o.key)
+  }
+}
+
+function useLevel() {
+  const [level, setLevel] = useState(threadMemory.level)
+  useEffect(() => {
+    const fn = () => setLevel(threadMemory.level)
+    threadMemory.listeners.add(fn)
+    return () => void threadMemory.listeners.delete(fn)
+  }, [])
+  return level
+}
+
+/** Shared ResizeObserver for pinned turns (at most 1-2 live/waiting turns) so height is cached without forced reflows. */
+let pinnedRo: ResizeObserver | null = null
+const pinnedResizeIds = new WeakMap<Element, string>()
+let pinnedRoCount = 0
+
+function observePinnedHeight(el: Element, id: string): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {}
+  if (!pinnedRo) {
+    pinnedRo = new ResizeObserver((entries) => {
+      for (const e of entries) {
+        const turnId = pinnedResizeIds.get(e.target)
+        const h = e.borderBoxSize?.[0]?.blockSize ?? e.contentRect.height
+        if (turnId && h > 0) threadMemory.setHeight(turnId, h)
+      }
+    })
+  }
+  pinnedResizeIds.set(el, id)
+  pinnedRo.observe(el)
+  pinnedRoCount++
+  return () => {
+    pinnedRo?.unobserve(el)
+    pinnedResizeIds.delete(el)
+    pinnedRoCount = Math.max(0, pinnedRoCount - 1)
+    if (pinnedRoCount === 0 && pinnedRo) {
+      pinnedRo.disconnect()
+      pinnedRo = null
+    }
+  }
+}
+
+/**
+ * A turn that keeps its DOM only while it is near the viewport. `pinned` turns are always drawn (the live one, one
+ * waiting for an answer). `estimate`: the height of a turn never drawn yet. The wrapper carries `data-turn-seq` for
+ * the window (trimWindow) and applies CSS `contain: layout style` to isolate per-turn reflows.
+ */
+export const LazyTurn = memo(function LazyTurn({
+  id,
+  firstSeq,
+  pinned,
+  initiallyNear,
+  estimate,
+  children,
+}: {
+  id: string
+  firstSeq: number
+  pinned: boolean
+  initiallyNear: boolean
+  estimate: number
+  children: React.ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const getRoot = useContext(ScrollRootContext)
+  const level = useLevel()
+  const [near, setNear] = useState(initiallyNear)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const o = observerFor(getRoot(), level)
+    o.watchers.set(el, (isNear, height) => {
+      if (!isNear && height > 0) threadMemory.setHeight(id, height)
+      setNear(isNear)
+    })
+    o.io.observe(el)
+    return () => {
+      o.io.unobserve(el)
+      o.watchers.delete(el)
+      releaseObserver(o)
+    }
+  }, [id, getRoot, level])
+  // Track pinned turn height asynchronously post-layout (no forced synchronous offsetHeight reflow).
+  useEffect(() => {
+    if (!pinned || !ref.current) return
+    return observePinnedHeight(ref.current, id)
+  }, [id, pinned])
+  const drawn = pinned || near
+  return (
+    <div
+      ref={ref}
+      data-turn-seq={firstSeq}
+      className="[contain:layout_style]"
+      style={drawn ? undefined : { height: threadMemory.heights.get(id) ?? estimate }}
+    >
+      {drawn ? children : null}
+    </div>
+  )
+})
+
+/**
+ * Generic viewport-virtualized block for long turns, step chunks, sidebar sections, and diff lists.
+ * Shares the exact same `IntersectionObserver` per `(scrollRoot, pressureLevel)` as `LazyTurn` so
+ * dozens of virtual blocks add zero extra observers, while unmounting off-screen React subtrees and
+ * holding their measured height cleanly.
+ */
+export const LazyBlock = memo(function LazyBlock({
+  id,
+  pinned = false,
+  initiallyNear = false,
+  estimate,
+  anchorable = true,
+  as = 'div',
+  className,
+  children,
+}: {
+  id: string
+  pinned?: boolean
+  initiallyNear?: boolean
+  estimate: number
+  /** Emit `data-virtual-anchor` for O(log N) scroll-anchor stabilization inside MessageScroller. */
+  anchorable?: boolean
+  as?: 'div' | 'li'
+  className?: string
+  children: React.ReactNode
+}) {
+  const ref = useRef<HTMLDivElement & HTMLLIElement>(null)
+  const getRoot = useContext(ScrollRootContext)
+  const level = useLevel()
+  const [near, setNear] = useState(initiallyNear)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const o = observerFor(getRoot(), level)
+    o.watchers.set(el, (isNear, height) => {
+      if (!isNear && height > 0) threadMemory.setHeight(id, height)
+      setNear(isNear)
+    })
+    o.io.observe(el)
+    return () => {
+      o.io.unobserve(el)
+      o.watchers.delete(el)
+      releaseObserver(o)
+    }
+  }, [id, getRoot, level])
+
+  useEffect(() => {
+    if (!pinned || !ref.current) return
+    return observePinnedHeight(ref.current, id)
+  }, [id, pinned])
+
+  const drawn = pinned || near
+  const props = {
+    ref,
+    'data-virtual-block': id,
+    'data-virtual-anchor': anchorable ? id : undefined,
+    className: className ? `[contain:layout_style] ${className}` : '[contain:layout_style]',
+    style: drawn ? undefined : { height: threadMemory.heights.get(id) ?? estimate },
+  }
+  if (as === 'li') {
+    return (
+      <li {...props} role="presentation">
+        {drawn ? children : null}
+      </li>
+    )
+  }
+  return <div {...props}>{drawn ? children : null}</div>
+})
+
+/** Pure helper: splits a list into stable fixed-size slices so appending items only mutates the last chunk. */
+export function chunkItems<T>(items: readonly T[], chunkSize: number): Array<{ start: number; items: T[] }> {
+  const size = Math.max(1, Math.floor(chunkSize))
+  const out: Array<{ start: number; items: T[] }> = []
+  for (let start = 0; start < items.length; start += size) {
+    out.push({ start, items: items.slice(start, start + size) })
+  }
+  return out
+}
+
+/**
+ * Chunked viewport virtualizer for arbitrarily large variable-height lists (step groups, changed files,
+ * panel task logs, sidebar session/project lists). Below `threshold`, renders items directly with zero overhead.
+ */
+export function VirtualChunkList<T>({
+  items,
+  scopeKey,
+  chunkSize = 12,
+  threshold = 20,
+  itemEstimatePx = 36,
+  initialAnchor = 'top',
+  anchorable = false,
+  listElement = 'div',
+  isItemPinned,
+  renderChunk,
+  className,
+  chunkClassName,
+  role,
+}: {
+  items: readonly T[]
+  scopeKey: string
+  chunkSize?: number
+  threshold?: number
+  itemEstimatePx?: number
+  /** Which end(s) start eagerly mounted on first paint before IntersectionObserver fires. */
+  initialAnchor?: 'top' | 'bottom' | 'both'
+  anchorable?: boolean
+  /** Render semantic `<ul>` with `<li role="presentation"><ul>...</ul></li>` chunks when rows are `<li>`. */
+  listElement?: 'div' | 'ul'
+  isItemPinned?: (item: T, index: number) => boolean
+  renderChunk: (chunk: readonly T[], startIndex: number) => React.ReactNode
+  className?: string
+  chunkClassName?: string
+  role?: React.AriaRole
+}) {
+  if (items.length <= threshold) {
+    if (listElement === 'ul') {
+      return <ul className={className}>{renderChunk(items, 0)}</ul>
+    }
+    return (
+      <div role={role} className={className}>
+        {renderChunk(items, 0)}
+      </div>
+    )
+  }
+
+  const chunks = chunkItems(items, chunkSize)
+  const body = chunks.map((chunk, chunkIdx) => {
+    const pinned = isItemPinned
+      ? chunk.items.some((item, offset) => isItemPinned(item, chunk.start + offset))
+      : false
+    const nearTop = chunkIdx < 2
+    const nearBottom = chunkIdx >= chunks.length - 2
+    const initiallyNear =
+      initialAnchor === 'both'
+        ? nearTop || nearBottom
+        : initialAnchor === 'bottom'
+          ? nearBottom
+          : nearTop
+    const blockId = `${scopeKey}:c${chunkIdx}`
+    if (listElement === 'ul') {
+      return (
+        <LazyBlock
+          key={blockId}
+          id={blockId}
+          as="li"
+          pinned={pinned}
+          initiallyNear={initiallyNear}
+          estimate={Math.max(itemEstimatePx, chunk.items.length * itemEstimatePx)}
+          anchorable={anchorable}
+        >
+          <ul className={chunkClassName ?? className}>{renderChunk(chunk.items, chunk.start)}</ul>
+        </LazyBlock>
+      )
+    }
+    return (
+      <LazyBlock
+        key={blockId}
+        id={blockId}
+        pinned={pinned}
+        initiallyNear={initiallyNear}
+        estimate={Math.max(itemEstimatePx, chunk.items.length * itemEstimatePx)}
+        anchorable={anchorable}
+        className={chunkClassName}
+      >
+        {renderChunk(chunk.items, chunk.start)}
+      </LazyBlock>
+    )
+  })
+
+  if (listElement === 'ul') {
+    return (
+      <ul data-virtual-list={scopeKey} className={className}>
+        {body}
+      </ul>
+    )
+  }
+  return (
+    <div role={role} data-virtual-list={scopeKey} className={className}>
+      {body}
+    </div>
+  )
+}
+
+/**
+ * Let go of whole turns far above the reader so the store keeps about `WINDOW[level]` items. The reader's place is
+ * kept: nothing at or below the first turn within one viewport height above the viewport is touched, and the views
+ * hold their scroll position when content above them goes (the renderer's keepPlace, the browser's scroll anchoring).
+ */
+export function trimWindow(store: TimelineStore, root: Element | null) {
+  const s = store.get()
+  const level = threadMemory.level
+  const limit = WINDOW[level]
+  if (s.messages.length <= limit || s.loadingOlder) return
+  const box = root ? root.getBoundingClientRect() : { top: 0, height: window.innerHeight }
+  const scope = root ?? document
+  let protectedSeq: number | undefined
+  for (const el of scope.querySelectorAll<HTMLElement>('[data-turn-seq]')) {
+    if (el.getBoundingClientRect().bottom > box.top - box.height) {
+      protectedSeq = Number(el.dataset.turnSeq)
+      break
+    }
+  }
+  store.trimHead(limit, protectedSeq, TIMELINE_MIN_TURNS[level], TIMELINE_HARD_CAP[level])
+}
+
+function atEnd(root: Element | null) {
+  const el = root ?? document.scrollingElement ?? document.documentElement
+  if (el instanceof HTMLElement && el.dataset.stickToEnd === 'false') return false
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= 8
+}
+
+/**
+ * Keep the window while the thread is shown: about once a second, but only while the reader is at the end. Someone
+ * reading back through history keeps every page they loaded (each would otherwise be let go again as they scroll up to
+ * it); only their DOM is bounded then (LazyTurn). Memory pressure trims at once, wherever the reader is.
+ */
+export function useWindowTrimmer(store: TimelineStore, getRoot: () => Element | null) {
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | null = null
+
+    const stopTimer = () => {
+      if (timer !== null) {
+        clearInterval(timer)
+        timer = null
+      }
+    }
+
+    const syncTimer = () => {
+      const hidden = typeof document !== 'undefined' && document.hidden
+      const needsTrim = store.get().messages.length > WINDOW[threadMemory.level]
+      if (!needsTrim || hidden) {
+        stopTimer()
+        return
+      }
+      if (timer === null) {
+        timer = setInterval(() => {
+          const root = getRoot()
+          if (atEnd(root)) trimWindow(store, root)
+          if (store.get().messages.length <= WINDOW[threadMemory.level]) {
+            stopTimer()
+          }
+        }, 1000)
+      }
+    }
+
+    const onLevel = () => {
+      trimWindow(store, getRoot())
+      syncTimer()
+    }
+    const onVisibility = () => syncTimer()
+
+    const unsubscribe = store.subscribe(syncTimer)
+    threadMemory.listeners.add(onLevel)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility)
+    }
+    syncTimer()
+
+    return () => {
+      stopTimer()
+      unsubscribe()
+      threadMemory.listeners.delete(onLevel)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility)
+      }
+    }
+  }, [store, getRoot])
+}
+
+/** The host's `memoryPressure`: tighter from now on, and let go of what is off screen now. */
+export function memoryPressure(level: 'warning' | 'critical') {
+  const next = level === 'critical' || threadMemory.level === 'critical' ? 'critical' : 'warning'
+  clearDiffMemo()
+  threadMemory.setLevel(next)
+}

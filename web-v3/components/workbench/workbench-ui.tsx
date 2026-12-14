@@ -1,0 +1,44 @@
+"use client"
+
+import { createContext, useContext } from "react"
+
+import type { RegisterDeviceMethod } from "@/components/workbench/register-device-dialog"
+import type { SettingsSection } from "@/components/workbench/settings-dialog"
+
+/** Shell-level actions any page or the sidebar can trigger (the ⌘K palette, Orches sheet, device dialogs, settings, sign-in). */
+export interface WorkbenchUi {
+  openPalette: () => void
+  openRegisterDevice: (method?: RegisterDeviceMethod) => void
+  openSettings: (section?: SettingsSection) => void
+  openSignIn: (opts?: { addAccount?: boolean }) => void
+  openMobileLoginQr: () => void
+  openOnboarding: () => void
+  requestNormalFallbackConfirm: (deviceId: string) => void
+  orchesEnabled: boolean
+  orchesAssistantEnabled: boolean
+  orchesSheetOpen: boolean
+  /** Whether top overlay headers apply progressive backdrop blur (false: opacity scrim only). */
+  headerBlur: boolean
+  toggleOrches: () => void
+  closeOrchesSheet: () => void
+}
+
+const noop = () => {}
+
+export const WorkbenchUiContext = createContext<WorkbenchUi>({
+  openPalette: noop,
+  openRegisterDevice: noop,
+  openSettings: noop,
+  openSignIn: noop,
+  openMobileLoginQr: noop,
+  openOnboarding: noop,
+  requestNormalFallbackConfirm: noop,
+  orchesEnabled: true,
+  orchesAssistantEnabled: false,
+  orchesSheetOpen: false,
+  headerBlur: true,
+  toggleOrches: noop,
+  closeOrchesSheet: noop,
+})
+
+export const useWorkbenchUi = () => useContext(WorkbenchUiContext)

@@ -1,0 +1,494 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+import { LocalRouter, Mesh, MeshCallError } from "meshcall";
+
+import { AGENT_CATALOG, findCatalogAgent, scanAgents } from "../src/runtime/agents/agent-catalog.js";
+import { readAgentAuthStatus, runAgentSignOut } from "../src/runtime/agents/agent-auth.js";
+import { CcSwitchStore } from "../src/runtime/agents/cc-switch.js";
+import { MultiAgentAapHub } from "../src/runtime/agents/multi-agent-aap-hub.js";
+import { AgentsService } from "../src/services/agents-service.js";
+import { CacheDb } from "../src/storage/cache-db.js";
+import { StateDb } from "../src/storage/state-db.js";
+
+function makeTempDir(t: test.TestContext, prefix: string): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test("scanAgents probes real install tool availability and missing npx launcher", async (t) => {
+  const dir = makeTempDir(t, "aa-scan-tools-");
+  const cacheDb = new CacheDb(dir);
+  t.after(() => cacheDb.close());
+
+  const entries = await scanAgents({
+    catalog: AGENT_CATALOG,
+    customAgents: [],
+    cacheDb,
+    platform: "macos",
+    probeBinary: async (programs) => {
+      if (programs[0] === "pi") return { path: "/usr/local/bin/pi", version: "1.0.0" };
+      if (programs[0] === "claude") return { path: "/usr/local/bin/claude", version: "2.0.0" };
+      return { path: undefined, version: null };
+    },
+    probeTool: async (tool) => tool === "curl",
+  });
+
+  const claude = entries.find((e) => e.agent_id === "claude")!;
+  assert.equal(claude.installed, true);
+  assert.equal(claude.missing, null, "native claude does not require npx");
+  assert.equal(claude.install_methods.find((m) => m.id === "script")?.available, true);
+  assert.equal(claude.install_methods.find((m) => m.id === "brew")?.available, false);
+  assert.equal(claude.install_methods.find((m) => m.id === "npm")?.available, false);
+
+  const pi = entries.find((e) => e.agent_id === "pi")!;
+  assert.equal(pi.installed, true);
+  assert.equal(pi.missing, "npx", "installed npm-adapter agent reports missing npx when unavailable");
+});
+
+test("CcSwitchStore editing Antigravity provider model updates gateway.models and creates gateway when missing", (t) => {
+  const dir = makeTempDir(t, "aa-agy-cc-");
+  const agyConfigPath = path.join(dir, "config.json");
+  const store = new CcSwitchStore(path.join(dir, "cc-switch"), { agyConfigPath });
+
+  // 1. Created without model, then edited to add model -> must populate gateway + models.available
+  const created = store.save("agy", {
+    name: "Gateway A",
+    baseUrl: "https://gw.example.com",
+    apiKey: "sk-agy-1",
+  });
+  store.switch("agy", created.id);
+  let live = JSON.parse(readFileSync(agyConfigPath, "utf8")) as Record<string, unknown>;
+  assert.equal(live.models, undefined);
+
+  const withModel = store.save(
+    "agy",
+    { name: "Gateway A", baseUrl: "https://gw.example.com", model: "gemini-3-pro" },
+    created.id,
+  );
+  assert.equal(withModel.model, "gemini-3-pro");
+  live = JSON.parse(readFileSync(agyConfigPath, "utf8")) as Record<string, unknown>;
+  assert.deepEqual(live.models, { default: "gemini-3-pro", available: ["gemini-3-pro"] });
+
+  // 2. Edited to another model -> replaces single default model cleanly in models.available
+  const changed = store.save(
+    "agy",
+    { name: "Gateway A", baseUrl: "https://gw.example.com", model: "gemini-4-pro" },
+    created.id,
+  );
+  assert.equal(changed.model, "gemini-4-pro");
+  live = JSON.parse(readFileSync(agyConfigPath, "utf8")) as Record<string, unknown>;
+  assert.deepEqual(live.models, { default: "gemini-4-pro", available: ["gemini-4-pro"] });
+
+  // 3. Clearing model removes models block cleanly
+  const cleared = store.save(
+    "agy",
+    { name: "Gateway A", baseUrl: "https://gw.example.com", model: "" },
+    created.id,
+  );
+  assert.equal(cleared.model, undefined);
+  live = JSON.parse(readFileSync(agyConfigPath, "utf8")) as Record<string, unknown>;
+  assert.equal(live.models, undefined);
+});
+
+test("readAgentAuthStatus parses claude, codex, cursor, minimax, opencode, pi and antigravity", async () => {
+  const claude = await readAgentAuthStatus({
+    agentId: "claude",
+    catalogAgent: findCatalogAgent(AGENT_CATALOG, "claude"),
+    installed: true,
+    program: "/bin/claude",
+    execCommand: async () => ({
+      exitCode: 0,
+      stdout: JSON.stringify({ loggedIn: true, authMethod: "oauth_token", email: "user@example.com" }),
+      stderr: "",
+    }),
+  });
+  assert.equal(claude.status, "authenticated");
+  assert.equal(claude.account_label, "user@example.com");
+  assert.equal(claude.auth_method, "oauth_token");
+  assert.equal(claude.can_sign_in, true);
+  assert.equal(claude.can_sign_out, true);
+
+  const codex = await readAgentAuthStatus({
+    agentId: "codex",
+    catalogAgent: findCatalogAgent(AGENT_CATALOG, "codex"),
+    installed: true,
+    program: "/bin/codex",
+    execCommand: async () => ({ exitCode: 0, stdout: "Logged in using ChatGPT\n", stderr: "" }),
+  });
+  assert.equal(codex.status, "authenticated");
+  assert.equal(codex.account_label, "ChatGPT");
+  assert.equal(codex.auth_method, "chatgpt");
+  assert.equal(codex.can_sign_out, true);
+
+  const cursorOut = await readAgentAuthStatus({
+    agentId: "cursor",
+    catalogAgent: findCatalogAgent(AGENT_CATALOG, "cursor"),
+    installed: true,
+    program: "/bin/cursor-agent",
+    execCommand: async () => ({ exitCode: 1, stdout: "Not logged in\n", stderr: "" }),
+  });
+  assert.equal(cursorOut.status, "unauthenticated");
+  assert.equal(cursorOut.can_sign_in, true);
+  assert.equal(cursorOut.can_sign_out, true);
+
+  const minimax = await readAgentAuthStatus({
+    agentId: "minimax",
+    catalogAgent: findCatalogAgent(AGENT_CATALOG, "minimax"),
+    installed: true,
+    program: "/bin/mcode",
+    execCommand: async () => ({
+      exitCode: 0,
+      stdout: "* minimax_oauth\tactive\tmanaged login\n  minimax_api\tenabled\tno key\n",
+      stderr: "",
+    }),
+  });
+  assert.equal(minimax.status, "authenticated");
+  assert.equal(minimax.account_label, "MiniMax OAuth");
+  assert.equal(minimax.can_sign_out, true);
+
+  const opencode = await readAgentAuthStatus({
+    agentId: "opencode",
+    catalogAgent: findCatalogAgent(AGENT_CATALOG, "opencode"),
+    installed: true,
+    program: "/bin/opencode",
+    readTextFile: async () => JSON.stringify({ anthropic: { type: "api" }, openai: { type: "oauth" } }),
+  });
+  assert.equal(opencode.status, "authenticated");
+  assert.equal(opencode.account_label, "anthropic, openai");
+  assert.equal(opencode.can_sign_in, true);
+  assert.equal(opencode.can_sign_out, false);
+
+  const agy = await readAgentAuthStatus({
+    agentId: "antigravity",
+    catalogAgent: findCatalogAgent(AGENT_CATALOG, "antigravity"),
+    installed: true,
+    program: "/bin/agy",
+    cachedUsage: { agent: "antigravity", status: "ok", plan: "Pro", windows: [], queriedAt: Date.now() },
+  });
+  assert.equal(agy.status, "authenticated");
+  assert.equal(agy.account_label, "Pro");
+  assert.equal(agy.can_sign_in, true);
+  assert.equal(agy.can_sign_out, true);
+});
+
+test("runAgentSignOut executes CLI logout or ACP logout and rejects unsupported agents", async () => {
+  const ran: Array<{ cmd: string; args: readonly string[] }> = [];
+  const res = await runAgentSignOut({
+    agentId: "claude",
+    catalogAgent: findCatalogAgent(AGENT_CATALOG, "claude"),
+    program: "/custom/claude",
+    execCommand: async (cmd, args) => {
+      ran.push({ cmd, args });
+      return { exitCode: 0, stdout: "Logged out\n", stderr: "" };
+    },
+  });
+  assert.deepEqual(ran, [{ cmd: "/custom/claude", args: ["auth", "logout"] }]);
+  assert.equal(res.message, "Logged out");
+
+  let acpCalled = false;
+  await runAgentSignOut({
+    agentId: "antigravity",
+    catalogAgent: findCatalogAgent(AGENT_CATALOG, "antigravity"),
+    acpLogout: async () => {
+      acpCalled = true;
+    },
+  });
+  assert.equal(acpCalled, true);
+
+  await assert.rejects(
+    () =>
+      runAgentSignOut({
+        agentId: "pi",
+        catalogAgent: findCatalogAgent(AGENT_CATALOG, "pi"),
+        program: "/bin/pi",
+      }),
+    (err: unknown) => (err as { reason?: string }).reason === "sign_out_unsupported",
+  );
+});
+
+test("AgentsService returns subscription_usage.extra and wires auth_status + sign_out", async (t) => {
+  const dir = makeTempDir(t, "aa-svc-auth-");
+  const stateDb = new StateDb(dir);
+  const cacheDb = new CacheDb(dir);
+  const ccSwitch = new CcSwitchStore(path.join(dir, "cc-switch"));
+  t.after(() => {
+    cacheDb.close();
+    stateDb.close();
+  });
+
+  const hub = new MultiAgentAapHub({
+    stateDb,
+    cacheDb,
+    dataDir: dir,
+    ccSwitch,
+    tickIntervalMs: 0,
+    probeBinary: async (programs) =>
+      programs[0] === "claude" ? { path: "/usr/local/bin/claude", version: "2.1.0" } : { path: undefined, version: null },
+    probeTool: async () => true,
+  });
+  t.after(() => hub.dispose());
+
+  let signedOutCalls = 0;
+  const svc = new AgentsService({
+    hub,
+    stateDb,
+    cacheDb,
+    catalog: AGENT_CATALOG,
+    ccSwitch,
+    usageReader: async (agent) => ({
+      agent,
+      status: "ok",
+      plan: "Max 20x",
+      windows: [{ name: "five_hour", usedPercent: 25 }],
+      extra: { enabled: true, monthlyLimit: 200, used: 14.5, currency: "USD" },
+      queriedAt: 1_700_000_000_000,
+    }),
+    authStatusReader: async ({ agentId }) => ({
+      agent_id: agentId,
+      status: signedOutCalls > 0 ? "unauthenticated" : "authenticated",
+      account_label: signedOutCalls > 0 ? null : "dev@example.com",
+      auth_method: signedOutCalls > 0 ? null : "oauth_token",
+      can_sign_in: true,
+      can_sign_out: agentId === "claude",
+      error: null,
+    }),
+    signOutRunner: async () => {
+      signedOutCalls += 1;
+      return { message: "Signed out" };
+    },
+  });
+
+  const router = await LocalRouter.start({ port: 0 });
+  const serverMesh = new Mesh(router);
+  serverMesh.mount(svc, { instanceId: "dev-auth", accessLog: false, strict: true });
+  await serverMesh.startServing();
+  const clientMesh = new Mesh(router);
+  await clientMesh.connect();
+  t.after(async () => {
+    await clientMesh.close();
+    await serverMesh.close();
+    await router.close();
+  });
+
+  const usage = await clientMesh.unary<{ agent_id: string }, { usage: { extra: { enabled: boolean; monthly_limit: number; used: number; currency: string } | null } }>(
+    "aa.v3.Agents",
+    "subscription_usage",
+    { agent_id: "claude" },
+    { instance: "dev-auth" },
+  );
+  assert.deepEqual(usage.usage.extra, { enabled: true, monthly_limit: 200, used: 14.5, currency: "USD" });
+
+  const statusBefore = await clientMesh.unary<{ agent_id: string }, { status: string; account_label: string | null; can_sign_out: boolean }>(
+    "aa.v3.Agents",
+    "auth_status",
+    { agent_id: "claude" },
+    { instance: "dev-auth" },
+  );
+  assert.equal(statusBefore.status, "authenticated");
+  assert.equal(statusBefore.account_label, "dev@example.com");
+  assert.equal(statusBefore.can_sign_out, true);
+
+  const out = await clientMesh.unary<{ agent_id: string }, { signed_out: boolean; message: string | null }>(
+    "aa.v3.Agents",
+    "sign_out",
+    { agent_id: "claude" },
+    { instance: "dev-auth" },
+  );
+  assert.equal(out.signed_out, true);
+  assert.equal(out.message, "Signed out");
+  assert.equal(cacheDb.getSubscriptionUsage("claude"), null, "sign_out invalidates usage cache");
+
+  await assert.rejects(
+    () => clientMesh.unary("aa.v3.Agents", "sign_out", { agent_id: "pi" }, { instance: "dev-auth" }),
+    (err: unknown) => err instanceof MeshCallError && (err.details as { reason?: string })?.reason === "sign_out_unsupported",
+  );
+});
+
+test("AgentsService subscription_usage runs detached past caller cancel, deduplicates, and serves stale-while-revalidate from cache.db", async (t) => {
+  const dir = makeTempDir(t, "aa-svc-usage-swr-");
+  const stateDb = new StateDb(dir);
+  const cacheDb = new CacheDb(dir);
+  const ccSwitch = new CcSwitchStore(path.join(dir, "cc-switch"));
+  t.after(() => {
+    cacheDb.close();
+    stateDb.close();
+  });
+
+  const hub = new MultiAgentAapHub({
+    stateDb,
+    cacheDb,
+    dataDir: dir,
+    ccSwitch,
+    tickIntervalMs: 0,
+    probeBinary: async (programs) =>
+      programs[0] === "claude" || programs[0] === "codex"
+        ? { path: `/usr/local/bin/${programs[0]}`, version: "2.0.0" }
+        : { path: undefined, version: null },
+    probeTool: async () => true,
+  });
+  t.after(() => hub.dispose());
+
+  let fakeNow = 1_700_000_000_000;
+  type Deferred = { resolve: (u: any) => void; reject: (e: unknown) => void };
+  const pendingByAgent = new Map<string, Deferred[]>();
+  const callCounts = new Map<string, number>();
+
+  const nextDeferred = (agent: string): Deferred => {
+    const list = pendingByAgent.get(agent);
+    assert.ok(list && list.length > 0, `expected pending usageReader for ${agent}`);
+    return list.shift()!;
+  };
+
+  const svc = new AgentsService({
+    hub,
+    stateDb,
+    cacheDb,
+    catalog: AGENT_CATALOG,
+    ccSwitch,
+    now: () => fakeNow,
+    usageReader: (agent) => {
+      callCounts.set(agent, (callCounts.get(agent) ?? 0) + 1);
+      return new Promise((resolve, reject) => {
+        const list = pendingByAgent.get(agent) ?? [];
+        list.push({ resolve, reject });
+        pendingByAgent.set(agent, list);
+      });
+    },
+    signOutRunner: async () => ({ message: "Signed out" }),
+  });
+
+  const router = await LocalRouter.start({ port: 0 });
+  const serverMesh = new Mesh(router);
+  serverMesh.mount(svc, { instanceId: "dev-usage", accessLog: false, strict: true });
+  await serverMesh.startServing();
+  const clientMesh = new Mesh(router);
+  await clientMesh.connect();
+  t.after(async () => {
+    await clientMesh.close();
+    await serverMesh.close();
+    await router.close();
+  });
+
+  type UsageResp = {
+    agent_id: string;
+    supported: boolean;
+    cached: boolean;
+    usage: { status: string; plan: string | null; windows: Array<{ name: string; used_percent: number }>; error: string | null; queried_at: number } | null;
+  };
+  const callUsage = (agentId: string, refresh?: boolean, signal?: AbortSignal) =>
+    clientMesh.unary<{ agent_id: string; refresh?: boolean }, UsageResp>(
+      "aa.v3.Agents",
+      "subscription_usage",
+      { agent_id: agentId, ...(refresh !== undefined ? { refresh } : {}) },
+      { instance: "dev-usage", ...(signal ? { signal } : {}) },
+    );
+
+  // 1. Caller cancels while cold fetch is still running -> underlying fetch keeps running and populates cache.db!
+  const abort1 = new AbortController();
+  const abandonedPromise = callUsage("codex", false, abort1.signal);
+  // Wait until usageReader actually started on the device.
+  while ((callCounts.get("codex") ?? 0) === 0) await new Promise((r) => setTimeout(r, 5));
+  abort1.abort();
+  await assert.rejects(() => abandonedPromise);
+
+  // Resolve the detached fetch AFTER the caller gave up.
+  nextDeferred("codex").resolve({
+    agent: "codex",
+    status: "ok",
+    plan: "Pro 200",
+    windows: [{ name: "five_hour", usedPercent: 18 }],
+    queriedAt: fakeNow,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(cacheDb.getSubscriptionUsage("codex")?.data !== undefined, true, "detached fetch persisted to cache.db");
+
+  // Subsequent caller gets the device-cached result immediately with zero extra upstream calls.
+  const cachedCodex = await callUsage("codex", false);
+  assert.equal(cachedCodex.cached, true);
+  assert.equal(cachedCodex.usage?.plan, "Pro 200");
+  assert.equal(cachedCodex.usage?.windows[0]?.used_percent, 18);
+  assert.equal(callCounts.get("codex"), 1);
+
+  // 2. Concurrent callers on cold cache deduplicate onto a single in-flight fetch.
+  const p1 = callUsage("claude", false);
+  const p2 = callUsage("claude", false);
+  while ((callCounts.get("claude") ?? 0) === 0) await new Promise((r) => setTimeout(r, 5));
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(callCounts.get("claude"), 1, "concurrent cold callers must share one in-flight fetch");
+  nextDeferred("claude").resolve({
+    agent: "claude",
+    status: "ok",
+    plan: "Max 20x",
+    windows: [{ name: "five_hour", usedPercent: 25 }],
+    queriedAt: fakeNow,
+  });
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(r1.usage?.windows[0]?.used_percent, 25);
+  assert.equal(r2.usage?.windows[0]?.used_percent, 25);
+
+  // 3. Within the 10-minute fresh TTL, reads serve device cache with zero upstream calls.
+  fakeNow += 5 * 60_000;
+  const warmResp = await callUsage("claude", false);
+  assert.equal(warmResp.cached, true);
+  assert.equal(warmResp.usage?.windows[0]?.used_percent, 25);
+  assert.equal(callCounts.get("claude"), 1, "warm cache hit must not trigger an upstream fetch");
+
+  // 4. Stale-while-revalidate after 10-minute TTL expires: returns cached snapshot immediately AND refreshes in background.
+  fakeNow += 6 * 60_000;
+  const swrResp = await callUsage("claude", false);
+  assert.equal(swrResp.cached, true);
+  assert.equal(swrResp.usage?.windows[0]?.used_percent, 25);
+  assert.equal(callCounts.get("claude"), 2, "stale cache hit starts detached background refresh");
+
+  // Explicit refresh=true joins that already-running background refresh instead of starting a 3rd upstream fetch!
+  const joinedRefresh = callUsage("claude", true);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(callCounts.get("claude"), 2, "refresh=true deduplicates onto background SWR fetch");
+  nextDeferred("claude").resolve({
+    agent: "claude",
+    status: "ok",
+    plan: "Max 20x",
+    windows: [{ name: "five_hour", usedPercent: 42 }],
+    queriedAt: fakeNow,
+  });
+  const freshResp = await joinedRefresh;
+  assert.equal(freshResp.cached, false);
+  assert.equal(freshResp.usage?.windows[0]?.used_percent, 42);
+
+  // 4. Upstream error on refresh does NOT clobber the last good cached snapshot in cache.db.
+  fakeNow += 120_000;
+  const errRefresh = callUsage("claude", true);
+  while ((callCounts.get("claude") ?? 0) < 3) await new Promise((r) => setTimeout(r, 5));
+  nextDeferred("claude").resolve({
+    agent: "claude",
+    status: "error",
+    windows: [],
+    error: "HTTP 502",
+    queriedAt: fakeNow,
+  });
+  const errResp = await errRefresh;
+  assert.equal(errResp.usage?.status, "error");
+  assert.equal(errResp.usage?.error, "HTTP 502");
+  const preserved = cacheDb.getSubscriptionUsage<{ windows: Array<{ usedPercent: number }> }>("claude");
+  assert.equal(preserved?.data.windows[0]?.usedPercent, 42, "transient error must preserve last good cache");
+
+  // 5. sign_out invalidates generation so an in-flight pre-logout fetch cannot repopulate cache.db.
+  const preLogoutFetch = callUsage("claude", true);
+  while ((callCounts.get("claude") ?? 0) < 4) await new Promise((r) => setTimeout(r, 5));
+  const preLogoutDeferred = nextDeferred("claude");
+  await clientMesh.unary("aa.v3.Agents", "sign_out", { agent_id: "claude" }, { instance: "dev-usage" });
+  preLogoutDeferred.resolve({
+    agent: "claude",
+    status: "ok",
+    plan: "Stale Pre-Logout",
+    windows: [{ name: "five_hour", usedPercent: 99 }],
+    queriedAt: fakeNow,
+  });
+  await preLogoutFetch;
+  assert.equal(cacheDb.getSubscriptionUsage("claude"), null, "pre-logout in-flight fetch must not repopulate cache.db");
+});
