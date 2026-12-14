@@ -128,7 +128,7 @@ def build_apns_payload(notice: PushNotice) -> dict[str, Any]:
     if notice.agent_id is not None or notice.device_color is not None:
         # Allows iOS UNNotificationServiceExtension to attach the sidebar-matching Agent + device color icon.
         aps["mutable-content"] = 1
-    return {"aps": aps, "aa": _custom_data(notice)}
+    return {"aps": aps, "afield": _custom_data(notice)}
 
 
 LIVE_ACTIVITY_DISMISS_AFTER_SECONDS = 300

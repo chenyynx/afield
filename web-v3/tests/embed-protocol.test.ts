@@ -58,11 +58,11 @@ describe("protocol.schema.json", () => {
   it("validates what the bundle posts", () => {
     const validate = validator()
     const sent: unknown[] = []
-    const host: BridgeHost = { webkit: { messageHandlers: { aa: { postMessage: (m) => sent.push(structuredClone(m)) } } } }
+    const host: BridgeHost = { webkit: { messageHandlers: { afield: { postMessage: (m) => sent.push(structuredClone(m)) } } } }
     const bridge = new Bridge({ host, version: "3.0.0", capabilities: CAPABILITIES }).install()
     const controller = new EmbedController(bridge)
     bridge.ready()
-    const receive = (m: unknown) => host.aa!.receive(m)
+    const receive = (m: unknown) => host.afield!.receive(m)
     receive({ v: 2, type: "view.conversation", device_id: "d", session_id: "s", agent: "pi", readonly: false, encrypted: false })
     receive({
       v: 2,

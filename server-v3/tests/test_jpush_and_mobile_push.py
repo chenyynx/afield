@@ -182,8 +182,8 @@ def test_build_jpush_payload_android_and_ios_including_encrypted_redline() -> No
 
     apns_rich = build_apns_payload(rich_notice)
     assert apns_rich["aps"]["mutable-content"] == 1
-    assert apns_rich["aa"]["agent_id"] == "antigravity"
-    assert apns_rich["aa"]["device_color"] == "crimson"
+    assert apns_rich["afield"]["agent_id"] == "antigravity"
+    assert apns_rich["afield"]["device_color"] == "crimson"
 
     # Encrypted devices MUST strip agent_id even if present on envelope, while retaining non-sensitive device_color.
     enc_rich_env = PushDeliveryEnvelope(
@@ -205,8 +205,8 @@ def test_build_jpush_payload_android_and_ios_including_encrypted_redline() -> No
     assert enc_rich_notice.agent_id is None
     assert enc_rich_notice.device_color == "rose"
     enc_apns = build_apns_payload(enc_rich_notice)
-    assert "agent_id" not in enc_apns["aa"]
-    assert enc_apns["aa"]["device_color"] == "rose"
+    assert "agent_id" not in enc_apns["afield"]
+    assert enc_apns["afield"]["device_color"] == "rose"
     assert enc_apns["aps"]["mutable-content"] == 1
     assert resolve_device_color_id("dev_abc", "crimson") == "crimson"
     assert resolve_device_color_id("dev_abc", "teal") == "teal"

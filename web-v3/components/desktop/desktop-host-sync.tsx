@@ -136,7 +136,7 @@ export function DesktopHostSync() {
     const navigate = (route: string) => {
       if (!alive || !route || !route.startsWith("/")) return
       if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("aa:desktop-deep-link", { detail: { route } }))
+        window.dispatchEvent(new CustomEvent("afield:desktop-deep-link", { detail: { route } }))
       }
       router.push(route)
     }

@@ -123,7 +123,7 @@ public struct NotificationIconSpec: Sendable, Hashable {
     /// or JPush iOS (`afield_agent_id`, `afield_device_color`, `afield_device_id`, `afield_encrypted`, top-level or nested under `extras`).
     /// Strictly enforces the E2EE zero-knowledge redline: when `encrypted` is true, `agent` and `agentName` are always `nil`.
     public static func fromPushUserInfo(_ userInfo: [AnyHashable: Any]) -> NotificationIconSpec? {
-        let aaDict = userInfo["aa"] as? [AnyHashable: Any]
+        let aaDict = userInfo["afield"] as? [AnyHashable: Any]
         let extrasDict = userInfo["extras"] as? [AnyHashable: Any]
 
         func readString(_ keys: [String]) -> String? {

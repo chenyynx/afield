@@ -121,8 +121,8 @@ async def test_encrypted_privacy_redline_and_normal_redis_digest_cache(app, http
             mode_hint="normal",
             sent_at=utc_now_iso(),
             summary=NormalDeviceSummary(runtimes=["codex"], active_sessions=1, pending_approvals=0),
-            projects=[PresenceProjectDigest(id="p1", cwd="/repo/aa", name="aa")],
-            sessions=[PresenceSessionDigest(id="codex:s1", agent_id="codex", cwd="/repo/aa", title="Fix bug")],
+            projects=[PresenceProjectDigest(id="p1", cwd="/repo/afield", name="afield")],
+            sessions=[PresenceSessionDigest(id="codex:s1", agent_id="codex", cwd="/repo/afield", title="Fix bug")],
         ),
     )
 
@@ -155,7 +155,7 @@ async def test_encrypted_privacy_redline_and_normal_redis_digest_cache(app, http
     assert by_id[norm["id"]].status == "offline"
     assert by_id[norm["id"]].value is not None
     assert by_id[norm["id"]].value.sessions[0].title == "Fix bug"
-    assert by_id[norm["id"]].value.projects == ["/repo/aa"]
+    assert by_id[norm["id"]].value.projects == ["/repo/afield"]
 
     # Switching normal device to encrypted via PATCH immediately purges its Redis digest cache!
     patch_res = await http_client.patch(

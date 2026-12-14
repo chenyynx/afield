@@ -88,7 +88,7 @@ data class NotificationIconSpec(
         /** Extracts icon spec from JPush extras (`afield_*` or raw keys), strictly stripping agent on encrypted devices. */
         fun fromPushExtras(extras: Map<String, Any?>): NotificationIconSpec? {
             @Suppress("UNCHECKED_CAST")
-            val root = (extras["aa"] as? Map<String, Any?>) ?: extras
+            val root = (extras["afield"] as? Map<String, Any?>) ?: extras
             val encrypted = parseBool(root["afield_encrypted"] ?: root["encrypted"] ?: root["encrypted_device"])
             val deviceId = firstNonBlank(root["afield_device_id"], root["device_id"])
             val deviceColor = firstNonBlank(root["afield_device_color"], root["device_color"])

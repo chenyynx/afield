@@ -93,7 +93,7 @@ async def test_pubsub_hub_evicts_oldest_sse_when_per_user_cap_exceeded() -> None
             assert s1.closed is True
             assert s2.closed is False
             assert s3.closed is False
-            assert store.pubsub_hub.subscriber_count("aa:v3:user:usr_cap:assistant") == 2
+            assert store.pubsub_hub.subscriber_count("afield:v1:user:usr_cap:assistant") == 2
 
             await store.publish_assistant_event(
                 "usr_cap",

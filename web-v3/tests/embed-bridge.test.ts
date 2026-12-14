@@ -12,7 +12,7 @@ import type { Control, Message, Session, TerminalOutputFrame } from "@/lib/types
 
 function iosHost() {
   const sent: WebMessage[] = []
-  const host: BridgeHost = { webkit: { messageHandlers: { aa: { postMessage: (m) => sent.push(structuredClone(m) as WebMessage) } } } }
+  const host: BridgeHost = { webkit: { messageHandlers: { afield: { postMessage: (m) => sent.push(structuredClone(m) as WebMessage) } } } }
   return { host, sent }
 }
 
@@ -20,7 +20,7 @@ function setup() {
   const { host, sent } = iosHost()
   const bridge = new Bridge({ host, version: "test", capabilities: CAPABILITIES, onDrop: () => {} }).install()
   const controller = new EmbedController(bridge)
-  const receive = (m: unknown) => host.aa!.receive(m)
+  const receive = (m: unknown) => host.afield!.receive(m)
   const out = <T extends WebMessage["type"]>(type: T) => sent.filter((m): m is Extract<WebMessage, { type: T }> => m.type === type)
   return { host, sent, bridge, controller, receive, out }
 }
@@ -92,7 +92,7 @@ describe("channels", () => {
 describe("handshake and batches", () => {
   it("installs window.afield.receive and posts ready once, with version, protocol and capabilities", () => {
     const { host, bridge, sent } = setup()
-    expect(typeof host.aa?.receive).toBe("function")
+    expect(typeof host.afield?.receive).toBe("function")
     bridge.ready()
     bridge.ready()
     expect(sent).toEqual([{ v: 2, type: "ready", version: "test", protocol: "afield.render/2", capabilities: [...CAPABILITIES] }])

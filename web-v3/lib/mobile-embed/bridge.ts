@@ -45,7 +45,7 @@ export type BridgeTransportKind = "ios" | "android-webmsg" | "android-jsi" | "if
 
 interface WebKitHost {
   messageHandlers?: {
-    aa?: { postMessage: (msg: unknown) => void }
+    afield?: { postMessage: (msg: unknown) => void }
   }
 }
 
@@ -64,7 +64,7 @@ interface MobileEmbedWindow extends Window {
   webkit?: WebKitHost
   AndroidAfieldWebMsg?: AndroidWebMsgHost
   AndroidAfield?: AndroidJsiHost
-  aa?: { receive: (raw: unknown) => void }
+  afield?: { receive: (raw: unknown) => void }
   afieldNative?: boolean
   __afieldPendingMessages?: unknown[]
 }
@@ -118,7 +118,7 @@ export function isMobileEmbedBuild(): boolean {
 export function detectBridgeTransport(win?: Window | null): BridgeTransportKind {
   const target = (win ?? (typeof window !== "undefined" ? window : null)) as MobileEmbedWindow | null
   if (!target) return "none"
-  if (typeof target.webkit?.messageHandlers?.aa?.postMessage === "function") {
+  if (typeof target.webkit?.messageHandlers?.afield?.postMessage === "function") {
     return "ios"
   }
   if (typeof target.AndroidAfieldWebMsg?.postMessage === "function") {
@@ -257,7 +257,7 @@ export class MobileBridge {
   }
 
   private bindWindow(win: MobileEmbedWindow): void {
-    win.aa = {
+    win.afield = {
       receive: (raw: unknown) => this.receive(raw),
     }
 
@@ -479,7 +479,7 @@ export class MobileBridge {
     const kind = this.transport
     try {
       if (kind === "ios") {
-        win.webkit!.messageHandlers!.aa!.postMessage(envelope)
+        win.webkit!.messageHandlers!.afield!.postMessage(envelope)
       } else if (kind === "android-webmsg") {
         win.AndroidAfieldWebMsg!.postMessage(JSON.stringify(envelope))
       } else if (kind === "android-jsi") {

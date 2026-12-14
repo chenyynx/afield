@@ -214,7 +214,7 @@ flowchart TB
   - 退出登录或用户关闭推送时调用 `DELETE /push/token?client_id=<id>`。
 - **Android 通知渠道与深链路由**：
   - 预注册服务端 `payload.py` 对应的两条通知渠道：`afield_alerts`（高优先级：审批与错误）与 `afield_activity`（默认优先级：活动更新）；
-  - `PushPayloadParser` 同时兼容 JPush `afield_*` 前缀字段（`afield_v`、`afield_event_type`、`afield_device_id`、`afield_session_id`、`afield_encrypted`）与无前缀/嵌套 `aa` 结构：普通设备直达 `(deviceId, sessionId)` 并高亮审批区；加密设备严格无正文，点击跳转到设备视图并由本地 `Noise_IK` 隧道拉取真实待审批内容。
+  - `PushPayloadParser` 同时兼容 JPush `afield_*` 前缀字段（`afield_v`、`afield_event_type`、`afield_device_id`、`afield_session_id`、`afield_encrypted`）与无前缀/嵌套 `afield` 结构：普通设备直达 `(deviceId, sessionId)` 并高亮审批区；加密设备严格无正文，点击跳转到设备视图并由本地 `Noise_IK` 隧道拉取真实待审批内容。
 
 ### 5.5 生命周期、离线只读缓存与韧性
 

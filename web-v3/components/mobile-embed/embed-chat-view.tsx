@@ -49,10 +49,10 @@ const documentRoot = () => null
 function detectNativeEmbedPlatform(): ClientAuthorPlatform {
   if (typeof window !== "undefined") {
     const w = window as unknown as {
-      webkit?: { messageHandlers?: { aa?: unknown } }
+      webkit?: { messageHandlers?: { afield?: unknown } }
       aaAndroid?: unknown
     }
-    if (w.webkit?.messageHandlers?.aa) return "ios"
+    if (w.webkit?.messageHandlers?.afield) return "ios"
     if (w.aaAndroid) return "android"
   }
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : ""

@@ -64,7 +64,7 @@ function makeTestBridge() {
 describe("afield.native/3 bridge protocol & transport detection", () => {
   it("detects iOS, Android WebMessageListener (preferred), Android JSI fallback, and iframe transports", () => {
     const iosWin = {
-      webkit: { messageHandlers: { aa: { postMessage: () => {} } } },
+      webkit: { messageHandlers: { afield: { postMessage: () => {} } } },
     } as unknown as Window
     expect(detectBridgeTransport(iosWin)).toBe("ios")
 
@@ -130,7 +130,7 @@ describe("afield.native/3 bridge protocol & transport detection", () => {
   it("posts JSON strings over Android WebMessageListener and objects over iOS WKScriptMessageHandler", () => {
     const iosMessages: unknown[] = []
     const iosWin = {
-      webkit: { messageHandlers: { aa: { postMessage: (m: unknown) => iosMessages.push(m) } } },
+      webkit: { messageHandlers: { afield: { postMessage: (m: unknown) => iosMessages.push(m) } } },
       addEventListener: () => {},
       removeEventListener: () => {},
     } as unknown as Window

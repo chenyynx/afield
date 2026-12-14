@@ -68,7 +68,7 @@ async function openPage(scheme) {
   // The iOS channel: what the page posts lands in window.__out.
   await page.addInitScript(() => {
     window.__out = []
-    window.webkit = { messageHandlers: { aa: { postMessage: (m) => window.__out.push(JSON.parse(JSON.stringify(m))) } } }
+    window.webkit = { messageHandlers: { afield: { postMessage: (m) => window.__out.push(JSON.parse(JSON.stringify(m))) } } }
   })
   await page.goto(pathToFileURL(HTML).href)
   await page.waitForFunction(() => window.__out.some((m) => m.type === "ready"), null, { timeout: 15_000 })

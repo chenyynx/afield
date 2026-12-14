@@ -242,14 +242,14 @@ describe("Cloud VFS with encryption on", () => {
 
 describe("MCP tool confirmation policy", () => {
   it("runs only known read-only built-in tools without asking", () => {
-    expect(requiresToolConfirmation({ name: "list_devices", source: "aa" })).toBe(false)
-    expect(requiresToolConfirmation({ name: "list_sessions", source: "aa" })).toBe(false)
+    expect(requiresToolConfirmation({ name: "list_devices", source: "afield" })).toBe(false)
+    expect(requiresToolConfirmation({ name: "list_sessions", source: "afield" })).toBe(false)
     expect(requiresToolConfirmation({ name: "vfs_read", source: "vfs" })).toBe(false)
     expect(requiresToolConfirmation({ name: "vfs_grep", source: "vfs" })).toBe(false)
 
-    expect(requiresToolConfirmation({ name: "send_message", source: "aa" })).toBe(true)
-    expect(requiresToolConfirmation({ name: "create_session", source: "aa" })).toBe(true)
-    expect(requiresToolConfirmation({ name: "answer_approval", source: "aa" })).toBe(true)
+    expect(requiresToolConfirmation({ name: "send_message", source: "afield" })).toBe(true)
+    expect(requiresToolConfirmation({ name: "create_session", source: "afield" })).toBe(true)
+    expect(requiresToolConfirmation({ name: "answer_approval", source: "afield" })).toBe(true)
     expect(requiresToolConfirmation({ name: "vfs_write", source: "vfs" })).toBe(true)
     expect(requiresToolConfirmation({ name: "vfs_delete", source: "vfs" })).toBe(true)
   })

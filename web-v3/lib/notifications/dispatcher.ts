@@ -125,7 +125,7 @@ export async function deliverClientNotification(params: {
       const note = new Notification(title, {
         body: body ?? "",
         icon: iconDataUrl ?? "/icon-192.png",
-        tag: route ? `aa:${kind}:${route}` : `aa:${kind}`,
+        tag: route ? `afield:${kind}:${route}` : `afield:${kind}`,
         silent: sounded || !playSound,
       })
       note.onclick = () => {

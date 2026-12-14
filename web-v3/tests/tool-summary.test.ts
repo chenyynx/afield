@@ -219,10 +219,10 @@ describe("Natural-language tool summaries", () => {
 
     // Read-only tools skip confirmation; write/drive/shell/terminal mutators require confirmation.
     for (const ro of ["list_files", "search_files", "read_file", "list_drive_files", "list_terminals", "terminal_read"]) {
-      expect(requiresToolConfirmation({ name: ro, source: "aa" })).toBe(false)
+      expect(requiresToolConfirmation({ name: ro, source: "afield" })).toBe(false)
     }
     for (const rw of ["write_file", "save_to_drive", "run_shell", "open_terminal", "terminal_write", "close_terminal"]) {
-      expect(requiresToolConfirmation({ name: rw, source: "aa" })).toBe(true)
+      expect(requiresToolConfirmation({ name: rw, source: "afield" })).toBe(true)
     }
   })
 })

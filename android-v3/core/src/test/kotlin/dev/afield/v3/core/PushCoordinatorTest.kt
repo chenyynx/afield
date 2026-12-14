@@ -115,11 +115,11 @@ class PushCoordinatorTest {
         assertNull(encrypted.sessionId, "Encrypted device notification must never expose session_id")
         assertTrue(encrypted.encryptedDevice)
 
-        // Nested `aa` dictionary format also supported
+        // Nested `afield` dictionary format also supported
         val nested = assertNotNull(
             PushPayloadParser.parse(
                 mapOf(
-                    "aa" to mapOf(
+                    "afield" to mapOf(
                         "device_id" to "dev-2",
                         "session_id" to "codex:s9",
                         "event_type" to "error",

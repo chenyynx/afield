@@ -51,7 +51,7 @@ function baseStatus(): LocalAdminStatus {
     instance_nonce: "nonce-1",
     host_mode: "rpc",
     connector_version: "3.0.0-alpha.1",
-    data_dir: "/tmp/aa",
+    data_dir: "/tmp/afield",
     started_at: "2026-12-01T00:00:00.000Z",
     router_url: "ws://127.0.0.1:1",
     http_url: "http://127.0.0.1:1",

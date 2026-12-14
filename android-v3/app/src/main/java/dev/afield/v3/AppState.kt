@@ -4125,7 +4125,7 @@ class AppState(
         )
         projectsByDevice = mapOf(
             "dev-mac" to listOf(
-                SidebarProjectInput("p-aa", "/Users/t4wefan/code/Afield", "Afield", pinned = true, manual = true, updatedAt = "2026-12-12T14:00:00Z"),
+                SidebarProjectInput("p-afield", "/Users/t4wefan/code/Afield", "Afield", pinned = true, manual = true, updatedAt = "2026-12-12T14:00:00Z"),
                 SidebarProjectInput("p-hidden", "/Users/t4wefan/code/legacy-poc", "legacy-poc", pinned = false, manual = true, archived = true, updatedAt = "2026-12-10T09:00:00Z"),
             ),
         )

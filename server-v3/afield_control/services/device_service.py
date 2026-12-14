@@ -652,7 +652,7 @@ class DeviceService:
         if not pending:
             return
         for share in pending:
-            backoff_key = f"aa:v3:share:revoke_backoff:{share.id}"
+            backoff_key = f"afield:v1:share:revoke_backoff:{share.id}"
             if await self._redis.client.get(backoff_key):
                 continue
             try:

@@ -42,7 +42,7 @@ data class PushNotificationDestination(
 object PushPayloadParser {
     fun parse(extras: Map<String, Any?>): PushNotificationDestination? {
         @Suppress("UNCHECKED_CAST")
-        val root: Map<String, Any?> = (extras["aa"] as? Map<String, Any?>) ?: extras
+        val root: Map<String, Any?> = (extras["afield"] as? Map<String, Any?>) ?: extras
 
         val deviceId = firstNonBlank(root["afield_device_id"], root["device_id"]) ?: return null
         val encrypted = parseBoolean(root["afield_encrypted"] ?: root["encrypted"] ?: root["encrypted_device"])

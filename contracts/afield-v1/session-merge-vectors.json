@@ -14,14 +14,14 @@
             "device_id": "dev-norm-1",
             "status": "ok",
             "value": {
-              "projects": ["/work/aa"],
+              "projects": ["/work/afield"],
               "sessions": [
                 {
                   "id": "s-norm-old",
                   "title": "Normal older",
                   "agent": "claude",
                   "device_id": "dev-norm-1",
-                  "cwd": "/work/aa",
+                  "cwd": "/work/afield",
                   "state": "idle",
                   "unread": false,
                   "pinned": false,
@@ -32,7 +32,7 @@
                   "title": "Pinned normal",
                   "agent": "codex",
                   "device_id": "dev-norm-1",
-                  "cwd": "/work/aa",
+                  "cwd": "/work/afield",
                   "state": "running",
                   "unread": true,
                   "pinned": true,

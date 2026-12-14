@@ -37,7 +37,7 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 
 ### 命名标准化（零 AA 残留）
 
-全仓库不得残留 `aa` / `agents-anywhere` / `Agents Anywhere` 命名（grep 验收白名单仅 `aap` / `AAP`，含义为 **Afield Agent Protocol**）。映射：
+全仓库不得残留 `afield` / `agents-anywhere` / `Agents Anywhere` 命名（grep 验收白名单仅 `aap` / `AAP`，含义为 **Afield Agent Protocol**）。映射：
 
 | 类别 | 改为 |
 | --- | --- |

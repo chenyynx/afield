@@ -130,5 +130,5 @@ test("path and profile ID canonicalization", () => {
     computeProfileId("https://afield.example.com", "user-2"),
   );
   assert.equal(normalizeProjectCwd("/tmp/demo-dir/"), normalizeProjectCwd("/tmp/demo-dir"));
-  assert.equal(resolveDataDir(undefined, { AFIELD_CONNECTOR_DATA_DIR: "/tmp/custom-aa" }), normalizeProjectCwd("/tmp/custom-aa"));
+  assert.equal(resolveDataDir(undefined, { AFIELD_CONNECTOR_DATA_DIR: "/tmp/custom-afield" }), normalizeProjectCwd("/tmp/custom-afield"));
 });

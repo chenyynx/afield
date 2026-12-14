@@ -65,11 +65,11 @@ async def create_preview(
     payload: CreatePreviewSlotRequest,
     user: Annotated[UserView, Depends(current_user)],
     previews: Annotated[PreviewService, Depends(get_preview_service)],
-    x_aa_device_id: Annotated[str | None, Header(alias="X-AFIELD-Device-Id")] = None,
+    x_afield_device_id: Annotated[str | None, Header(alias="X-AFIELD-Device-Id")] = None,
 ) -> PreviewSlotGrantResponse:
     return await previews.create_slot(
         user_id=user.id,
-        device_id=x_aa_device_id,
+        device_id=x_afield_device_id,
         req=payload,
         entitlements=user.entitlements,
     )
@@ -217,9 +217,9 @@ async def internal_check_preview_access(
 async def internal_frps_handler(
     request: Request,
     previews: Annotated[PreviewService, Depends(get_preview_service)],
-    x_aa_frps_secret: Annotated[str | None, Header(alias="X-AFIELD-Frps-Secret")] = None,
+    x_afield_frps_secret: Annotated[str | None, Header(alias="X-AFIELD-Frps-Secret")] = None,
 ) -> JSONResponse:
-    _verify_internal_secret(request, x_aa_frps_secret)
+    _verify_internal_secret(request, x_afield_frps_secret)
     body: dict[str, Any] = await request.json()
     op = str(body.get("op") or request.query_params.get("op") or "")
     content = body.get("content") if isinstance(body.get("content"), dict) else {}

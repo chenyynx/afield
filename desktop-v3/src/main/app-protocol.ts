@@ -13,7 +13,7 @@ import { readFile } from "node:fs/promises";
 import * as path from "node:path";
 
 export const APP_SCHEME = "app";
-export const APP_HOST = "aa";
+export const APP_HOST = "afield";
 export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 
 /** Dynamic Next.js static-export route prefixes and how many leading param segments each has. */

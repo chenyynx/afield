@@ -271,8 +271,8 @@ export function WorkbenchShell({ children }: { children: ReactNode }) {
       setMobileLoginQrOpen(false)
       setShortcutsOpen(false)
     }
-    window.addEventListener("aa:desktop-deep-link", onDeepLinkNav)
-    return () => window.removeEventListener("aa:desktop-deep-link", onDeepLinkNav)
+    window.addEventListener("afield:desktop-deep-link", onDeepLinkNav)
+    return () => window.removeEventListener("afield:desktop-deep-link", onDeepLinkNav)
   }, [])
 
   // Leave /orches routes automatically if Orches is turned off (keeping SettingsDialog open if active).

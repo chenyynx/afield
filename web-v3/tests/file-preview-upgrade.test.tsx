@@ -201,9 +201,9 @@ describe("SSR rendering smoke for upgraded preview viewers", () => {
     expect(csvHtml).toContain("<table")
     expect(csvHtml).toContain("sticky top-0")
 
-    const jsonHtml = renderToStaticMarkup(<JsonTreeViewer value={{ name: "aa", count: 3 }} />)
+    const jsonHtml = renderToStaticMarkup(<JsonTreeViewer value={{ name: "afield", count: 3 }} />)
     expect(jsonHtml).toContain("name")
-    expect(jsonHtml).toContain("&quot;aa&quot;")
+    expect(jsonHtml).toContain("&quot;afield&quot;")
 
     const plainHtml = renderToStaticMarkup(<HighlightedText text={"x".repeat(3000)} path="/a/min.js" />)
     expect(plainHtml).toContain("data-slot=\"code-block\"")

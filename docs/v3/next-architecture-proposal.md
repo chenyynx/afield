@@ -354,10 +354,10 @@ dataDir/
      - 浏览器内运行 `@earendil-works/pi-agent-core` + `@earendil-works/pi-ai`；
      - 通过 Streamable HTTP MCP 接入 Afield `/mcp`（及外部 MCP），调度连接到 Afield 且符合条件的设备 Agent；
      - 与限额云盘深度联动：`/Orches` 文件夹映射为云端虚拟文件系统（Cloud VFS，本地 OPFS/IndexedDB 热缓存 + 按哈希异步同步，开启加密时用账号 DEK 加密），`/Transfers` 与 `drive:/…` 用于与各工作设备进行大文件中转。
-  2. **实验性 QuickJS-WASM 沙箱 + 注入 `aa` 服务对象**：
+  2. **实验性 QuickJS-WASM 沙箱 + 注入 `afield` 服务对象**：
      - 保持严格沙箱隔离（独立 Worker 内运行 QuickJS-WASM，零 DOM、零 IndexedDB、零直连网络、带内存与执行超时上限，绝不暴露用户 Token / 设备密钥 / E2EE 私钥）；
-     - 除工作区 `vfs` 桥之外，在 QuickJS 中注入受控的 **`aa` 服务对象**（如 `afield.devices`、`afield.projects`、`afield.sessions`、`afield.drive` 等），支持 Orches 用脚本**程序化批量调用**连接到 Afield 且符合条件的 Agent 并与网盘联动（单次脚本设调用次数限额，写操作/高风险动作受权限与确认策略约束）。
-     - **可调用的设备与 `/mcp` 完全相同**：仅普通模式且开启 `allow_mcp` 的设备；本机直连设备与已配对的加密设备一律不可经 `aa` 对象调用（加密设备本就拒绝 MCP 与控制面调用，沙箱不另开前端通道绕过这一边界）。
+     - 除工作区 `vfs` 桥之外，在 QuickJS 中注入受控的 **`afield` 服务对象**（如 `afield.devices`、`afield.projects`、`afield.sessions`、`afield.drive` 等），支持 Orches 用脚本**程序化批量调用**连接到 Afield 且符合条件的 Agent 并与网盘联动（单次脚本设调用次数限额，写操作/高风险动作受权限与确认策略约束）。
+     - **可调用的设备与 `/mcp` 完全相同**：仅普通模式且开启 `allow_mcp` 的设备；本机直连设备与已配对的加密设备一律不可经 `afield` 对象调用（加密设备本就拒绝 MCP 与控制面调用，沙箱不另开前端通道绕过这一边界）。
 
 ### 6.2 双工作台模式（经典模式 vs 实验性 Orches 模式，双向对称侧栏翻页）
 
@@ -456,7 +456,7 @@ v3 不再手写一份与代码平行的 JSON Schema 契约目录；**定义类�
 - **本地存储底座**：Connector 采用 Node 内置 `node:sqlite`（`DatabaseSync`，WAL 模式，`0600`）双库物理分离：`state.db`（不可重建真相 + Sidecar）与 `cache/cache.db`（可随时清空重建的派生缓存），零第三方原生编译依赖，见 1.6 与 1.7。
 - **自定义列表排序**：支持全列表在「`recent` 按最近活跃（默认，置顶区按 `sort_key`、未置顶区按活跃冒泡）」与「`manual` 全局手动拖拽排序（全列表按 `sort_key`）」间切换，见 7.3。
 - **`⌘J`**：改为跳转到 Orches。
-- **QuickJS `aa` 对象权限**：可调用的设备与 `/mcp` 相同（仅普通模式 + 开启 `allow_mcp`），见 6.1。
+- **QuickJS `afield` 对象权限**：可调用的设备与 `/mcp` 相同（仅普通模式 + 开启 `allow_mcp`），见 6.1。
 - **本机信任边界**：能操作用户电脑的就是用户本人；读得到 `dataDir` 中 0600 文件的本机进程（含 CLI）可经 `LocalAdmin/get_access_token` 拿到与 Desktop 相同的 Token，暂不按调用方分级。
 - **单实例进程互斥**：按 `dataDir` 互斥（默认共享 `~/.afield/connector-v3`，即一般单机仅运行一个 Connector；显式 `--data-dir` 可隔离多实例）；采用零原生依赖的原子 `wx` 锁文件（`connector.lock`）+ `LocalAdmin/status` 活体探活 + 原子 `rename` 陈旧锁回收；第二个 `serve` 默认拒绝启动，Desktop 遇到兼容外部 Connector 时自动附着（退出不杀）、遇到僵死/不兼容锁时弹窗决策，见 1.8 与第 2 节。
 

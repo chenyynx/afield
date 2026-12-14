@@ -20,11 +20,11 @@
 
 ## ACP 边界
 
-标准 session/list、session/load/resume、配置、权限及表单优先使用标准 ACP。Afield 业务操作通过 `_aa/operate` 传递；`_aa/read_history` 只读获取原生投影，`_aa/observe` 只调用 Agent 明确开放的观察控制。
+标准 session/list、session/load/resume、配置、权限及表单优先使用标准 ACP。Afield 业务操作通过 `_afield/operate` 传递；`_afield/read_history` 只读获取原生投影，`_afield/observe` 只调用 Agent 明确开放的观察控制。
 
 可选 `_meta.afield.unavailableCapabilities` 为能力 ID 到原因的映射；禁止客户端因标准 prompt 方法存在便推定被关闭的写入能力可用。恢复和早期回执为独立协商能力，普通 ACP Agent 不必实现 Pi 的保证清单。
 
-原生发现条目中的 `_meta.aa` 可标记 readOnly 和 cooperative。cooperative 只代表存在协作控制通道，不证明支持远程发消息、审批或接管。未知扩展信息保持不透明。
+原生发现条目中的 `_meta.afield` 可标记 readOnly 和 cooperative。cooperative 只代表存在协作控制通道，不证明支持远程发消息、审批或接管。未知扩展信息保持不透明。
 
 ## 历史范围
 

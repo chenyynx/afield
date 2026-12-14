@@ -87,7 +87,7 @@ private actor FakePushRegistrar: PushTokenRegistrar {
     #expect(normal?.encryptedDevice == false)
 
     let encrypted = PushNotificationDestination.parse(userInfo: [
-        "aa": [
+        "afield": [
             "device_id": "dev-enc",
             "session_id": "should-never-leak",
             "event_type": "approval",
@@ -161,7 +161,7 @@ private actor FakePushRegistrar: PushTokenRegistrar {
                 "id": .string("claude:s1"),
                 "agent": .object(["id": .string("claude"), "title": .string("Claude Code")]),
                 "title": .string("重构 iOS 架构"),
-                "cwd": .string("/work/aa"),
+                "cwd": .string("/work/afield"),
                 "status": .string("waiting_interaction"),
                 "created_at": .string("2026-12-10T10:00:00Z"),
                 "updated_at": .string("2026-12-10T10:05:00Z"),

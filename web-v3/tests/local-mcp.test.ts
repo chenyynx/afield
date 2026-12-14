@@ -14,7 +14,7 @@ function makeStatus(overrides: Partial<LocalAdminStatus> = {}): LocalAdminStatus
     instance_nonce: "nonce",
     host_mode: "rpc",
     connector_version: "3.0.0-alpha.1",
-    data_dir: "/tmp/aa",
+    data_dir: "/tmp/afield",
     started_at: "2026-12-06T00:00:00Z",
     router_url: "ws://127.0.0.1:1",
     http_url: "http://127.0.0.1:1",
@@ -142,9 +142,9 @@ describe("local MCP availability & Orches auto-enablement", () => {
   })
 
   it("treats list_agents as read-only for Afield MCP while keeping write tools gated", () => {
-    expect(requiresToolConfirmation({ name: "list_agents", source: "aa" })).toBe(false)
-    expect(requiresToolConfirmation({ name: "list_devices", source: "aa" })).toBe(false)
-    expect(requiresToolConfirmation({ name: "create_session", source: "aa" })).toBe(true)
-    expect(requiresToolConfirmation({ name: "send_message", source: "aa" })).toBe(true)
+    expect(requiresToolConfirmation({ name: "list_agents", source: "afield" })).toBe(false)
+    expect(requiresToolConfirmation({ name: "list_devices", source: "afield" })).toBe(false)
+    expect(requiresToolConfirmation({ name: "create_session", source: "afield" })).toBe(true)
+    expect(requiresToolConfirmation({ name: "send_message", source: "afield" })).toBe(true)
   })
 })

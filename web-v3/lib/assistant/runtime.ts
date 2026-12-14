@@ -420,7 +420,7 @@ async function buildMcpTools(
       usedNames.add(toolName)
       info.set(toolName, {
         name: spec.name,
-        source: server.isBuiltInAfield ? "aa" : "external",
+        source: server.isBuiltInAfield ? "afield" : "external",
         readOnlyHint: spec.annotations?.readOnlyHint === true,
       })
       const parameters = { ...(spec.inputSchema as Record<string, unknown>) }

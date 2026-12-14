@@ -79,10 +79,10 @@ func notificationDeviceColorHexAndHashParity() {
 
 @Test("APNs direct (`afield.*`) and JPush (`afield_*` / `extras.afield_*`) payloads parse and enforce E2EE agent_id redline")
 func notificationPayloadParsingAndEncryptedRedline() {
-    // 1. APNs direct payload (`aa` nested dictionary)
+    // 1. APNs direct payload (`afield` nested dictionary)
     let apnsUserInfo: [AnyHashable: Any] = [
         "aps": ["alert": ["title": "回复已完成", "body": "Antigravity · Mac"], "mutable-content": 1],
-        "aa": [
+        "afield": [
             "v": 1,
             "event_type": "activity",
             "device_id": "dev_mac_1",
@@ -134,7 +134,7 @@ func notificationPayloadParsingAndEncryptedRedline() {
 
     // 3. E2EE zero-knowledge redline: even if a malformed payload carried `agent_id`, encrypted=true strips it!
     let encryptedPayload: [AnyHashable: Any] = [
-        "aa": [
+        "afield": [
             "device_id": "dev_e2ee",
             "encrypted": true,
             "agent_id": "claude",
@@ -239,7 +239,7 @@ func notificationContentDecoratorAttachmentPath() throws {
     apnsContent.title = "允许运行 swift test？"
     apnsContent.body = "Claude Code · Mac Studio"
     apnsContent.userInfo = [
-        "aa": [
+        "afield": [
             "device_id": "dev_1",
             "event_type": "approval",
             "encrypted": false,
@@ -268,7 +268,7 @@ func notificationContentDecoratorAttachmentPath() throws {
     encryptedContent.title = "Afield"
     encryptedContent.body = "加密设备有新动态，请打开客户端查看。"
     encryptedContent.userInfo = [
-        "aa": [
+        "afield": [
             "device_id": "dev_enc",
             "event_type": "approval",
             "encrypted": true,

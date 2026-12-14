@@ -227,7 +227,7 @@ export async function callMcpServerTool(
 
 /** Where a tool the assistant can call comes from. */
 /** `sandbox`: the experimental local JS tool — always needs confirmation. */
-export type ToolSource = "vfs" | "aa" | "external" | "sandbox"
+export type ToolSource = "vfs" | "afield" | "external" | "sandbox"
 
 export interface ToolConfirmationInfo {
   /** The tool's own name on its server (not the possibly prefixed name the model sees). */
@@ -262,6 +262,6 @@ const AFIELD_READ_ONLY = new Set([
 export function requiresToolConfirmation(tool: ToolConfirmationInfo): boolean {
   if (tool.source === "sandbox") return true
   if (tool.source === "vfs") return !VFS_READ_ONLY.has(tool.name)
-  if (tool.source === "aa") return !AFIELD_READ_ONLY.has(tool.name)
+  if (tool.source === "afield") return !AFIELD_READ_ONLY.has(tool.name)
   return tool.readOnlyHint !== true
 }

@@ -17,16 +17,16 @@ export type Channel = "ios" | "android" | "browser" | "none"
 
 /** The globals the channels live on (window in the page; a fake in tests). */
 export interface BridgeHost {
-  webkit?: { messageHandlers?: { aa?: { postMessage(message: unknown): void } } }
+  webkit?: { messageHandlers?: { afield?: { postMessage(message: unknown): void } } }
   AndroidAfield?: { postMessage(json: string): void }
   parent?: { postMessage(message: unknown, targetOrigin: string): void } | unknown
   addEventListener?(type: "message", listener: (event: { data: unknown; source?: unknown }) => void): void
   removeEventListener?(type: "message", listener: (event: { data: unknown; source?: unknown }) => void): void
-  aa?: { receive(message: unknown): void; bridge?: Bridge }
+  afield?: { receive(message: unknown): void; bridge?: Bridge }
 }
 
 export function detectChannel(host: BridgeHost): Channel {
-  if (host.webkit?.messageHandlers?.aa) return "ios"
+  if (host.webkit?.messageHandlers?.afield) return "ios"
   if (host.AndroidAfield && typeof host.AndroidAfield.postMessage === "function") return "android"
   if (host.addEventListener) return "browser"
   return "none"
@@ -65,7 +65,7 @@ export class Bridge {
   /** Install `window.afield.receive` (and the browser `message` listener). Call once, before `ready`. */
   install(): this {
     const receive = (message: unknown) => this.receive(message)
-    this.host.aa = { receive, bridge: this }
+    this.host.afield = { receive, bridge: this }
     if (this.channel === "browser" && this.host.addEventListener) {
       this.onWindowMessage = (event) => this.receive(event.data)
       this.host.addEventListener("message", this.onWindowMessage)
@@ -75,7 +75,7 @@ export class Bridge {
 
   uninstall() {
     if (this.onWindowMessage) this.host.removeEventListener?.("message", this.onWindowMessage)
-    if (this.host.aa?.bridge === this) delete this.host.aa
+    if (this.host.afield?.bridge === this) delete this.host.afield
   }
 
   /** The handshake (doc §1): native sends nothing else before this. Posted once. */
@@ -94,7 +94,7 @@ export class Bridge {
     const host = this.host
     switch (this.channel) {
       case "ios":
-        host.webkit!.messageHandlers!.aa!.postMessage(full)
+        host.webkit!.messageHandlers!.afield!.postMessage(full)
         return
       case "android":
         host.AndroidAfield!.postMessage(JSON.stringify(full))

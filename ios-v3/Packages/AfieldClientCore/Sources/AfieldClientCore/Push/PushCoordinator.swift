@@ -31,7 +31,7 @@ public struct PushNotificationDestination: Sendable, Hashable {
     /// Parses APNs (`afield.*`) and JPush (`afield_*` top-level or `extras.afield_*`) notification `userInfo` dictionaries
     /// produced by `server-v3/afield_control/infra/push/payload.py`.
     public static func parse(userInfo: [AnyHashable: Any]) -> PushNotificationDestination? {
-        let aaDict = userInfo["aa"] as? [AnyHashable: Any]
+        let aaDict = userInfo["afield"] as? [AnyHashable: Any]
         let extrasDict = userInfo["extras"] as? [AnyHashable: Any]
 
         func readString(_ keys: [String]) -> String? {

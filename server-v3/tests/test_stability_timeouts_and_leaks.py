@@ -180,8 +180,8 @@ async def test_redis_pubsub_hub_serialized_and_dead_push_list_bounded() -> None:
     try:
         # 1. PubSub hub subscribe, receive, and clean idle reset.
         hub = RedisPubSubHub(fake)
-        sub = await hub.subscribe("aa:test:ch")
-        await fake.publish("aa:test:ch", '{"ok":true}')
+        sub = await hub.subscribe("afield:test:ch")
+        await fake.publish("afield:test:ch", '{"ok":true}')
         msg = await sub.next_raw(timeout=2.0)
         assert msg == '{"ok":true}'
         await sub.close()
