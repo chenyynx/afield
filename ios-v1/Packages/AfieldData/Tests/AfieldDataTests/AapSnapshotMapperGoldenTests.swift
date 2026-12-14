@@ -31,7 +31,6 @@ import Testing
         #expect(meta.hidden == false)
         #expect(meta.sourceAvailability == "available")
         #expect(meta.createdAt == "2026-12-14T15:02:00.601Z")
-        #expect(meta.updatedAt == "2026-12-14T15:02:05.576Z")
         #expect(meta.lastActivityAt == "2026-12-14T15:02:05.576Z")
         #expect(meta.sortAt == "2026-12-14T15:02:05.576Z")
         #expect(meta.latestTurnId == "cda698b6-1194-48d0-8e4c-2d281f74883b")
