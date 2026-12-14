@@ -41,8 +41,14 @@ struct DiagnosticsLogSettingsView: View {
                 set: { shellTabSettings.setTabsEnabled($0) })
     }
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppState.self) private var appState
     @State private var days: [DiagnosticsDay] = []
     @State private var didLoad = false
+    @State private var deviceSession: DeviceDiagnosticsSession?
+    @State private var diagnosticDevices: [DeviceLogDevice] = []
+    @State private var didLoadDevices = false
+    @State private var isLoadingDevices = false
+    @State private var devicesError: String?
     @State private var shareItems: [Any] = []
     @State private var showsShare = false
     @State private var confirmsClear = false
@@ -140,6 +146,13 @@ struct DiagnosticsLogSettingsView: View {
                 }
             }
 
+            SettingsSection(
+                String(localized: "Device logs"),
+                footer: String(localized: "Connector logs are read from your devices over their tunnels and are owner-only. They are never uploaded automatically.")
+            ) {
+                deviceLogsSection
+            }
+
             SettingsSection {
                 Button(role: .destructive) {
                     confirmsClear = true
@@ -178,6 +191,9 @@ struct DiagnosticsLogSettingsView: View {
         .task {
             days = await Self.loadDays()
             didLoad = true
+        }
+        .task {
+            await loadDevices()
         }
         .onChange(of: enabled) { _, isOn in
             if isOn {
@@ -220,6 +236,82 @@ struct DiagnosticsLogSettingsView: View {
             detail: ["level": keepAlive.level.rawValue],
             dedupe: false)
         reload()
+    }
+
+    @ViewBuilder
+    private var deviceLogsSection: some View {
+        if !didLoadDevices || (isLoadingDevices && diagnosticDevices.isEmpty) {
+            SettingsRowContainer {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            }
+        } else if let devicesError {
+            SettingsRowLabelContent(
+                icon: "anthropicon.warning",
+                title: String(localized: "Could not load devices"),
+                subtitle: devicesError,
+                showsChevron: false
+            )
+            SettingsRowDivider()
+            SettingsDisclosureRow(
+                icon: "anthropicon.arrowClockwise",
+                title: String(localized: "Retry"),
+                showsChevron: false
+            ) {
+                Task { await loadDevices() }
+            }
+        } else if deviceSession == nil {
+            SettingsRowContainer {
+                Text(String(localized: "Sign in to load logs from your devices."))
+                    .font(SettingsStyle.text(SettingsStyle.valueSize))
+                    .foregroundStyle(SettingsStyle.secondary(colorScheme))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else if diagnosticDevices.isEmpty {
+            SettingsRowContainer {
+                Text(String(localized: "No devices"))
+                    .font(SettingsStyle.text(SettingsStyle.valueSize))
+                    .foregroundStyle(SettingsStyle.secondary(colorScheme))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else if let session = deviceSession {
+            ForEach(Array(diagnosticDevices.enumerated()), id: \.element.id) { index, device in
+                if index > 0 {
+                    SettingsRowDivider()
+                }
+                SettingsNavigationRow(
+                    icon: "anthropicon.computer",
+                    title: device.displayName,
+                    subtitle: device.isOnline
+                        ? String(localized: "Online · \(device.platform)")
+                        : String(localized: "Offline · \(device.platform)"),
+                    destination: DeviceLogsView(device: device, session: session)
+                )
+            }
+        }
+    }
+
+    private func loadDevices() async {
+        guard let session = appState.makeDeviceDiagnosticsSession() else {
+            deviceSession = nil
+            diagnosticDevices = []
+            devicesError = nil
+            didLoadDevices = true
+            return
+        }
+        deviceSession = session
+        isLoadingDevices = true
+        devicesError = nil
+        defer {
+            isLoadingDevices = false
+            didLoadDevices = true
+        }
+        do {
+            diagnosticDevices = try await session.listDevices()
+        } catch {
+            diagnosticDevices = []
+            devicesError = error.localizedDescription
+        }
     }
 
     private func dayRow(_ day: DiagnosticsDay) -> some View {

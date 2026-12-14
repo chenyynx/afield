@@ -24,7 +24,11 @@ let package = Package(
         ),
         .testTarget(
             name: "AfieldDataTests",
-            dependencies: ["AfieldData"]
+            dependencies: [
+                "AfieldData",
+                .product(name: "AfieldClientCore", package: "AfieldClientCore"),
+                .product(name: "MeshCall", package: "MeshCall"),
+            ]
         ),
     ]
 )

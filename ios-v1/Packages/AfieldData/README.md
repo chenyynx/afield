@@ -19,9 +19,13 @@ macOS CI without compiling the app target.
   these definitions.
 - `Sources/AfieldData/Mapping/AapSnapshotMapper.swift` — deterministic
   snapshot/session/interaction/slot/capability/usage mapping.
+- `Sources/AfieldData/Diagnostics/` — `afield.v1.Logs` device log source
+  (`LogsClientDeviceLogsSource`), paging/live model (`DeviceLogsModel`), and
+  `DeviceLogEntry` formatting. The local `ClientDiagnosticsLog` stays in the
+  app; device logs are read explicitly over the device tunnel.
 - `Tests/AfieldDataTests/` — golden tests over the real captured fixtures in
   `ios-v1/Fixtures/AAP/` (loaded relative to the test source via `#filePath`;
-  no fixture copy is kept in the package).
+  no fixture copy is kept in the package), plus device-log paging/live tests.
 
 ## Mapping decisions
 

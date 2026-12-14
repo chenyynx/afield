@@ -285,7 +285,7 @@ jobs:
     # macOS 26 Intel image: same macOS 26 as macos-latest but avoids the
     # capacity-constrained arm64 hosted runner queue.
     runs-on: macos-26-intel
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -321,3 +321,14 @@ jobs:
       - name: Run AfieldData Swift 6 tests
         working-directory: ios-v1/Packages/AfieldData
         run: swift test
+      - name: Build Afield app for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios-v1/Afield.xcodeproj \
+            -scheme Afield \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/AfieldDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 120
