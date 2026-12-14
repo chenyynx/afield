@@ -8,6 +8,13 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 
 架构要点：Local-First、MeshCall 隧道（标准模式 / E2EE）、**AAP（Afield Agent Protocol）** 快照 + 整项幂等更新、能力位驱动 UI。
 
+## 当前状态（M1）
+
+- Connector（`connector-v1/`）、控制面（`server-v1/`）、Web（`web-v1/`）、iOS 核心包（`ios-v1/Packages/AfieldClientCore/`）已按 v1 命名与契约跑通。
+- iOS App（`ios-v1/Afield/`）目前导入的是我们的 v2 SwiftUI UI 与现有 `V2*` 模型/仓储；**数据层切换到 AfieldClientCore + AAP 的 M1 工作还在进行中**。现有 `V2*` 是 UI/模型层历史命名，不要为此做全仓改名；新代码统一用 AfieldClientCore/AAP。
+- `docs/v1/` 是当前架构文档；`docs/` 其余未列在 `docs/README.md` 的文件是上游 v2 旧文档，不是当前权威说明。
+- `android-v1/`、`desktop-v1/`、`orches-cli/` 不在首发范围。
+
 ## 目录地图
 
 | 目录 | 内容 | 技术栈 / 检查 |

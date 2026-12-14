@@ -1,29 +1,41 @@
 # Afield 文档
 
-选择要完成的任务，查看对应指南。首次使用可从安装客户端、登录和连接工作设备开始。
+> 仓库入口与规则见 [README](../README.md)、[AGENTS.md](../AGENTS.md)、[CONTRIBUTING.md](../CONTRIBUTING.md)。
+> 当前产品版本 0.1.0；命名空间 `afield.v1.*` / `aap.v1.*`。
 
-| 目标 | 文档 |
+## 当前架构（v1）
+
+| 文档 | 内容 |
 | --- | --- |
-| 安装客户端、登录、连接设备 | [安装与首次使用](getting-started.md) |
-| 查看每个版本改了什么 | [更新日志](../CHANGELOG.md) |
-| 查看版本发布说明与接口变化 | **v3 预发布**：[3.0.0-alpha.1 发布说明](releases/3.0.0-alpha.1.md)（架构重写）；**v2 稳定线**：[2.2.0](releases/2.2.0.md)、[2.1.0](releases/2.1.0.md)、[2.0.3](releases/2.0.3.md)、[2.0.0](releases/2.0.0.md) |
-| 部署自己的服务 | [Docker](../docker/README.md)、[Server](../server/README.md) |
-| 升级已有部署或从 v1 迁移 | [升级指南](upgrading.md) |
-| 版本号含义与发版规则 | [版本号规则](versioning.md) |
-| 源码运行与 headless 验证 | [开发指南](development.md) |
-| Desktop 开发、打包、签名 | [Desktop Workbench](../desktop-workbench/README.md) |
-| Desktop 环境准备与故障恢复 | [Connector 环境](desktop-connector-environment.md) |
-| Connector 走哪条网络、代理与证书排查 | [Connector 网络](connector-network.md) |
-| 接入无图形界面的机器 | [Connector](../connector/README.md) |
-| Android 构建 | [Android](../android/README.md) |
-| 架构和 API | [Server 架构](server-architecture.md)、[API](api/README.md) |
-| 使用统一原生 Plan、流式卡片和执行确认 | [Plan 使用与 API](api/planning.md)；[设计与实施计划](runtime-protocol/unified-plan-implementation-plan.md) |
-| 使用 Codex、Claude Code 目标模式 | [Goal 使用、API 与持久化](api/goals.md) |
-| DSH 大历史内存 | [实现与验证](dsh-snapshot-uploads.md) |
-| DSH 慢速历史上传 | [实现与验证](dsh-slow-upload.md)、[2.1.0 发布说明](releases/2.1.0.md) |
-| 长会话流式更新卡顿 | [客户端优化方案与验证](performance/streaming-timeline-83.md) |
-| Runtime 和本机协议 | [Runtime protocol](runtime-protocol/README.md)、[Timeline 工具身份](runtime-protocol/timeline-identity.md)、[本机协议](../contracts/local-machine/2.0/README.md)、[Codex IPC 接管](codex-ipc-takeover.md) |
+| [next-architecture-proposal.md](v1/next-architecture-proposal.md) | 全景架构：Local-First、MeshCall 隧道、控制面边界、安全模型、数据与协议 |
+| [ios-v1-architecture.md](v1/ios-v1-architecture.md) | iOS 原生壳、AfieldClientCore、桥接与构建 |
+| [android-v1-architecture.md](v1/android-v1-architecture.md) | Android v1 客户端架构 |
+| [mobile-bridge-v1.md](v1/mobile-bridge-v1.md) | 移动端 WebView 桥（`afield.native/3`） |
+| [assistant-and-files-proposal.md](v1/assistant-and-files-proposal.md) | 助手与云盘文件系统 |
+| [client-experience-proposal.md](v1/client-experience-proposal.md) | 客户端体验设计 |
+| [terminal-proposal.md](v1/terminal-proposal.md) | 终端 |
+| [desktop-install.md](v1/desktop-install.md) | Desktop 安装与发现记录 |
+| [release-cicd.md](v1/release-cicd.md) | 发布与 CI/CD |
 
-当前开发版本为 2.2，开发主线为 `main`。API 路径使用 `/api/v2`，数据库修订号独立管理，版本号含义见[版本号规则](versioning.md)。已发布安装包的功能范围见发布说明。
+## 组件文档
 
-`docs/migrations/main-to-v2/` 保留早期迁移设计与历史基线。其旧版本号、移动端完成度和 Redis 策略不能替代当前升级指南。带 proposal、plan、target、gap 的文档描述设计或特定时间点的差距，使用前应与源码和契约核对。
+| 组件 | 文档 |
+| --- | --- |
+| Connector | [connector-v1/README.md](../connector-v1/README.md) |
+| 控制面 Server | [server-v1/README.md](../server-v1/README.md) |
+| Web 工作台 | [web-v1/README.md](../web-v1/README.md) |
+| iOS | [ios-v1/README.md](../ios-v1/README.md) |
+| Desktop | [desktop-v1/README.md](../desktop-v1/README.md) |
+| Android | [android-v1/README.md](../android-v1/README.md) |
+| 部署 | [docker/README.md](../docker/README.md) |
+| 协议包 | [vendor/aap/README.md](../vendor/aap/README.md) |
+| iOS AAP fixtures | [ios-v1/Fixtures/AAP/README.md](../ios-v1/Fixtures/AAP/README.md) |
+
+## 版本与变更
+
+- [CHANGELOG.md](../CHANGELOG.md)
+- [changelog/0.1.0/changelog.md](../changelog/0.1.0/changelog.md)
+
+## 注意
+
+`docs/` 下其余未在上表列出的文件来自上游 v2 时期的旧文档（例如 `development.md`、`api/`、`runtime-protocol/`、`migrations/`），描述的是已移除的 v2 结构，**不是当前 Afield v1 的权威说明**；与当前代码冲突时，以 [AGENTS.md](../AGENTS.md)、组件 README 和 `docs/v1/` 为准。
