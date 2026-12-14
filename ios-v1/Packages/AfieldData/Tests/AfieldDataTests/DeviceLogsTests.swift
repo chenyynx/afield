@@ -66,15 +66,19 @@ private func logEntry(
     )
 }
 
+private final class StreamBox: @unchecked Sendable {
+    var continuation: AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>.Continuation?
+}
+
 private func makeStream() -> (
     stream: AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>,
     continuation: AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>.Continuation
 ) {
-    var captured: AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure>.Continuation?
+    let box = StreamBox()
     let stream = AsyncThrowingStream<DeviceLogEntry, DeviceLogsFailure> { continuation in
-        captured = continuation
+        box.continuation = continuation
     }
-    guard let continuation = captured else {
+    guard let continuation = box.continuation else {
         fatalError("AsyncThrowingStream builder did not provide a continuation")
     }
     return (stream, continuation)

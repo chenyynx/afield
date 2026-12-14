@@ -154,7 +154,7 @@ public struct LogsClientDeviceLogsSource: DeviceLogsSource {
             source: filter.source
         )
         return DeviceLogsPage(
-            entries: response.entries.map(DeviceLogEntry.init),
+            entries: response.entries.map { DeviceLogEntry($0) },
             hasMore: response.hasMore
         )
     }

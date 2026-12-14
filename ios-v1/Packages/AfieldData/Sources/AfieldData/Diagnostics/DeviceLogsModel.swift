@@ -124,7 +124,7 @@ public final class DeviceLogsModel {
         errorMessage = message
     }
 
-    private static func merge(
+    private nonisolated static func merge(
         _ first: [DeviceLogEntry],
         _ second: [DeviceLogEntry]
     ) -> [DeviceLogEntry] {

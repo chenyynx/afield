@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import AfieldData
 
-private enum DeviceLogsLevelFilter: String, CaseIterable, Identifiable {
+nonisolated private enum DeviceLogsLevelFilter: String, CaseIterable, Identifiable {
     case all
     case debug
     case info
