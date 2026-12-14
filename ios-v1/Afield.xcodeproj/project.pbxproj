@@ -10,6 +10,8 @@
 		000000000000000130000001 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000001 /* Textual */; };
 		000000000000000130000002 /* CDMarkdownKit in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000002 /* CDMarkdownKit */; };
 		000000000000000130000003 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000003 /* GRDB */; };
+		000000000000000130000004 /* AfieldClientCore in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000022 /* AfieldClientCore */; };
+		000000000000000130000005 /* AfieldData in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000023 /* AfieldData */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -32,6 +34,8 @@
 				000000000000000130000001 /* Textual in Frameworks */,
 				000000000000000130000002 /* CDMarkdownKit in Frameworks */,
 				000000000000000130000003 /* GRDB in Frameworks */,
+				000000000000000130000004 /* AfieldClientCore in Frameworks */,
+				000000000000000130000005 /* AfieldData in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -75,6 +79,8 @@
 				000000000000000300000001 /* Textual */,
 				000000000000000300000002 /* CDMarkdownKit */,
 				000000000000000300000003 /* GRDB */,
+				000000000000000300000022 /* AfieldClientCore */,
+				000000000000000300000023 /* AfieldData */,
 			);
 			productName = MyApp;
 			productReference = 000000000000000000000120 /* Afield.app */;
@@ -110,6 +116,8 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				000000000000000300000000 /* XCLocalSwiftPackageReference "../Packages/Textual" */,
+				000000000000000300000020 /* XCLocalSwiftPackageReference "../Packages/AfieldClientCore" */,
+				000000000000000300000021 /* XCLocalSwiftPackageReference "../Packages/AfieldData" */,
 				000000000000000300000010 /* XCRemoteSwiftPackageReference "CDMarkdownKit" */,
 				000000000000000300000011 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
 			);
@@ -412,6 +420,14 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/Textual;
 		};
+		000000000000000300000020 /* XCLocalSwiftPackageReference "../Packages/AfieldClientCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AfieldClientCore;
+		};
+		000000000000000300000021 /* XCLocalSwiftPackageReference "../Packages/AfieldData" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AfieldData;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -448,6 +464,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 000000000000000300000011 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
 			productName = GRDB;
+		};
+		000000000000000300000022 /* AfieldClientCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000300000020 /* XCLocalSwiftPackageReference "../Packages/AfieldClientCore" */;
+			productName = AfieldClientCore;
+		};
+		000000000000000300000023 /* AfieldData */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000300000021 /* XCLocalSwiftPackageReference "../Packages/AfieldData" */;
+			productName = AfieldData;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
