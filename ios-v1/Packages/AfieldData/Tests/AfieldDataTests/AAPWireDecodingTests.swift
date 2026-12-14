@@ -208,7 +208,7 @@ import Testing
         #expect(toolSearchTool.status == "completed")
         #expect(toolSearchTool.input?["query"]?.stringValue == "select:ExitPlanMode")
         #expect(toolSearchTool.input?["max_results"]?.intValue == 1)
-        #expect(toolSearchTool.output == nil || toolSearchTool.output == .null)
+        #expect(toolSearchTool.output == nil)
         #expect(toolSearchTool.locations.isEmpty)
         #expect(toolSearchTool.diffs.isEmpty)
 

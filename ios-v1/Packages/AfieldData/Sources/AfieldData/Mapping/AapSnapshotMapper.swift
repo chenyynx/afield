@@ -547,8 +547,8 @@ public struct AapSnapshotMapper: Sendable {
         ]
         if let stableID = item.stableID, !stableID.isEmpty { source["stableId"] = .string(stableID) }
         if let ext = item.ext { source["ext"] = .object(ext) }
-        if case let .user(clientMsgID, _, _) = payload, let clientMsgID {
-            source["clientMessageId"] = .string(clientMsgID)
+        if case let .user(clientMsgID, _, _) = payload {
+            if let clientMsgID { source["clientMessageId"] = .string(clientMsgID) }
         }
         let createdAt = turn.startedAt.isEmpty ? sessionUpdatedAt : turn.startedAt
         let updatedAt = itemUpdatedAt(turn: turn, sessionUpdatedAt: sessionUpdatedAt)
@@ -850,9 +850,10 @@ public struct AapSnapshotMapper: Sendable {
         let oldLines = splitLines(oldText ?? "")
         let newLines = splitLines(newText)
         guard oldText != nil || !newLines.isEmpty else { return nil }
+        let normalizedPath = String(path.drop(while: { $0 == "/" }))
         var lines: [String] = [
-            "--- a/\(path)",
-            "+++ b/\(path)",
+            "--- a/\(normalizedPath)",
+            "+++ b/\(normalizedPath)",
             "@@ -1,\(oldLines.count) +1,\(newLines.count) @@",
         ]
         lines.append(contentsOf: oldLines.map { "-\($0)" })
@@ -929,7 +930,7 @@ public struct AapSnapshotMapper: Sendable {
         case "permission", "plan_approval": severity = "warning"
         default: severity = "info"
         }
-        let message = nonEmpty(interaction.summary) ?? planText
+        let message = planText ?? nonEmpty(interaction.summary)
         var context: [String: JSONValue] = ["aapRole": .string(interaction.role)]
         if let turnID = interaction.turnID { context["turnId"] = .string(turnID) }
         if let itemID = interaction.itemID {
@@ -1302,7 +1303,9 @@ enum AapExtKeys {
 
 enum StableContentHash {
     static func hash(_ value: JSONValue) -> String {
-        guard let data = try? value.jsonData() else { return "" }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        guard let data = try? encoder.encode(value) else { return "" }
         var hash: UInt64 = 0xcbf29ce484222325
         for byte in data {
             hash ^= UInt64(byte)
