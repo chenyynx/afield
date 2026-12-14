@@ -1,192 +1,140 @@
-import AfieldClientCore
 import SwiftUI
+import Textual
 
 @main
 struct AfieldApp: App {
+    /// Registers the notification delegate before the launch callback returns;
+    /// see `AppDelegate` for why a SwiftUI-owned registration is too late.
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var appState = AppState()
+    /// One photo library read model for the whole scene, like the official
+    /// `PhotoLibraryAccess` in `ClaudeScene`; sheets then reuse its cache.
+    @State private var recentPhotos = RecentPhotosLoader()
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model = AppModel()
+    @AppStorage(AppAppearance.storageKey) private var appearanceValue = AppAppearance.system.rawValue
 
     init() {
         AppFontRegistry.registerBundledFonts()
+        // Prism's JSContext is built off the main thread now, not by the
+        // first highlighted code block on screen.
+        SyntaxHighlighting.prewarm()
+        // The official caret instead of the system's thin back chevron.
+        NavigationBackIndicator.install()
+        // One-time migration of the retired collection-timeline Bool into the
+        // render-mode enum, before any view reads the mode.
+        TimelineRenderModeSwitch.migrateIfNeeded()
+        // Retired cache-limit choices (256 MB, Unlimited) map onto the
+        // current menu before any Settings row decodes the stored value.
+        LocalCachePolicy.migrateStoredValue()
+        // 「隐藏指令图标」 became 「显示指令按钮」 (2026-12-07): carry an
+        // explicit old choice over, inverted, before the composer reads it.
+        ComposerCommandsSetting.migrateIfNeeded()
+        // BackgroundTasks requires the launch handler before the app finishes
+        // launching (P0 probe; see Background/ContinuedRun.swift).
+        ContinuedRun.registerAtLaunch()
+        // A frozen screen leaves no trace in the action log: the b1678 hang
+        // stopped at a keyboard willHide and went silent for 89 s. The
+        // watchdog writes the main-thread stack when the thread stops
+        // beating, so the next freeze names its own code.
+        MainThreadHangWatchdog.shared.start()
+        // Tees stdout so frame windows can name the input SwiftUI says
+        // re-ran a shell body (`body.changes`).
+        BodyChangeTap.shared.start()
+        // Export folders (`tmp/afield-file-*`) are deleted by their owner's
+        // deinit, which never runs if the process died with a share sheet
+        // up. No export of this process exists yet, so every one found now
+        // is a leftover. Off the main thread: it is a directory scan.
+        let launchedAt = Date()
+        Task.detached(priority: .utility) {
+            WorkspaceDownloadedFile.sweepLeftovers(createdBefore: launchedAt)
+        }
     }
 
     var body: some Scene {
         WindowGroup {
-            RootContainerView(model: model, appDelegate: appDelegate)
-                .preferredColorScheme(model.appearance.colorScheme)
+            Group {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains(TimelineAutoRunModel.launchArgument)
+                    || ProcessInfo.processInfo.arguments.contains(TimelineAutoRunModel.scrollProfileArgument) {
+                    // C3 simulator gate / scroll profiling run; never reachable
+                    // from the product UI.
+                    TimelineAutoRunRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(
+                    StackSamplerSelfTest.launchArgument) {
+                    // Main-thread stack sampler gate; probe builds only.
+                    StackSamplerSelfTestRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(TextKitSpikeModel.launchArgument) {
+                    // C5/M1 TextKit 2 measurement spike; never reachable from the product UI.
+                    TextKitSpikeRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(TextKitM3AutoRunModel.launchArgument) {
+                    // C5/M3 assistant-body gate; never reachable from the product UI.
+                    TextKitM3AutoRunRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(TextKitVisualParityAutoRunModel.launchArgument) {
+                    // C5 visual-parity capture; never reachable from the product UI.
+                    TextKitVisualParityRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(TextKitM4BaselineAutoRun.launchArgument) {
+                    // C5/M4 streaming baseline probe; never reachable from the product UI.
+                    TextKitM4BaselineRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(TextKitM4AutoRunModel.launchArgument) {
+                    // C5/M4 streaming gate; never reachable from the product UI.
+                    TextKitM4AutoRunRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(TextKitMaskSpikeAutoRun.launchArgument) {
+                    // C5/M4.2 TextKit mask spike; never reachable from the product UI.
+                    TextKitMaskSpikeRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(TextKitM4_3AutoRunModel.launchArgument) {
+                    // C5/M4.3 image/formula/footer gate; never reachable from the product UI.
+                    TextKitM4_3AutoRunRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(CodeProfileAutoRunModel.launchArgument) {
+                    // C5/W8 Code-profile gate; never reachable from the product UI.
+                    CodeProfileAutoRunRootView()
+                } else if ProcessInfo.processInfo.arguments.contains(AnchorHostProbeModel.launchArgument) {
+                    // Safe-area delivery probe; never reachable from the product UI.
+                    AnchorHostProbeRootView()
+                } else {
+                    RootView()
+                }
+                #else
+                RootView()
+                #endif
+            }
+                .environment(appState)
+                .environment(recentPhotos)
+                // Warm the add-to-chat photo strip so the sheet opens with its
+                // photos already there. Everything heavy runs off the main
+                // thread, nothing observes `items` until the sheet is up, and
+                // the delay keeps it clear of launch and the first session
+                // open. It never asks for permission.
                 .task {
-                    appDelegate.appModel = model
-                    await model.bootstrap()
-                    if model.isSignedIn && model.pushEnabledByUser {
-                        #if DEBUG
-                        let skipPush = DebugLaunch.shouldSkipPushPrompt
-                        #else
-                        let skipPush = false
-                        #endif
-                        if !skipPush {
-                            appDelegate.requestPushPermissionsAndRegister()
-                        }
-                    }
-                    #if DEBUG
-                    if let demoMode = ProcessInfo.processInfo.environment["AFIELD_DEBUG_LIVE_ACTIVITY"],
-                       !demoMode.isEmpty {
-                        _ = model.liveActivity.startDemoPreview(mode: demoMode)
-                    }
+                    try? await Task.sleep(for: .seconds(3))
+                    await recentPhotos.preload()
+                }
+                .background {
+                    #if targetEnvironment(macCatalyst)
+                    MacCatalystWindowTitle(appState: appState)
                     #endif
                 }
-                .onOpenURL { url in
-                    model.handleDeepLinkURL(url)
-                }
-                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { userActivity in
-                    if let url = userActivity.webpageURL {
-                        model.handleDeepLinkURL(url)
+                .modifier(SceneAppearancePin(appearance: appearance))
+                .preferredColorScheme(appearance.colorScheme)
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .background {
+                        // A display link stops ticking behind the app; drop the
+                        // foreground window instead of logging the background
+                        // stay as a main-thread stall.
+                        TabSwitchProbe.shared.noteBackground()
+                        appState.setAppInBackground(true)
+                        ClientDiagnosticsLog.shared.record(
+                            kind: "app.background", dedupe: false)
+                    } else if phase == .active {
+                        TabSwitchProbe.shared.beginForeground()
+                        appState.setAppInBackground(false)
+                        ClientDiagnosticsLog.shared.record(
+                            kind: "app.foreground", dedupe: false)
                     }
                 }
-                .onChange(of: scenePhase) { _, newPhase in
-                    model.liveActivity.setAppForeground(newPhase == .active, destination: model.destination)
-                    if newPhase == .active {
-                        Task { await model.handleForegroundWake() }
-                    } else if newPhase == .background {
-                        model.handleDidEnterBackground()
-                    }
-                }
-        }
-    }
-}
-
-private struct RootContainerView: View {
-    @Bindable var model: AppModel
-    let appDelegate: AppDelegate
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        Group {
-            if !model.hasResolvedAuth {
-                LaunchSplashView()
-            } else if model.isSignedIn {
-                signedInWorkspace
-            } else {
-                SignInView(model: model)
-            }
-        }
-        .tint(.primary)
-    }
-
-    @ViewBuilder
-    private var signedInWorkspace: some View {
-        ShellView(model: model)
-            .sheet(isPresented: $model.showingSettings) {
-                AccountSettingsSheet(model: model, onRequestPushPermission: {
-                    appDelegate.requestPushPermissionsAndRegister()
-                })
-                .tint(.primary)
-            }
-            .sheet(isPresented: $model.showingAddDevice) {
-                AddDeviceGuideSheet(model: model)
-                    .tint(.primary)
-            }
-            .sheet(item: $model.pairingDeviceTarget) { device in
-                SASPairingView(model: model, device: device)
-                    .tint(.primary)
-            }
-            .sheet(item: $model.deviceSettingsTarget) { req in
-                DeviceSettingsSheet(model: model, request: req)
-                    .tint(.primary)
-            }
-            .sheet(item: $model.pendingShareInvite) { invite in
-                ShareAcceptSheet(model: model, invite: invite)
-                    .tint(.primary)
-            }
-            .alert(
-                "保护级别已切换为标准保护",
-                isPresented: Binding(
-                    get: { model.activeNormalModeFallbackDevice != nil },
-                    set: { presented in
-                        if !presented, let dev = model.activeNormalModeFallbackDevice {
-                            model.dismissNormalModeFallbackPrompt(deviceID: dev.id)
-                        }
-                    }
-                ),
-                presenting: model.activeNormalModeFallbackDevice
-            ) { device in
-                Button("保持拦截", role: .cancel) {
-                    model.dismissNormalModeFallbackPrompt(deviceID: device.id)
-                }
-                Button("以标准保护重新连接", role: .destructive) {
-                    Task { await model.confirmNormalModeFallback(deviceID: device.id) }
-                }
-                .disabled(model.isConfirmingNormalFallback)
-            } message: { device in
-                Text("「\(device.name)」目前使用标准保护，但此应用仍要求端到端加密连接。如果这是你在那台电脑上的操作，更新信任后即可重新连接；如果不是，请取消以继续拦截。")
-            }
-            .alert(
-                "访问权限已移除",
-                isPresented: Binding(
-                    get: { model.revokedRepairPrompt != nil },
-                    set: { if !$0 { model.revokedRepairPrompt = nil } }
-                ),
-                presenting: model.revokedRepairPrompt
-            ) { prompt in
-                revokedAlertButtons(for: prompt)
-            } message: { prompt in
-                Text("「\(prompt.deviceName)」已移除本端访问权限，请重新配对后再连接。")
-            }
-            #if DEBUG
-            .task {
-                await applyDebugSheetPreviews()
-            }
-            #endif
-    }
-
-    @ViewBuilder
-    private func revokedAlertButtons(for prompt: RevokedRepairPrompt) -> some View {
-        Button("知道了", role: .cancel) {
-            model.revokedRepairPrompt = nil
-        }
-        if let dev = model.devices.first(where: { $0.id == prompt.id }),
-           dev.presence == "online",
-           dev.modeHint == "encrypted" {
-            Button("重新配对") {
-                model.revokedRepairPrompt = nil
-                model.pairingDeviceTarget = dev
-            }
         }
     }
 
-    #if DEBUG
-    private func applyDebugSheetPreviews() async {
-        let env = ProcessInfo.processInfo.environment
-        if let sharePreview = env["AFIELD_DEBUG_PREVIEW_SHARE"], !sharePreview.isEmpty {
-            try? await Task.sleep(for: .milliseconds(1200))
-            model.pendingShareInvite = ShareInviteDeepLink(token: "debug_preview_\(sharePreview)")
-        }
-        guard let preview = env["AFIELD_DEBUG_PREVIEW_E2EE"], !preview.isEmpty else { return }
-        try? await Task.sleep(for: .milliseconds(1600))
-        if preview == "revoked" {
-            let target = model.devices.first(where: { $0.modeHint == "encrypted" }) ?? model.devices.first
-            model.revokedRepairPrompt = RevokedRepairPrompt(
-                id: target?.id ?? "demo-enc",
-                deviceName: target?.name ?? "HUAWEI-MateBook-Pro"
-            )
-        } else if preview == "downgrade" {
-            if let dev = model.devices.first(where: { $0.modeHint == "normal" }) ?? model.devices.first {
-                model.debugDowngradedDeviceID = dev.id
-            }
-        }
-    }
-    #endif
-}
-
-private struct LaunchSplashView: View {
-    var body: some View {
-        ZStack {
-            Color("LaunchBackground")
-
-            Image("LaunchWordmark")
-        }
-        .ignoresSafeArea()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Afield")
+    private var appearance: AppAppearance {
+        AppAppearance(rawValue: appearanceValue) ?? .system
     }
 }

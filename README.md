@@ -31,7 +31,7 @@
 
 | 平台 | 获取客户端 |
 | --- | --- |
-| **macOS** | [Universal DMG · 2.0.3](https://modelscope.cn/models/t4wefan/deepseek-harness-desktop/resolve/master/Agents%20Anywhere-2.0.3-universal.dmg) |
+| **macOS** | [Universal DMG · 2.0.3](https://modelscope.cn/models/t4wefan/deepseek-harness-desktop/resolve/master/Agents%20Afield-2.0.3-universal.dmg) |
 | **Windows** | [x64 安装包 · 2.0.3](https://modelscope.cn/models/t4wefan/deepseek-harness-desktop/resolve/master/Agents%20Anywhere%20Setup%202.0.3.exe) |
 | **iOS / iPadOS** | [在 App Store 下载](https://apps.apple.com/cn/app/afield/id6787125178) · [加入 TestFlight](https://testflight.apple.com/join/GKGaut99) |
 | **Android** | [APK · 2.0.3](https://modelscope.cn/models/t4wefan/deepseek-harness-desktop/resolve/master/afield-2.0.3-release.apk) |

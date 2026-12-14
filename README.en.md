@@ -31,7 +31,7 @@ Install the desktop client on your work machine, then access it from your phone,
 
 | Platform | Get the client |
 | --- | --- |
-| **macOS** | [Universal DMG · 2.0.3](https://modelscope.cn/models/t4wefan/deepseek-harness-desktop/resolve/master/Agents%20Anywhere-2.0.3-universal.dmg) |
+| **macOS** | [Universal DMG · 2.0.3](https://modelscope.cn/models/t4wefan/deepseek-harness-desktop/resolve/master/Agents%20Afield-2.0.3-universal.dmg) |
 | **Windows** | [x64 installer · 2.0.3](https://modelscope.cn/models/t4wefan/deepseek-harness-desktop/resolve/master/Agents%20Anywhere%20Setup%202.0.3.exe) |
 | **iOS / iPadOS** | [Download on the App Store](https://apps.apple.com/cn/app/afield/id6787125178) · [Join TestFlight](https://testflight.apple.com/join/GKGaut99) |
 | **Android** | [APK · 2.0.3](https://modelscope.cn/models/t4wefan/deepseek-harness-desktop/resolve/master/afield-2.0.3-release.apk) |
