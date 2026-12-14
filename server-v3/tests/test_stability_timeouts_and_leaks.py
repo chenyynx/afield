@@ -8,17 +8,17 @@ import fakeredis.aioredis
 import pytest
 from meshcall import DeadlineExceededError, UnavailableError
 
-from aa_control.core.config import AnalyticsConfig, RouterEndpoint
-from aa_control.core.errors import DeviceOfflineError, UpstreamUnavailableError
-from aa_control.core.models import ListSessionsRequest
-from aa_control.infra.redis_store import PUSH_DEAD_KEY, RedisControlStore, RedisPubSubHub
-from aa_control.infra.router_pool import (
+from afield_control.core.config import AnalyticsConfig, RouterEndpoint
+from afield_control.core.errors import DeviceOfflineError, UpstreamUnavailableError
+from afield_control.core.models import ListSessionsRequest
+from afield_control.infra.redis_store import PUSH_DEAD_KEY, RedisControlStore, RedisPubSubHub
+from afield_control.infra.router_pool import (
     MeshCallRouterPool,
     _is_device_offline_rpc_error,
     _is_device_timeout_rpc_error,
 )
-from aa_control.services.analytics_prewarmer import AnalyticsPrewarmWorker
-from aa_control.services.fanout_service import FanoutService
+from afield_control.services.analytics_prewarmer import AnalyticsPrewarmWorker
+from afield_control.services.fanout_service import FanoutService
 
 
 def test_router_pool_error_classifiers_handle_real_meshcall_errors() -> None:
@@ -54,7 +54,7 @@ async def test_router_pool_open_tunnel_and_device_admin_translate_offline_and_ti
 
     class FakeRegistry:
         async def list(self) -> list[Any]:
-            return [SimpleNamespace(name="aa.v3.Device", instances=[SimpleNamespace(id="dev-1")])]
+            return [SimpleNamespace(name="afield.v1.Device", instances=[SimpleNamespace(id="dev-1")])]
 
     class FakeMesh:
         def __init__(self, exc: Exception) -> None:
@@ -80,7 +80,7 @@ async def test_router_pool_open_tunnel_and_device_admin_translate_offline_and_ti
     with pytest.raises(DeviceOfflineError):
         await pool.call_device_admin(device_id="dev-1", method="ping", payload={})
 
-    # 2. DeadlineExceededError -> DeviceOfflineError (never trips aa.v3.Control circuit breaker)
+    # 2. DeadlineExceededError -> DeviceOfflineError (never trips afield.v1.Control circuit breaker)
     pool._meshes["r1"] = FakeMesh(  # type: ignore[assignment]
         DeadlineExceededError("Call deadline exceeded", details={"source": "router"})
     )
@@ -258,7 +258,7 @@ async def test_router_pool_three_node_cluster_partial_health_token_and_failover(
 
         class _Reg:
             async def list(self) -> list[Any]:
-                return [SimpleNamespace(name="aa.v3.Device", instances=[SimpleNamespace(id="dev-1")])]
+                return [SimpleNamespace(name="afield.v1.Device", instances=[SimpleNamespace(id="dev-1")])]
 
         class _Tunnels:
             def __init__(self, rid: str) -> None:
@@ -275,7 +275,7 @@ async def test_router_pool_three_node_cluster_partial_health_token_and_failover(
             return self
 
         async def call_unary(self, *_args: Any, **_kwargs: Any) -> Any:
-            from aa_control.infra.router_pool import DeviceAdminPingResponse
+            from afield_control.infra.router_pool import DeviceAdminPingResponse
 
             return DeviceAdminPingResponse(ok=True, server_time="2026-12-08T00:00:00Z")
 

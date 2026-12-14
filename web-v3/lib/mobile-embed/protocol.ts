@@ -1,24 +1,24 @@
-// `aa.native/3` shared protocol types & security validators.
+// `afield.native/3` shared protocol types & security validators.
 // Single source of truth on the Web side, 100% aligned with:
 //   - `docs/v3/mobile-bridge-v3.md`
-//   - `ios-v3/Packages/AAClientCore/Sources/AAClientCore/Bridge/NativeWebBridge.swift`
+//   - `ios-v3/Packages/AfieldClientCore/Sources/AfieldClientCore/Bridge/NativeWebBridge.swift`
 //   - `android-v3` `:core` `BridgeProtocol`
 
 import type { AapSnapshot, AapWatchEvent, TimelineSlice } from "@/lib/aap/web-client"
 import type { DeviceRecord } from "@/lib/types/v3"
 
 export const BRIDGE_PROTOCOL_VERSION = 3 as const
-export const BRIDGE_PROTOCOL_ID = "aa.native/3" as const
+export const BRIDGE_PROTOCOL_ID = "afield.native/3" as const
 export const MOBILE_EMBED_BUNDLE_VERSION = "3.0.0"
 
 export const ALLOWED_BRIDGE_SERVICES = new Set<string>([
   "aap.v1.Agents",
   "aap.v1.Sessions",
-  "aa.v3.Agents",
-  "aa.v3.Device",
-  "aa.v3.Terminals",
-  "aa.v3.Logs",
-  "aa.v3.Previews",
+  "afield.v1.Agents",
+  "afield.v1.Device",
+  "afield.v1.Terminals",
+  "afield.v1.Logs",
+  "afield.v1.Previews",
 ])
 
 export const ALLOWED_HTTP_METHODS = new Set<string>([

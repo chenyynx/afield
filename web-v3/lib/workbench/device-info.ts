@@ -262,7 +262,7 @@ class DeviceInfoCache {
     return this.pairedClientsRev.get(manager)?.get(deviceId) ?? 0
   }
 
-  /** Sync raw `aa.v3.Agents` watch payloads directly into cached `status.runtimes` and `agent_scratch_dirs`. */
+  /** Sync raw `afield.v1.Agents` watch payloads directly into cached `status.runtimes` and `agent_scratch_dirs`. */
   syncAgentInfos(
     manager: DeviceTunnelManager,
     deviceId: string,
@@ -305,7 +305,7 @@ class DeviceInfoCache {
     }
   }
 
-  /** Keep cached `status.runtimes` and `status.agent_scratch_dirs` synchronized with authoritative `aa.v3.Agents` entries. */
+  /** Keep cached `status.runtimes` and `status.agent_scratch_dirs` synchronized with authoritative `afield.v1.Agents` entries. */
   syncAgentEntries(manager: DeviceTunnelManager, deviceId: string, entries: readonly AgentEntry[]) {
     const current = this.get(manager, deviceId)
     if (!current.status) return

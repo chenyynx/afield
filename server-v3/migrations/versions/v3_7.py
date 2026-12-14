@@ -10,7 +10,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-from aa_control.infra.db import schema
+from afield_control.infra.db import schema
 
 revision = "v3_7"
 down_revision = "v3_6"

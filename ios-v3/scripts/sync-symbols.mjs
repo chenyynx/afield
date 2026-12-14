@@ -1,6 +1,6 @@
-// Synchronize vector icons and Agent brand marks into ios-v3/AgentsAnywhere/Resources/Assets.xcassets.
+// Synchronize vector icons and Agent brand marks into ios-v3/Afield/Resources/Assets.xcassets.
 //
-// Rule: Any icon or Agent mark that already exists in `ios/Agents Anywhere/Agents Anywhere/Assets.xcassets`
+// Rule: Any icon or Agent mark that already exists in `ios/Afield/Afield/Assets.xcassets`
 // is preserved byte-for-byte as the source of truth; only newly added v3 icons / Agent marks are generated
 // from `web-v3`'s `lucide-react` and `agent-marks.ts`.
 //
@@ -17,8 +17,8 @@ const v2AssetsDir = path.resolve(
   iosRoot,
   '..',
   'ios',
-  'Agents Anywhere',
-  'Agents Anywhere',
+  'Afield',
+  'Afield',
   'Assets.xcassets'
 );
 const args = process.argv.slice(2);
@@ -28,9 +28,9 @@ const explicitWeb = args.find((value) => !value.startsWith('--'));
 function resolveWebV3Dir() {
   const candidates = [
     explicitWeb,
-    process.env.AA_WEB_V3_DIR,
+    process.env.AFIELD_WEB_V3_DIR,
     path.resolve(iosRoot, '..', 'web-v3'),
-    path.resolve(iosRoot, '..', '..', 'Agents-Anywhere-mobile-embed', 'web-v3'),
+    path.resolve(iosRoot, '..', '..', 'Afield-mobile-embed', 'web-v3'),
   ].filter(Boolean);
   for (const dir of candidates) {
     if (fs.existsSync(path.join(dir, 'node_modules', 'lucide-react', 'package.json'))) {
@@ -50,11 +50,11 @@ const { renderToStaticMarkup } = require('react-dom/server');
 const icons = require('lucide-react');
 
 const mapping = JSON.parse(fs.readFileSync(path.join(iosRoot, 'Design', 'Symbols.json'), 'utf8'));
-const appDir = path.join(iosRoot, 'AgentsAnywhere');
+const appDir = path.join(iosRoot, 'Afield');
 const assetsDir = path.join(appDir, 'Resources', 'Assets.xcassets');
 
 // Xcode strips a trailing 'Image' from asset symbols, which would collide with File.
-const assetName = (name) => (name === 'FileImage' ? 'aa-ImageFile' : `aa-${name}`);
+const assetName = (name) => (name === 'FileImage' ? 'afield-ImageFile' : `afield-${name}`);
 const pascalCase = (key) =>
   key
     .split(/[^a-zA-Z0-9]+/)
@@ -62,12 +62,12 @@ const pascalCase = (key) =>
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join('');
 
-// Existing V2 iOS Agent mark asset names take precedence over generic `aa-Agent<Pascal>` names.
+// Existing V2 iOS Agent mark asset names take precedence over generic `afield-Agent<Pascal>` names.
 const EXISTING_AGENT_ASSET_NAMES = {
-  claude: 'aa-AgentClaudeCode',
-  codex: 'aa-AgentCodex',
-  dsh: 'aa-AgentDeepSeek',
-  pi: 'aa-AgentPi',
+  claude: 'afield-AgentClaudeCode',
+  codex: 'afield-AgentCodex',
+  dsh: 'afield-AgentDeepSeek',
+  pi: 'afield-AgentPi',
 };
 
 function output(filename, content) {
@@ -124,7 +124,7 @@ function writeTemplateSvgAsset(imagesetName, svgFileStem, svgMarkup) {
   return 'generated';
 }
 
-// 0. Preserve all existing V2 `.imageset` entries (including `aa-FileDiff`, `aa-PanelLeft`, `login-logo-*`, etc.)
+// 0. Preserve all existing V2 `.imageset` entries (including `afield-FileDiff`, `afield-PanelLeft`, `login-logo-*`, etc.)
 let preservedV2Count = 0;
 if (fs.existsSync(v2AssetsDir)) {
   for (const entry of fs.readdirSync(v2AssetsDir).sort()) {
@@ -170,8 +170,8 @@ let generatedAgentCount = 0;
 const agentAssetEntries = [];
 for (const key of Object.keys(agentMarks).sort()) {
   const mark = agentMarks[key];
-  const imgAsset = EXISTING_AGENT_ASSET_NAMES[key] ?? `aa-Agent${pascalCase(key)}`;
-  const stem = imgAsset.replace(/^aa-/, '');
+  const imgAsset = EXISTING_AGENT_ASSET_NAMES[key] ?? `afield-Agent${pascalCase(key)}`;
+  const stem = imgAsset.replace(/^afield-/, '');
   if (!fs.existsSync(path.join(v2AssetsDir, `${imgAsset}.imageset`))) {
     const paths = mark.shapes
       .map((shape) => {
@@ -229,7 +229,7 @@ ${markEntries}
 `
 );
 
-// 3b. Generated Swift vector AgentMark definitions in AAClientCore for UNNotificationServiceExtension & local notifications
+// 3b. Generated Swift vector AgentMark definitions in AfieldClientCore for UNNotificationServiceExtension & local notifications
 function formatDoubleLiteral(n) {
   const num = Number(n);
   return Number.isInteger(num) ? `${num}.0` : `${num}`;
@@ -267,9 +267,9 @@ output(
   path.join(
     iosRoot,
     'Packages',
-    'AAClientCore',
+    'AfieldClientCore',
     'Sources',
-    'AAClientCore',
+    'AfieldClientCore',
     'Push',
     'NotificationAgentMarks.swift'
   ),

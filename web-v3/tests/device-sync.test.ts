@@ -132,7 +132,7 @@ describe("device-sync helpers", () => {
         uptime_seconds: 10,
         mode: "encrypted",
         allow_mcp: false,
-        scratch_root: "/Users/alice/.aa/scratch",
+        scratch_root: "/Users/alice/.afield/scratch",
         agent_scratch_dirs: { claude: ["/tmp/claude"] },
         runtimes: [{ id: "claude", name: "Claude Code" }],
       }),
@@ -174,7 +174,7 @@ describe("device-sync helpers", () => {
         allow_mcp: true,
         allow_local_mcp: true,
         allow_cloud_mcp: false,
-        scratch_root: "/Users/alice/.aa/scratch",
+        scratch_root: "/Users/alice/.afield/scratch",
         settings: {
           idle_sleep_seconds: 3600,
           sort_mode: "manual",

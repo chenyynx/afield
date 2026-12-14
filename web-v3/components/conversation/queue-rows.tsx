@@ -67,7 +67,7 @@ export function QueueRows({
     <div
       data-slot={detached ? "queue-tray-detached" : "queue-tray"}
       className={cn(
-        "aa-dock-entry relative z-0 w-full overflow-hidden border border-input bg-muted/85 backdrop-blur-xl backdrop-saturate-150 dark:bg-surface-raised/80",
+        "afield-dock-entry relative z-0 w-full overflow-hidden border border-input bg-muted/85 backdrop-blur-xl backdrop-saturate-150 dark:bg-surface-raised/80",
         detached
           ? "mb-3 rounded-card"
           : "-mb-[var(--radius-card)] rounded-t-card rounded-b-none border-b-0 pb-[var(--radius-card)]",

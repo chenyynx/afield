@@ -120,15 +120,15 @@ test("fractional indexing maintains strict ASCII order across prepends, appends,
 });
 
 test("path and profile ID canonicalization", () => {
-  assert.equal(canonicalizeServerUrl("HTTPS://AA.Example.COM///"), "https://aa.example.com");
+  assert.equal(canonicalizeServerUrl("HTTPS://Afield.Example.COM///"), "https://afield.example.com");
   assert.equal(
-    computeProfileId("https://AA.example.com/", "user-1"),
-    computeProfileId("https://aa.example.com", "user-1"),
+    computeProfileId("https://Afield.example.com/", "user-1"),
+    computeProfileId("https://afield.example.com", "user-1"),
   );
   assert.notEqual(
-    computeProfileId("https://aa.example.com", "user-1"),
-    computeProfileId("https://aa.example.com", "user-2"),
+    computeProfileId("https://afield.example.com", "user-1"),
+    computeProfileId("https://afield.example.com", "user-2"),
   );
   assert.equal(normalizeProjectCwd("/tmp/demo-dir/"), normalizeProjectCwd("/tmp/demo-dir"));
-  assert.equal(resolveDataDir(undefined, { AA_CONNECTOR_DATA_DIR: "/tmp/custom-aa" }), normalizeProjectCwd("/tmp/custom-aa"));
+  assert.equal(resolveDataDir(undefined, { AFIELD_CONNECTOR_DATA_DIR: "/tmp/custom-aa" }), normalizeProjectCwd("/tmp/custom-aa"));
 });

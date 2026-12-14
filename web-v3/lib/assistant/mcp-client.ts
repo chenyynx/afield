@@ -1,6 +1,6 @@
 // Multi-server Streamable HTTP MCP client for Portable Assistant (Pi Lite).
 // Supports:
-//   - Built-in one-click mount of AA's own `/mcp` (cross-device orchestration over normal allow_mcp devices)
+//   - Built-in one-click mount of Afield's own `/mcp` (cross-device orchestration over normal allow_mcp devices)
 //   - Arbitrary external Streamable HTTP MCP servers
 //   - Unified high-risk / write tool classification for `beforeToolCall` confirmation
 
@@ -28,7 +28,7 @@ export class McpClientError extends Error {
 }
 
 // Streamable HTTP MCP: `initialize` + `notifications/initialized` first, then every request carries the
-// `Mcp-Session-Id` the server handed out (if any). Stateless servers (AA's own `/mcp`) simply return none.
+// `Mcp-Session-Id` the server handed out (if any). Stateless servers (Afield's own `/mcp`) simply return none.
 const MCP_PROTOCOL_VERSION = "2025-06-18"
 
 interface McpSession {
@@ -121,7 +121,7 @@ async function openSession(
     {
       protocolVersion: MCP_PROTOCOL_VERSION,
       capabilities: {},
-      clientInfo: { name: "agents-anywhere-web", version: "3.0.0" },
+      clientInfo: { name: "afield-web", version: "3.0.0" },
     },
     signal
   )
@@ -238,7 +238,7 @@ export interface ToolConfirmationInfo {
 }
 
 const VFS_READ_ONLY = new Set(["vfs_ls", "vfs_read", "vfs_grep"])
-const AA_READ_ONLY = new Set([
+const AFIELD_READ_ONLY = new Set([
   "list_devices",
   "list_agents",
   "list_projects",
@@ -262,6 +262,6 @@ const AA_READ_ONLY = new Set([
 export function requiresToolConfirmation(tool: ToolConfirmationInfo): boolean {
   if (tool.source === "sandbox") return true
   if (tool.source === "vfs") return !VFS_READ_ONLY.has(tool.name)
-  if (tool.source === "aa") return !AA_READ_ONLY.has(tool.name)
+  if (tool.source === "aa") return !AFIELD_READ_ONLY.has(tool.name)
   return tool.readOnlyHint !== true
 }

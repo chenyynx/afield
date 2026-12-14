@@ -1,5 +1,5 @@
 /**
- * Human-friendly interactive terminal helpers for `aa-connector login` and `aa-connector pair`.
+ * Human-friendly interactive terminal helpers for `afield-connector login` and `afield-connector pair`.
  *
  * Design principles:
  * - Zero dependency on interactive TTY features when `--json`, `--non-interactive`, or piped stdio is used.
@@ -233,7 +233,7 @@ export function formatLoginBanner(input: {
   const openUrl = input.verificationUriComplete ?? input.verificationUri;
   const lines = [
     "",
-    `${s.bold("Sign in to Agents Anywhere")} ${s.dim(`(${displayServerUrl(input.serverUrl)} · ${input.accessLevel})`)}`,
+    `${s.bold("Sign in to Afield")} ${s.dim(`(${displayServerUrl(input.serverUrl)} · ${input.accessLevel})`)}`,
     "",
     `  ${s.dim("Code:")}  ${s.bold(s.cyan(input.userCode))}`,
     `  ${s.dim("URL:")}   ${openUrl}`,
@@ -271,7 +271,7 @@ export function formatLoginSuccess(input: {
     lines.push(`  ${s.dim("Device:")} Online (${input.mode ?? "normal"} mode)`);
   } else {
     lines.push(
-      `  ${s.dim("Next:")}   Run ${s.bold("aa-connector online")} to allow remote access to this device.`,
+      `  ${s.dim("Next:")}   Run ${s.bold("afield-connector online")} to allow remote access to this device.`,
     );
   }
   return `${lines.join("\n")}\n`;
@@ -329,7 +329,7 @@ export function formatPairingsTable(
       p.status === "awaiting_approval",
   );
   const hint = hasActive
-    ? `\n${style.dim("Tip:")} Run ${style.bold("aa-connector pair")} to walk through pairing interactively.\n`
+    ? `\n${style.dim("Tip:")} Run ${style.bold("afield-connector pair")} to walk through pairing interactively.\n`
     : "\n";
   return `${table}${hint}`;
 }

@@ -12,7 +12,7 @@ export const LOCALES = ["en", "zh-CN"] as const
 export type Locale = (typeof LOCALES)[number]
 
 export const DEFAULT_LOCALE: Locale = APP_CONFIG.defaultLocale
-export const LANGUAGE_STORAGE_KEY = "anywhere-ui.locale"
+export const LANGUAGE_STORAGE_KEY = "afield-ui.locale"
 
 export const LOCALE_LABELS: Record<Locale, string> = {
   en: "English",

@@ -1,5 +1,5 @@
 // Pure state controller bridging raw AAP v0.1 frames (`aap.snapshot`, `aap.event`, `aap.older`, `aap.cached`)
-// over `aa.native/3` into `web-v3`'s `TimelineStore` via `timeline-adapter.ts`.
+// over `afield.native/3` into `web-v3`'s `TimelineStore` via `timeline-adapter.ts`.
 
 import {
   createAapSessionBridgeState,

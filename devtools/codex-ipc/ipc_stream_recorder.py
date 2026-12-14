@@ -15,7 +15,7 @@ ap.add_argument("--out", default="/tmp/codex-ipc-dumps/stream.jsonl")
 ap.add_argument("cid")
 a = ap.parse_args()
 os.makedirs(os.path.dirname(a.out), exist_ok=True)
-c = IpcConn(ipc_socket_path()); r = c.request("initialize", {"clientType": "agents-anywhere"}); c.client_id = r["result"]["clientId"]
+c = IpcConn(ipc_socket_path()); r = c.request("initialize", {"clientType": "afield"}); c.client_id = r["result"]["clientId"]
 r = c.request("thread-owner-discovery", {"hostId": "local", "conversationId": a.cid}, timeout_ms=12000)
 if r.get("resultType") != "success":
     print("no owner:", r.get("error")); sys.exit(1)

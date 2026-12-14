@@ -1,10 +1,10 @@
 {
-  "name": "@anywhere-labs/aa-desktop-v3",
-  "productName": "Agents Anywhere",
+  "name": "@afield/desktop-v3",
+  "productName": "Afield",
   "private": true,
   "version": "3.0.0-beta.6",
-  "description": "Agents Anywhere v3 Desktop: Electron host shell, managed/attached connector-v3 supervisor, app://aa/ workbench protocol and OS keychain bridge",
-  "homepage": "https://agents-anywhere.com",
+  "description": "Afield v3 Desktop: Electron host shell, managed/attached connector-v3 supervisor, app://afield/ workbench protocol and OS keychain bridge",
+  "homepage": "https://afield.pipicore.cn",
   "packageManager": "yarn@4.6.0",
   "type": "module",
   "main": "dist/src/main/main.js",
@@ -51,9 +51,9 @@
     "typescript": "^5.8.3"
   },
   "build": {
-    "appId": "dev.agentsanywhere.desktop.v3",
-    "productName": "Agents Anywhere",
-    "artifactName": "AgentsAnywhere-${version}-${os}-${arch}.${ext}",
+    "appId": "dev.afield.desktop.v3",
+    "productName": "Afield",
+    "artifactName": "Afield-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "release",
       "buildResources": "resources"
@@ -109,9 +109,9 @@
     ],
     "protocols": [
       {
-        "name": "Agents Anywhere",
+        "name": "Afield",
         "schemes": [
-          "dev.agentsanywhere.desktop.v3"
+          "dev.afield.desktop.v3"
         ]
       }
     ],
@@ -142,8 +142,8 @@
       "allowToChangeInstallationDirectory": true
     },
     "linux": {
-      "executableName": "agents-anywhere",
-      "maintainer": "Anywhere Labs <dev@agents-anywhere.com>",
+      "executableName": "afield",
+      "maintainer": "Afield <dev@afield.pipicore.cn>",
       "icon": "resources/icon.png",
       "category": "Development",
       "target": [
@@ -154,12 +154,12 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://www.agents-anywhere.com/api/download/v3/update"
+        "url": "https://afield.pipicore.cn/api/download/v3/update"
       }
     ],
     "afterPack": "scripts/after-pack.cjs"
   },
   "author": {
-    "name": "Anywhere Labs"
+    "name": "Afield"
   }
 }

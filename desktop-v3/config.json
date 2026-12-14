@@ -1,16 +1,16 @@
 {
-  "defaultControlUrl": "https://v3.agents-anywhere.com/api/control",
+  "defaultControlUrl": "https://afield.pipicore.cn/api/control",
   "updates": {
-    "feedUrl": "https://www.agents-anywhere.com/api/download/v3/update",
-    "prereleaseFeedUrl": "https://www.agents-anywhere.com/api/download/v3/update/prerelease",
+    "feedUrl": "https://afield.pipicore.cn/api/download/v3/update",
+    "prereleaseFeedUrl": "https://afield.pipicore.cn/api/download/v3/update/prerelease",
     "github": {
-      "owner": "anywhere-labs",
-      "repo": "Agents-Anywhere"
+      "owner": "chenyynx",
+      "repo": "Afield"
     },
     "downloadUrls": {
-      "darwin": "https://www.agents-anywhere.com/api/download/v3/mac/latest?from=update",
-      "win32": "https://www.agents-anywhere.com/api/download/v3/windows/latest?from=update",
-      "linux": "https://www.agents-anywhere.com/api/download/v3/linux/latest?from=update"
+      "darwin": "https://afield.pipicore.cn/api/download/v3/mac/latest?from=update",
+      "win32": "https://afield.pipicore.cn/api/download/v3/windows/latest?from=update",
+      "linux": "https://afield.pipicore.cn/api/download/v3/linux/latest?from=update"
     },
     "healthTimeoutMs": 10000
   }

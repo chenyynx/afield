@@ -17,10 +17,10 @@
 - **macOS：** 安装 Universal DMG，适用于 Apple Silicon 和 Intel。
 - **Windows：** 安装 x64 桌面客户端。
 - **Android：** 安装 APK。
-- **iOS / iPadOS：** 在 [App Store](https://apps.apple.com/cn/app/agents-anywhere/id6787125178) 下载安装；也可以通过 [TestFlight](https://testflight.apple.com/join/GKGaut99) 安装测试版，以邀请页的可用状态为准。
-- **Web：** 打开 [web.agents-anywhere.com](https://web.agents-anywhere.com)。
+- **iOS / iPadOS：** 在 [App Store](https://apps.apple.com/cn/app/afield/id6787125178) 下载安装；也可以通过 [TestFlight](https://testflight.apple.com/join/GKGaut99) 安装测试版，以邀请页的可用状态为准。
+- **Web：** 打开 [afield.pipicore.cn](https://afield.pipicore.cn)。
 
-在工作设备上使用桌面客户端，或按 [Connector CLI 说明](../connector/README.md#run)接入无图形界面的机器。使用 DSH 时，也可以在 DSH 中安装 Agents Anywhere 插件，直接从 DSH 连接本机，步骤见 [DSH 插件说明](../dsh-bridge-next/README.md)。手机、平板和 Web 用于访问已连接的工作设备。
+在工作设备上使用桌面客户端，或按 [Connector CLI 说明](../connector/README.md#run)接入无图形界面的机器。使用 DSH 时，也可以在 DSH 中安装 Afield 插件，直接从 DSH 连接本机，步骤见 [DSH 插件说明](../dsh-bridge-next/README.md)。手机、平板和 Web 用于访问已连接的工作设备。
 
 ## 2. 登录服务
 
@@ -28,13 +28,13 @@
 
 打开 Web，注册或登录，开始使用。Cloud 服务器位于中国大陆，在中国大陆使用可获得最佳体验。
 
-在桌面客户端中，选择“登录 Agents Anywhere Cloud”，按系统浏览器中的引导登录，然后返回应用。
+在桌面客户端中，选择“登录 Afield Cloud”，按系统浏览器中的引导登录，然后返回应用。
 
 ### 连接自托管服务
 
 展开连接自己的服务实例的选项，填入服务地址并登录。首次部署的管理员需要从 Server 日志取得 setup token，在 Web 完成首位管理员设置。后续账号由该实例的注册策略和管理员管理。
 
-使用 Connector CLI 时，`--server-url` 填写服务根地址，例如 `https://aa.example.com`，省略 `/api/v2`。部署步骤见 [Docker 文档](../docker/README.md)。
+使用 Connector CLI 时，`--server-url` 填写服务根地址，例如 `https://afield.example.com`，省略 `/api/v2`。部署步骤见 [Docker 文档](../docker/README.md)。
 
 ## 3. 连接工作设备并创建会话
 
@@ -47,7 +47,7 @@
 
 ### 使用已安装的 ACP Agent
 
-在 Connector 所在的工作设备安装并配置对应的官方 CLI。打开 AA 的设备详情，添加对应 Agent。如果 Connector 的 PATH 找不到命令，在实例配置中填入可执行文件的绝对路径。随后在新建会话时选择该设备和 Agent。
+在 Connector 所在的工作设备安装并配置对应的官方 CLI。打开 Afield 的设备详情，添加对应 Agent。如果 Connector 的 PATH 找不到命令，在实例配置中填入可执行文件的绝对路径。随后在新建会话时选择该设备和 Agent。
 
 | Agent | Connector 启动的入口 |
 | --- | --- |
@@ -58,7 +58,7 @@
 | CodeBuddy Code | `codebuddy --acp` |
 | MiMo Code | `mimo acp` |
 
-模型和认证沿用工作设备上的 CLI 配置。审批、模型选择、附件及恢复入口取决于 Agent 实际返回的能力。上述 Agent 的会话列表同步由 AA 创建的会话，原来在 CLI 或桌面应用里创建的会话保留在其原客户端。
+模型和认证沿用工作设备上的 CLI 配置。审批、模型选择、附件及恢复入口取决于 Agent 实际返回的能力。上述 Agent 的会话列表同步由 Afield 创建的会话，原来在 CLI 或桌面应用里创建的会话保留在其原客户端。
 
 ## 保持工作设备在线
 
@@ -70,12 +70,12 @@
 
 ## 常见问题
 
-### “该地址未返回正常的 Agents Anywhere 服务”
+### “该地址未返回正常的 Afield 服务”
 
 客户端未能确认该地址提供可用的服务。先检查填写的服务根地址，再检查服务的健康状态：
 
 ```bash
-curl -i https://web.agents-anywhere.com/api/v2/health
+curl -i https://afield.pipicore.cn/api/v2/health
 ```
 
 自托管时，将域名替换为自己的服务地址。正常响应应为 HTTP 200，内容类型为 JSON，并包含 `"status": "ok"`。
@@ -92,9 +92,9 @@ curl -i https://web.agents-anywhere.com/api/v2/health
 
 桌面端启动时会先检查本机 Connector，弹窗中显示的是检查失败的具体错误。点击“复制错误信息”可以复制这段内容，点击“打开日志文件夹”可以查看完整日志。日志目录：
 
-- macOS：`~/Library/Application Support/Agents Anywhere/logs`
-- Windows：`%APPDATA%\Agents Anywhere\logs`
-- Linux：`~/.config/Agents Anywhere/logs`
+- macOS：`~/Library/Application Support/Afield/logs`
+- Windows：`%APPDATA%\Afield\logs`
+- Linux：`~/.config/Afield/logs`
 
 如果错误中有 `timed out`，且最后的输出是 `Downloading …`，说明 Connector 仍在下载运行依赖，稍等后点击“重新检查”。反馈问题时，请附上错误信息和日志。
 
@@ -110,4 +110,4 @@ curl -i https://web.agents-anywhere.com/api/v2/health
 
 Agent 在 Connector 所在的工作设备上执行，使用该设备的工作区和终端权限。Server 负责登录验证、指令转发、会话保存和附件处理；消息、代码片段和附件可能经过或存储在服务端。使用自托管服务时，这些服务端数据由你部署的实例处理。
 
-如果问题仍未解决，可通过 [Issues](https://github.com/anywhere-labs/Agents-Anywhere/issues) 反馈。请提供客户端版本、操作系统、Runtime 类型、错误提示和复现步骤，并在提交日志前移除密码、令牌等凭据。
+如果问题仍未解决，可通过 [Issues](https://github.com/chenyynx/afield/issues) 反馈。请提供客户端版本、操作系统、Runtime 类型、错误提示和复现步骤，并在提交日志前移除密码、令牌等凭据。

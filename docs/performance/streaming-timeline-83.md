@@ -1,6 +1,6 @@
 # 长会话流式更新优化：#83 / #49
 
-本次从上游 `main` 的 `7931ff42885dd4982b3ef156d702d14bfbba8080` 创建分支，提交 PR 前同步到 `c9005d62`，处理已经在本地确认的客户端计算热点。期间新增主线提交涉及 Android 引用块崩溃、桌面进程异常、Windows 路径与 Connector 启动，不改变本报告涉及的合并、去重或审阅函数。关联反馈：[长会话多端卡顿 #83](https://github.com/anywhere-labs/Agents-Anywhere/issues/83)、[服务端逐次全量读取 #49](https://github.com/anywhere-labs/Agents-Anywhere/issues/49)。
+本次从上游 `main` 的 `7931ff42885dd4982b3ef156d702d14bfbba8080` 创建分支，提交 PR 前同步到 `c9005d62`，处理已经在本地确认的客户端计算热点。期间新增主线提交涉及 Android 引用块崩溃、桌面进程异常、Windows 路径与 Connector 启动，不改变本报告涉及的合并、去重或审阅函数。关联反馈：[长会话多端卡顿 #83](https://github.com/chenyynx/afield/issues/83)、[服务端逐次全量读取 #49](https://github.com/chenyynx/afield/issues/49)。
 
 ## 范围与根因
 

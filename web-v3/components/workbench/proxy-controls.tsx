@@ -1,7 +1,7 @@
 "use client"
 
 // Reusable Apple-style outbound proxy configuration card shared by:
-// - Desktop General Settings ("网络代理": Agents Anywhere service proxy, never Agents)
+// - Desktop General Settings ("网络代理": Afield service proxy, never Agents)
 // - Agent Settings ("网络代理": per-agent outbound proxy, isolated from service proxy)
 
 import { LoaderCircleIcon } from "lucide-react"

@@ -36,7 +36,7 @@ function enableStrictMode(t: test.TestContext): void {
 }
 
 function makeTempDir(t: test.TestContext): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-s3b-ladmin-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-s3b-ladmin-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -123,10 +123,10 @@ class FakeController implements LocalAdminController {
   async loginStart(input: { serverUrl?: string; accessLevel: "device" | "full" }) {
     this.calls.push(`loginStart:${input.serverUrl ?? "-"}:${input.accessLevel}`);
     return {
-      server_url: input.serverUrl ?? "https://aa.example.com",
+      server_url: input.serverUrl ?? "https://afield.example.com",
       user_code: "K7M2-9P4X",
-      verification_uri: "https://aa.example.com/claim",
-      verification_uri_complete: "https://aa.example.com/claim?code=K7M2-9P4X",
+      verification_uri: "https://afield.example.com/claim",
+      verification_uri_complete: "https://afield.example.com/claim?code=K7M2-9P4X",
       access_level: input.accessLevel,
       expires_at: "2026-12-01T00:10:00.000Z",
       interval_seconds: 5,
@@ -146,7 +146,7 @@ class FakeController implements LocalAdminController {
     this.setStatus({
       logged_in: true,
       active_profile_id: this.profileId,
-      server_url: "https://aa.example.com",
+      server_url: "https://afield.example.com",
       user: { id: "u-1", email: "a@b.c" },
       needs_enrollment_choice: true,
     });
@@ -173,7 +173,7 @@ class FakeController implements LocalAdminController {
       access_token: "at-full-1",
       access_level: "full",
       expires_at: "2026-12-01T01:00:00.000Z",
-      server_url: "https://aa.example.com",
+      server_url: "https://afield.example.com",
       user_id: "u-1",
     };
   }
@@ -252,7 +252,7 @@ class FakeController implements LocalAdminController {
       url: this.status.allow_local_mcp ? this.status.mcp_url : null,
       token: this.status.allow_local_mcp ? this.localMcpToken : null,
       data_dir: this.status.data_dir,
-      stdio_command: "aa-connector",
+      stdio_command: "afield-connector",
       stdio_args: ["mcp", "serve"],
       stdio_env: {},
     };
@@ -359,7 +359,7 @@ test("LocalAdmin: strict contract, lifecycle, account, mode rules, local access,
   const deviceKeys = await generateE2EKey();
   const clientKeys = await generateE2EKey();
   const profileId = "prof-ladmin";
-  stateDb.upsertProfileBinding(profileId, "https://aa.example.com", "u-1", {
+  stateDb.upsertProfileBinding(profileId, "https://afield.example.com", "u-1", {
     enrollOnline: true,
     mode: "encrypted",
     deviceId: "dev-uuid-1",
@@ -384,7 +384,7 @@ test("LocalAdmin: strict contract, lifecycle, account, mode rules, local access,
   const deviceSvc = new DeviceService({ stateDb, dataDir });
   const contractJson = renderContract([admin, deviceSvc]);
   for (const name of [
-    "aa.v3.LocalAdmin",
+    "afield.v1.LocalAdmin",
     "status",
     "watch_status",
     "shutdown",
@@ -427,7 +427,7 @@ test("LocalAdmin: strict contract, lifecycle, account, mode rules, local access,
 
   const adminToken = await host.issueAdminToken(600);
   await using client = await Mesh.connect(new Router(host.url), { token: adminToken.token });
-  const call = <Res>(method: string, request: object = {}) => client.unary<object, Res>("aa.v3.LocalAdmin", method, request);
+  const call = <Res>(method: string, request: object = {}) => client.unary<object, Res>("afield.v1.LocalAdmin", method, request);
 
   // ── lifecycle ───────────────────────────────────────────────────────────────
   const status = await call<LocalAdminStatus>("status");
@@ -437,7 +437,7 @@ test("LocalAdmin: strict contract, lifecycle, account, mode rules, local access,
   assert.equal(status.logged_in, false);
   assert.equal(status.needs_enrollment_choice, false);
 
-  const watch = client.serverStream<object, LocalAdminStatus>("aa.v3.LocalAdmin", "watch_status", {});
+  const watch = client.serverStream<object, LocalAdminStatus>("afield.v1.LocalAdmin", "watch_status", {});
   const first = await watch.next();
   assert.equal(first.done, false);
   assert.equal(first.value.logged_in, false);
@@ -468,19 +468,19 @@ test("LocalAdmin: strict contract, lifecycle, account, mode rules, local access,
   );
 
   const started = await call<{ user_code: string; access_level: string; interval_seconds: number }>("login_start", {
-    server_url: "https://aa.example.com",
+    server_url: "https://afield.example.com",
     access_level: "full",
   });
   assert.equal(started.user_code, "K7M2-9P4X");
   assert.equal(started.access_level, "full");
   await call("login_start", {});
   assert.deepEqual(controller.calls.filter((c) => c.startsWith("loginStart")), [
-    "loginStart:https://aa.example.com:full",
+    "loginStart:https://afield.example.com:full",
     "loginStart:-:device",
   ]);
 
   const loginEvents: string[] = [];
-  const loginStream = client.serverStream<object, LocalAdminLoginState>("aa.v3.LocalAdmin", "login_watch", {});
+  const loginStream = client.serverStream<object, LocalAdminLoginState>("afield.v1.LocalAdmin", "login_watch", {});
   for await (const ev of loginStream) loginEvents.push(ev.status);
   assert.deepEqual(loginEvents, ["pending", "expired"], "login_watch ends after the terminal state");
 
@@ -533,11 +533,11 @@ test("LocalAdmin: strict contract, lifecycle, account, mode rules, local access,
 
   // ── local access (real LocalRouterHost behind the fake controller) ──────────
   await assert.rejects(
-    () => call("issue_local_token", { scopes: ["aa.v3.LocalAdmin"] }),
+    () => call("issue_local_token", { scopes: ["afield.v1.LocalAdmin"] }),
     (err: unknown) => reasonOf(err) === "scope_not_allowed",
   );
   await assert.rejects(
-    () => call("open_local_tunnel", { scopes: ["aa.v3.DeviceAdmin"] }),
+    () => call("open_local_tunnel", { scopes: ["afield.v1.DeviceAdmin"] }),
     (err: unknown) => reasonOf(err) === "scope_not_allowed",
   );
   await assert.rejects(
@@ -550,32 +550,32 @@ test("LocalAdmin: strict contract, lifecycle, account, mode rules, local access,
   );
 
   const localToken = await call<{ token: string; principal: string; scopes: string[] }>("issue_local_token", {
-    scopes: ["aa.v3.Logs"],
+    scopes: ["afield.v1.Logs"],
     principal: "cli",
     ttl_seconds: 300,
   });
   assert.equal(localToken.principal, "local_client:cli");
   assert.deepEqual(localToken.scopes.length, 1);
   await using tokenClient = await Mesh.connect(new Router(host.url), { token: localToken.token });
-  const viaToken = await tokenClient.unary<object, { entries: unknown[] }>("aa.v3.Logs", "list", {}, { instance: INSTANCE });
+  const viaToken = await tokenClient.unary<object, { entries: unknown[] }>("afield.v1.Logs", "list", {}, { instance: INSTANCE });
   assert.ok(Array.isArray(viaToken.entries));
-  await assert.rejects(() => tokenClient.unary("aa.v3.LocalAdmin", "status", {}));
+  await assert.rejects(() => tokenClient.unary("afield.v1.LocalAdmin", "status", {}));
 
   const tunnel = await call<{ credential: string; device_id: string; principal: string }>("open_local_tunnel", {
-    scopes: ["aa.v3.Logs"],
+    scopes: ["afield.v1.Logs"],
     principal: "renderer",
   });
   assert.ok(tunnel.credential.startsWith("mtun_"));
   assert.equal(tunnel.device_id, INSTANCE);
   assert.equal(tunnel.principal, "local_client:renderer");
   await using tunnelClient = await Mesh.connect(new Router(host.url), { tunnel: tunnel.credential });
-  const viaTunnel = await tunnelClient.unary<object, { entries: unknown[] }>("aa.v3.Logs", "list", {});
+  const viaTunnel = await tunnelClient.unary<object, { entries: unknown[] }>("afield.v1.Logs", "list", {});
   assert.ok(Array.isArray(viaTunnel.entries));
 
   // ── pairings ────────────────────────────────────────────────────────────────
   assert.deepEqual((await call<{ pairings: unknown[] }>("list_pairings")).pairings, []);
   const pairingStream = client.serverStream<object, { type: string; pairing?: { status: string; sas_code: string | null; pairing_id: string }; pairings?: unknown[] }>(
-    "aa.v3.LocalAdmin",
+    "afield.v1.LocalAdmin",
     "watch_pairings",
     {},
   );
@@ -705,7 +705,7 @@ test("LocalAdmin: refuses non-admin callers (local client, tunnel, MCP, control 
   const serverMesh = new Mesh(router).mount(svc, { accessLog: false });
   await using _serving = await serverMesh.startServing({ accessLog: false });
   await using client = await Mesh.connect(router);
-  await client.unary("aa.v3.LocalAdmin", "status", {});
+  await client.unary("afield.v1.LocalAdmin", "status", {});
   const methods: Array<[string, object]> = [
     ["status", {}],
     ["auth_status", {}],
@@ -732,14 +732,14 @@ test("LocalAdmin: refuses non-admin callers (local client, tunnel, MCP, control 
     caller = who;
     for (const [method, request] of methods) {
       await assert.rejects(
-        () => client.unary("aa.v3.LocalAdmin", method, request),
+        () => client.unary("afield.v1.LocalAdmin", method, request),
         (err: unknown) => err instanceof MeshCallError && err.code === "permission_denied" && reasonOf(err) === reason,
         `${who.kind} must not call ${method}`,
       );
     }
     // streams too
     await assert.rejects(async () => {
-      for await (const _ of client.serverStream("aa.v3.LocalAdmin", "watch_status", {})) break;
+      for await (const _ of client.serverStream("afield.v1.LocalAdmin", "watch_status", {})) break;
     }, (err: unknown) => err instanceof MeshCallError && err.code === "permission_denied");
   }
   assert.equal(controller.calls.length, before, "denied callers never reach the controller");

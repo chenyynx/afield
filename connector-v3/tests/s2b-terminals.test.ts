@@ -25,7 +25,7 @@ import {
 const INSTANCE_ID = "term-s2b-1";
 
 function makeTempDir(t: test.TestContext): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-s2b-term-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-s2b-term-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -102,7 +102,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
   const svc = new TerminalsService({ terminals: manager, resolveCaller });
   assert.equal(contractWarnings(TerminalsService).length, 0);
   const contractJson = renderContract([svc]);
-  assert.ok(contractJson.includes('"aa.v3.Terminals"'));
+  assert.ok(contractJson.includes('"afield.v1.Terminals"'));
   assert.ok(contractJson.includes('"TerminalInfo"'));
   assert.ok(contractJson.includes('"TerminalOutputFrame"'));
 
@@ -131,7 +131,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
     },
   ): RpcDuplex<TerminalInputFrame, TerminalOutputFrame> =>
     clientMesh.duplex<typeof req, TerminalInputFrame, TerminalOutputFrame>(
-      "aa.v3.Terminals",
+      "afield.v1.Terminals",
       "attach",
       req,
       {
@@ -145,7 +145,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
     { cwd?: string; cols?: number; rows?: number; shell?: string; title?: string },
     TerminalInfo
   >(
-    "aa.v3.Terminals",
+    "afield.v1.Terminals",
     "create",
     { cwd: workDir, cols: 80, rows: 24, shell: "/bin/sh", title: "DevShell" },
     { instance: INSTANCE_ID, metadata: { "x-client-id": "client-a" } },
@@ -158,7 +158,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
   assert.equal(created.running, true);
 
   const listed = await clientMesh.unary<Record<string, never>, { terminals: TerminalInfo[] }>(
-    "aa.v3.Terminals",
+    "afield.v1.Terminals",
     "list",
     {},
     { instance: INSTANCE_ID, metadata: { "x-client-id": "client-a" } },
@@ -315,7 +315,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
   await assert.rejects(
     () =>
       clientMesh.unary(
-        "aa.v3.Terminals",
+        "afield.v1.Terminals",
         "resize",
         { terminal_id: created.id, cols: 100, rows: 30 },
         { instance: INSTANCE_ID, metadata: { "x-client-id": "client-a" } },
@@ -330,7 +330,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
     { terminal_id: string; cols: number; rows: number },
     TerminalInfo
   >(
-    "aa.v3.Terminals",
+    "afield.v1.Terminals",
     "resize",
     { terminal_id: created.id, cols: 100, rows: 30 },
     { instance: INSTANCE_ID, metadata: { "x-client-id": "client-b" } },
@@ -355,7 +355,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
     { terminal_id: string; cols: number; rows: number },
     TerminalInfo
   >(
-    "aa.v3.Terminals",
+    "afield.v1.Terminals",
     "resize",
     { terminal_id: created.id, cols: 110, rows: 32 },
     { instance: INSTANCE_ID, metadata: { "x-client-id": "client-b" } },
@@ -397,7 +397,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
     { cwd?: string; shell?: string; owner?: "user" | "agent" },
     TerminalInfo
   >(
-    "aa.v3.Terminals",
+    "afield.v1.Terminals",
     "create",
     { cwd: workDir, shell: "/bin/sh", owner: "agent" },
     { instance: INSTANCE_ID, metadata: { "x-client-id": "client-a" } },
@@ -423,7 +423,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
   await assert.rejects(
     () =>
       clientMesh.unary(
-        "aa.v3.Terminals",
+        "afield.v1.Terminals",
         "resize",
         { terminal_id: agentTerm.id, cols: 90, rows: 30 },
         { instance: INSTANCE_ID, metadata: { "x-client-id": "client-a" } },
@@ -440,7 +440,7 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
     { terminal_id: string },
     { terminal_id: string; closed: boolean }
   >(
-    "aa.v3.Terminals",
+    "afield.v1.Terminals",
     "close",
     { terminal_id: created.id },
     { instance: INSTANCE_ID, metadata: { "x-client-id": "client-a" } },
@@ -448,13 +448,13 @@ test("TerminalsService full lifecycle: snapshot + modes, resume_seq catch-up, mu
   assert.equal(closeRes.closed, true);
 
   await clientMesh.unary(
-    "aa.v3.Terminals",
+    "afield.v1.Terminals",
     "close",
     { terminal_id: agentTerm.id },
     { instance: INSTANCE_ID, metadata: { "x-client-id": "client-a" } },
   );
   const afterClose = await clientMesh.unary<Record<string, never>, { terminals: TerminalInfo[] }>(
-    "aa.v3.Terminals",
+    "afield.v1.Terminals",
     "list",
     {},
     { instance: INSTANCE_ID, metadata: { "x-client-id": "client-a" } },

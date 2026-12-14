@@ -10,12 +10,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import readline from "node:readline";
 
-import { AapError, connectStdio, type AapClient, type AapHandler, type Command, type Selection } from "@anywhere-labs/aap";
-import { killChildProcessTree, resolveWindowsSpawnCommand } from "@anywhere-labs/aap/adapters";
-import { AcpAgentAdapter, AcpJsonRpcConnection } from "@anywhere-labs/aap-adapter-acp";
-import { AgyAgentAdapter } from "@anywhere-labs/aap-adapter-agy";
-import { ClaudeAgentAdapter } from "@anywhere-labs/aap-adapter-claude";
-import { CodexAdapter } from "@anywhere-labs/aap-adapter-codex";
+import { AapError, connectStdio, type AapClient, type AapHandler, type Command, type Selection } from "@afield/aap";
+import { killChildProcessTree, resolveWindowsSpawnCommand } from "@afield/aap/adapters";
+import { AcpAgentAdapter, AcpJsonRpcConnection } from "@afield/aap-adapter-acp";
+import { AgyAgentAdapter } from "@afield/aap-adapter-agy";
+import { ClaudeAgentAdapter } from "@afield/aap-adapter-claude";
+import { CodexAdapter } from "@afield/aap-adapter-codex";
 
 import { inheritedEnv } from "../../common/child-env.js";
 import { findExecutable, type FindExecutableOptions } from "../../common/executable.js";
@@ -177,7 +177,7 @@ function looksLikeExplicitExecutablePath(candidate: string): boolean {
 }
 
 /**
- * Resolves the user-installed Claude Code CLI executable for `@anywhere-labs/aap-adapter-claude`.
+ * Resolves the user-installed Claude Code CLI executable for `@afield/aap-adapter-claude`.
  * Desktop installers intentionally exclude `@anthropic-ai/claude-agent-sdk`'s ~400 MiB/arch
  * bundled binaries, so Connector always prefers an explicit path or a discovered `claude` CLI on
  * `PATH` / `~/.local/bin` rather than falling back to a bundled SDK binary.

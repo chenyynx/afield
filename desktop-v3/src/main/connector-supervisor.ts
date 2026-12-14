@@ -3,7 +3,7 @@
  *
  * Replaces legacy `admin.sock` polling, `connector.log` scraping, `qrcode`, and restart-to-register
  * with a pure MeshCall `LocalAdminClient` over the local `meshcall-router`:
- *   1. Probes `dataDir/local-admin.json` (`aa.v3.LocalAdmin/status`):
+ *   1. Probes `dataDir/local-admin.json` (`afield.v1.LocalAdmin/status`):
  *      - Live & compatible version -> `attached` mode (connects without spawning; NEVER kills on quit).
  *      - Live & incompatible version -> `conflict` mode (waits for user `replace` or `quit`).
  *      - Not running -> `managed` mode (`ELECTRON_RUN_AS_NODE=1` + `serve --rpc --shutdown-on-stdin-close`,
@@ -102,7 +102,7 @@ export interface ConnectorSupervisorOptions {
   entry: string;
   /** Node / Electron executable (`process.execPath`). */
   execPath: string;
-  /** Shared Connector data directory (`~/.agents-anywhere/connector-v3`). */
+  /** Shared Connector data directory (`~/.afield/connector-v3`). */
   dataDir: string;
   /** Environment supplier (evaluated at spawn time so login-shell PATH is included). */
   env: () => NodeJS.ProcessEnv;
@@ -124,7 +124,7 @@ export interface ConnectorSupervisorOptions {
   openExternal?: (url: string) => Promise<void> | void;
   /** Optional fallback server URL when `loginStart` is called without an explicit `serverUrl`. */
   getDefaultServerUrl?: () => string;
-  /** Optional supplier for Desktop's Agents Anywhere service proxy config, synced to Connector on connect. */
+  /** Optional supplier for Desktop's Afield service proxy config, synced to Connector on connect. */
   getServiceProxy?: () => {
     mode: "system" | "direct" | "custom";
     url: string | null;
@@ -464,7 +464,7 @@ export class ConnectorSupervisor extends EventEmitter {
   #childEnv(): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...this.options.env() };
     env.ELECTRON_RUN_AS_NODE = "1";
-    env.AA_CONNECTOR_DATA_DIR = this.dataDir;
+    env.AFIELD_CONNECTOR_DATA_DIR = this.dataDir;
     return env;
   }
 
@@ -704,7 +704,7 @@ export class ConnectorSupervisor extends EventEmitter {
   }
 
   /**
-   * Pushes Desktop's latest update state to Connector `aa.v3.LocalAdmin/report_host_update_state`
+   * Pushes Desktop's latest update state to Connector `afield.v1.LocalAdmin/report_host_update_state`
    * (immediately on status transitions, throttled to 250ms while downloading).
    */
   reportHostUpdateState(state: DeviceRemoteUpdateState): void {

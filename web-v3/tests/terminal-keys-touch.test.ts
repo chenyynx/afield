@@ -125,9 +125,9 @@ describe("touch math", () => {
   })
 
   it("finds the word under a cell", () => {
-    const line = "$ git status ~/code/aa-v3"
+    const line = "$ git status ~/code/afield-v1"
     expect(wordRange(line, 3)).toEqual({ start: 2, end: 5 })
-    expect(wordRange(line, 15)).toEqual({ start: 13, end: 25 })
+    expect(wordRange(line, 15)).toEqual({ start: 13, end: 29 })
     expect(wordRange(line, 1)).toEqual({ start: 1, end: 2 })
     expect(wordRange(line, 40)).toEqual({ start: 40, end: 41 })
     // Per-cell arrays keep wide characters at their cell columns.

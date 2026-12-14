@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/config"
+	"github.com/chenyynx/afield/orches-cli/internal/config"
 )
 
-const orchesOAuthRedirectURI = "https://agents-anywhere.local/orches-cli"
+const orchesOAuthRedirectURI = "https://afield.local/orches-cli"
 
 type provisionedCloudToken struct {
 	AccessToken string
@@ -123,11 +123,11 @@ func provisionCloudMcpToken(
 		case http.StatusUnauthorized:
 			code = "session_expired"
 			exitCode = ExitAuth
-			hint = "Run 'orches login' (or sign in via Agents Anywhere Desktop) to refresh full-access credentials."
+			hint = "Run 'orches login' (or sign in via Afield Desktop) to refresh full-access credentials."
 		case http.StatusForbidden:
 			code = "full_access_required"
 			exitCode = ExitForbidden
-			hint = "Run 'orches login' (or sign in via Agents Anywhere Desktop) to refresh full-access credentials."
+			hint = "Run 'orches login' (or sign in via Afield Desktop) to refresh full-access credentials."
 		}
 		return nil, &ClientError{
 			Code:     code,

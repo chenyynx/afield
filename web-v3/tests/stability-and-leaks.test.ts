@@ -127,8 +127,8 @@ describe("Batch A2 UI layout, error states, and resource leak fixes", () => {
 
 describe("Batch B storm, auth-loop, and lifecycle fixes", () => {
   const baseSession: StoredAccountSession = {
-    accountId: "https://aa.example.test::usr_1",
-    serverUrl: "https://aa.example.test",
+    accountId: "https://afield.example.test::usr_1",
+    serverUrl: "https://afield.example.test",
     authMode: "oidc",
     accessToken: "old-access",
     refreshToken: "old-refresh",
@@ -256,7 +256,7 @@ describe("Batch B storm, auth-loop, and lifecycle fixes", () => {
     let attempt = 0
     const client = new ControlPlaneClient(
       {
-        serverUrl: "https://aa.example.test",
+        serverUrl: "https://afield.example.test",
         getAccessToken: async () => "bearer-1",
         clientId: "cli_1",
       },

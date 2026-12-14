@@ -6,7 +6,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 
-import { AcpAgentAdapter, AcpJsonRpcConnection } from "@anywhere-labs/aap-adapter-acp";
+import { AcpAgentAdapter, AcpJsonRpcConnection } from "@afield/aap-adapter-acp";
 import { Mesh, Router } from "meshcall";
 
 import { ConnectorHost } from "../src/host/connector-host.js";
@@ -141,8 +141,8 @@ function sendRawHostRequest(url: string, hostHeader: string): Promise<number> {
 }
 
 test("Offline ConnectorHost enables local MCP by default, serves HTTP + stdio tools, and enforces security & toggle", async (t) => {
-  const dataDir = makeTempDir(t, "aa-local-mcp-");
-  const workDir = makeTempDir(t, "aa-local-mcp-work-");
+  const dataDir = makeTempDir(t, "afield-local-mcp-");
+  const workDir = makeTempDir(t, "afield-local-mcp-work-");
   const probeBinary: ProbeBinary = async (programs) => {
     const hit = programs.includes("claude");
     return { path: hit ? "/usr/local/bin/claude" : undefined, version: hit ? "1.0.0" : null };
@@ -164,7 +164,7 @@ test("Offline ConnectorHost enables local MCP by default, serves HTTP + stdio to
   const mesh = await Mesh.connect(new Router(ready.router_url), { token: ready.admin_token });
   t.after(() => mesh.close());
   const la = <Res>(method: string, req: object = {}) =>
-    mesh.unary<object, Res>("aa.v3.LocalAdmin", method, req);
+    mesh.unary<object, Res>("afield.v1.LocalAdmin", method, req);
 
   // 1. Offline default: allow_mcp is true, local MCP HTTP endpoint & 0600 local-mcp.json are live.
   const initialStatus = await la<LocalAdminStatus>("status");
@@ -197,10 +197,10 @@ test("Offline ConnectorHost enables local MCP by default, serves HTTP + stdio to
 
   const corsAllowed = await fetch(cfg.url!, {
     method: "OPTIONS",
-    headers: { Origin: "app://aa" },
+    headers: { Origin: "app://afield" },
   });
   assert.equal(corsAllowed.status, 204);
-  assert.equal(corsAllowed.headers.get("access-control-allow-origin"), "app://aa");
+  assert.equal(corsAllowed.headers.get("access-control-allow-origin"), "app://afield");
 
   const corsDenied = await fetch(cfg.url!, {
     method: "OPTIONS",
@@ -629,7 +629,7 @@ test("Offline ConnectorHost enables local MCP by default, serves HTTP + stdio to
   const newAfterRotate = await postJsonRpc(rotated.url!, rotated.token!, { jsonrpc: "2.0", id: 9, method: "tools/list" });
   assert.equal(newAfterRotate.status, 200);
 
-  // 5. Stdio MCP bridge (`aa-connector mcp serve`) works end-to-end.
+  // 5. Stdio MCP bridge (`afield-connector mcp serve`) works end-to-end.
   {
     const stdin = new PassThrough();
     const outLines: string[] = [];

@@ -686,7 +686,7 @@ export function PdfFileViewer({
 /**
  * Isolated opaque-origin sandbox policy for HTML previews.
  * Strictly omits `allow-same-origin`, `allow-top-navigation`, and `allow-modals` so previewed HTML can never
- * read parent DOM, `window.aaDesktop`, `localStorage`, IndexedDB vaults, or cookies on either Desktop or Web.
+ * read parent DOM, `window.afieldDesktop`, `localStorage`, IndexedDB vaults, or cookies on either Desktop or Web.
  */
 export const HTML_PREVIEW_SANDBOX_SCRIPTS =
   "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"

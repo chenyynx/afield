@@ -11,7 +11,7 @@
 // Streamdown's `rehype-harden` sanitizer can never split or strip directive attributes (paths with spaces/Unicode,
 // URLs or backticks inside `body`/`prompt`, etc.).
 
-export const CODEX_DIRECTIVE_FENCE_LANG = "aa-codex-directive"
+export const CODEX_DIRECTIVE_FENCE_LANG = "afield-codex-directive"
 export const CODEX_CITATION_HREF_PREFIX = "/codex-citation?"
 export const CODEX_FOLLOWUP_HREF_PREFIX = "/codex-followup?"
 

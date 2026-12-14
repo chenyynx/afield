@@ -127,7 +127,7 @@ function toPreviewRpcError(err: unknown): MeshCallError {
   throw err;
 }
 
-@service("aa.v3.Previews", {
+@service("afield.v1.Previews", {
   targeted: true,
   description:
     "Expose local HTTP ports through authenticated FRP preview tunnels with private/public visibility controls.",
@@ -157,7 +157,7 @@ export class PreviewsService {
   private assertAllowed(ctx: RpcContext): CallerIdentity {
     const caller = this.resolveCaller(ctx);
     if (caller.kind === "mcp" || caller.kind === "control_plane") {
-      throw mcpForbiddenError("aa.v3.Previews");
+      throw mcpForbiddenError("afield.v1.Previews");
     }
     return caller;
   }
@@ -230,7 +230,7 @@ export class PreviewsService {
   ) {
     const caller = this.assertAllowed(ctx);
     if (isCollaboratorCaller(caller) && visibility === "public") {
-      throw collaboratorForbiddenError("aa.v3.Previews", "open_public");
+      throw collaboratorForbiddenError("afield.v1.Previews", "open_public");
     }
     const effectiveVisibility = isCollaboratorCaller(caller) ? "private" : visibility;
     try {
@@ -264,7 +264,7 @@ export class PreviewsService {
   ) {
     const caller = this.assertAllowed(ctx);
     if (isCollaboratorCaller(caller) && visibility === "public") {
-      throw collaboratorForbiddenError("aa.v3.Previews", "update_public");
+      throw collaboratorForbiddenError("afield.v1.Previews", "update_public");
     }
     try {
       return await this.previews.update(preview_id, {

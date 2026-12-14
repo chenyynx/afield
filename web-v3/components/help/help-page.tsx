@@ -267,7 +267,7 @@ function HelpBlockView({ block }: { block: HelpBlock }) {
             <details
               key={item.question}
               open={item.defaultOpen}
-              className="aa-changelog-details group border-b border-border"
+              className="afield-changelog-details group border-b border-border"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-md py-4 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                 <span>{item.question}</span>
@@ -288,7 +288,7 @@ function HelpBlockView({ block }: { block: HelpBlock }) {
 
     case "disclosure":
       return (
-        <details className="aa-changelog-details group rounded-2xl bg-card px-5">
+        <details className="afield-changelog-details group rounded-2xl bg-card px-5">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-sm font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
             <span>{block.summary}</span>
             <PlusIcon

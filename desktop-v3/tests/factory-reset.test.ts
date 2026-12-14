@@ -33,7 +33,7 @@ function makeMemoryCipher(): SecretCipher {
 }
 
 test("SecureStore.clearAll and SettingsStore.reset completely remove persisted files and stale tmp artifacts", async (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-reset-stores-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-reset-stores-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
   const secFile = path.join(dir, "secure-store.json");
@@ -111,7 +111,7 @@ test("sanitizeBackupPayload strips all secrets/keys/tokens recursively while kee
         },
       ],
     },
-    { controlUrl: "https://aa.example.com", theme: "light", locale: "en" },
+    { controlUrl: "https://afield.example.com", theme: "light", locale: "en" },
   );
 
   const json = JSON.stringify(sanitized);
@@ -125,26 +125,26 @@ test("sanitizeBackupPayload strips all secrets/keys/tokens recursively while kee
   assert.equal(json.includes("dek-123"), false);
   assert.equal(json.includes("tok-leak"), false);
 
-  assert.equal(json.includes("https://aa.example.com"), true);
+  assert.equal(json.includes("https://afield.example.com"), true);
   assert.equal(json.includes("/Users/alice/code/my-app"), true);
   assert.equal(json.includes("Chat 1"), true);
 });
 
 test("assertSafeResetDirectory refuses root, home, empty, and top-level system directories", () => {
-  const fakeHome = path.join(os.tmpdir(), "aa-fake-home");
+  const fakeHome = path.join(os.tmpdir(), "afield-fake-home");
   assert.throws(() => assertSafeResetDirectory("", fakeHome));
   assert.throws(() => assertSafeResetDirectory("   ", fakeHome));
   assert.throws(() => assertSafeResetDirectory(path.parse(fakeHome).root, fakeHome));
   assert.throws(() => assertSafeResetDirectory(fakeHome, fakeHome));
-  const safe = assertSafeResetDirectory(path.join(fakeHome, ".agents-anywhere", "connector-v3"), fakeHome);
+  const safe = assertSafeResetDirectory(path.join(fakeHome, ".afield", "connector-v3"), fakeHome);
   assert.ok(safe.endsWith("connector-v3"));
 });
 
 test("executeFactoryReset aborts before deleting anything if stopping the local Connector fails", async (t) => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-reset-abort-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-reset-abort-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
-  const dataDir = path.join(root, ".agents-anywhere", "connector-v3");
+  const dataDir = path.join(root, ".afield", "connector-v3");
   const updatesDir = path.join(root, "userData", "updates");
   mkdirSync(dataDir, { recursive: true });
   mkdirSync(updatesDir, { recursive: true });
@@ -187,10 +187,10 @@ test("executeFactoryReset aborts before deleting anything if stopping the local 
 });
 
 test("executeFactoryReset stops a real Connector, wipes dataDir + scratch + updates + stores, preserves user project code, and reboots with fresh machine_id", async (t) => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-reset-e2e-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-reset-e2e-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
-  const dataDir = path.join(root, ".agents-anywhere", "connector-v3");
+  const dataDir = path.join(root, ".afield", "connector-v3");
   const scratchDir = resolveScratchWorkspacesDir(dataDir);
   const userProjectDir = path.join(root, "code", "my-important-repo");
   const userDataDir = path.join(root, "userData");

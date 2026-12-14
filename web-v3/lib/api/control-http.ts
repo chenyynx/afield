@@ -1,4 +1,4 @@
-// Typed HTTP client for Agents Anywhere v3 control plane (`server-v3`).
+// Typed HTTP client for Afield v3 control plane (`server-v3`).
 // Supports simple password auth (local mode), OIDC client Bearer tokens (oidc mode),
 // Cloud Drive presigned S3 transfers, Assistant sync/SSE/KEK-DEK/Tokens, and MCP grants.
 
@@ -70,13 +70,13 @@ export class ControlApiError extends Error {
 export function normalizeServerUrl(url?: string | null): string {
   const raw = (url ?? "").trim()
   if (raw) return raw.replace(/\/+$/, "")
-  const envUrl = (process.env.NEXT_PUBLIC_AA_CONTROL_URL ?? "").trim()
+  const envUrl = (process.env.NEXT_PUBLIC_AFIELD_CONTROL_URL ?? "").trim()
   if (envUrl) return envUrl.replace(/\/+$/, "")
   return "/api/control"
 }
 
 /**
- * Validates and normalizes a user-entered self-hosted server URL (matching AA v2 `normalizeServerOrigin`).
+ * Validates and normalizes a user-entered self-hosted server URL (matching Afield v2 `normalizeServerOrigin`).
  * Bare hostnames automatically receive `https://`; credentials, query strings, and fragments are rejected.
  */
 export function normalizeCustomServerUrl(raw: string): string {
@@ -120,7 +120,7 @@ let customControlHttpTransport: ControlHttpTransport | null = null
 
 /**
  * Override the HTTP transport for `control-http.ts` (used by `MobileControlHttpAdapter`
- * to route relative paths through `aa.native/3` `http.request` without exposing tokens to WebView).
+ * to route relative paths through `afield.native/3` `http.request` without exposing tokens to WebView).
  */
 export function setControlHttpTransport(transport: ControlHttpTransport | null): () => void {
   customControlHttpTransport = transport
@@ -1677,7 +1677,7 @@ export async function streamAssistantEvents(
 }
 
 // ---------------------------------------------------------------------------
-// MCP Grants & One-click Built-in Assistant AA `/mcp` Mount
+// MCP Grants & One-click Built-in Assistant Afield `/mcp` Mount
 // ---------------------------------------------------------------------------
 
 export async function listMcpGrants(serverUrl: string, token: string): Promise<McpGrantView[]> {
@@ -1749,7 +1749,7 @@ function randomBase64Url(numBytes = 32): string {
 
 /**
  * Provision a scoped MCP Bearer token (`aamcp_...`) for the built-in Portable Assistant
- * to mount AA's own `/mcp` endpoint (respecting normal-device + allow_mcp + explicit scopes).
+ * to mount Afield's own `/mcp` endpoint (respecting normal-device + allow_mcp + explicit scopes).
  */
 export async function provisionBuiltInAssistantMcpToken(
   serverUrl: string,
@@ -1757,11 +1757,11 @@ export async function provisionBuiltInAssistantMcpToken(
   options: { scopes: McpScope[]; deviceIds: string[]; clientName?: string }
 ): Promise<{ accessToken: string; mcpUrl: string; clientId: string; expiresIn: number }> {
   const base = normalizeServerUrl(serverUrl)
-  const redirectUri = "https://agents-anywhere.local/assistant-mcp"
+  const redirectUri = "https://afield.local/assistant-mcp"
   const reg = await requestJson<{ client_id: string }>(base, "/oauth/register", {
     method: "POST",
     body: JSON.stringify({
-      client_name: options.clientName ?? "AA Portable Assistant",
+      client_name: options.clientName ?? "Afield Portable Assistant",
       redirect_uris: [redirectUri],
     }),
   })
@@ -1800,7 +1800,7 @@ export async function provisionBuiltInAssistantMcpToken(
     throw new ControlApiError(
       tokRes.status,
       tokJson?.error ?? "mcp_token_exchange_failed",
-      "Failed to provision built-in AA MCP token"
+      "Failed to provision built-in Afield MCP token"
     )
   }
   const expiresIn =

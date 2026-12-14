@@ -1,6 +1,6 @@
 "use client"
 
-// Unified Connector Diagnostic Logs Panel (`aa.v3.Logs`: `list` with `before_seq` pagination + live `watch`).
+// Unified Connector Diagnostic Logs Panel (`afield.v1.Logs`: `list` with `before_seq` pagination + live `watch`).
 // Works identically on local Desktop Connector and remote normal/encrypted devices.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"

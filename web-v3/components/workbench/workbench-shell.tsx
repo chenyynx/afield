@@ -65,12 +65,12 @@ import { deviceHref } from "@/lib/workbench/tree"
 
 const SIDEBAR_MIN = 240
 const SIDEBAR_WIDTH: PanelWidthSpec = {
-  key: "aa.sidebar.width",
+  key: "afield.sidebar.width",
   initial: 256,
   min: SIDEBAR_MIN,
   max: () => Math.max(SIDEBAR_MIN, Math.min(420, Math.round(window.innerWidth * 0.32))),
 }
-const SIDEBAR_OPEN_KEY = "aa.sidebar.open"
+const SIDEBAR_OPEN_KEY = "afield.sidebar.open"
 
 function storedSidebarOpen() {
   if (typeof window === "undefined") return true

@@ -1,4 +1,4 @@
-// aa.render/2 JSON Schema (web-v3/embed/protocol.schema.json): current with embed/src/protocol.ts, and every fixture
+// afield.render/2 JSON Schema (web-v3/embed/protocol.schema.json): current with embed/src/protocol.ts, and every fixture
 // message (real recorded watch events included) and every message the bundle posts validates against it.
 import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
@@ -38,7 +38,7 @@ describe("protocol.schema.json", () => {
     expect([...types].sort()).toEqual([...NATIVE_TYPES, ...WEB_TYPES].sort())
   })
 
-  it("validates every fixture message (recorded aa.v3.Sessions/watch events included)", () => {
+  it("validates every fixture message (recorded afield.v1.Sessions/watch events included)", () => {
     const validate = validator()
     const dir = path.join(EMBED, "fixtures")
     const files = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "index.json")
@@ -86,7 +86,7 @@ describe("protocol.schema.json", () => {
     controller.reportScroll(false, 120)
     receive({ v: 2, type: "view.terminal", device_id: "d", terminal_id: "t" })
     const link = createBridgeTerminalTransport(controller.terminalChannel()!).attach({ id: "t", mode: "control", cols: 80, rows: 24, label: "x" }, { frame() {}, closed() {} })
-    link.send({ type: "input", data: "AA==", generation: 1 })
+    link.send({ type: "input", data: "Afield==", generation: 1 })
     link.send({ type: "resize", cols: 10, rows: 5, generation: 1 })
     link.send({ type: "claim", cols: 10, rows: 5 })
     link.send({ type: "release" })

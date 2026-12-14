@@ -1,8 +1,8 @@
 # Docker
 
-> AA v3 正在按 [新版架构](../docs/v3/next-architecture-proposal.md) 重写，旧的 v3 自托管部署已移到 [`_deprecated/docker/v3/`](../_deprecated/docker/v3/)（说明见 [docs/_deprecated/v3/self-hosting.md](../docs/_deprecated/v3/self-hosting.md)）。本页其余内容只适用于 v2。
+> Afield v3 正在按 [新版架构](../docs/v3/next-architecture-proposal.md) 重写，旧的 v3 自托管部署已移到 [`_deprecated/docker/v3/`](../_deprecated/docker/v3/)（说明见 [docs/_deprecated/v3/self-hosting.md](../docs/_deprecated/v3/self-hosting.md)）。本页其余内容只适用于 v2。
 
-Docker deployment for the Agents Anywhere v2 mainline. For existing databases,
+Docker deployment for the Afield v2 mainline. For existing databases,
 read [Upgrading](../docs/upgrading.md) before running Compose. The current
 schema revision is `v2_35`; historical migration notes below explain individual
 changes, not the latest target revision.
@@ -18,14 +18,14 @@ Run from the repository root.
 Development container (requires reachable PostgreSQL and Redis services):
 
 ```bash
-docker build -f docker/Dockerfile.dev -t agents-anywhere:dev . \
+docker build -f docker/Dockerfile.dev -t afield:dev . \
   && docker run --rm -it \
-    --name agents-anywhere-dev \
+    --name afield-dev \
     -p 5174:5174 \
-    -v agents-anywhere-dev-data:/data \
-    -e AGENT_SERVER_DB_URL=postgresql+asyncpg://agents:password@host.docker.internal:5432/agents_anywhere \
+    -v afield-dev-data:/data \
+    -e AGENT_SERVER_DB_URL=postgresql+asyncpg://agents:password@host.docker.internal:5432/afield \
     -e AGENT_SERVER_REDIS_URL=redis://host.docker.internal:6379/0 \
-    agents-anywhere:dev
+    afield:dev
 ```
 
 Open `http://127.0.0.1:5174`.
@@ -46,13 +46,13 @@ Open `http://127.0.0.1:5174`.
 one container.
 
 ```bash
-docker build -f docker/Dockerfile.dev -t agents-anywhere:dev .
+docker build -f docker/Dockerfile.dev -t afield:dev .
 docker run --rm -it \
   -p 5174:5174 \
-  -v agents-anywhere-data:/data \
-  -e AGENT_SERVER_DB_URL=postgresql+asyncpg://agents:password@host.docker.internal:5432/agents_anywhere \
+  -v afield-data:/data \
+  -e AGENT_SERVER_DB_URL=postgresql+asyncpg://agents:password@host.docker.internal:5432/afield \
   -e AGENT_SERVER_REDIS_URL=redis://host.docker.internal:6379/0 \
-  agents-anywhere:dev
+  afield:dev
 ```
 
 Inside the container:
@@ -71,16 +71,16 @@ stage and copies it into the final `server` image.
 Build and run the PostgreSQL-backed service manually:
 
 ```bash
-docker build -f docker/Dockerfile --target server -t agents-anywhere-server:latest .
+docker build -f docker/Dockerfile --target server -t afield-server:latest .
 
 docker run -d \
-  --name agents-anywhere-server \
+  --name afield-server \
   -p 5174:8000 \
-  -v agents-anywhere-data:/data \
+  -v afield-data:/data \
   -e AGENT_SERVER_SECRET=change-me-before-production \
-  -e AGENT_SERVER_DB_URL=postgresql+asyncpg://agents:password@host.docker.internal:5432/agents_anywhere \
+  -e AGENT_SERVER_DB_URL=postgresql+asyncpg://agents:password@host.docker.internal:5432/afield \
   -e AGENT_SERVER_REDIS_URL=redis://host.docker.internal:6379/0 \
-  agents-anywhere-server:latest
+  afield-server:latest
 ```
 
 Database state is stored by PostgreSQL. Uploaded files and attachments use
@@ -93,7 +93,7 @@ object storage instead of the local `/data/agent-server.files/` directory.
 Use Debian apt and PyPI mirrors when official sources are slow:
 
 ```bash
-docker build -f docker/Dockerfile --target server -t agents-anywhere-server:latest \
+docker build -f docker/Dockerfile --target server -t afield-server:latest \
   --build-arg APT_MIRROR=https://mirrors.ustc.edu.cn/debian \
   --build-arg PIP_INDEX_URL=https://mirrors.ustc.edu.cn/pypi/simple \
   --build-arg YARN_REGISTRY=https://registry.npmmirror.com \
@@ -103,7 +103,7 @@ docker build -f docker/Dockerfile --target server -t agents-anywhere-server:late
 ## PostgreSQL Compose
 
 `docker/docker-compose.postgres.yml` runs PostgreSQL and the FastAPI server under
-the fixed Compose project name `agents-anywhere`. The server image includes the
+the fixed Compose project name `afield`. The server image includes the
 statically exported Web console.
 
 ```bash
@@ -118,10 +118,10 @@ The compose file uses:
 - `redis-next` service for cross-instance coordination, Pub/Sub, and the live Timeline sequencer/write buffer
 - `migrate-next` one-shot service that upgrades the database before server startup
 - `server-next` service for the FastAPI backend and statically exported Web UI
-- `agents-anywhere-pg-next` volume for PostgreSQL data
-- `agents-anywhere-redis-next` volume mounted at `/data` for Redis AOF data
-- `agents-anywhere-files-next` volume mounted at `/data` for uploads / attachments
-- public Web port `${AGENTS_ANYWHERE_WEB_PORT:-5174}`
+- `afield-pg-next` volume for PostgreSQL data
+- `afield-redis-next` volume mounted at `/data` for Redis AOF data
+- `afield-files-next` volume mounted at `/data` for uploads / attachments
+- public Web port `${AFIELD_WEB_PORT:-5174}`
 - static `web-next` files served by FastAPI from the same origin as the API
 - optional `AGENT_SERVER_PUBLIC_ORIGIN=https://agents.example.com` for OAuth redirect URLs behind a reverse proxy
 - PostgreSQL migration serialization through a session advisory lock
@@ -132,7 +132,7 @@ The compose file uses:
 Publish the Web console on a different host port:
 
 ```bash
-AGENTS_ANYWHERE_WEB_PORT=18000 \
+AFIELD_WEB_PORT=18000 \
 POSTGRES_PASSWORD=change-me \
 AGENT_SERVER_SECRET=change-me-too \
 docker compose -f docker/docker-compose.postgres.yml up --build
@@ -224,13 +224,13 @@ The first startup on an empty database logs a bootstrap token in the
 ## Connector Ubuntu Image
 
 `docker/Dockerfile.connector-ubuntu` builds an Ubuntu 24.04 environment with
-common CLI tools, `uv`, OpenSSH server, and the Agents Anywhere Connector. It
+common CLI tools, `uv`, OpenSSH server, and the Afield Connector. It
 does not contain server credentials; choose token startup or pairing at runtime.
 
 Build:
 
 ```bash
-docker build -f docker/Dockerfile.connector-ubuntu -t agents-anywhere-connector:ubuntu2404 .
+docker build -f docker/Dockerfile.connector-ubuntu -t afield-connector:ubuntu2404 .
 ```
 
 Start with an existing connector token:
@@ -238,13 +238,13 @@ Start with an existing connector token:
 ```bash
 docker run --rm -it \
   -p 2222:2222 \
-  -v agents-anywhere-connector-data:/data \
+  -v afield-connector-data:/data \
   -v "$PWD:/workspace" \
   -e AGENT_SERVER_URL=http://host.docker.internal:8000 \
   -e AGENT_CONNECTOR_ID=conn_xxx \
   -e AGENT_CONNECTOR_TOKEN=cxt_xxx \
   -e SSH_AUTHORIZED_KEYS="$(cat ~/.ssh/id_ed25519.pub)" \
-  agents-anywhere-connector:ubuntu2404
+  afield-connector:ubuntu2404
 ```
 
 Start pairing from the container instead:
@@ -252,12 +252,12 @@ Start pairing from the container instead:
 ```bash
 docker run --rm -it \
   -p 2222:2222 \
-  -v agents-anywhere-connector-data:/data \
+  -v afield-connector-data:/data \
   -v "$PWD:/workspace" \
   -e AGENT_CONNECTOR_MODE=pair \
   -e AGENT_SERVER_URL=http://host.docker.internal:8000 \
   -e SSH_AUTHORIZED_KEYS="$(cat ~/.ssh/id_ed25519.pub)" \
-  agents-anywhere-connector:ubuntu2404
+  afield-connector:ubuntu2404
 ```
 
 ## Connector Ubuntu Image With Agent Installers
@@ -268,7 +268,7 @@ with Node.js and runtime install hooks for Codex CLI and Claude Code.
 Build:
 
 ```bash
-docker build -f docker/Dockerfile.connector-agents-ubuntu -t agents-anywhere-connector:agents-ubuntu2404 .
+docker build -f docker/Dockerfile.connector-agents-ubuntu -t afield-connector:agents-ubuntu2404 .
 ```
 
 Start and install both agent CLIs at runtime:
@@ -276,14 +276,14 @@ Start and install both agent CLIs at runtime:
 ```bash
 docker run --rm -it \
   -p 2222:2222 \
-  -v agents-anywhere-connector-data:/data \
+  -v afield-connector-data:/data \
   -v "$PWD:/workspace" \
   -e AGENT_CONNECTOR_MODE=pair \
   -e AGENT_SERVER_URL=http://host.docker.internal:8000 \
   -e INSTALL_CODEX=true \
   -e INSTALL_CLAUDE=true \
   -e SSH_AUTHORIZED_KEYS="$(cat ~/.ssh/id_ed25519.pub)" \
-  agents-anywhere-connector:agents-ubuntu2404
+  afield-connector:agents-ubuntu2404
 ```
 
 Runtime install variables:

@@ -1,7 +1,7 @@
 /**
  * Skill inspection and installation for `orches skill [status|print|install]`.
  *
- * Installs the bundled CLI-first `agents-anywhere` skill (`SKILL.md` + `references/tools.md`)
+ * Installs the bundled CLI-first `afield` skill (`SKILL.md` + `references/tools.md`)
  * into standard coding-agent skill directories (`~/.agents/skills`, `~/.claude/skills`,
  * `~/.codex/skills`, `~/.cursor/skills`, `~/.config/opencode/skills`, or any custom `--dir`).
  */

@@ -1,14 +1,14 @@
-"""Real MeshCall v0.5.0 LocalRouter E2E test for ``aa.v3.Control``.
+"""Real MeshCall v0.5.0 LocalRouter E2E test for ``afield.v1.Control``.
 
 Spins up an actual ``meshcall-router`` binary via ``LocalRouter(port=0, auth_file=...)``,
 mounts ``ControlRpcService`` on ``MeshCallRouterPool``, connects a simulated v3 Connector
-(mounting ``aa.v3.DeviceAdmin``, ``aap.v1.Sessions``, ``aa.v3.Device``, ``aa.v3.Previews``)
+(mounting ``afield.v1.DeviceAdmin``, ``aap.v1.Sessions``, ``afield.v1.Device``, ``afield.v1.Previews``)
 and a simulated client over WebSockets, and verifies:
 - Device Flow login -> device registration -> device & client router tokens
 - ``presence`` client-stream -> live ``list_devices`` & ``watch_devices``
-- ``pairing_start`` / ``pairing_reveal`` / ``pairing_status`` relayed to ``aa.v3.DeviceAdmin``
+- ``pairing_start`` / ``pairing_reveal`` / ``pairing_status`` relayed to ``afield.v1.DeviceAdmin``
 - ``open_tunnel`` across all 7 v3 business services + ``revoke_tunnel``
-- ``list_sessions_once`` querying ``aap.v1.Sessions/get_sessions`` + ``aa.v3.Device/list_projects``
+- ``list_sessions_once`` querying ``aap.v1.Sessions/get_sessions`` + ``afield.v1.Device/list_projects``
 """
 
 from __future__ import annotations
@@ -25,9 +25,9 @@ import pytest
 from meshcall import LocalRouter, Mesh, Router, mutates, query, service
 from pydantic import BaseModel
 
-from aa_control.app import create_app
-from aa_control.core.config import ControlSettings, RouterEndpoint
-from aa_control.core.models import (
+from afield_control.app import create_app
+from afield_control.core.config import ControlSettings, RouterEndpoint
+from afield_control.core.models import (
     DeviceAdminCloseTunnelSessionsResponse,
     DeviceAdminPingResponse,
     DeviceAdminRenameResponse,
@@ -43,8 +43,8 @@ from aa_control.core.models import (
     PresenceReport,
     RevokeTunnelResponse,
 )
-from aa_control.core.utc import utc_now_iso
-from aa_control.infra.router_pool import MeshCallRouterPool
+from afield_control.core.utc import utc_now_iso
+from afield_control.infra.router_pool import MeshCallRouterPool
 
 
 class _SessionsOut(BaseModel):
@@ -55,7 +55,7 @@ class _ProjectsOut(BaseModel):
     projects: list[dict]
 
 
-@service("aa.v3.DeviceAdmin", targeted=True)
+@service("afield.v1.DeviceAdmin", targeted=True)
 class _FakeDeviceAdmin:
     """Simulated Connector DeviceAdmin service."""
 
@@ -160,9 +160,9 @@ class _FakeAapSessions:
         )
 
 
-@service("aa.v3.Device", targeted=True)
+@service("afield.v1.Device", targeted=True)
 class _FakeDeviceService:
-    """Simulated aa.v3.Device service."""
+    """Simulated afield.v1.Device service."""
 
     @query
     async def list_projects(self) -> _ProjectsOut:
@@ -294,12 +294,12 @@ async def test_real_meshcall_v05_router_end_to_end(tmp_path: Path, db_engine, re
                     await presence_stop.wait()
 
                 async with dev_mesh.serve(access_log=False):
-                    # Open presence client-stream from Connector -> aa.v3.Control/presence.
+                    # Open presence client-stream from Connector -> afield.v1.Control/presence.
                     presence_mesh = Mesh(Router(router_url), token=dev_token)
                     async with presence_mesh:
                         presence_task = asyncio.create_task(
                             presence_mesh.call_client_stream(
-                                "aa.v3.Control",
+                                "afield.v1.Control",
                                 "presence",
                                 EmptyRequest(),
                                 _presence_reports(),
@@ -312,7 +312,7 @@ async def test_real_meshcall_v05_router_end_to_end(tmp_path: Path, db_engine, re
                             async with Mesh(Router(router_url), token=client_token) as client_mesh:
                                 for _ in range(30):
                                     listed = await client_mesh.call_unary(
-                                        "aa.v3.Control",
+                                        "afield.v1.Control",
                                         "list_devices",
                                         EmptyRequest(),
                                         ListDevicesResponse,
@@ -328,7 +328,7 @@ async def test_real_meshcall_v05_router_end_to_end(tmp_path: Path, db_engine, re
                                     name: str
 
                                 renamed = await client_mesh.call_unary(
-                                    "aa.v3.Control",
+                                    "afield.v1.Control",
                                     "rename_device",
                                     _RenameReq(device_id=dev_id, name="Renamed Mac"),
                                     DeviceRecord,
@@ -336,9 +336,9 @@ async def test_real_meshcall_v05_router_end_to_end(tmp_path: Path, db_engine, re
                                 assert renamed.name == "Renamed Mac"
                                 assert fake_admin.renamed_to == "Renamed Mac"
 
-                                # Fanout queries aap.v1.Sessions/get_sessions & aa.v3.Device/list_projects!
+                                # Fanout queries aap.v1.Sessions/get_sessions & afield.v1.Device/list_projects!
                                 sessions = await client_mesh.call_unary(
-                                    "aa.v3.Control",
+                                    "afield.v1.Control",
                                     "list_sessions_once",
                                     EmptyRequest(),
                                     ListSessionsOnceResponse,
@@ -354,7 +354,7 @@ async def test_real_meshcall_v05_router_end_to_end(tmp_path: Path, db_engine, re
                                     device_id: str
 
                                 opened = await client_mesh.call_unary(
-                                    "aa.v3.Control",
+                                    "afield.v1.Control",
                                     "open_tunnel",
                                     _OpenReq(device_id=dev_id),
                                     OpenTunnelResponse,
@@ -376,7 +376,7 @@ async def test_real_meshcall_v05_router_end_to_end(tmp_path: Path, db_engine, re
                                     tunnel_id: str
 
                                 revoked = await client_mesh.call_unary(
-                                    "aa.v3.Control",
+                                    "afield.v1.Control",
                                     "revoke_tunnel",
                                     _RevokeReq(device_id=dev_id, tunnel_id=opened.tunnel_id),
                                     RevokeTunnelResponse,

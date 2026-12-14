@@ -28,7 +28,7 @@ const SAMPLE_SESSION: SessionMention = {
   sessionId: "antigravity:abc-123",
   agent: "antigravity",
   agentName: "Antigravity",
-  cwd: "/Users/me/Agents-Anywhere",
+  cwd: "/Users/me/Afield",
 }
 
 const SAMPLE_PROJECT: ProjectMention = {
@@ -43,11 +43,11 @@ const SAMPLE_PROJECT: ProjectMention = {
 
 const SAMPLE_LOCAL_PROJECT: ProjectMention = {
   kind: "project",
-  key: "project:mac:/Users/me/Agents-Anywhere",
-  label: "Agents-Anywhere",
+  key: "project:mac:/Users/me/Afield",
+  label: "Afield",
   deviceId: "mac",
   deviceName: "MacBook Pro",
-  cwd: "/Users/me/Agents-Anywhere",
+  cwd: "/Users/me/Afield",
 }
 
 const SAMPLE_AGENT: AgentMention = {
@@ -72,11 +72,11 @@ const SAMPLE_DEVICE: DeviceMention = {
 
 const SAMPLE_FILE_LOCAL: FileMention = {
   kind: "file",
-  key: "file:mac:/Users/me/Agents-Anywhere/web-v3/composer.tsx",
+  key: "file:mac:/Users/me/Afield/web-v3/composer.tsx",
   label: "composer.tsx",
   deviceId: "mac",
   deviceName: "MacBook Pro",
-  path: "/Users/me/Agents-Anywhere/web-v3/composer.tsx",
+  path: "/Users/me/Afield/web-v3/composer.tsx",
 }
 
 const SAMPLE_FILE_REMOTE: FileMention = {
@@ -132,7 +132,7 @@ describe("composer draft serialization & normalization", () => {
       { type: "mention", mention: SAMPLE_FILE_LOCAL },
     ]
     const encoded = encodeComposerDraft(segs)
-    expect(encoded.startsWith('{"__aaComposerDraft":1,')).toBe(true)
+    expect(encoded.startsWith('{"__afieldComposerDraft":1,')).toBe(true)
     const decoded = decodeComposerDraft(encoded)
     expect(decoded).toEqual(normalizeSegments(segs))
     expect(hasMentions(decoded)).toBe(true)
@@ -183,7 +183,7 @@ describe("compileComposerPrompt", () => {
     // Inline expansions
     expect(compiled).toContain("「修复自动更新」(`session:antigravity:abc-123`, Antigravity @ MacBook Pro)")
     expect(compiled).toContain("dsh-desktop (`C:\\code\\dsh-desktop`, HUAWEI-MateBook-Pro)")
-    expect(compiled).toContain("`/Users/me/Agents-Anywhere/web-v3/composer.tsx`")
+    expect(compiled).toContain("`/Users/me/Afield/web-v3/composer.tsx`")
     expect(compiled).toContain("`C:\\My Projects\\README.md` (HUAWEI-MateBook-Pro)")
     expect(compiled).toContain("Codex (`codex` @ HUAWEI-MateBook-Pro)")
     expect(compiled).toContain("HUAWEI-MateBook-Pro (`device:win`)")
@@ -192,7 +192,7 @@ describe("compileComposerPrompt", () => {
     expect(compiled).toContain("orches sessions read mac antigravity:abc-123 --max-turns 6")
     expect(compiled).toContain('orches sessions send mac antigravity:abc-123 "<message>" --delivery auto --wait')
     expect(compiled).toContain('orches files ls win "C:\\\\code\\\\dsh-desktop"')
-    expect(compiled).toContain('orches files read mac "/Users/me/Agents-Anywhere/web-v3/composer.tsx"')
+    expect(compiled).toContain('orches files read mac "/Users/me/Afield/web-v3/composer.tsx"')
     expect(compiled).toContain('orches files read win "C:\\\\My Projects\\\\README.md"')
     expect(compiled).toContain('orches sessions create win codex -C "<cwd>" -p "<prompt>" --wait')
     expect(compiled).toContain("orches projects win")
@@ -222,7 +222,7 @@ describe("compileComposerPrompt", () => {
       ],
       { isOrchesAssistant: true, locale: "en" }
     )
-    expect(orchesCompiled).toContain("Agents Anywhere tools")
+    expect(orchesCompiled).toContain("Afield tools")
     expect(orchesCompiled).toContain("`list_files` / `search_files` / `run_shell`")
   })
 })

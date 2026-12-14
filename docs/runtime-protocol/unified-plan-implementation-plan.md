@@ -1,4 +1,4 @@
-# AA 统一原生 Plan：领域设计与完整实施计划
+# Afield 统一原生 Plan：领域设计与完整实施计划
 
 > 状态：设计已在本分支落地，2026-10-30。实际接口见统一 Plan 文档，验证记录见第 15 节。
 > 基线：执行 `git fetch origin` 后的 `origin/main`，提交 `27b89aba79cd7e04c77c2aa91688983dbc857747`。
@@ -6,7 +6,7 @@
 
 ## 1. 目标、范围与交付边界
 
-用户在 AA 的 Codex、Claude Code、DSH 会话中，都能使用 `/plan` 进入对应 Runtime 的原生规划模式。AA 统一规划规则、计划文档、审阅决定和客户端体验，Runtime 适配器负责原生输入输出转换。
+用户在 Afield 的 Codex、Claude Code、DSH 会话中，都能使用 `/plan` 进入对应 Runtime 的原生规划模式。Afield 统一规划规则、计划文档、审阅决定和客户端体验，Runtime 适配器负责原生输入输出转换。
 
 完整交付必须包含下面的闭环，不能把其中一个阶段作为整个功能完成的依据：
 
@@ -15,16 +15,16 @@
   → 原生规划模式生效
   → Agent 探索、按需提出澄清问题
   → 计划专用卡片显示生成状态，并接收真实正文增量
-  → 计划正文定稿并持久保存到 AA
+  → 计划正文定稿并持久保存到 Afield
   → 输入区显示绑定当前计划版本的内嵌确认面板
   → 同意并执行 / 提出修改 / 暂不执行
   → 执行结果与模式被原生状态校准
-  → 卡片和计划全文仍可在 AA 历史中打开
+  → 卡片和计划全文仍可在 Afield 历史中打开
 ```
 
 ### 1.1 本次功能必须覆盖
 
-- Codex 的 AA-owned app-server 路径和现有 IPC follower 路径；Claude SDK；DSH Bridge。
+- Codex 的 Afield-owned app-server 路径和现有 IPC follower 路径；Claude SDK；DSH Bridge。
 - Web、Desktop、Android、iOS 的新建会话和已有会话入口。
 - `/plan`、`/plan <任务>`、`/plan off`；附件沿已有能力与 MIME 限制处理。
 - 流式计划卡片、生成中扫光、定稿、生成中断、全文阅读、复制与导出 Markdown。
@@ -36,11 +36,11 @@
 
 消息队列、Goal、Agent 执行引擎重写、替换原生规划提示词、独立 Planning 微服务、用户编辑计划全文不属于本计划。阅读器首期只读；反馈修改通过 Agent 产生新版本。ACP/Pi 预留适配端口，本次不以合入 ACP 工作分支为前提。
 
-规划协作状态与权限策略分开。原生 Plan 模式不等于统一的操作系统只读隔离；AA 不因进入或退出 Plan 自动扩大权限。
+规划协作状态与权限策略分开。原生 Plan 模式不等于统一的操作系统只读隔离；Afield 不因进入或退出 Plan 自动扩大权限。
 
 ## 2. 实际基线与已有能力
 
-用户指定的 origin 是 fork `congwa/Agents-Anywhere`。本次拉取后的 main 最后提交日期为 2026-10-20；它不是此前调研过的 ACP 工作分支 `610c9684`，不混用两棵代码树的实现结论。
+用户指定的 origin 是 fork `congwa/Afield`。本次拉取后的 main 最后提交日期为 2026-10-20；它不是此前调研过的 ACP 工作分支 `610c9684`，不混用两棵代码树的实现结论。
 
 | 模块 | main 上实际已有 | 本功能的缺口 |
 | --- | --- | --- |
@@ -64,7 +64,7 @@
 
 ## 3. 统一产品规则
 
-| 输入或动作 | AA 的唯一语义 | 成功依据 |
+| 输入或动作 | Afield 的唯一语义 | 成功依据 |
 | --- | --- | --- |
 | `/plan` | 幂等请求进入规划，不发空任务 | 原生确认或明确的待生效状态 |
 | `/plan <任务>` | 保留任务原文，在规划模式下提交一次 | 模式与任务交付状态分别记录 |
@@ -120,10 +120,10 @@ Planning 是会话协作领域中的独立模块。共享规则在 Connector 执
 
 DSH、Claude 可能在工具仍等待用户时就需要显示完整正文，因此不能等 `tool/result` 才生成待审版本。
 
-- Codex：完成的原生 plan item 形成最终版本，随后由 AA 建立对应的续跑确认。
+- Codex：完成的原生 plan item 形成最终版本，随后由 Afield 建立对应的续跑确认。
 - DSH：`exit_plan_mode` 的完整入参／原生审阅 detail 形成待审版本，再发布确认交互。
 - Claude：审批前从原生补充后的工具输入或已确认的原生计划文档取得完整正文，冻结版本后发布交互。正文来源缺失时标记不可批准并返回明确原因，不能只显示一个 Approve 按钮。
-- 审批后的结构化结果用于记录实际执行事实。若原生端编辑了正文，应记录新的外部版本与实际来源，不覆盖 AA 用户此前看到并批准的版本。
+- 审批后的结构化结果用于记录实际执行事实。若原生端编辑了正文，应记录新的外部版本与实际来源，不覆盖 Afield 用户此前看到并批准的版本。
 
 ## 5. 模块划分与依赖
 
@@ -171,9 +171,9 @@ flowchart TD
 - `AgentRuntime` 门面组合共享 Planning 应用服务与各自端口，现有 `execute_command` 中的 plan 入口委托相同用例。不能再让通用 plan 用例回调同一个 command 入口形成循环。
 - 原生事件先转换为 typed observation，再由 Planning 应用服务校准并发布；SDK 对象不能穿过 Runtime 包边界。
 - Server 的 core 不导入外层，services 不导入 FastAPI、API 或具体 Store；复用[现有 Server 分层](../server-architecture.md)。Server 不复制 Connector 的原生状态机。
-- 客户端只依赖 AA 契约和能力。原生字段、原生权限模式恢复和 `intent.approve` 标签解释不进入 UI。
+- 客户端只依赖 Afield 契约和能力。原生字段、原生权限模式恢复和 `intent.approve` 标签解释不进入 UI。
 
-## 6. AA 契约与输入输出
+## 6. Afield 契约与输入输出
 
 以下是拟新增的协议，实施阶段先落 Server wire models，再生成 schemas；不是现有 API 的描述。
 
@@ -248,7 +248,7 @@ Notice 新增明确的计划审阅呈现类型和版本引用。已有回应路�
 
 对现有通知缓冲区增加明确的事件类别：全量草稿快照可按同一 draft 合并，append delta 不能被“只保留最后一条”的合并策略丢弃。背压时退化为完整草稿快照并携带游标；最终定稿与审阅状态使用可确认、可幂等重传的发布路径。
 
-Codex 的规范化审阅由 AA 创建，其重启恢复使用原有持久 reviewId、目标版本、操作记录与当前原生计划校准，不能换一个新身份反复发起确认。Claude／DSH 的原生 pending 则必须仍能从原生待答状态读到；两种恢复依据在适配器中区分。
+Codex 的规范化审阅由 Afield 创建，其重启恢复使用原有持久 reviewId、目标版本、操作记录与当前原生计划校准，不能换一个新身份反复发起确认。Claude／DSH 的原生 pending 则必须仍能从原生待答状态读到；两种恢复依据在适配器中区分。
 
 ## 7. 持久化、恢复与可靠性
 
@@ -292,7 +292,7 @@ Markdown 禁用任意 HTML／脚本执行，外链、附件与本机文件访问
 - `/plan`：支持的版本通过 `thread/settings/update.collaborationMode` 设置后续模式；不发空 turn。裸切换接口不存在时返回明确 capability 原因，不能用空模型回合伪装。
 - `/plan <任务>`：在同一 `turn/start` 发送原生 collaborationMode 与用户内容，保留当前 model/effort、权限配置、clientMessageId 和附件。
 - 模式 settings 使用 `developer_instructions:null` 取得内置规则，不自行复制一份 Codex Plan 系统提示词。
-- AA-owned 路径通过低层实验接口保留模式字段；核对 `experimentalApi` 和实际 payload。研究时 SDK 0.163.0 的稳定类型会丢弃该字段，字典路径可以保留。
+- Afield-owned 路径通过低层实验接口保留模式字段；核对 `experimentalApi` 和实际 payload。研究时 SDK 0.163.0 的稳定类型会丢弃该字段，字典路径可以保留。
 - IPC 路径更新真实 owner 的 thread settings，使用 owner 回包与后续快照校准，不在 follower 本地写一个 plan 标志了事。
 
 输出映射：
@@ -303,9 +303,9 @@ Markdown 禁用任意 HTML／脚本执行，外链、附件与本机文件访问
 - `thread/settings/updated`、resume 返回的 collaborationMode、IPC snapshot → 模式事实。
 - 现有 `item/tool/requestUserInput` → 普通澄清问答，不自动变成批准计划。
 
-Codex 没有与 DSH 相同的原生 exit-plan 待答工具。AA 对最终 plan 建立规范化审阅，批准后按指定版本切到 default 并启动关联实施回合；反馈作为 Plan 模式下的新请求。模式改变和实施启动之间若部分失败，按操作阶段恢复。
+Codex 没有与 DSH 相同的原生 exit-plan 待答工具。Afield 对最终 plan 建立规范化审阅，批准后按指定版本切到 default 并启动关联实施回合；反馈作为 Plan 模式下的新请求。模式改变和实施启动之间若部分失败，按操作阶段恢复。
 
-必须覆盖 SDK owner、IPC owner 两条路径，外部修改和重启后不能再固定上报 default。低版本选择能力探测或明确最低兼容依赖；不能据此擅自升级 AA 产品版本。
+必须覆盖 SDK owner、IPC owner 两条路径，外部修改和重启后不能再固定上报 default。低版本选择能力探测或明确最低兼容依赖；不能据此擅自升级 Afield 产品版本。
 
 ### 8.2 Claude Code
 
@@ -324,14 +324,14 @@ Codex 没有与 DSH 相同的原生 exit-plan 待答工具。AA 对最终 plan �
 ### 8.3 DSH
 
 - Python Runtime 和 TS Bridge 同时取消仅 compact 的硬编码限制，但只增加实际可用的 plan 入口，不无条件透传所有命令。
-- 通过原生 registry 或 Plan service 实现 `/plan`、精确 `/plan off`；`/plan <任务>` 使用原生 Plan 命令提交或等价的原生“设置＋交付”流程，接入 AA 稳定 operationId 与任务身份，防止重复 steer。
+- 通过原生 registry 或 Plan service 实现 `/plan`、精确 `/plan off`；`/plan <任务>` 使用原生 Plan 命令提交或等价的原生“设置＋交付”流程，接入 Afield 稳定 operationId 与任务身份，防止重复 steer。
 - DSH 的 Agent preset、permission preset 与 Plan 状态是不同对象，不把“新会话默认模式”preset 当作规划开关。
-- `plan/mode` 与 plan projection `{active,pending}` 归一为 AA 的已生效／待生效状态。注意投影 pending 是存在未生效变更，service get() 的可选 pending 可能表示目标值，适配时不能直接按字段名互换。
+- `plan/mode` 与 plan projection `{active,pending}` 归一为 Afield 的已生效／待生效状态。注意投影 pending 是存在未生效变更，service get() 的可选 pending 可能表示目标值，适配时不能直接按字段名互换。
 - `tool-call-delta.argumentsDelta` 中的 `exit_plan_mode.plan` → 草稿。使用可验证的增量 JSON 字符串解析，处理转义、Unicode 与不完整字段；完整入参和审阅 detail 定稿校准。
 - 原生 plan 必须非空且以一级 Markdown 标题开始；校验失败不生成可批准计划。
-- 保留 `intent.kind`、approve label 和可用时的 callId 关联。AA 按显式 approve label 反查原生选项，不能默认第一个选项就是批准。
+- 保留 `intent.kind`、approve label 和可用时的 callId 关联。Afield 按显式 approve label 反查原生选项，不能默认第一个选项就是批准。
 - 原生答案形状为 `{answers:[{id,selected,custom?}]}`；与 Codex 的 answers map、Claude 的 updated_input 不混用。
-- 批准返回 approved=true，退出在后续原生 step 边界生效；Keep planning／自填意见以工具错误携带反馈并继续规划；ASK_CANCELLED 返回 approved=false、结束回合且保持规划。三者映射到不同 AA 结果。
+- 批准返回 approved=true，退出在后续原生 step 边界生效；Keep planning／自填意见以工具错误携带反馈并继续规划；ASK_CANCELLED 返回 approved=false、结束回合且保持规划。三者映射到不同 Afield 结果。
 - 用户要求修改所产生的原生工具错误是已接受反馈的业务结果，不等同整个 Planning 操作失败；有意结束回合的诊断也不能直接显示为模型故障。通过原生关联身份和意图分类，而不是只检查 error 标记。
 - Host 没有挂载 Plan／commands／userQuestions 时分别报告能力，不将读取历史工具记录变成新的等待。
 
@@ -397,7 +397,7 @@ DSH 主线开发依赖为 0.2.0-rc.2；先用该基线核对原生服务与字�
 | A15 | 模式成功但任务失败／批准成功但实施失败 | 保存部分事实，只恢复安全阶段，不重新批准 |
 | A16 | Connector、Server、DSH Host 分别重启 | 历史可读，当前模式重新校准，不从历史伪造原生等待 |
 | A17 | Codex IPC owner／所有权冲突 | 使用 owner 路径；不并发 SDK 写入，不清锁接管 |
-| A18 | 外部端进入、退出、修改计划 | AA 跟随事实，退出不推断为批准，版本来源清晰 |
+| A18 | 外部端进入、退出、修改计划 | Afield 跟随事实，退出不推断为批准，版本来源清晰 |
 | A19 | 离线打开历史计划与导出 | 不访问原生文件，账号权限正确，Markdown 原文完整 |
 | A20 | 卡片离屏、减少动态效果、长文、切会话 | 动画／滚动正确；迟到回包不污染新页面或清掉新草稿 |
 | A21 | 超大、非完整正文和恶意 Markdown | 有界拒绝或安全显示，不能截断后批准，不执行脚本 |
@@ -452,7 +452,7 @@ Web:
   corepack yarn test
 
 Desktop:
-  corepack yarn workspace agents-anywhere-desktop-renderer protocol:check
+  corepack yarn workspace afield-desktop-renderer protocol:check
   corepack yarn renderer:typecheck
   corepack yarn test:main
 
@@ -463,10 +463,10 @@ Android:
   ./gradlew :app:compileDebugKotlin :app:assembleDebug
 
 iOS（从 ios/ 运行）:
-  xcodebuild -project 'Agents Anywhere/Agents Anywhere.xcodeproj'
-    -scheme 'Agents Anywhere' -configuration Debug -sdk iphonesimulator
+  xcodebuild -project 'Afield/Afield.xcodeproj'
+    -scheme 'Afield' -configuration Debug -sdk iphonesimulator
     -destination 'generic/platform=iOS Simulator'
-    -derivedDataPath /tmp/aa-plan-ios CODE_SIGNING_ALLOWED=NO build
+    -derivedDataPath /tmp/afield-plan-ios CODE_SIGNING_ALLOWED=NO build
 ```
 
 Server 测试前按开发指南把 Connector 包安装到 Server 测试环境，并验证 `AGENT_SERVER_TEST_DB_URL` 的用途。协议生成后运行差异检查，确认 manifest hashes、Web/Desktop 生成类型以及 Android/iOS 手写 DTO 一致。Rust、Vite、Docker 部署规则如后续涉及仍照仓库执行；本功能计划本身不授权部署。
@@ -481,9 +481,9 @@ Server 测试前按开发指南把 Connector 包安装到 Server 测试环境，
 
 ## 13. 完整交付门槛
 
-- [ ] 三家都能从 AA 裸 `/plan` 进入原生模式，且首轮 `/plan <任务>` 已按 Plan 执行。
+- [ ] 三家都能从 Afield 裸 `/plan` 进入原生模式，且首轮 `/plan <任务>` 已按 Plan 执行。
 - [ ] 三家目标版本在四端都有专用卡片与真实流式正文，动画随生成状态结束；final_only 兼容降级有明确标记且不替代此项验收。
-- [ ] 最终计划持久保存在 AA，Connector 离线与会话重开后仍能查阅和导出。
+- [ ] 最终计划持久保存在 Afield，Connector 离线与会话重开后仍能查阅和导出。
 - [ ] 最终版本出现统一输入区确认面板，批准、修改、暂不执行三条链路都有真实原生结果。
 - [ ] 批准绑定确切正文版本；重复、多端、原生端先回应和版本更新不会错误执行。
 - [ ] 模式、决定、任务交付、实施开始分别确认；unknown 和部分成功不会盲目重试。
@@ -500,7 +500,7 @@ Server 测试前按开发指南把 Connector 包安装到 Server 测试环境，
 - 公开 Codex 源码研究固定至 [c9750d7f](https://github.com/openai/codex/tree/c9750d7f50052b29f53def02b5cf2160ae49a3d9)。桌面专用卡片、输入区执行确认与非模态阅读标签页另核对本机发行前端 26.1023.51421（22530）的 plan-summary-item-content、composer-content、pending-request-item-panel、请求卡片容器、plan-side-panel、plan-tab-content；Writing plan 标题扫光和流式 Markdown 属于发行前端，不能说成公开仓库已经提供同一 UI 源文件。
 - [Claude 权限文档](https://code.claude.com/docs/en/agent-sdk/permissions)、[Python SDK](https://code.claude.com/docs/en/agent-sdk/python)；研究时本机 CLI 2.1.309、Python SDK 0.2.168，另读官方 JS SDK 0.3.314 类型。模型 ExitPlanModeInput 不要求 plan 与文档示例不同，适配时区分模型参数、补充回调输入和结构化结果。
 - [Claude ACP 的计划正文提取参考](https://github.com/agentclientprotocol/claude-agent-acp/blob/2fd46c866d4ff2939fe1b1245b15a536d6de7c0b/src/exit-plan.ts#L134)：结构化最终输出与补充输入的区别。这里只参考公开实现，不引入该依赖或要求迁移 Claude 接入架构。
-- [DSH 原生 Plan 固定源码](https://github.com/deepseek-ai/deepseek-harness/blob/ce7073d51254c26cd63b22a60835b8f948deb447/packages/plan/plan-mode/src/index.ts)、[原生状态类型](https://github.com/deepseek-ai/deepseek-harness/blob/ce7073d51254c26cd63b22a60835b8f948deb447/packages/plan/plan-mode/src/types.ts)。该提交包版本为 0.2.2-alpha.2，与 AA main 开发依赖不同。
+- [DSH 原生 Plan 固定源码](https://github.com/deepseek-ai/deepseek-harness/blob/ce7073d51254c26cd63b22a60835b8f948deb447/packages/plan/plan-mode/src/index.ts)、[原生状态类型](https://github.com/deepseek-ai/deepseek-harness/blob/ce7073d51254c26cd63b22a60835b8f948deb447/packages/plan/plan-mode/src/types.ts)。该提交包版本为 0.2.2-alpha.2，与 Afield main 开发依赖不同。
 
 ### 14.2 P0 必须消除的具体不确定性
 

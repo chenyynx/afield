@@ -180,9 +180,9 @@ describe("Cloud VFS path safety, CRUD, grep & encrypted Drive sync", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     const vfs = new AssistantVfsManager({
-      accountId: "https://aa.local::u-vfs",
+      accountId: "https://afield.local::u-vfs",
       userId: "u-vfs",
-      serverUrl: "https://aa.local",
+      serverUrl: "https://afield.local",
       getAccessToken: async () => "token-1",
       getEncryptionContext: () => ({ enabled: true, dek, keyVersion: 1 }),
     })
@@ -225,9 +225,9 @@ describe("Cloud VFS with encryption on", () => {
     }))
     try {
       const vfs = new AssistantVfsManager({
-        accountId: "https://aa.local::u-vfs-nokv",
+        accountId: "https://afield.local::u-vfs-nokv",
         userId: "u-vfs-nokv",
-        serverUrl: "https://aa.local",
+        serverUrl: "https://afield.local",
         getAccessToken: async () => "token-1",
         getEncryptionContext: () => ({ enabled: true, dek, keyVersion: null }),
       })
@@ -411,14 +411,14 @@ describe("Cloud VFS pulling from the drive", () => {
     new AssistantVfsManager({
       accountId,
       userId: "u-pull",
-      serverUrl: "https://aa.local",
+      serverUrl: "https://afield.local",
       getAccessToken: async () => "token-1",
       getEncryptionContext: () => ({ enabled: enc.dek !== null, dek: enc.dek, keyVersion: enc.dek ? 1 : null }),
     })
 
   it("keeps a file the server lists as workspace/… under its local path, once", async () => {
     stubDrive([{ id: "df_notes", vfs_path: "workspace/notes.md", bytes: new TextEncoder().encode("hello") }])
-    const vfs = manager("https://aa.local::u-pull-plain")
+    const vfs = manager("https://afield.local::u-pull-plain")
 
     expect((await vfs.syncWithCloudDrive()).downloaded).toBe(1)
     expect((await vfs.listFiles()).map((f) => f.path)).toEqual(["/workspace/notes.md"])
@@ -426,7 +426,7 @@ describe("Cloud VFS pulling from the drive", () => {
 
     // Already here: a second sync neither downloads nor adds a copy.
     expect((await vfs.syncWithCloudDrive()).downloaded).toBe(0)
-    const all = await vault.listVfsEntries("https://aa.local::u-pull-plain")
+    const all = await vault.listVfsEntries("https://afield.local::u-pull-plain")
     expect(all.map((e) => e.path)).toEqual(["/workspace/notes.md"])
   })
 
@@ -443,14 +443,14 @@ describe("Cloud VFS pulling from the drive", () => {
         encryption_nonce: sealed.nonce,
       },
     ])
-    const vfs = manager("https://aa.local::u-pull-enc", { dek })
+    const vfs = manager("https://afield.local::u-pull-enc", { dek })
 
     expect((await vfs.syncWithCloudDrive()).downloaded).toBe(1)
     expect(await vfs.readText("/workspace/secret.md")).toBe("encrypted note")
   })
 
   it("drops copies an earlier pull saved under the server's spelling", async () => {
-    const accountId = "https://aa.local::u-pull-legacy"
+    const accountId = "https://afield.local::u-pull-legacy"
     const content = btoa("old")
     await vault.saveVfsEntry({
       key: `${accountId}::workspace/old.md`,
@@ -477,7 +477,7 @@ describe("Cloud VFS pulling from the drive", () => {
       { id: "df_v2", vfs_path: "workspace/log.md", bytes: new TextEncoder().encode("v2"), completed_at: "2026-11-21T00:00:00Z" },
       { id: "df_v1", vfs_path: "workspace/log.md", bytes: new TextEncoder().encode("v1"), completed_at: "2026-11-20T00:00:00Z" },
     ])
-    const vfs = manager("https://aa.local::u-pull-versions")
+    const vfs = manager("https://afield.local::u-pull-versions")
 
     await vfs.syncWithCloudDrive()
     expect(await vfs.readText("log.md")).toBe("v2")
@@ -490,7 +490,7 @@ describe("Cloud VFS pulling from the drive", () => {
       bytes: new TextEncoder().encode(String(i)),
     }))
     const { listed } = stubDrive(files)
-    const vfs = manager("https://aa.local::u-pull-pages")
+    const vfs = manager("https://afield.local::u-pull-pages")
 
     expect((await vfs.syncWithCloudDrive()).downloaded).toBe(205)
     expect(listed.length).toBe(2)

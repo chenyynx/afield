@@ -1,9 +1,9 @@
-import AAClientCore
+import AfieldClientCore
 import Foundation
 import UserNotifications
 
-/// Intercepts remote APNs (`aps["mutable-content"] = 1`, `aa.*`) and JPush (`notification.ios["mutable-content"] = true`,
-/// `aa_*` / `extras.aa_*`) notifications to render and attach the 1:1 sidebar-matching Agent mark + device color dot icon.
+/// Intercepts remote APNs (`aps["mutable-content"] = 1`, `afield.*`) and JPush (`notification.ios["mutable-content"] = true`,
+/// `afield_*` / `extras.afield_*`) notifications to render and attach the 1:1 sidebar-matching Agent mark + device color dot icon.
 final class NotificationService: UNNotificationServiceExtension, @unchecked Sendable {
     private let lock = NSLock()
     private var contentHandler: ((UNNotificationContent) -> Void)?

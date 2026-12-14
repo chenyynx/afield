@@ -2,7 +2,7 @@
 // so remote sign-out ("在此设备上登出") clears local renderer state and opens the standard
 // sign-in dialog exactly once — even across restarts or cold boots.
 
-export const REMOTE_LOGOUT_SEQ_STORAGE_KEY = "aa.v3.desktop.remoteLogoutSeq"
+export const REMOTE_LOGOUT_SEQ_STORAGE_KEY = "afield.desktop.remoteLogoutSeq"
 
 export interface RemoteLogoutEvaluation {
   shouldPromptSignIn: boolean

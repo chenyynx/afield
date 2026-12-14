@@ -48,7 +48,7 @@ import { StateDb } from "../src/storage/state-db.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 
-function makeTempDir(t: test.TestContext, prefix = "aa-v3-s2a-"): string {
+function makeTempDir(t: test.TestContext, prefix = "afield-v1-s2a-"): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
@@ -71,7 +71,7 @@ function makeStateDbWithProfile(
 
   const profileId = opts?.profileId ?? "prof-test-1";
   const deviceId = opts?.deviceId ?? "dev-test-1";
-  stateDb.upsertProfileBinding(profileId, "https://aa.example.com", "user-1", {
+  stateDb.upsertProfileBinding(profileId, "https://afield.example.com", "user-1", {
     enrollOnline: true,
     mode: opts?.mode ?? "encrypted",
     deviceId,
@@ -861,7 +861,7 @@ test("SasPairingManager triggers 10-minute lockout + alert after 5 failures with
 });
 
 // ---------------------------------------------------------------------------
-// 6. contracts/aa-v3/sas-vectors.json verification
+// 6. contracts/afield-v1/sas-vectors.json verification
 // ---------------------------------------------------------------------------
 
 interface SasVectorEntry {
@@ -882,8 +882,8 @@ interface SasVectorEntry {
   sas_code_normalized: string;
 }
 
-test("contracts/aa-v3/sas-vectors.json deterministic test vectors match framing & SasPairingManager", (t) => {
-  const vectorsPath = path.join(REPO_ROOT, "contracts", "aa-v3", "sas-vectors.json");
+test("contracts/afield-v1/sas-vectors.json deterministic test vectors match framing & SasPairingManager", (t) => {
+  const vectorsPath = path.join(REPO_ROOT, "contracts", "afield-v1", "sas-vectors.json");
   const parsed = JSON.parse(readFileSync(vectorsPath, "utf8")) as {
     schema_version: number;
     protocol: string;
@@ -891,7 +891,7 @@ test("contracts/aa-v3/sas-vectors.json deterministic test vectors match framing 
   };
 
   assert.equal(parsed.schema_version, 1);
-  assert.equal(parsed.protocol, "aa-v3/sas");
+  assert.equal(parsed.protocol, "afield-v1/sas");
   assert.ok(parsed.vectors.length >= 4);
 
   for (const vec of parsed.vectors) {
@@ -1009,7 +1009,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   const localAdminCaller = gate.resolveCaller(
     "local",
     makeMockCtx({
-      service: "aa.v3.LocalAdmin",
+      service: "afield.v1.LocalAdmin",
       method: "status",
       tokenPrincipal: "local_admin:cli",
     }),
@@ -1073,21 +1073,21 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
       service: AAP_MESHCALL_SESSIONS_SERVICE,
       method: "get_sessions",
       tokenPrincipal: "control:server",
-      metadata: { "aa-caller": "mcp" },
+      metadata: { "afield-caller": "mcp" },
     }),
   );
   assert.equal(mcpByMeta.kind, "mcp");
 
   const controlCaller = gate.resolveCaller(
     "remote",
-    makeMockCtx({ service: "aa.v3.DeviceAdmin", method: "ping", tokenPrincipal: "control:server" }),
+    makeMockCtx({ service: "afield.v1.DeviceAdmin", method: "ping", tokenPrincipal: "control:server" }),
   );
   assert.equal(controlCaller.kind, "control_plane");
 
   // --- LocalMesh rules ---
   assert.equal(
     await localInterceptor(
-      makeMockCtx({ service: "aa.v3.LocalAdmin", method: "status", tokenPrincipal: "local_admin" }),
+      makeMockCtx({ service: "afield.v1.LocalAdmin", method: "status", tokenPrincipal: "local_admin" }),
       {},
       okNext,
     ),
@@ -1097,7 +1097,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
     () =>
       localInterceptor(
         makeMockCtx({
-          service: "aa.v3.LocalAdmin",
+          service: "afield.v1.LocalAdmin",
           method: "shutdown",
           tunnel: { id: "local-tun", principal: "renderer", scopes: [], sealed: false },
         }),
@@ -1109,7 +1109,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   assert.equal(
     await localInterceptor(
       makeMockCtx({
-        service: "aa.v3.Terminals",
+        service: "afield.v1.Terminals",
         method: "create",
         tunnel: { id: "local-tun", principal: "renderer", scopes: [], sealed: false },
       }),
@@ -1119,7 +1119,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
     "ok",
   );
   await assert.rejects(
-    () => localInterceptor(makeMockCtx({ service: "aa.v3.DeviceAdmin", method: "ping" }), {}, okNext),
+    () => localInterceptor(makeMockCtx({ service: "afield.v1.DeviceAdmin", method: "ping" }), {}, okNext),
     (err: unknown) => err instanceof PermissionDeniedError && err.reason === "remote_only_service",
   );
 
@@ -1127,7 +1127,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   await assert.rejects(
     () =>
       remoteInterceptor(
-        makeMockCtx({ service: "aa.v3.LocalAdmin", method: "status", tokenPrincipal: "control:srv" }),
+        makeMockCtx({ service: "afield.v1.LocalAdmin", method: "status", tokenPrincipal: "control:srv" }),
         {},
         okNext,
       ),
@@ -1135,7 +1135,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   );
   assert.equal(
     await remoteInterceptor(
-      makeMockCtx({ service: "aa.v3.DeviceAdmin", method: "ping", tokenPrincipal: "control:srv" }),
+      makeMockCtx({ service: "afield.v1.DeviceAdmin", method: "ping", tokenPrincipal: "control:srv" }),
       {},
       okNext,
     ),
@@ -1144,7 +1144,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   await assert.rejects(
     () =>
       remoteInterceptor(
-        makeMockCtx({ service: "aa.v3.DeviceAdmin", method: "ping", tunnel: plainTunnel }),
+        makeMockCtx({ service: "afield.v1.DeviceAdmin", method: "ping", tunnel: plainTunnel }),
         {},
         okNext,
       ),
@@ -1155,11 +1155,11 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   for (const svc of [
     AAP_MESHCALL_AGENTS_SERVICE,
     AAP_MESHCALL_SESSIONS_SERVICE,
-    "aa.v3.Agents",
-    "aa.v3.Terminals",
-    "aa.v3.Device",
-    "aa.v3.Logs",
-    "aa.v3.Previews",
+    "afield.v1.Agents",
+    "afield.v1.Terminals",
+    "afield.v1.Device",
+    "afield.v1.Logs",
+    "afield.v1.Previews",
   ]) {
     assert.equal(
       await remoteInterceptor(
@@ -1193,8 +1193,8 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   for (const [svc, method] of [
     [AAP_MESHCALL_SESSIONS_SERVICE, "get_sessions"],
     [AAP_MESHCALL_AGENTS_SERVICE, "get_agents"],
-    ["aa.v3.Device", "info"],
-    ["aa.v3.Device", "list_projects"],
+    ["afield.v1.Device", "info"],
+    ["afield.v1.Device", "list_projects"],
   ] as const) {
     assert.equal(
       await remoteInterceptor(
@@ -1211,13 +1211,13 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
     [AAP_MESHCALL_SESSIONS_SERVICE, "send"],
     [AAP_MESHCALL_SESSIONS_SERVICE, "get_snapshot"],
     [AAP_MESHCALL_AGENTS_SERVICE, "authenticate"],
-    ["aa.v3.Device", "update_settings"],
-    ["aa.v3.Device", "set_session_pinned"],
-    ["aa.v3.Device", "revoke_paired_client"],
-    ["aa.v3.Agents", "list"],
-    ["aa.v3.Terminals", "list"],
-    ["aa.v3.Logs", "list"],
-    ["aa.v3.Previews", "list"],
+    ["afield.v1.Device", "update_settings"],
+    ["afield.v1.Device", "set_session_pinned"],
+    ["afield.v1.Device", "revoke_paired_client"],
+    ["afield.v1.Agents", "list"],
+    ["afield.v1.Terminals", "list"],
+    ["afield.v1.Logs", "list"],
+    ["afield.v1.Previews", "list"],
   ] as const) {
     await assert.rejects(
       () =>
@@ -1231,7 +1231,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   }
 
   // MCP with allowMcp === false gets mcp_disabled on AAP Agents/Sessions & read-only Device,
-  // and mcp_forbidden on aa.v3.{Agents,Terminals,Logs,Previews} & mutating Device
+  // and mcp_forbidden on afield.{Agents,Terminals,Logs,Previews} & mutating Device
   await assert.rejects(
     () =>
       remoteInterceptor(
@@ -1262,9 +1262,9 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
     () =>
       remoteInterceptor(
         makeMockCtx({
-          service: "aa.v3.Device",
+          service: "afield.v1.Device",
           method: "info",
-          metadata: { "aa-caller": "mcp" },
+          metadata: { "afield-caller": "mcp" },
         }),
         {},
         okNext,
@@ -1274,7 +1274,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   await assert.rejects(
     () =>
       remoteInterceptor(
-        makeMockCtx({ service: "aa.v3.Terminals", method: "exec_command", tokenPrincipal: "mcp:client-1" }),
+        makeMockCtx({ service: "afield.v1.Terminals", method: "exec_command", tokenPrincipal: "mcp:client-1" }),
         {},
         okNext,
       ),
@@ -1283,7 +1283,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   await assert.rejects(
     () =>
       remoteInterceptor(
-        makeMockCtx({ service: "aa.v3.Device", method: "fs_write", tokenPrincipal: "mcp:client-1" }),
+        makeMockCtx({ service: "afield.v1.Device", method: "fs_write", tokenPrincipal: "mcp:client-1" }),
         {},
         okNext,
       ),
@@ -1292,7 +1292,7 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   await assert.rejects(
     () =>
       remoteInterceptor(
-        makeMockCtx({ service: "aa.v3.Agents", method: "list", tokenPrincipal: "mcp:client-1" }),
+        makeMockCtx({ service: "afield.v1.Agents", method: "list", tokenPrincipal: "mcp:client-1" }),
         {},
         okNext,
       ),
@@ -1310,17 +1310,17 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   for (const [svc, method] of [
     [AAP_MESHCALL_SESSIONS_SERVICE, "send"],
     [AAP_MESHCALL_AGENTS_SERVICE, "get_agents"],
-    ["aa.v3.Device", "list_projects"],
-    ["aa.v3.Device", "fs_stat"],
-    ["aa.v3.Device", "fs_read"],
-    ["aa.v3.Device", "fs_write"],
-    ["aa.v3.Device", "push_drive_file"],
-    ["aa.v3.Terminals", "list"],
-    ["aa.v3.Terminals", "create"],
-    ["aa.v3.Terminals", "exec_command"],
-    ["aa.v3.Terminals", "read_output"],
-    ["aa.v3.Terminals", "write_input"],
-    ["aa.v3.Terminals", "close"],
+    ["afield.v1.Device", "list_projects"],
+    ["afield.v1.Device", "fs_stat"],
+    ["afield.v1.Device", "fs_read"],
+    ["afield.v1.Device", "fs_write"],
+    ["afield.v1.Device", "push_drive_file"],
+    ["afield.v1.Terminals", "list"],
+    ["afield.v1.Terminals", "create"],
+    ["afield.v1.Terminals", "exec_command"],
+    ["afield.v1.Terminals", "read_output"],
+    ["afield.v1.Terminals", "write_input"],
+    ["afield.v1.Terminals", "close"],
   ] as const) {
     assert.equal(
       await remoteInterceptor(
@@ -1332,17 +1332,17 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
     );
   }
 
-  // Even with allowMcp = true, aa.v3.{Agents,Logs,Previews}, stream-only Terminals, and admin Device methods STILL throw mcp_forbidden!
+  // Even with allowMcp = true, afield.{Agents,Logs,Previews}, stream-only Terminals, and admin Device methods STILL throw mcp_forbidden!
   for (const [svc, method] of [
-    ["aa.v3.Agents", "list"],
-    ["aa.v3.Terminals", "attach"],
-    ["aa.v3.Terminals", "resize"],
-    ["aa.v3.Logs", "list"],
-    ["aa.v3.Previews", "open"],
-    ["aa.v3.Device", "update_settings"],
-    ["aa.v3.Device", "set_session_pinned"],
-    ["aa.v3.Device", "revoke_paired_client"],
-    ["aa.v3.Device", "fetch_drive_file"],
+    ["afield.v1.Agents", "list"],
+    ["afield.v1.Terminals", "attach"],
+    ["afield.v1.Terminals", "resize"],
+    ["afield.v1.Logs", "list"],
+    ["afield.v1.Previews", "open"],
+    ["afield.v1.Device", "update_settings"],
+    ["afield.v1.Device", "set_session_pinned"],
+    ["afield.v1.Device", "revoke_paired_client"],
+    ["afield.v1.Device", "fetch_drive_file"],
   ] as const) {
     await assert.rejects(
       () =>
@@ -1357,10 +1357,10 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
 
   // Non-MCP control_plane callers remain forbidden on Terminals and Device write/drive methods even when allowMcp = true
   for (const [svc, method] of [
-    ["aa.v3.Terminals", "exec_command"],
-    ["aa.v3.Terminals", "list"],
-    ["aa.v3.Device", "fs_write"],
-    ["aa.v3.Device", "push_drive_file"],
+    ["afield.v1.Terminals", "exec_command"],
+    ["afield.v1.Terminals", "list"],
+    ["afield.v1.Device", "fs_write"],
+    ["afield.v1.Device", "push_drive_file"],
   ] as const) {
     await assert.rejects(
       () =>
@@ -1383,8 +1383,8 @@ test("DeviceGate enforces LocalMesh/RemoteMesh separation, caller attribution, a
   for (const [svc, method, principal] of [
     [AAP_MESHCALL_SESSIONS_SERVICE, "get_sessions", "mcp:client-1"],
     [AAP_MESHCALL_AGENTS_SERVICE, "get_agents", "mcp:client-1"],
-    ["aa.v3.Device", "info", "mcp:client-1"],
-    ["aa.v3.Terminals", "list", "mcp:client-1"],
+    ["afield.v1.Device", "info", "mcp:client-1"],
+    ["afield.v1.Terminals", "list", "mcp:client-1"],
     [AAP_MESHCALL_SESSIONS_SERVICE, "get_sessions", "control:server-v3"],
   ] as const) {
     await assert.rejects(
@@ -1528,7 +1528,7 @@ class S2ATestSessionsService {
   }
 }
 
-@service("aa.v3.DeviceAdmin", {
+@service("afield.v1.DeviceAdmin", {
   description: "Stage 2A E2E security integration test DeviceAdmin service.",
   targeted: true,
 })
@@ -1627,7 +1627,7 @@ test(
 
     // 1. Control plane can call DeviceAdmin/ping in encrypted mode
     const pingRes = await controlMesh.unary<Record<string, never>, { pong: boolean }>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "ping",
       {},
       { instance: deviceId },

@@ -478,7 +478,7 @@ export function toSessionLayout(tabs: readonly PanelTabSpec[]): SessionLayout {
   }
 }
 
-const SESSION_PANEL_CACHE_PREFIX = "aa.conversation.panel.tabs:"
+const SESSION_PANEL_CACHE_PREFIX = "afield.conversation.panel.tabs:"
 
 export interface CachedSessionPanel {
   tabs: PanelTabSpec[]

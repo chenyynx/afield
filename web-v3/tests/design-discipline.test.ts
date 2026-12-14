@@ -21,7 +21,7 @@ const componentFiles = [
   ...walk(path.join(root, "components"), [".tsx"]),
 ]
 
-describe("Anywhere UI design discipline", () => {
+describe("Afield UI design discipline", () => {
   it("uses semantic color tokens only: no hard-coded hex colors in TSX", () => {
     const offenders: string[] = []
     const hex = /(?<![\w&])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/

@@ -42,13 +42,13 @@ function enableStrictMode(t: test.TestContext): void {
 
 test("LogsService list & watch stream with filtering, pagination, and abort cleanup under MESHCALL_STRICT=1", { timeout: 20_000 }, async (t) => {
   enableStrictMode(t);
-  const dataDir = makeTempDir(t, "aa-s2b-logs-");
+  const dataDir = makeTempDir(t, "afield-s2b-logs-");
   const logStore = new LogStore(dataDir);
   const logsSvc = new LogsService({ logStore });
 
   assert.equal(contractWarnings(LogsService).length, 0);
   const contractJson = renderContract([logsSvc]);
-  assert.ok(contractJson.includes('"aa.v3.Logs"'));
+  assert.ok(contractJson.includes('"afield.v1.Logs"'));
   assert.ok(contractJson.includes('"LogEntry"'));
   assert.ok(contractJson.includes('"LogsListResponse"'));
 
@@ -72,7 +72,7 @@ test("LogsService list & watch stream with filtering, pagination, and abort clea
 
   // Targeted check: missing instance must fail.
   await assert.rejects(
-    () => clientMesh.unary("aa.v3.Logs", "list", {}),
+    () => clientMesh.unary("afield.v1.Logs", "list", {}),
     (err: unknown) => err instanceof MeshCallError && err.code === "invalid_argument",
   );
 
@@ -80,7 +80,7 @@ test("LogsService list & watch stream with filtering, pagination, and abort clea
   const page1 = await clientMesh.unary<
     { limit?: number; min_level?: string; source?: string },
     { entries: LogEntry[]; has_more: boolean }
-  >("aa.v3.Logs", "list", { limit: 2, min_level: "info" }, { instance: INSTANCE_ID });
+  >("afield.v1.Logs", "list", { limit: 2, min_level: "info" }, { instance: INSTANCE_ID });
   assert.equal(page1.entries.length, 2);
   assert.equal(page1.has_more, true);
   assert.equal(page1.entries[0]!.source, "frpc");
@@ -91,7 +91,7 @@ test("LogsService list & watch stream with filtering, pagination, and abort clea
     { limit?: number; before_seq?: number; min_level?: string },
     { entries: LogEntry[]; has_more: boolean }
   >(
-    "aa.v3.Logs",
+    "afield.v1.Logs",
     "list",
     { limit: 10, before_seq: page1.entries[0]!.seq, min_level: "info" },
     { instance: INSTANCE_ID },
@@ -104,7 +104,7 @@ test("LogsService list & watch stream with filtering, pagination, and abort clea
   const stream = clientMesh.serverStream<
     { tail?: number; min_level?: string; source?: string },
     LogEntry
-  >("aa.v3.Logs", "watch", { tail: 1, source: "router" }, { instance: INSTANCE_ID });
+  >("afield.v1.Logs", "watch", { tail: 1, source: "router" }, { instance: INSTANCE_ID });
 
   const first = await stream.next();
   assert.equal(first.done, false);
@@ -128,8 +128,8 @@ test("LogsService list & watch stream with filtering, pagination, and abort clea
 
 test("DeviceService info, settings, projects (recent vs manual reorder), FS, Git, attachments, drive fetch, and paired client revoke", { timeout: 30_000 }, async (t) => {
   enableStrictMode(t);
-  const dataDir = makeTempDir(t, "aa-s2b-device-data-");
-  const workDir = makeTempDir(t, "aa-s2b-device-work-");
+  const dataDir = makeTempDir(t, "afield-s2b-device-data-");
+  const workDir = makeTempDir(t, "afield-s2b-device-work-");
 
   const stateDb = new StateDb(dataDir);
   t.after(() => stateDb.close());
@@ -160,7 +160,7 @@ test("DeviceService info, settings, projects (recent vs manual reorder), FS, Git
 
   assert.equal(contractWarnings(DeviceService).length, 0);
   const contractJson = renderContract([deviceSvc]);
-  assert.ok(contractJson.includes('"aa.v3.Device"'));
+  assert.ok(contractJson.includes('"afield.v1.Device"'));
   assert.ok(contractJson.includes('"DeviceInfo"'));
   assert.ok(contractJson.includes('"SavedFileResponse"'));
 
@@ -178,7 +178,7 @@ test("DeviceService info, settings, projects (recent vs manual reorder), FS, Git
   await using clientMesh = await Mesh.connect(router);
 
   const call = <Req, Res>(method: string, req: Req, metadata?: Record<string, string>) =>
-    clientMesh.unary<Req, Res>("aa.v3.Device", method, req, {
+    clientMesh.unary<Req, Res>("afield.v1.Device", method, req, {
       instance: INSTANCE_ID,
       ...(metadata ? { metadata } : {}),
     });
@@ -384,7 +384,7 @@ test("DeviceService info, settings, projects (recent vs manual reorder), FS, Git
   assert.equal(readBigTail.encoding, "base64");
   assert.deepEqual(Buffer.from(readBigTail.content, "base64"), Buffer.alloc(1024, 0x42));
 
-  // Verify save_attachment with workspace cwd places file inside <cwd>/.agents-anywhere/attachments/<session_id>/
+  // Verify save_attachment with workspace cwd places file inside <cwd>/.afield/attachments/<session_id>/
   const savedWorkspaceAttachment = await call<
     { filename: string; data_base64: string; session_id?: string; cwd?: string },
     { path: string; size_bytes: number }
@@ -394,7 +394,7 @@ test("DeviceService info, settings, projects (recent vs manual reorder), FS, Git
     session_id: "sess-1",
     cwd: fsDir,
   });
-  assert.ok(savedWorkspaceAttachment.path.startsWith(path.join(fsDir, ".agents-anywhere", "attachments", "sess-1")));
+  assert.ok(savedWorkspaceAttachment.path.startsWith(path.join(fsDir, ".afield", "attachments", "sess-1")));
   assert.equal(savedWorkspaceAttachment.size_bytes, 14);
 
   // 4. Real git init -> git_status & git_diff (staged & unstaged)
@@ -624,7 +624,7 @@ test("DeviceService info, settings, projects (recent vs manual reorder), FS, Git
 
   // 7. Paired clients list + revoke hook
   const profileId = "prof-test-1";
-  stateDb.upsertProfileBinding(profileId, "https://aa.example.com", "user-1", {
+  stateDb.upsertProfileBinding(profileId, "https://afield.example.com", "user-1", {
     enrollOnline: true,
     mode: "encrypted",
     deviceId: "dev-uuid-1",
@@ -725,7 +725,7 @@ test("DeviceService info, settings, projects (recent vs manual reorder), FS, Git
 });
 
 test("pushDriveFile streams file body with Content-Length and SHA-256 without a hardcoded small client cap", async (t) => {
-  const dir = makeTempDir(t, "aa-v3-push-stream-");
+  const dir = makeTempDir(t, "afield-v1-push-stream-");
   const filePath = path.join(dir, "artifact.bin");
   const payload = randomBytes(256 * 1024 + 37);
   writeFileSync(filePath, payload);
@@ -761,14 +761,14 @@ test("pushDriveFile streams file body with Content-Length and SHA-256 without a 
 });
 
 test("Device/watch streams initial snapshot, settings updates, project mutations, and paired client changes", async (t) => {
-  const dir = makeTempDir(t, "aa-v3-device-watch-");
+  const dir = makeTempDir(t, "afield-v1-device-watch-");
   const workDir = path.join(dir, "work");
   mkdirSync(workDir, { recursive: true });
   const stateDb = new StateDb(dir);
   t.after(() => stateDb.close());
 
   const profileId = "prof-watch-1";
-  stateDb.upsertProfileBinding(profileId, "https://aa.example.test", "usr-1", {
+  stateDb.upsertProfileBinding(profileId, "https://afield.example.test", "usr-1", {
     enrollOnline: true,
     mode: "encrypted",
     deviceId: "dev-watch-1",
@@ -813,7 +813,7 @@ test("Device/watch streams initial snapshot, settings updates, project mutations
   // MCP caller must be rejected from Device/watch.
   await assert.rejects(async () => {
     for await (const _ev of client.serverStream(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "watch",
       {},
       { instance: "dev-watch-1", metadata: { "x-caller-kind": "mcp" } },
@@ -834,7 +834,7 @@ test("Device/watch streams initial snapshot, settings updates, project mutations
   const streamTask = (async () => {
     try {
       for await (const ev of client.serverStream<Record<string, never>, (typeof events)[number]>(
-        "aa.v3.Device",
+        "afield.v1.Device",
         "watch",
         {},
         { instance: "dev-watch-1", signal: ac.signal },
@@ -862,7 +862,7 @@ test("Device/watch streams initial snapshot, settings updates, project mutations
 
   // Project create -> projects_updated
   const proj = await client.unary<{ cwd: string; name?: string }, { id: string }>(
-    "aa.v3.Device",
+    "afield.v1.Device",
     "ensure_project",
     { cwd: path.join(workDir, "alpha"), name: "Alpha" },
     { instance: "dev-watch-1" },
@@ -874,7 +874,7 @@ test("Device/watch streams initial snapshot, settings updates, project mutations
 
   // Settings update -> settings_updated
   await client.unary(
-    "aa.v3.Device",
+    "afield.v1.Device",
     "update_settings",
     { device_name: "Renamed Watch Mac", device_color: "amber" },
     { instance: "dev-watch-1" },
@@ -892,13 +892,13 @@ test("Device/watch streams initial snapshot, settings updates, project mutations
 
   // Reorder project while in `recent` mode flips sort_mode -> `manual` AND emits settings_updated + projects_updated
   const proj2 = await client.unary<{ cwd: string; name?: string }, { id: string }>(
-    "aa.v3.Device",
+    "afield.v1.Device",
     "ensure_project",
     { cwd: path.join(workDir, "beta"), name: "Beta" },
     { instance: "dev-watch-1" },
   );
   await client.unary(
-    "aa.v3.Device",
+    "afield.v1.Device",
     "reorder_project",
     { id: proj2.id, prev_id: null, next_id: proj.id },
     { instance: "dev-watch-1" },
@@ -910,7 +910,7 @@ test("Device/watch streams initial snapshot, settings updates, project mutations
 
   // Revoke paired client -> paired_clients_updated
   await client.unary(
-    "aa.v3.Device",
+    "afield.v1.Device",
     "revoke_paired_client",
     { client_pub_key: "cli-pub-1" },
     { instance: "dev-watch-1" },

@@ -1,7 +1,7 @@
 /**
  * Local MCP Server (Streamable HTTP on 127.0.0.1 + stdio bridge for external MCP clients).
  *
- * Exposes the same Agents Anywhere device-orchestration tool surface as cloud `/mcp`
+ * Exposes the same Afield device-orchestration tool surface as cloud `/mcp`
  * (`list_devices`, `list_agents`, `list_projects`, `list_sessions`, `read_session`, `wait_session`,
  * `create_session`, `send_message`, `stop_session`, `answer_approval`) directly from the local `ConnectorHost`,
  * allowing both Orches (offline or online) and external MCP clients (Claude Desktop, Cursor,
@@ -10,7 +10,7 @@
  * Security boundaries:
  *   - Binds strictly to `127.0.0.1` (never `0.0.0.0`).
  *   - Rejects non-loopback `Host` headers (DNS-rebinding defense).
- *   - Restricts CORS to explicit local origins (`app://aa`, loopback `http://127.0.0.1:*` / `localhost:*`).
+ *   - Restricts CORS to explicit local origins (`app://afield`, loopback `http://127.0.0.1:*` / `localhost:*`).
  *   - Requires constant-time Bearer token auth (`aamcp_local_...`, stored in `state.db` & `0600` `local-mcp.json`).
  *   - Dynamically enforces `allowMcp` for loopback `127.0.0.1` access (in `encrypted` mode, Cloud MCP
  *     remains strictly blocked by `DeviceGate` while loopback Local MCP is independently controlled).
@@ -25,7 +25,7 @@ import { performance } from "node:perf_hooks";
 import readline from "node:readline";
 import type { Readable, Writable } from "node:stream";
 
-import type { SelectionValue } from "@anywhere-labs/aap";
+import type { SelectionValue } from "@afield/aap";
 import { writeAtomicFileSync } from "../../common/paths.js";
 import type { DeviceMode } from "../../contracts/timeline-types.js";
 import {
@@ -46,7 +46,7 @@ export const DEFAULT_LOCAL_MCP_PORT = 18940;
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
 
 export const LOCAL_MCP_SERVER_INSTRUCTIONS =
-  "Agents Anywhere Local MCP orchestrates coding agents (Claude Code, Codex, DSH, etc.), files, shell commands, and persistent interactive terminals on this machine.\n" +
+  "Afield Local MCP orchestrates coding agents (Claude Code, Codex, DSH, etc.), files, shell commands, and persistent interactive terminals on this machine.\n" +
   "Workflow:\n" +
   "1. Discover first: call list_devices, list_agents, and list_projects before creating sessions or running commands—never guess agent ids or working directories.\n" +
   "2. Read bounded history: use list_sessions (filter by agent/cwd/query/state; paginate with offset/limit) and read_session (defaults to 6 recent turns within 24k chars; paginate older turns with before_turn_seq; keep include_tool_details=false unless deeper debugging is needed).\n" +
@@ -113,7 +113,7 @@ export const LOCAL_MCP_TOOLS: readonly LocalMcpToolDefinition[] = [
   {
     name: "list_devices",
     description:
-      "List this local Agents Anywhere device, its mode, default working directory, and enabled agents. Supports optional search/pagination.",
+      "List this local Afield device, its mode, default working directory, and enabled agents. Supports optional search/pagination.",
     annotations: { readOnlyHint: true },
     inputSchema: {
       type: "object",
@@ -672,7 +672,7 @@ function isLoopbackHostHeader(hostHeader: string | undefined): boolean {
 
 function isAllowedCorsOrigin(origin: string | undefined, extraOrigins?: readonly string[]): boolean {
   if (!origin) return false;
-  if (origin === "app://aa") return true;
+  if (origin === "app://afield") return true;
   if (extraOrigins?.includes(origin)) return true;
   try {
     const parsed = new URL(origin);
@@ -738,7 +738,7 @@ export async function handleLocalMcpJsonRpc(
       protocolVersion: requestedVersion,
       capabilities: { tools: {} },
       serverInfo: {
-        name: "agents-anywhere-local",
+        name: "afield-local",
         version: ctx.connectorVersion,
       },
       instructions: LOCAL_MCP_SERVER_INSTRUCTIONS,
@@ -1273,8 +1273,8 @@ async function executeLocalMcpTool(
             device_name: deviceName,
             cwd,
             state,
-            unread: Boolean(raw.unread ?? ext["aa/unread"]),
-            pinned: Boolean(raw.pinned ?? ext["aa/pinned"]),
+            unread: Boolean(raw.unread ?? ext["afield/unread"]),
+            pinned: Boolean(raw.pinned ?? ext["afield/pinned"]),
             updated_at: updatedAt,
           };
         })
@@ -2135,7 +2135,7 @@ export class LocalMcpHttpServer {
     if (!match || !expectedToken || !constantTimeTokenEquals(match[1]!.trim(), expectedToken)) {
       res.writeHead(401, {
         "Content-Type": "application/json",
-        "WWW-Authenticate": 'Bearer realm="agents-anywhere-local-mcp"',
+        "WWW-Authenticate": 'Bearer realm="afield-local-mcp"',
       });
       res.end(JSON.stringify(rpcError(null, -32001, "Unauthorized: valid Bearer token required")));
       return;
@@ -2243,7 +2243,7 @@ export interface StdioMcpBridgeOptions {
 }
 
 /**
- * Stdio MCP bridge (`aa-connector mcp serve`) for external MCP clients (Claude Desktop, Cursor, Codex).
+ * Stdio MCP bridge (`afield-connector mcp serve`) for external MCP clients (Claude Desktop, Cursor, Codex).
  * Reads newline-delimited JSON-RPC 2.0 on `stdin`, handles handshake/ping locally, and forwards
  * `tools/list` + `tools/call` dynamically to the running local Connector's `local-mcp.json` endpoint.
  */
@@ -2261,7 +2261,7 @@ export async function runStdioMcpBridge(options: StdioMcpBridgeOptions): Promise
         return rpcError(
           reqId,
           -32003,
-          "Agents Anywhere Connector is not running or local MCP is disabled. Start Agents Anywhere and enable MCP.",
+          "Afield Connector is not running or local MCP is disabled. Start Afield and enable MCP.",
         );
       }
       try {
@@ -2294,11 +2294,11 @@ export async function runStdioMcpBridge(options: StdioMcpBridgeOptions): Promise
         return rpcError(
           reqId,
           -32003,
-          `Failed to reach local Agents Anywhere MCP server (${err instanceof Error ? err.message : String(err)}). Ensure Agents Anywhere is running and MCP is enabled.`,
+          `Failed to reach local Afield MCP server (${err instanceof Error ? err.message : String(err)}). Ensure Afield is running and MCP is enabled.`,
         );
       }
     }
-    return rpcError(reqId, -32003, "Local Agents Anywhere MCP server is unreachable");
+    return rpcError(reqId, -32003, "Local Afield MCP server is unreachable");
   };
 
   const rl = readline.createInterface({
@@ -2354,7 +2354,7 @@ export async function runStdioMcpBridge(options: StdioMcpBridgeOptions): Promise
           protocolVersion: requestedVersion,
           capabilities: { tools: {} },
           serverInfo: {
-            name: "agents-anywhere-local",
+            name: "afield-local",
             version: options.connectorVersion,
           },
         }),

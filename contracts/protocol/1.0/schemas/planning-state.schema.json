@@ -224,7 +224,7 @@
       "type": "object"
     }
   },
-  "$id": "urn:agents-anywhere:protocol:1.0:planning-state",
+  "$id": "urn:afield:protocol:1.0:planning-state",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {

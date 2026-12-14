@@ -3,7 +3,7 @@ Config/LocalSigning.xcconfig
 # Linked locally by scripts/bootstrap.sh
 Vendor/
 # Built locally by scripts/build-web-bundle.sh
-AgentsAnywhere/Resources/WebBundle/
+Afield/Resources/WebBundle/
 # Build artifacts
 .build/
 build/

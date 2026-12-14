@@ -99,7 +99,7 @@ export const DeviceInfoSchema = z
     allow_local_mcp: z.boolean().optional(),
     /** Whether Cloud (`/mcp`) access to this device is enabled (`false` offline or in `encrypted` mode; optional on wire for <=3.0.0-beta.5 Connectors). */
     allow_cloud_mcp: z.boolean().optional(),
-    /** Root directory under AA's user directory where no-project temporary conversations get their cwd. */
+    /** Root directory under Afield's user directory where no-project temporary conversations get their cwd. */
     scratch_root: z.string(),
     settings: DeviceSettingsSchema,
   })
@@ -301,9 +301,9 @@ export interface DeviceServiceOptions {
   resolveCaller?: (ctx: RpcContext) => CallerIdentity;
   onRevokeClient?: (clientPubKey: string, profileId: string) => void | Promise<void>;
   onSessionMetaChanged?: (sessionId: string) => void | Promise<void>;
-  /** Archive or restore a session in AA; `alsoAgent` runs the agent's own archive action too. */
+  /** Archive or restore a session in Afield; `alsoAgent` runs the agent's own archive action too. */
   onSessionArchive?: (sessionId: string, archived: boolean, alsoAgent: boolean) => void | Promise<void>;
-  /** Rename a session in AA; `alsoAgent` also renames it in the agent. */
+  /** Rename a session in Afield; `alsoAgent` also renames it in the agent. */
   onSessionRename?: (sessionId: string, title: string, alsoAgent: boolean) => void | Promise<void>;
   onSettingsChanged?: (changed?: DeviceSettingsChangeHints) => void | Promise<void>;
   onProjectsChanged?: () => void | Promise<void>;
@@ -328,7 +328,7 @@ interface DeviceWatcher {
   wake: (() => void) | null;
 }
 
-@service("aa.v3.Device", {
+@service("afield.v1.Device", {
   targeted: true,
   description:
     "Device info, global settings, live state watch stream, persistent projects, symmetrical filesystem & Git access, attachments/drive transfers, and paired client management.",
@@ -387,7 +387,7 @@ export class DeviceService {
     this.fetchImpl = options.fetchImpl;
   }
 
-  /** Push the latest device info & settings to all active `aa.v3.Device/watch` subscribers. */
+  /** Push the latest device info & settings to all active `afield.v1.Device/watch` subscribers. */
   notifySettingsChanged(): void {
     for (const watcher of this.watchers) {
       watcher.settingsDirty = true;
@@ -397,7 +397,7 @@ export class DeviceService {
     }
   }
 
-  /** Push the latest project list (including hidden/archived) to all active `aa.v3.Device/watch` subscribers. */
+  /** Push the latest project list (including hidden/archived) to all active `afield.v1.Device/watch` subscribers. */
   notifyProjectsChanged(): void {
     for (const watcher of this.watchers) {
       watcher.projectsDirty = true;
@@ -407,7 +407,7 @@ export class DeviceService {
     }
   }
 
-  /** Push the latest paired E2EE clients list to all active `aa.v3.Device/watch` subscribers. */
+  /** Push the latest paired E2EE clients list to all active `afield.v1.Device/watch` subscribers. */
   notifyPairedClientsChanged(): void {
     for (const watcher of this.watchers) {
       watcher.pairedClientsDirty = true;
@@ -417,7 +417,7 @@ export class DeviceService {
     }
   }
 
-  /** Push the latest host Desktop remote update state to all owner `aa.v3.Device/watch` subscribers. */
+  /** Push the latest host Desktop remote update state to all owner `afield.v1.Device/watch` subscribers. */
   notifyUpdateChanged(): void {
     for (const watcher of this.watchers) {
       watcher.updateDirty = true;
@@ -490,7 +490,7 @@ export class DeviceService {
   private assertWriteAllowed(ctx: RpcContext): CallerIdentity {
     const caller = this.resolveCaller(ctx);
     if (caller.kind === "mcp" || caller.kind === "control_plane") {
-      throw mcpForbiddenError("aa.v3.Device");
+      throw mcpForbiddenError("afield.v1.Device");
     }
     return caller;
   }
@@ -498,7 +498,7 @@ export class DeviceService {
   private assertOwnerWriteAllowed(ctx: RpcContext, methodName: string): CallerIdentity {
     const caller = this.assertWriteAllowed(ctx);
     if (caller.role === "collaborator") {
-      throw collaboratorForbiddenError("aa.v3.Device", methodName);
+      throw collaboratorForbiddenError("afield.v1.Device", methodName);
     }
     return caller;
   }
@@ -506,7 +506,7 @@ export class DeviceService {
   private assertClientOrMcpAllowed(ctx: RpcContext): CallerIdentity {
     const caller = this.resolveCaller(ctx);
     if (caller.kind === "control_plane") {
-      throw mcpForbiddenError("aa.v3.Device");
+      throw mcpForbiddenError("afield.v1.Device");
     }
     return caller;
   }
@@ -1022,7 +1022,7 @@ export class DeviceService {
 
   @mutates({
     description:
-      "Rename a workbench session. The new title is stored in AA; `also_agent` (the default) additionally asks the agent to rename the conversation, falling back to AA-only when it cannot.",
+      "Rename a workbench session. The new title is stored in Afield; `also_agent` (the default) additionally asks the agent to rename the conversation, falling back to Afield-only when it cannot.",
     idempotent: true,
     input: {
       session_id: z.string().min(1),
@@ -1057,7 +1057,7 @@ export class DeviceService {
 
   @mutates({
     description:
-      "Move a workbench session into or out of the archived group. AA's archive is metadata only; `also_agent` additionally runs the agent's own archive action when the live session offers one.",
+      "Move a workbench session into or out of the archived group. Afield's archive is metadata only; `also_agent` additionally runs the agent's own archive action when the live session offers one.",
     idempotent: true,
     input: {
       session_id: z.string().min(1),
@@ -1236,7 +1236,7 @@ export class DeviceService {
 
   @mutates({
     description:
-      "Save a base64-encoded attachment (up to 10 MiB decoded) with 0600 permissions inside <cwd>/.agents-anywhere/attachments when cwd is given, or under the Connector data directory.",
+      "Save a base64-encoded attachment (up to 10 MiB decoded) with 0600 permissions inside <cwd>/.afield/attachments when cwd is given, or under the Connector data directory.",
     input: {
       filename: z.string().min(1),
       data_base64: z.string(),
@@ -1410,7 +1410,7 @@ export class DeviceService {
     if (!this.onRemoteUpdateCommandFn) {
       throw new MeshCallError(
         "failed_precondition",
-        "Remote updates require Agents Anywhere Desktop on this device",
+        "Remote updates require Afield Desktop on this device",
         { retryable: false, details: { reason: "remote_update_unsupported" } },
       );
     }

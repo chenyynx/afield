@@ -79,13 +79,13 @@ export function displayBrowserHost(url: string): string {
   }
 }
 
-const EPHEMERAL_PREVIEW_AUTH_PARAMS = ["aa_preview_code", "aa_preview_token", "_aa_auth"]
+const EPHEMERAL_PREVIEW_AUTH_PARAMS = ["afield_preview_code", "afield_preview_token", "_afield_auth"]
 
 /**
  * Sanitize a browser URL before persisting or syncing it across devices:
  * - Only `http:` / `https:` URLs are synced (`about:blank` or invalid strings return `undefined`).
- * - Strips single-use preview auth query parameters (`aa_preview_code`, `aa_preview_token`, `_aa_auth`).
- * - Unwraps transient `/__aa/auth?code=...&next=...` gateway redirects back to the clean destination path.
+ * - Strips single-use preview auth query parameters (`afield_preview_code`, `afield_preview_token`, `_afield_auth`).
+ * - Unwraps transient `/__afield/auth?code=...&next=...` gateway redirects back to the clean destination path.
  */
 export function stripEphemeralPreviewAuth(raw: string | undefined | null): string | undefined {
   if (typeof raw !== "string") return undefined
@@ -94,7 +94,7 @@ export function stripEphemeralPreviewAuth(raw: string | undefined | null): strin
   try {
     const parsed = new URL(trimmed)
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined
-    if (parsed.pathname === "/__aa/auth") {
+    if (parsed.pathname === "/__afield/auth") {
       const nextParam = parsed.searchParams.get("next")
       const cleanNext = nextParam && nextParam.startsWith("/") ? nextParam : "/"
       return new URL(cleanNext, parsed.origin).toString()
@@ -121,7 +121,7 @@ export function buildPreviewUrlWithPath(
     try {
       const parsed = new URL(sourceUrl)
       const combined = `${parsed.pathname || "/"}${parsed.search}${parsed.hash}`
-      if (combined.startsWith("/") && !combined.startsWith("/__aa/auth")) {
+      if (combined.startsWith("/") && !combined.startsWith("/__afield/auth")) {
         nextPath = combined
       }
     } catch {

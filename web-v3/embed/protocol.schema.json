@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://agents-anywhere.dev/schemas/aa.render/2/protocol.schema.json",
-  "title": "aa.render/2 bridge messages",
+  "$id": "https://afield.dev/schemas/afield.render/2/protocol.schema.json",
+  "title": "afield.render/2 bridge messages",
   "description": "Every message between the native iOS / Android apps and the WebView render bundle (docs/v3/mobile-bridge.md). Generated from web-v3/embed/src/protocol.ts by `corepack yarn embed:schema`; do not edit by hand.",
   "$ref": "#/definitions/BridgeMessage",
   "definitions": {
@@ -230,7 +230,7 @@
         "type",
         "v"
       ],
-      "description": "One `aa.v3.Sessions/watch` WatchEvent, forwarded as is (`snapshot` / `message` / `item` / `session` / `control`)."
+      "description": "One `afield.v1.Sessions/watch` WatchEvent, forwarded as is (`snapshot` / `message` / `item` / `session` / `control`)."
     },
     "WatchEvent": {
       "anyOf": [
@@ -397,7 +397,7 @@
               "type": "null"
             }
           ],
-          "description": "Side panel layout saved with this conversation on the device (from `aa/layout`)."
+          "description": "Side panel layout saved with this conversation on the device (from `afield/layout`)."
         },
         "forked_from": {
           "type": "object",
@@ -2090,7 +2090,7 @@
         "type",
         "v"
       ],
-      "description": "`aa.v3.Terminals/attach` output frames, forwarded (data = base64)."
+      "description": "`afield.v1.Terminals/attach` output frames, forwarded (data = base64)."
     },
     "TermOutputMessage": {
       "type": "object",
@@ -2444,7 +2444,7 @@
         },
         "protocol": {
           "type": "string",
-          "const": "aa.render/2"
+          "const": "afield.render/2"
         },
         "capabilities": {
           "type": "array",

@@ -52,7 +52,7 @@ function sasCommitBase64Url(deviceId: string, pairingId: string, clientPubB64: s
     return h;
   };
   const payload = Buffer.concat([
-    lp("aa-v3/sas/commit"),
+    lp("afield-v1/sas/commit"),
     lp(deviceId),
     lp(pairingId),
     Buffer.from(clientPubB64, "base64url"),
@@ -224,7 +224,7 @@ test("ConnectorSupervisor cleans up and retries failed handshakes after ready", 
     ["LocalAdmin status", routerWithoutAdmin.url],
   ]) {
     await t.test(stage, async (t) => {
-      const dataDir = makeTempDir(t, "aa-dsk-handshake-");
+      const dataDir = makeTempDir(t, "afield-dsk-handshake-");
       const pidFile = path.join(dataDir, "first-pid");
       const entry = path.join(dataDir, "connector.mjs");
       writeFileSync(entry, [
@@ -257,7 +257,7 @@ test("ConnectorSupervisor cleans up and retries failed handshakes after ready", 
 });
 
 test("ConnectorSupervisor retries an attach handshake without stopping the external Connector", { timeout: 30_000 }, async (t) => {
-  const dataDir = makeTempDir(t, "aa-dsk-attach-retry-");
+  const dataDir = makeTempDir(t, "afield-dsk-attach-retry-");
   const { proc, ready } = await spawnExternalConnector(t, dataDir);
   t.mock.method(LocalAdminClient.prototype, "open_local_tunnel", async () => {
     throw new Error("Local tunnel unavailable during attach");
@@ -277,7 +277,7 @@ test("ConnectorSupervisor retries an attach handshake without stopping the exter
 });
 
 test("ConnectorSupervisor managed mode: serve --rpc, local tunnel, SSO login, enrollment tunnel refresh, SAS pairing notification, graceful quit", { timeout: 90_000 }, async (t) => {
-  const dataDir = makeTempDir(t, "aa-dsk-managed-");
+  const dataDir = makeTempDir(t, "afield-dsk-managed-");
   await using cloudRouter = await LocalRouter.start({ port: 0 });
   const control = await startMockControlPlane(t, cloudRouter.url);
 
@@ -320,7 +320,7 @@ test("ConnectorSupervisor managed mode: serve --rpc, local tunnel, SSO login, en
       retry: false,
     });
     const info = await rendererMesh.unary<Record<string, never>, { mode: string | null }>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "info",
       {},
       { instance: started.localConnection.deviceId },
@@ -379,7 +379,7 @@ test("ConnectorSupervisor managed mode: serve --rpc, local tunnel, SSO login, en
 
   await using controlMesh = await Mesh.connect(cloudRouter);
   await controlMesh.unary(
-    "aa.v3.DeviceAdmin",
+    "afield.v1.DeviceAdmin",
     "pairing_start",
     {
       pairing_id: pairingId,
@@ -405,7 +405,7 @@ test("ConnectorSupervisor managed mode: serve --rpc, local tunnel, SSO login, en
     { pairing_id: string },
     { status: string; d_pub: string | null; nonce_d: string | null }
   >(
-    "aa.v3.DeviceAdmin",
+    "afield.v1.DeviceAdmin",
     "pairing_status",
     { pairing_id: pairingId },
     { instance: deviceId },
@@ -416,7 +416,7 @@ test("ConnectorSupervisor managed mode: serve --rpc, local tunnel, SSO login, en
 
   // Client reveals nonce_c -> SAS code now visible on Host
   await controlMesh.unary(
-    "aa.v3.DeviceAdmin",
+    "afield.v1.DeviceAdmin",
     "pairing_reveal",
     { pairing_id: pairingId, nonce_c: Buffer.from(nonceC).toString("base64url") },
     { instance: deviceId },
@@ -444,7 +444,7 @@ test("ConnectorSupervisor managed mode: serve --rpc, local tunnel, SSO login, en
 // ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test("ConnectorSupervisor attached mode: attaches to external compatible Connector and never kills it on quit", { timeout: 60_000 }, async (t) => {
-  const dataDir = makeTempDir(t, "aa-dsk-attached-");
+  const dataDir = makeTempDir(t, "afield-dsk-attached-");
   const ext = await spawnExternalConnector(t, dataDir);
 
   const supervisor = new ConnectorSupervisor({
@@ -476,7 +476,7 @@ test("ConnectorSupervisor attached mode: attaches to external compatible Connect
 });
 
 test("ConnectorSupervisor attached mode: seamlessly takes over as managed when external Connector yields/exits", { timeout: 60_000 }, async (t) => {
-  const dataDir = makeTempDir(t, "aa-dsk-attached-takeover-");
+  const dataDir = makeTempDir(t, "afield-dsk-attached-takeover-");
   const ext = await spawnExternalConnector(t, dataDir);
   const conflicts: DesktopConflictInfo[] = [];
 
@@ -519,7 +519,7 @@ test("ConnectorSupervisor attached mode: seamlessly takes over as managed when e
 // ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test("ConnectorSupervisor incompatible version conflict -> user-confirmed resolveConflict('replace') takes over", { timeout: 60_000 }, async (t) => {
-  const dataDir = makeTempDir(t, "aa-dsk-conflict-");
+  const dataDir = makeTempDir(t, "afield-dsk-conflict-");
   const ext = await spawnExternalConnector(t, dataDir, "2.1.0");
   const conflicts: DesktopConflictInfo[] = [];
 
@@ -572,7 +572,7 @@ test("Bundled build/connector/desktop-entry.mjs strips ELECTRON_RUN_AS_NODE and 
     `unexpected bundled Claude SDK native binaries: ${bundledAnthropicPkgs.join(", ")}`,
   );
 
-  const dataDir = makeTempDir(t, "aa-dsk-bundled-");
+  const dataDir = makeTempDir(t, "afield-dsk-bundled-");
   const supervisor = new ConnectorSupervisor({
     entry: desktopEntry,
     execPath: process.execPath,
@@ -593,7 +593,7 @@ test("Bundled build/connector/desktop-entry.mjs strips ELECTRON_RUN_AS_NODE and 
 // ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test("ConnectorSupervisor.restart() restarts a managed Connector with a fresh PID and local tunnel", { timeout: 60_000 }, async (t) => {
-  const dataDir = makeTempDir(t, "aa-dsk-restart-");
+  const dataDir = makeTempDir(t, "afield-dsk-restart-");
   const supervisor = new ConnectorSupervisor({
     entry: CONNECTOR_CLI,
     execPath: process.execPath,

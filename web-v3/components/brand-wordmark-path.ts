@@ -1,8 +1,8 @@
-// Pre-shaped Caveat 500 SVG path identical to the live Agents Anywhere wordmark
-// (copied from anywhere-tokenhub/web/components/brand-wordmark-path.ts).
+// Pre-shaped Caveat 500 SVG path identical to the live Afield wordmark
+// (copied from afield-tokenhub/web/components/brand-wordmark-path.ts).
 // Keeps exact contextual alternates: A g e n.ss01 t.ss02 s space A n.ss01 y.ss02 w h.ss01 e r.ss02 e.ss01.
 
-export const AGENTS_ANYWHERE_WORDMARK = {
+export const AFIELD_WORDMARK = {
   unitsPerEm: 1000,
   top: 684,
   advance: 5850,

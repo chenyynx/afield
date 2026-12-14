@@ -1,14 +1,14 @@
 // Unified MeshCall device tunnel pool across all 7 Connector v3 business services:
 //   - `aap.v1.Agents` & `aap.v1.Sessions` (first-party AAP v0.1)
-//   - `aa.v3.Agents` (process lifecycle, local settings, install, sign-in, CC Switch, usage)
-//   - `aa.v3.Device` (device info/settings, projects, session meta, FS, git, transfers, paired clients)
-//   - `aa.v3.Terminals` (PTY/pipe terminals with single-controller duplex attach)
-//   - `aa.v3.Logs` (rotating NDJSON diagnostic logs)
-//   - `aa.v3.Previews` (authenticated FRP HTTP port previews)
+//   - `afield.v1.Agents` (process lifecycle, local settings, install, sign-in, CC Switch, usage)
+//   - `afield.v1.Device` (device info/settings, projects, session meta, FS, git, transfers, paired clients)
+//   - `afield.v1.Terminals` (PTY/pipe terminals with single-controller duplex attach)
+//   - `afield.v1.Logs` (rotating NDJSON diagnostic logs)
+//   - `afield.v1.Previews` (authenticated FRP HTTP port previews)
 //
 // Transport symmetry (`docs/v3/next-architecture-proposal.md` §0 & §4):
 //   1. Local machine in Desktop (`localConnection` on `127.0.0.1` LocalRouter): plain `mtun_...`, zero pairing.
-//   2. Remote normal device: cloud `mtun_...` tunnel via `aa.v3.Control/open_tunnel`.
+//   2. Remote normal device: cloud `mtun_...` tunnel via `afield.v1.Control/open_tunnel`.
 //   3. Remote encrypted device: cloud `mtun_e2e....` tunnel + `Noise_IK_25519_AESGCM_SHA256` with pinned `device_pub`
 //      from Commit-Reveal + 8-char Crockford Base32 SAS pairing. Never downgrades to plaintext.
 //   4. All 7 services are `targeted: true` — every call passes `{ instance: device.id }`.
@@ -237,7 +237,7 @@ export function mapGeneratedAgentToEntry(
     info.login && info.login.length > 0
       ? [
           {
-            id: "aa:program",
+            id: "afield:program",
             name: info.login.join(" "),
             kind: "terminal",
           },
@@ -1671,7 +1671,7 @@ export class DeviceTunnelManager {
     }
   }
 
-  // ── aa.v3.Device (info, settings, projects, session meta, FS, git, transfers, paired clients) ──
+  // ── afield.v1.Device (info, settings, projects, session meta, FS, git, transfers, paired clients) ──
 
   getDeviceInfo(device: Pick<DeviceRecord, "id" | "mode_hint" | "presence">): Promise<DeviceInfo> {
     return this.withRefresh(device, (mesh) => new DeviceClient(mesh, device.id).info())
@@ -1867,7 +1867,7 @@ export class DeviceTunnelManager {
     )
   }
 
-  /** Hide or restore a conversation in AA metadata without touching the underlying agent session. */
+  /** Hide or restore a conversation in Afield metadata without touching the underlying agent session. */
   setSessionHidden(
     device: Pick<DeviceRecord, "id" | "mode_hint" | "presence">,
     sessionId: string,
@@ -2008,7 +2008,7 @@ export class DeviceTunnelManager {
     )
   }
 
-  // ── aa.v3.Agents (17 methods) ──
+  // ── afield.v1.Agents (17 methods) ──
 
   async listAgents(
     device: Pick<DeviceRecord, "id" | "mode_hint" | "presence">
@@ -2276,7 +2276,7 @@ export class DeviceTunnelManager {
     method: string
   ): Promise<TerminalInfo> {
     return this.withRefresh(device, async (mesh) => {
-      const res = await new AgentsClient(mesh, device.id).sign_in(id, method || "aa:program")
+      const res = await new AgentsClient(mesh, device.id).sign_in(id, method || "afield:program")
       // The device answers with the program that signs in; running anything else (a bare shell) would leave the
       // reader at a prompt that never signs in, and its exit code is what says the sign-in worked.
       if (res.status !== "terminal" || !res.terminal) {
@@ -2455,7 +2455,7 @@ export class DeviceTunnelManager {
     })
   }
 
-  // ── FS, Git, Transfers, Paired Clients (`aa.v3.Device`) ──
+  // ── FS, Git, Transfers, Paired Clients (`afield.v1.Device`) ──
 
   async listDirs(
     device: Pick<DeviceRecord, "id" | "mode_hint" | "presence">,
@@ -2724,7 +2724,7 @@ export class DeviceTunnelManager {
     })
   }
 
-  // ── aa.v3.Terminals ──
+  // ── afield.v1.Terminals ──
 
   async listTerminals(
     device: Pick<DeviceRecord, "id" | "mode_hint" | "presence">
@@ -2837,7 +2837,7 @@ export class DeviceTunnelManager {
     return wrapped
   }
 
-  // ── aa.v3.Logs ──
+  // ── afield.v1.Logs ──
 
   listLogs(
     device: Pick<DeviceRecord, "id" | "mode_hint" | "presence">,
@@ -2876,7 +2876,7 @@ export class DeviceTunnelManager {
     }
   }
 
-  // ── aa.v3.Previews ──
+  // ── afield.v1.Previews ──
 
   listPreviews(
     device: Pick<DeviceRecord, "id" | "mode_hint" | "presence">

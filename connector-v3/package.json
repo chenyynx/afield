@@ -1,14 +1,14 @@
 {
-  "name": "@anywhere-labs/aa-connector-v3",
+  "name": "@afield/connector-v3",
   "version": "3.0.0-beta.6",
-  "description": "Agents Anywhere v3 Connector (local-first MeshCall host, thin ACP v2/v1 runtime, SQLite dual-DB, SAS + Noise_IK gate)",
+  "description": "Afield v3 Connector (local-first MeshCall host, thin ACP v2/v1 runtime, SQLite dual-DB, SAS + Noise_IK gate)",
   "private": true,
   "packageManager": "yarn@4.6.0",
   "type": "module",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
   "bin": {
-    "aa-connector": "./dist/src/cli.js",
+    "afield-connector": "./dist/src/cli.js",
     "orches": "./dist/src/orches-cli.js"
   },
   "engines": {
@@ -24,17 +24,17 @@
     "pack:npm": "node scripts/pack-npm.mjs"
   },
   "dependencies": {
-    "@anywhere-labs/aap": "file:../vendor/aap/anywhere-labs-aap-0.1.0.tgz",
-    "@anywhere-labs/aap-adapter-acp": "file:../vendor/aap/anywhere-labs-aap-adapter-acp-0.1.0.tgz",
-    "@anywhere-labs/aap-adapter-agy": "file:../vendor/aap/anywhere-labs-aap-adapter-agy-0.1.0.tgz",
-    "@anywhere-labs/aap-adapter-claude": "file:../vendor/aap/anywhere-labs-aap-adapter-claude-0.1.0.tgz",
-    "@anywhere-labs/aap-adapter-codex": "file:../vendor/aap/anywhere-labs-aap-adapter-codex-0.1.0.tgz",
+    "@afield/aap": "file:../vendor/aap/afield-aap-0.1.0.tgz",
+    "@afield/aap-adapter-acp": "file:../vendor/aap/afield-aap-adapter-acp-0.1.0.tgz",
+    "@afield/aap-adapter-agy": "file:../vendor/aap/afield-aap-adapter-agy-0.1.0.tgz",
+    "@afield/aap-adapter-claude": "file:../vendor/aap/afield-aap-adapter-claude-0.1.0.tgz",
+    "@afield/aap-adapter-codex": "file:../vendor/aap/afield-aap-adapter-codex-0.1.0.tgz",
     "@xterm/addon-serialize": "^0.14.0",
     "@xterm/headless": "^6.0.0",
     "meshcall": "^0.5.1"
   },
   "resolutions": {
-    "@anywhere-labs/aap": "file:../vendor/aap/anywhere-labs-aap-0.1.0.tgz"
+    "@afield/aap": "file:../vendor/aap/afield-aap-0.1.0.tgz"
   },
   "optionalDependencies": {
     "@lydell/node-pty": "^1.1.0"

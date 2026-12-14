@@ -1,4 +1,4 @@
-// Entry of the single-file render bundle (embed/dist/aa-render.html).
+// Entry of the single-file render bundle (embed/dist/afield-render.html).
 import "./index.css"
 
 import { createRoot } from "react-dom/client"
@@ -8,13 +8,13 @@ import { Bridge, type BridgeHost } from "./bridge"
 import { EmbedController } from "./controller"
 import { CAPABILITIES } from "./protocol"
 
-declare const __AA_EMBED_VERSION__: string
+declare const __AFIELD_EMBED_VERSION__: string
 
-// window.aa.receive exists from the first script tick; native sends nothing before `ready` (doc §1).
+// window.afield.receive exists from the first script tick; native sends nothing before `ready` (doc §1).
 const host = window as unknown as BridgeHost
-const bridge = new Bridge({ host, version: __AA_EMBED_VERSION__, capabilities: CAPABILITIES }).install()
+const bridge = new Bridge({ host, version: __AFIELD_EMBED_VERSION__, capabilities: CAPABILITIES }).install()
 const controller = new EmbedController(bridge)
-// Debugging aid (Safari Web Inspector / chrome://inspect): window.aa.controller.
+// Debugging aid (Safari Web Inspector / chrome://inspect): window.afield.controller.
 Object.assign(host.aa ?? {}, { controller })
 
 createRoot(document.getElementById("root")!).render(<App controller={controller} />)

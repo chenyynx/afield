@@ -247,9 +247,9 @@ The old DSH/client commits are references, not merge units.
 The Bridge package is independent of named runtime instances and should be a
 separate review unit.
 
-Agents Anywhere owns the protocol, plugin source, compatibility tests, and
+Afield owns the protocol, plugin source, compatibility tests, and
 release. DSH owns the Host API the plugin consumes. Preserve the upstream
-`xipian1216/dsh-aa-bridge` source and commit attribution when importing the
+`xipian1216/dsh-afield-bridge` source and commit attribution when importing the
 implementation.
 
 - Rewrite from the current placeholder instead of cherry-picking the old

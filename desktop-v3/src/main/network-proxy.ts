@@ -1,7 +1,7 @@
 /**
- * Desktop (Electron) Agents Anywhere service proxy helper.
+ * Desktop (Electron) Afield service proxy helper.
  *
- * Applies the user's Agents Anywhere service proxy (`system` | `direct` | `custom`) to
+ * Applies the user's Afield service proxy (`system` | `direct` | `custom`) to
  * Electron's network sessions (`defaultSession`, `electron-updater`, and side browser)
  * while ALWAYS bypassing loopback (`<local>;localhost;127.0.0.1;::1`) so LocalRouter
  * WebSockets and Local MCP remain direct.

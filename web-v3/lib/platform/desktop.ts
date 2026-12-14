@@ -1,8 +1,8 @@
 // Desktop (Electron, `desktop-v3/`) integration.
 //
-// The desktop app loads this workbench from its own bundle (`app://aa/`, static export built with
-// `AA_DESKTOP_EXPORT=1`), so it is a "verified app" in the E2EE model: encrypted devices render the green lock.
-// Its preload script exposes a typed bridge as `window.aaDesktop`; secrets that a browser keeps in
+// The desktop app loads this workbench from its own bundle (`app://afield/`, static export built with
+// `AFIELD_DESKTOP_EXPORT=1`), so it is a "verified app" in the E2EE model: encrypted devices render the green lock.
+// Its preload script exposes a typed bridge as `window.afieldDesktop`; secrets that a browser keeps in
 // IndexedDB (client E2E private key, refresh tokens, BYOK keys) go to the OS keychain through `secureStore`.
 //
 // Everything here is a safe no-op in the browser: `getDesktopBridge()` returns `null`.
@@ -328,7 +328,7 @@ export interface NativeContextMenuPosition {
 }
 
 export interface DesktopCliCommandStatus {
-  command: "orches" | "aa-connector"
+  command: "orches" | "afield-connector"
   path: string
   installed: boolean
   managed: boolean
@@ -536,14 +536,14 @@ export interface DesktopBridge {
 
 declare global {
   interface Window {
-    aaDesktop?: DesktopBridge
+    afieldDesktop?: DesktopBridge
   }
 }
 
 /** The desktop bridge when running inside `desktop-v3`, otherwise `null`. */
 export function getDesktopBridge(): DesktopBridge | null {
   if (typeof window === "undefined") return null
-  return window.aaDesktop ?? null
+  return window.afieldDesktop ?? null
 }
 
 /** Alias for `getDesktopBridge()`. */
@@ -586,7 +586,7 @@ export function clientPlatform(): "web" | "desktop" {
 
 /**
  * URL to fetch a control-plane endpoint with. In the desktop app, absolute http(s) URLs go through the app's
- * own proxy (`app://aa/api/remote`), so control planes need no CORS allowance for the desktop origin;
+ * own proxy (`app://afield/api/remote`), so control planes need no CORS allowance for the desktop origin;
  * `/api/control/*` is answered by the app directly. Unchanged in the browser.
  */
 export function controlFetchUrl(url: string): string {
@@ -613,7 +613,7 @@ export function isLoopbackUrl(url: string): boolean {
 }
 
 /**
- * Fetch wrapper for Desktop (`app://aa/`): routes non-loopback `http(s)` requests through the Electron
+ * Fetch wrapper for Desktop (`app://afield/`): routes non-loopback `http(s)` requests through the Electron
  * main-process reverse proxy (`/api/remote?url=...`) after registering the origin, avoiding CORS blocks
  * against Tokens Anywhere, BYOK LLM providers, and external Streamable HTTP MCP servers. Loopback URLs
  * (e.g. local Ollama/vLLM) pass straight through to `globalThis.fetch` so SSRF guards are respected.
@@ -672,9 +672,9 @@ export async function ensureDesktopAllowedWs(url: string): Promise<void> {
 // ── Secrets ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Marker left in IndexedDB where the real value lives in the OS keychain. */
-export const KEYCHAIN_PLACEHOLDER = "@aa-desktop-keychain"
+export const KEYCHAIN_PLACEHOLDER = "@afield-desktop-keychain"
 /** Marker left in IndexedDB when Desktop OS keychain is unavailable (held in memory only, never plaintext on disk). */
-export const EPHEMERAL_SECRET_PLACEHOLDER = "@aa-desktop-ephemeral"
+export const EPHEMERAL_SECRET_PLACEHOLDER = "@afield-desktop-ephemeral"
 
 const ephemeralDesktopSecrets = new Map<string, string>()
 

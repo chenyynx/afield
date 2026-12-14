@@ -1,4 +1,4 @@
-/* The render bundle's styles: web-v3's Anywhere UI tokens and base layer (app/globals.css) as they are, plus what a
+/* The render bundle's styles: web-v3's Afield UI tokens and base layer (app/globals.css) as they are, plus what a
  * WebView under native glass needs. No web fonts are bundled: the HarmonyOS Sans SC subsets stay a web-app asset and
  * the stack falls back to the system faces (SF Pro / PingFang on iOS, Roboto / Noto on Android). */
 @import "../../app/globals.css";

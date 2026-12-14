@@ -8,14 +8,14 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from aa_control.app import create_app
-from aa_control.core.auth import hash_secret_digest
-from aa_control.core.config import ControlSettings, OidcAuthConfig
-from aa_control.core.models import OidcPublicConfig
-from aa_control.core.oidc import VerifiedOidcIdentity
-from aa_control.infra.db import schema
-from aa_control.infra.oidc import UpstreamOidcProfile, UpstreamOidcUserStatus
-from aa_control.infra.redis_store import MOBILE_LOGIN_PREFIX
+from afield_control.app import create_app
+from afield_control.core.auth import hash_secret_digest
+from afield_control.core.config import ControlSettings, OidcAuthConfig
+from afield_control.core.models import OidcPublicConfig
+from afield_control.core.oidc import VerifiedOidcIdentity
+from afield_control.infra.db import schema
+from afield_control.infra.oidc import UpstreamOidcProfile, UpstreamOidcUserStatus
+from afield_control.infra.redis_store import MOBILE_LOGIN_PREFIX
 
 
 async def _register(client: httpx.AsyncClient, email: str, password: str = "super-secret-123") -> dict:
@@ -380,21 +380,21 @@ class _StubOidcVerifier:
         self.banned = False
 
     async def public_config(self) -> OidcPublicConfig:
-        return OidcPublicConfig(issuer="https://account.agents-anywhere.com", client_id="aa-v3", scopes="openid email")
+        return OidcPublicConfig(issuer="https://account.afield.pipicore.cn", client_id="afield-v1", scopes="openid email")
 
     async def verify_token(self, token: str) -> VerifiedOidcIdentity:
         assert token == "oidc-web-jwt"
         return VerifiedOidcIdentity(
-            issuer="https://account.agents-anywhere.com",
+            issuer="https://account.afield.pipicore.cn",
             subject="oidc_mobile_u1",
             email="cloud@example.test",
             email_verified=True,
             display_name="Cloud User",
             role="member",
             plan="pro",
-            entitlements={"aa.max_devices": 8},
+            entitlements={"afield.max_devices": 8},
             active_context=None,
-            raw_claims={"sub": "oidc_mobile_u1", "azp": "aa-v3"},
+            raw_claims={"sub": "oidc_mobile_u1", "azp": "afield-v1"},
         )
 
     async def fetch_userinfo(self, token: str) -> UpstreamOidcProfile | None:
@@ -405,7 +405,7 @@ class _StubOidcVerifier:
             email_verified=True,
             plan="pro",
             has_plan=True,
-            entitlements={"aa.max_devices": 8},
+            entitlements={"afield.max_devices": 8},
             has_entitlements=True,
         )
 
@@ -426,9 +426,9 @@ async def test_mobile_login_works_in_oidc_mode_and_blocks_banned_user_at_exchang
         secret_key="oidc-mobile-login-secret",
         auth_mode="oidc",
         oidc_auth=OidcAuthConfig(
-            issuer="https://account.agents-anywhere.com",
-            client_id="aa-v3",
-            status_sync_endpoint="https://account.agents-anywhere.com/internal/status",
+            issuer="https://account.afield.pipicore.cn",
+            client_id="afield-v1",
+            status_sync_endpoint="https://account.afield.pipicore.cn/internal/status",
         ),
     )
     oidc_app = create_app(

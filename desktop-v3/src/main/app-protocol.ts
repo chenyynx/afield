@@ -1,5 +1,5 @@
 /**
- * The `app://aa/` protocol: serves the bundled Next.js `web-v3` static export and reverse-proxies
+ * The `app://afield/` protocol: serves the bundled Next.js `web-v3` static export and reverse-proxies
  * control-plane HTTP (`/api/control/*` and `/api/remote?url=...`) so the renderer needs no CORS
  * allowance from the control plane.
  *
@@ -144,7 +144,7 @@ export function resolveStaticFile(root: string, pathname: string): StaticHit | n
   return isFile(notFound) ? { file: notFound, status: 404 } : null;
 }
 
-// Note: `'unsafe-eval'` is required on the trusted `app://aa/` origin because `meshcall@0.5.0`'s
+// Note: `'unsafe-eval'` is required on the trusted `app://afield/` origin because `meshcall@0.5.0`'s
 // `Ajv2020` compiles JSON Schema validators (`new Function(...)`) for wire frames and generated RPC clients.
 // `frame-src 'self' app: blob:` enables inline `application/pdf` Blob iframes in FilePreview & DrivePreview,
 // while untrusted `.html` previews run inside `sandbox` `srcdoc` iframes without `allow-same-origin` (opaque `null` origin).

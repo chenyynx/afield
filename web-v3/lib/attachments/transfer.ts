@@ -1,13 +1,13 @@
 // Sending files to a work device (docs/v3/client-experience-proposal.md §3.2), framework-free:
 //
-//   ≤ the device's RPC cap (settings.max_rpc_file_bytes, 10 MiB by default) → aa.v3.Device/save_attachment, bytes in
+//   ≤ the device's RPC cap (settings.max_rpc_file_bytes, 10 MiB by default) → afield.v1.Device/save_attachment, bytes in
 //                                                                              the RPC (base64), with session_id so the
 //                                                                              device files it under the conversation.
 //   > the cap                                                               → Cloud Drive: POST /drive/uploads
 //                                                                              (presigned PUT straight to storage,
 //                                                                              streamed directly from File with 4 MiB
 //                                                                              incremental SHA-256), /complete, then
-//                                                                              aa.v3.Device/fetch_drive_file and the
+//                                                                              afield.v1.Device/fetch_drive_file and the
 //                                                                              device downloads it itself.
 //   encrypted device, > the cap                                             → same, but the bytes are AES-256-GCM
 //                                                                              encrypted with a one-time key that only

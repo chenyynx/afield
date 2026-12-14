@@ -1,7 +1,7 @@
 /**
- * Direct client connection from AA v3 `connector-v3` to `@agents-anywhere/dsh-agent-bridge`'s
+ * Direct client connection from Afield v3 `connector-v3` to `@afield/dsh-agent-bridge`'s
  * local `meshcall-router`, discovering live DSH instances under
- * `~/.agents-anywhere/dsh-agent-bridge/endpoints/*.json`.
+ * `~/.afield/dsh-agent-bridge/endpoints/*.json`.
  */
 
 import { execFile, spawn, type ChildProcess } from "node:child_process";
@@ -10,9 +10,9 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 
-import { AapError, type AapClient, type AapHandler } from "@anywhere-labs/aap";
-import { killChildProcessTree, resolveWindowsSpawnCommand } from "@anywhere-labs/aap/adapters";
-import { AAP_MESHCALL_AGENTS_SERVICE, AAP_MESHCALL_SESSIONS_SERVICE, connectMeshCall } from "@anywhere-labs/aap/meshcall";
+import { AapError, type AapClient, type AapHandler } from "@afield/aap";
+import { killChildProcessTree, resolveWindowsSpawnCommand } from "@afield/aap/adapters";
+import { AAP_MESHCALL_AGENTS_SERVICE, AAP_MESHCALL_SESSIONS_SERVICE, connectMeshCall } from "@afield/aap/meshcall";
 import { Mesh, Router } from "meshcall";
 import { inheritedEnv } from "../../common/child-env.js";
 import { findExecutableAsync, resolveSpawnCommand, type AsyncDirEntriesCache } from "../../common/executable.js";
@@ -123,11 +123,11 @@ const DEFAULT_KILL_GRACE_MS = 2_000;
 const PID_WATCH_INTERVAL_MS = 5_000;
 const MAX_ENSURE_STDOUT_BYTES = 64 * 1024;
 
-/** Resolves `@agents-anywhere/dsh-agent-bridge` home directory. */
+/** Resolves `@afield/dsh-agent-bridge` home directory. */
 export function defaultDshBridgeHome(env: NodeJS.ProcessEnv = process.env): string {
   const override = env.DSH_AGENT_BRIDGE_HOME?.trim();
   if (override) return override;
-  return path.join(os.homedir(), ".agents-anywhere", "dsh-agent-bridge");
+  return path.join(os.homedir(), ".afield", "dsh-agent-bridge");
 }
 
 function processAlive(pid: number): boolean {
@@ -220,7 +220,7 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Parses AA launch arguments intended for `dsh-agent-bridge`. */
+/** Parses Afield launch arguments intended for `dsh-agent-bridge`. */
 export function parseDshBridgeArgs(args: readonly string[] = []): ParsedDshBridgeArgs {
   const result: ParsedDshBridgeArgs = {
     noStart: false,
@@ -473,7 +473,7 @@ function probeDshBridgeVersion(
 }
 
 /**
- * Verifies whether `@agents-anywhere/dsh-agent-bridge` has genuinely been installed and run at least once
+ * Verifies whether `@afield/dsh-agent-bridge` has genuinely been installed and run at least once
  * inside DSH:
  * 1. If a live AAP endpoint record exists under `<homeDir>/endpoints/*.json`, the plugin is actively running.
  * 2. Otherwise, `<homeDir>/bin/dsh-agent-bridge.json` must exist, match v1 schema, point to an existing
@@ -746,7 +746,7 @@ async function ensureDshStarted(
         fail(
           new AapError(
             "internal",
-            "No running DSH instance found. Start DSH Desktop or update @agents-anywhere/dsh-agent-bridge to support automatic startup.",
+            "No running DSH instance found. Start DSH Desktop or update @afield/dsh-agent-bridge to support automatic startup.",
           ),
         );
         return;
@@ -996,7 +996,7 @@ export async function connectDshBridge(options: ConnectDshBridgeOptions = {}): P
   }
   throw new AapError(
     "internal",
-    "No running DSH instance found. Start DSH Desktop with @agents-anywhere/dsh-agent-bridge enabled.",
+    "No running DSH instance found. Start DSH Desktop with @afield/dsh-agent-bridge enabled.",
   );
 }
 

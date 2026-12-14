@@ -12,15 +12,15 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from aa_control.app import create_app
-from aa_control.core.config import PushConfig, WebPushConfig, _parse_web_push_env
-from aa_control.core.models import PushNotificationRequest
-from aa_control.core.push import (
+from afield_control.app import create_app
+from afield_control.core.config import PushConfig, WebPushConfig, _parse_web_push_env
+from afield_control.core.models import PushNotificationRequest
+from afield_control.core.push import (
     ENCRYPTED_PUSH_TITLE,
     GENERIC_ENCRYPTED_ALERTS,
     b64url_encode,
 )
-from aa_control.infra.push import (
+from afield_control.infra.push import (
     PlatformPushProvider,
     PushDeliveryEnvelope,
     PushPermanentError,
@@ -28,7 +28,7 @@ from aa_control.infra.push import (
     PushTokenInvalidError,
     WebPushSender,
 )
-from aa_control.infra.push.webpush import (
+from afield_control.infra.push.webpush import (
     derive_vapid_public_key_b64url,
     encrypt_aes128gcm,
     load_vapid_private_key,
@@ -118,10 +118,10 @@ def test_vapid_key_loading_and_env_parsing(monkeypatch) -> None:
         WebPushConfig(vapid_private_key=raw_priv_b64, vapid_subject="http://insecure.example.test")
 
     # Env parsing works for raw key + optional derived public key.
-    monkeypatch.setenv("AA_CONTROL_WEB_PUSH_VAPID_PRIVATE_KEY", raw_priv_b64)
-    monkeypatch.setenv("AA_CONTROL_WEB_PUSH_VAPID_SUBJECT", "mailto:ops@example.test")
-    monkeypatch.delenv("AA_CONTROL_WEB_PUSH_VAPID_PRIVATE_KEY_PATH", raising=False)
-    monkeypatch.delenv("AA_CONTROL_WEB_PUSH_VAPID_PUBLIC_KEY", raising=False)
+    monkeypatch.setenv("AFIELD_CONTROL_WEB_PUSH_VAPID_PRIVATE_KEY", raw_priv_b64)
+    monkeypatch.setenv("AFIELD_CONTROL_WEB_PUSH_VAPID_SUBJECT", "mailto:ops@example.test")
+    monkeypatch.delenv("AFIELD_CONTROL_WEB_PUSH_VAPID_PRIVATE_KEY_PATH", raising=False)
+    monkeypatch.delenv("AFIELD_CONTROL_WEB_PUSH_VAPID_PUBLIC_KEY", raising=False)
     parsed = _parse_web_push_env()
     assert parsed is not None
     assert parsed.vapid_subject == "mailto:ops@example.test"

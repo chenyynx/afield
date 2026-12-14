@@ -271,7 +271,7 @@ describe("Tokens Anywhere hardened PKCE & auth error flow", () => {
     const localStorage = createMemoryStorage()
     const sessionStorage = createMemoryStorage()
     ;(globalThis as { window?: unknown }).window = {
-      location: { origin: "https://aa.example.com", assign: vi.fn() },
+      location: { origin: "https://afield.example.com", assign: vi.fn() },
       localStorage,
       sessionStorage,
     }
@@ -282,14 +282,14 @@ describe("Tokens Anywhere hardened PKCE & auth error flow", () => {
     const { localStorage } = installWindow()
     const url = await startTokensConnect({
       tokensUrl: "https://tokens.example.com/",
-      clientId: "aa-client",
+      clientId: "afield-client",
     })
     expect(url).toContain("https://tokens.example.com/oauth/authorize/?")
     expect(url).toContain("code_challenge_method=S256")
-    const stored = JSON.parse(localStorage.getItem("aa.v3.tokens.pending") ?? "null")
+    const stored = JSON.parse(localStorage.getItem("afield.tokens.pending") ?? "null")
     expect(stored).toMatchObject({
       tokensUrl: "https://tokens.example.com",
-      clientId: "aa-client",
+      clientId: "afield-client",
       returnTo: "/orches?settings=orches",
     })
     expect(typeof stored.createdAt).toBe("number")
@@ -298,13 +298,13 @@ describe("Tokens Anywhere hardened PKCE & auth error flow", () => {
   it("rejects expired PKCE state cleanly", async () => {
     const { localStorage } = installWindow()
     localStorage.setItem(
-      "aa.v3.tokens.pending",
+      "afield.tokens.pending",
       JSON.stringify({
         tokensUrl: "https://tokens.example.com",
-        clientId: "aa-client",
+        clientId: "afield-client",
         verifier: "v",
         state: "st-1",
-        redirectUri: "https://aa.example.com/oauth/tokens/callback",
+        redirectUri: "https://afield.example.com/oauth/tokens/callback",
         returnTo: "/orches",
         createdAt: Date.now() - 20 * 60 * 1000,
       })
@@ -313,7 +313,7 @@ describe("Tokens Anywhere hardened PKCE & auth error flow", () => {
       completeTokensCallback({
         code: "c1",
         state: "st-1",
-        serverUrl: "https://aa.example.com",
+        serverUrl: "https://afield.example.com",
         userAccessToken: "tok",
       })
     ).rejects.toThrow(/expired/i)
@@ -464,11 +464,11 @@ describe("Tokens Anywhere hardened PKCE & auth error flow", () => {
     const { localStorage } = installWindow()
     const authUrl = await startTokensConnect({
       tokensUrl: TOKENS_SITES.cn,
-      clientId: "aa-web",
+      clientId: "afield-web",
       returnTo: "/orches",
     })
     expect(authUrl).toContain("https://tokens-anywhere.cn/oauth/authorize/?")
-    const pending = JSON.parse(localStorage.getItem("aa.v3.tokens.pending") ?? "{}")
+    const pending = JSON.parse(localStorage.getItem("afield.tokens.pending") ?? "{}")
 
     let savedBody: Record<string, unknown> | null = null
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -482,7 +482,7 @@ describe("Tokens Anywhere hardened PKCE & auth error flow", () => {
       if (url === "https://tokens-anywhere.cn/api/v1/keys/managed") {
         return new Response(JSON.stringify({ secret: "sk-cn-1234567890" }), { status: 201 })
       }
-      if (url === "https://aa.example.com/assistant/tokens") {
+      if (url === "https://afield.example.com/assistant/tokens") {
         savedBody = JSON.parse(String(init?.body ?? "{}"))
         return new Response(
           JSON.stringify({
@@ -494,7 +494,7 @@ describe("Tokens Anywhere hardened PKCE & auth error flow", () => {
             kept: false,
             hint: null,
             tokens_url: TOKENS_SITES.cn,
-            client_id: "aa-web",
+            client_id: "afield-web",
             available_sites: [TOKENS_SITES.com, TOKENS_SITES.cn],
           }),
           { status: 200 }
@@ -507,8 +507,8 @@ describe("Tokens Anywhere hardened PKCE & auth error flow", () => {
       code: "code-cn-1",
       state: pending.state,
       iss: TOKENS_SITES.cn,
-      serverUrl: "https://aa.example.com",
-      userAccessToken: "aa-user-tok",
+      serverUrl: "https://afield.example.com",
+      userAccessToken: "afield-user-tok",
     })
     expect(res).toEqual({
       key: "sk-cn-1234567890",

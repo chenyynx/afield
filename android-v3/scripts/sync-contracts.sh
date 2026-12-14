@@ -8,11 +8,11 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
 repo_root="$(cd "$here/.." && pwd)"
-out_dir="$here/core/src/main/kotlin/dev/agentsanywhere/v3/core/generated"
-pkg_name="dev.agentsanywhere.v3.core.generated"
+out_dir="$here/core/src/main/kotlin/dev/afield/v3/core/generated"
+pkg_name="dev.afield.v3.core.generated"
 
-control_contract="$repo_root/server-v3/generated/aa-v3-control.meshcall.json"
-connector_contract="$repo_root/connector-v3/generated/aa-v3-connector.meshcall.json"
+control_contract="$repo_root/server-v3/generated/afield-v1-control.meshcall.json"
+connector_contract="$repo_root/connector-v3/generated/afield-v1-connector.meshcall.json"
 
 meshcall_bin="${MESHCALL_BIN:-}"
 if [[ -z "$meshcall_bin" ]]; then
@@ -36,12 +36,12 @@ fi
 generate_into() {
   local dest="$1"
   mkdir -p "$dest"
-  "$meshcall_bin" generate "$control_contract"   --language kotlin --package-name "$pkg_name" --service aa.v3.Control   --single-file --output "$dest/ControlClient.kt" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service aa.v3.Device    --single-file --output "$dest/DeviceClient.kt" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service aa.v3.Agents    --single-file --output "$dest/AgentsClient.kt" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service aa.v3.Terminals --single-file --output "$dest/TerminalsClient.kt" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service aa.v3.Logs      --single-file --output "$dest/LogsClient.kt" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service aa.v3.Previews  --single-file --output "$dest/PreviewsClient.kt" >/dev/null
+  "$meshcall_bin" generate "$control_contract"   --language kotlin --package-name "$pkg_name" --service afield.v1.Control   --single-file --output "$dest/ControlClient.kt" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service afield.v1.Device    --single-file --output "$dest/DeviceClient.kt" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service afield.v1.Agents    --single-file --output "$dest/AgentsClient.kt" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service afield.v1.Terminals --single-file --output "$dest/TerminalsClient.kt" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service afield.v1.Logs      --single-file --output "$dest/LogsClient.kt" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language kotlin --package-name "$pkg_name" --service afield.v1.Previews  --single-file --output "$dest/PreviewsClient.kt" >/dev/null
 }
 
 if [[ "${1:-}" == "--check" ]]; then

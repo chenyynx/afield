@@ -1,4 +1,4 @@
-# AA v3 移动端 WebView bridge（`aa.render/2`）
+# Afield v3 移动端 WebView bridge（`afield.render/2`）
 
 状态：定稿草案（2026-11-23，待确认）。iOS（`ios-v3/`）和 Android（`android-v3/`）用同一份 web-v3 渲染包（`web-v3/embed/`，构建为单个 HTML 文件）绘制消息流和终端；原生层持有 MeshCall 连接、`watch` 流和缓存，WebView 自己不联网。界面分工见 [client-experience-proposal.md](client-experience-proposal.md)，终端见 [terminal-proposal.md](terminal-proposal.md)。
 
@@ -6,8 +6,8 @@
 
 | | 网页 → 原生 | 原生 → 网页 |
 | --- | --- | --- |
-| iOS（WKWebView） | `window.webkit.messageHandlers.aa.postMessage(obj)` | `webView.evaluateJavaScript("window.aa.receive(<json>)")` |
-| Android（WebView） | `window.AndroidAA.postMessage(JSON.stringify(obj))`（`@JavascriptInterface`） | `webView.evaluateJavascript("window.aa.receive(<json>)", null)` |
+| iOS（WKWebView） | `window.webkit.messageHandlers.afield.postMessage(obj)` | `webView.evaluateJavaScript("window.afield.receive(<json>)")` |
+| Android（WebView） | `window.AndroidAfield.postMessage(JSON.stringify(obj))`（`@JavascriptInterface`） | `webView.evaluateJavascript("window.afield.receive(<json>)", null)` |
 | 浏览器调试 | `window.parent.postMessage` | `window.postMessage` |
 
 - 每条消息都是 `{ v: 2, type: string, ... }`，字段用 snake_case，字节用 base64。
@@ -21,12 +21,12 @@
 | `theme` | `scheme: "light"\|"dark"`, `insets: {top,bottom,left,right}`, `font_scale?`, `reduce_motion?`, `high_contrast?` | 外观和被原生玻璃控件遮住的安全区；变化时重发 |
 | `locale` | `locale: "zh-CN"\|"en"` | |
 | `view.conversation` | `device_id`, `session_id`, `agent`, `readonly`, `encrypted` | 切换到某个对话；网页清空旧内容，等 `conversation.event` 的快照 |
-| `conversation.event` | `session_id`, `event` | 原样转发 `aa.v3.Sessions/watch` 的 `WatchEvent`（`snapshot` / `message` / `session` / `control`） |
+| `conversation.event` | `session_id`, `event` | 原样转发 `afield.v1.Sessions/watch` 的 `WatchEvent`（`snapshot` / `message` / `session` / `control`） |
 | `conversation.older` | `session_id`, `messages`, `has_more` | 回应 `load_older` |
 | `conversation.cached` | `session_id`, `messages`, `control`, `stale: true` | 离线时显示缓存（只读、标为过期） |
 | `file.data` | `request_id`, `ok`, `base64?`, `mime?`, `error?` | 回应 `file.read` |
 | `view.terminal` | `device_id`, `terminal_id`, `controller_label?` | 切换到终端视图 |
-| `term.snapshot` / `term.output` / `term.control` / `term.rejected` / `term.exit` / `term.closed` | 同 `aa.v3.Terminals/attach` 的输出帧 | 原生层转发 attach 流 |
+| `term.snapshot` / `term.output` / `term.control` / `term.rejected` / `term.exit` / `term.closed` | 同 `afield.v1.Terminals/attach` 的输出帧 | 原生层转发 attach 流 |
 | `scroll` | `to: "bottom"\|"top"` | 原生按钮（例如回到底部）触发 |
 
 ## 3. 网页 → 原生

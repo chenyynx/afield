@@ -52,7 +52,7 @@ function makeSnapshot(): AapSnapshot {
       ],
       commands: [{ id: "compact", name: "compact", execution: "action" }],
       actions: [],
-      ext: { "aa/pinned": true, "aa/unread": true },
+      ext: { "afield/pinned": true, "afield/unread": true },
     },
     load: { state: "ready" },
     epoch: "ep_1",
@@ -69,7 +69,7 @@ function makeSnapshot(): AapSnapshot {
             type: "user",
             client_msg_id: "cmsg_1",
             parts: [{ type: "text", text: "Run tests" }],
-            ext: { "aa/author_label": "Desktop" },
+            ext: { "afield/author_label": "Desktop" },
           },
           {
             id: "item_t0",
@@ -127,8 +127,8 @@ describe("Workbench session creation", () => {
     const saved = await manager.updateAgent(device, { id: "codex", auto_title: false })
     expect(saved.auto_title).toBe(false)
     expect(calls).toEqual([
-      ["aa.v3.Agents", "update_settings", { agent_id: "codex", auto_title: false, restart_if_running: false }],
-      ["aa.v3.Agents", "list", {}],
+      ["afield.v1.Agents", "update_settings", { agent_id: "codex", auto_title: false, restart_if_running: false }],
+      ["afield.v1.Agents", "list", {}],
     ])
   })
 
@@ -547,7 +547,7 @@ describe("AAP v0.1 to TimelineStore adapter", () => {
             type: "notice",
             kind: "compaction",
             title: "Context compacted",
-            ext: { "aa/compaction": { tokens_before: 90000, tokens_after: 12000 } },
+            ext: { "afield/compaction": { tokens_before: 90000, tokens_after: 12000 } },
           },
         ],
       },

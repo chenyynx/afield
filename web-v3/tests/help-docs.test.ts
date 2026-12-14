@@ -168,10 +168,10 @@ describe("Help Center documentation completeness & contracts", () => {
         oauth_enabled: false,
         oauth_provider_label: null,
         oidc: null,
-        terms_url: "https://aa.example.com/terms",
+        terms_url: "https://afield.example.com/terms",
         server_time: "2026-12-14T00:00:00Z",
       })
-    ).toBe("https://aa.example.com")
+    ).toBe("https://afield.example.com")
 
     expect(buildAbsoluteHelpUrl("https://app.example.com/", "/help/security#pairing")).toBe(
       "https://app.example.com/help/security#pairing"

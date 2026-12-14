@@ -108,7 +108,7 @@ function renderInnerMarkSvg(spec: NotificationIconSpec): string {
     return `<svg x="30" y="30" width="68" height="68" viewBox="0 0 24 24"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="${fg}" stroke-width="1.9"/><text x="12" y="16.6" text-anchor="middle" font-size="13" font-weight="600" fill="${fg}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">${initial}</text></svg>`
   }
 
-  // Fallback: crisp Agents Anywhere `>_` favicon glyph (for encrypted/device-only alerts).
+  // Fallback: crisp Afield `>_` favicon glyph (for encrypted/device-only alerts).
   return `<svg x="28" y="28" width="72" height="72" viewBox="0 0 64 64"><path d="M13.5 14 L28.5 28 L13.5 42" fill="none" stroke="${fg}" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="24" y="47" width="30" height="7" rx="2.5" fill="${fg}"/></svg>`
 }
 

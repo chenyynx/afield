@@ -1,6 +1,6 @@
 # API v2 Namespace Migration
 
-Agents Anywhere v2 serves product APIs under `/api/v2`.
+Afield v2 serves product APIs under `/api/v2`.
 
 The web UI may still be served from `/`, locale routes such as `/en`, and static assets such as `/_next/*`. Only API, SSE, and WebSocket endpoints move.
 
@@ -21,10 +21,10 @@ The web UI may still be served from `/`, locale routes such as `/en`, and static
 
 ## Web Migration
 
-Keep `AGENTS_ANYWHERE_API` and `NEXT_PUBLIC_AGENTS_ANYWHERE_API` as the server origin, not the API namespace:
+Keep `AFIELD_API` and `NEXT_PUBLIC_AFIELD_API` as the server origin, not the API namespace:
 
 ```bash
-AGENTS_ANYWHERE_API=http://127.0.0.1:8000 yarn dev
+AFIELD_API=http://127.0.0.1:8000 yarn dev
 ```
 
 Do not set it to `http://127.0.0.1:8000/api/v2`.
@@ -44,7 +44,7 @@ The Next.js dev proxy rewrites `/api/v2/*` to the backend. New root-level API re
 Connector config still stores the server origin:
 
 ```bash
-uvx anywhere-cli configure \
+uvx afield-cli configure \
   --server-url http://127.0.0.1:8000 \
   --connector-id conn_xxx \
   --connector-token cxt_xxx

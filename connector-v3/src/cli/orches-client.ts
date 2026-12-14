@@ -7,7 +7,7 @@
  *   2. Local Connector MCP (`<dataDir>/local-mcp.json` -> `http://127.0.0.1:<port>/mcp`),
  * and forwards standard MCP JSON-RPC 2.0 calls (`initialize`, `tools/list`, `tools/call`).
  *
- * Single-writer safety: whenever a live `aa-connector serve` process is running, credentials are
+ * Single-writer safety: whenever a live `afield-connector serve` process is running, credentials are
  * obtained strictly via `LocalAdmin` MeshCall RPC (never opening `state.db` directly).
  */
 
@@ -58,7 +58,7 @@ export type OrchesResolvedMode = "cloud" | "local" | "direct";
 const CACHE_MIN_VALIDITY_MS = 60_000;
 const ACCESS_TOKEN_MIN_VALIDITY_SECONDS = 60;
 const DEFAULT_HTTP_TIMEOUT_MS = 95_000;
-const ORCHES_OAUTH_REDIRECT_URI = "https://agents-anywhere.local/orches-cli";
+const ORCHES_OAUTH_REDIRECT_URI = "https://afield.local/orches-cli";
 
 export class OrchesClientError extends Error {
   readonly code: string;
@@ -329,7 +329,7 @@ async function provisionCloudMcpToken(params: {
     const code = authRes.status === 401 ? "session_expired" : authRes.status === 403 ? "full_access_required" : "mcp_oauth_authorize_failed";
     const hint =
       authRes.status === 401 || authRes.status === 403
-        ? "Run 'orches login' (or sign in via Agents Anywhere Desktop) to refresh full-access credentials."
+        ? "Run 'orches login' (or sign in via Afield Desktop) to refresh full-access credentials."
         : undefined;
     throw new OrchesClientError(
       code,
@@ -491,7 +491,7 @@ async function readConnectorAuthSnapshot(
           throw new OrchesClientError(
             "not_authenticated",
             "No signed-in Connector account found.",
-            { hint: "Run 'orches login --server <url>' or sign in via Agents Anywhere Desktop." },
+            { hint: "Run 'orches login --server <url>' or sign in via Afield Desktop." },
           );
         }
         const expiresAtMs = auth.expiresAt ? Date.parse(auth.expiresAt) : NaN;
@@ -580,7 +580,7 @@ function localUnavailableError(snap: ConnectorAuthSnapshot): OrchesClientError {
       "Local Connector MCP is not running.",
       {
         exitCode: EXIT_ORCHES_AUTH,
-        hint: "Start Agents Anywhere Desktop or run 'aa-connector serve', or sign in for Cloud mode via 'orches login'.",
+        hint: "Start Afield Desktop or run 'afield-connector serve', or sign in for Cloud mode via 'orches login'.",
       },
     );
   }
@@ -590,7 +590,7 @@ function localUnavailableError(snap: ConnectorAuthSnapshot): OrchesClientError {
       "Local MCP is disabled in Connector settings.",
       {
         exitCode: EXIT_ORCHES_FORBIDDEN,
-        hint: "Enable local MCP via 'aa-connector mcp on' or Device Settings -> External Tool Control.",
+        hint: "Enable local MCP via 'afield-connector mcp on' or Device Settings -> External Tool Control.",
       },
     );
   }
@@ -599,7 +599,7 @@ function localUnavailableError(snap: ConnectorAuthSnapshot): OrchesClientError {
     "Local Connector MCP discovery file (local-mcp.json) was not found.",
     {
       exitCode: EXIT_ORCHES_AUTH,
-      hint: "Verify MCP is enabled ('aa-connector mcp on') and Connector is running.",
+      hint: "Verify MCP is enabled ('afield-connector mcp on') and Connector is running.",
     },
   );
 }
@@ -680,7 +680,7 @@ export async function resolveOrchesEndpoint(options: OrchesResolveOptions): Prom
         throw new OrchesClientError(
           "full_access_required",
           "Cloud orchestration requires full account access (current Connector session is device-only).",
-          { hint: "Run 'orches login' (or sign in via Agents Anywhere Desktop) to upgrade credentials." },
+          { hint: "Run 'orches login' (or sign in via Afield Desktop) to upgrade credentials." },
         );
       }
       const provisioned = await provisionCloudMcpToken({
@@ -731,16 +731,16 @@ export async function resolveOrchesEndpoint(options: OrchesResolveOptions): Prom
         "Connector is signed in with device-only credentials; Cloud orchestration requires full access.",
         {
           exitCode: EXIT_ORCHES_AUTH,
-          hint: "Run 'orches login' (which requests full access) or sign in via Agents Anywhere Desktop.",
+          hint: "Run 'orches login' (which requests full access) or sign in via Afield Desktop.",
         },
       );
     }
     throw new OrchesClientError(
       "not_authenticated",
-      "Not signed in to Agents Anywhere.",
+      "Not signed in to Afield.",
       {
         exitCode: EXIT_ORCHES_AUTH,
-        hint: "Run 'orches login --server <url>' or sign in via Agents Anywhere Desktop.",
+        hint: "Run 'orches login --server <url>' or sign in via Afield Desktop.",
       },
     );
   }
@@ -756,7 +756,7 @@ export async function resolveOrchesEndpoint(options: OrchesResolveOptions): Prom
       "Connector is signed in with device-only credentials and Local MCP is not running.",
       {
         exitCode: EXIT_ORCHES_AUTH,
-        hint: "Run 'orches login' to unlock cross-device Cloud orchestration, or start 'aa-connector serve' with MCP enabled for local mode.",
+        hint: "Run 'orches login' to unlock cross-device Cloud orchestration, or start 'afield-connector serve' with MCP enabled for local mode.",
       },
     );
   }
@@ -766,7 +766,7 @@ export async function resolveOrchesEndpoint(options: OrchesResolveOptions): Prom
     "Not signed in and no local Connector MCP server is running.",
     {
       exitCode: EXIT_ORCHES_AUTH,
-      hint: "Run 'orches login --server <url>' or sign in via Agents Anywhere Desktop.",
+      hint: "Run 'orches login --server <url>' or sign in via Afield Desktop.",
     },
   );
 }

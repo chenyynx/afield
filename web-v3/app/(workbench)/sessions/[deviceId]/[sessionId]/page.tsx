@@ -6,7 +6,7 @@
 // (files, changes, terminal, plan): beside the thread when there is room for both, over it when there is not, in a
 // bottom sheet on phones; it slides in and out and its left edge is dragged to resize it. Files dropped anywhere on the
 // conversation are attached.
-// Behaviour follows AA v2 web-next mapped to aa.v3.Sessions: watch (snapshot then live), send with
+// Behaviour follows Afield v2 web-next mapped to afield.v1.Sessions: watch (snapshot then live), send with
 // delivery auto / queue / steer, answer, set_config, stop, rename, fork, compact, delete, unqueue, steer_queued.
 import { useRouter } from "next/navigation"
 import {
@@ -527,8 +527,8 @@ function SessionStatusCapsule({
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 /** The side panel's storage prefixes & bounds; both open state and width are remembered per session. */
-const PANEL_OPEN_KEY_PREFIX = "aa.conversation.panel.open"
-const PANEL_WIDTH_KEY_PREFIX = "aa.conversation.panel.width"
+const PANEL_OPEN_KEY_PREFIX = "afield.conversation.panel.open"
+const PANEL_WIDTH_KEY_PREFIX = "afield.conversation.panel.width"
 const PANEL_WIDTH_INITIAL = 480
 const PANEL_WIDTH_MIN = 320
 const PANEL_WIDTH_MAX_FLOOR = 900
@@ -971,7 +971,7 @@ export default function SessionWorkspacePage() {
     quota,
   })
 
-  // A failed call as a toast. The session's agent turned off on the device (aa.v3.Device/update_agent), or no longer
+  // A failed call as a toast. The session's agent turned off on the device (afield.v1.Device/update_agent), or no longer
   // there, refuses new turns: say so, with the way to the device page where it is turned on or installed again.
   const showError = useCallback(
     (err: unknown) => {
@@ -1648,7 +1648,7 @@ export default function SessionWorkspacePage() {
     [panelSessionKey]
   )
 
-  // Live sync whenever the device broadcasts a new `aa/layout` via `watchSession` (`snapshot` / `session_upsert`).
+  // Live sync whenever the device broadcasts a new `afield/layout` via `watchSession` (`snapshot` / `session_upsert`).
   const remoteLayoutSignature = useMemo(() => (remoteLayout ? JSON.stringify(remoteLayout) : ""), [remoteLayout])
   useEffect(() => {
     if (!remoteLayout) return

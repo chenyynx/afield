@@ -57,10 +57,10 @@ export function TerminalScreen({ controller, view }: { controller: EmbedControll
     <div
       className="flex h-dvh flex-col"
       style={{
-        paddingTop: "calc(var(--aa-inset-top) + 0.5rem)",
-        paddingBottom: "calc(var(--aa-inset-bottom) + 0.5rem)",
-        paddingLeft: "calc(var(--aa-inset-left) + 0.5rem)",
-        paddingRight: "calc(var(--aa-inset-right) + 0.5rem)",
+        paddingTop: "calc(var(--afield-inset-top) + 0.5rem)",
+        paddingBottom: "calc(var(--afield-inset-bottom) + 0.5rem)",
+        paddingLeft: "calc(var(--afield-inset-left) + 0.5rem)",
+        paddingRight: "calc(var(--afield-inset-right) + 0.5rem)",
       }}
     >
       <TerminalView

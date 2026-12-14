@@ -2,7 +2,7 @@
 
 Status: proposal and current-behavior map.
 
-Agents Anywhere uses realtime channels for three different lifecycles:
+Afield uses realtime channels for three different lifecycles:
 
 - session detail updates;
 - dashboard connector/session list updates;

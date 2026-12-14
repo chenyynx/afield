@@ -125,7 +125,7 @@
           "uniqueItems": true
         },
         "scope": {
-          "description": "What a saved connection changes: an AA-managed instance, one session, or the runtime's native global configuration.",
+          "description": "What a saved connection changes: an Afield-managed instance, one session, or the runtime's native global configuration.",
           "enum": [
             "instance",
             "session",
@@ -203,7 +203,7 @@
       "type": "object"
     }
   },
-  "$id": "https://agents-anywhere.dev/contracts/runtime-control/2.1/schemas/runtime-type-descriptor.schema.json",
+  "$id": "https://afield.dev/contracts/runtime-control/2.1/schemas/runtime-type-descriptor.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "allOf": [

@@ -36,7 +36,7 @@ export interface SandboxRunOutcome extends SandboxRunResult {
 export function createSandboxWorker(): SandboxWorkerLike {
   return new Worker(new URL("./sandbox.worker.ts", import.meta.url), {
     type: "module",
-    name: "aa-js-sandbox",
+    name: "afield-js-sandbox",
   }) as unknown as SandboxWorkerLike
 }
 

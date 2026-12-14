@@ -301,7 +301,7 @@ describe("message author labels", () => {
   })
 })
 
-describe("AA v2-aligned cross-device sidebar sections", () => {
+describe("Afield v2-aligned cross-device sidebar sections", () => {
   const devs = [
     { id: "d1", name: "MacBook Pro", presence: "online" as const },
     { id: "d2", name: "Linux Box", presence: "online" as const },
@@ -803,10 +803,10 @@ describe("signing in to an agent", () => {
     const needed = signInNeeded(
       refused({
         agent_message: "Run 'agent login'.",
-        auth_methods: [{ id: "cursor_login", name: "Cursor Login", kind: "agent" }, { id: "aa:program", name: "cursor-agent login", kind: "terminal" }, { id: "old", name: "Old" }],
+        auth_methods: [{ id: "cursor_login", name: "Cursor Login", kind: "agent" }, { id: "afield:program", name: "cursor-agent login", kind: "terminal" }, { id: "old", name: "Old" }],
       })
     )
-    expect(needed?.methods.map((m) => m.id)).toEqual(["cursor_login", "aa:program"])
+    expect(needed?.methods.map((m) => m.id)).toEqual(["cursor_login", "afield:program"])
     expect(signInText(t, "Cursor", needed)).toBe("agentSignIn.needed:Cursor")
     expect(signInNeeded(new MeshCallError("unavailable", "x", { details: { reason: "agent_start_failed" } }))).toBeNull()
   })
@@ -864,7 +864,7 @@ describe("local-first sidebar pruning, manual sort, and offline prefs", () => {
     expect(res.regularProjects.map((p) => p.name)).toEqual(["First Manual", "Second Manual"])
   })
 
-  it("classifies per-agent scratch subdirectories and AA workspaces into Recent instead of Projects", () => {
+  it("classifies per-agent scratch subdirectories and Afield workspaces into Recent instead of Projects", () => {
     expect(isPathWithin("/Users/alice/Documents/Codex/2026-10-09/chat", "~/Documents/Codex")).toBe(true)
     expect(isPathWithin("/Users/alice/Documents/Codex-Pro/repo", "~/Documents/Codex")).toBe(false)
     expect(isPathWithin("/Users/alice/code/app", "~")).toBe(false)
@@ -872,7 +872,7 @@ describe("local-first sidebar pruning, manual sort, and offline prefs", () => {
 
     const d = { id: "d1", name: "Mac", presence: "online" as const }
     const tempContext = {
-      deviceScratchRoots: { d1: "/Users/alice/.agents-anywhere/workspaces" },
+      deviceScratchRoots: { d1: "/Users/alice/.afield/workspaces" },
       deviceAgentScratchDirs: {
         d1: {
           codex: ["/Users/alice/Documents/Codex", "/Users/alice/.codex"],
@@ -883,7 +883,7 @@ describe("local-first sidebar pruning, manual sort, and offline prefs", () => {
     }
     const sRepo = session("s-repo", "codex", "/Users/alice/code/app", "2026-12-04T10:00:00Z", "d1")
     const sCodexTemp = session("s-codex-temp", "codex", "/Users/alice/Documents/Codex/2026-10-09/new-chat", "2026-12-04T11:00:00Z", "d1")
-    const sAaTemp = session("s-aa-temp", "claude", "/Users/alice/.agents-anywhere/workspaces/2026-12-04/abcd1234", "2026-12-04T12:00:00Z", "d1")
+    const sAaTemp = session("s-afield-temp", "claude", "/Users/alice/.afield/workspaces/2026-12-04/abcd1234", "2026-12-04T12:00:00Z", "d1")
     const sAgyTemp = session("s-agy-temp", "antigravity", "/Users/alice/.gemini/antigravity/scratch/x", "2026-12-04T09:00:00Z", "d1")
     const sExplicitKept = session("s-kept", "codex", "/Users/alice/.codex/skills/my-skill", "2026-12-04T08:00:00Z", "d1")
     const sCustomCleared = session("s-custom", "custom", "/Users/alice/Documents/Codex/other", "2026-12-04T07:00:00Z", "d1")
@@ -930,8 +930,8 @@ describe("local-first sidebar pruning, manual sort, and offline prefs", () => {
     )
     expect(isTemporarySession(sWorktree)).toBe(false)
     expect(isTemporarySession(session("s-worktree-tmp", "claude", "/private/tmp/x/.codex/worktrees/w", "2026-12-04T13:00:00Z", "d1"))).toBe(true)
-    const sTemp = session("s-temp", "claude", "/private/var/folders/xy/T/aa-claude-e2e", "2026-12-04T14:00:00Z", "d1")
-    const sPrivateTmp = session("s-private-tmp", "claude", "/private/tmp/aa-live-web-connector", "2026-12-04T14:30:00Z", "d1")
+    const sTemp = session("s-temp", "claude", "/private/var/folders/xy/T/afield-claude-e2e", "2026-12-04T14:00:00Z", "d1")
+    const sPrivateTmp = session("s-private-tmp", "claude", "/private/tmp/afield-live-web-connector", "2026-12-04T14:30:00Z", "d1")
     expect(isTemporarySession(sTemp)).toBe(true)
     expect(isTemporarySession(sPrivateTmp)).toBe(true)
     expect(isTemporarySession(session("s-repo2", "claude", "/Users/alice/code/app", "2026-12-04T15:00:00Z", "d1"))).toBe(false)
@@ -946,7 +946,7 @@ describe("local-first sidebar pruning, manual sort, and offline prefs", () => {
     expect(sections.regularProjects.map((p) => p.cwd).toSorted()).toEqual(
       [sRepo.cwd, sExplicitKept.cwd, sCustomCleared.cwd].toSorted()
     )
-    expect(sections.recentSessions.map((s) => s.id)).toEqual(["s-aa-temp", "s-codex-temp", "s-agy-temp"])
+    expect(sections.recentSessions.map((s) => s.id)).toEqual(["s-afield-temp", "s-codex-temp", "s-agy-temp"])
 
     const devGroups = buildProjectGroups("d1", allSessions, records, "recent", undefined, tempContext)
     expect(devGroups.map((g) => g.cwd).toSorted()).toEqual(
@@ -965,9 +965,9 @@ describe("local-first sidebar pruning, manual sort, and offline prefs", () => {
       "/Users/alice/code/app"
     )
     expect(resolveProjectCwd("/Users/alice/code/app/", { deviceId: "d1", tempContext })).toBe("/Users/alice/code/app")
-    expect(resolveProjectCwd("/private/tmp/aa-live-web-connector", { deviceId: "d1", tempContext })).toBeNull()
+    expect(resolveProjectCwd("/private/tmp/afield-live-web-connector", { deviceId: "d1", tempContext })).toBeNull()
     expect(
-      resolveProjectCwd("/private/var/folders/xy/T/aa-claude-e2e/.claude/worktrees/w1", { deviceId: "d1", tempContext })
+      resolveProjectCwd("/private/var/folders/xy/T/afield-claude-e2e/.claude/worktrees/w1", { deviceId: "d1", tempContext })
     ).toBeNull()
 
     const noisyRecords = [
@@ -985,8 +985,8 @@ describe("local-first sidebar pruning, manual sort, and offline prefs", () => {
       },
       {
         id: "p-tmp-stale",
-        cwd: "/private/tmp/aa-live-web-connector",
-        name: "aa-live-web-connector",
+        cwd: "/private/tmp/afield-live-web-connector",
+        name: "afield-live-web-connector",
         pinned: false,
         sort_key: "z2",
         archived: false,
@@ -1058,7 +1058,7 @@ describe("local-first sidebar pruning, manual sort, and offline prefs", () => {
       updateLocalPrefs("local::offline", {
         panel: { open: true, tabs: [{ id: "diff", kind: "diff" }], active: "diff" },
       })
-      const saved = JSON.parse(store.get("aa-v3.workbench.local::offline") ?? "{}") as {
+      const saved = JSON.parse(store.get("afield-v1.workbench.local::offline") ?? "{}") as {
         panel?: { open: boolean; tabs: { id: string; kind: string }[]; active: string | null }
       }
       expect(saved.panel).toEqual({ open: true, tabs: [{ id: "diff", kind: "diff" }], active: "diff" })
@@ -1080,11 +1080,11 @@ describe("local-first sidebar pruning, manual sort, and offline prefs", () => {
     }
     try {
       store.set(
-        "aa-v3.workbench.legacy-tabs",
+        "afield-v1.workbench.legacy-tabs",
         JSON.stringify({ pins: [], lastStart: null, panel: { open: true, tab: "plan" } })
       )
       updateLocalPrefs("legacy-tabs", {})
-      const saved = JSON.parse(store.get("aa-v3.workbench.legacy-tabs") ?? "{}") as {
+      const saved = JSON.parse(store.get("afield-v1.workbench.legacy-tabs") ?? "{}") as {
         panel?: { open: boolean; tabs: { id: string; kind: string }[]; active: string | null }
       }
       expect(saved.panel).toEqual({ open: true, tabs: [{ id: "blank:home", kind: "blank" }], active: "blank:home" })

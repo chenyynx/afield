@@ -36,7 +36,7 @@ Web、Desktop、Android 和 iOS 使用相同的规划规则，Codex、Claude Cod
 
 | Runtime | 模式控制 | 计划与审阅 |
 | --- | --- | --- |
-| Codex | 实验 app-server `thread/settings/update`，后续 `turn/start` 保留 collaboration mode；外部 owner 沿既有 IPC 路由 | Plan item/delta；completed 正文作为权威终稿。AA 提供续跑确认，批准后使用普通协作模式提交指定正文 |
+| Codex | 实验 app-server `thread/settings/update`，后续 `turn/start` 保留 collaboration mode；外部 owner 沿既有 IPC 路由 | Plan item/delta；completed 正文作为权威终稿。Afield 提供续跑确认，批准后使用普通协作模式提交指定正文 |
 | Claude Code | SDK `permission_mode=plan` / `set_permission_mode` 控制响应 | Write 的原生计划文件增量与 ExitPlanMode；审批前冻结补充回调中的完整正文，或读取已确认且受限于原生 plans 目录的文件 |
 | DSH | 已组合的原生 `planMode.get/set`，区分当前模式与下一步待生效选择 | `exit_plan_mode` 工具参数流与 `plan-review` intent；使用原生问题选项身份回应，批准在下一步退出规划 |
 | Pi（ACP） | 配置更新后在 Agent 工具守卫中限制实施 | 提交 Markdown 计划，审阅通过 ACP 表单回应，批准后按原工具权限在同一回合实施 |
@@ -45,7 +45,7 @@ Codex 不支持的运行中切换明确拒绝；外部 writer 被占用且 owner
 
 Claude 的规划意图与显式工具权限选择分开保存，批准恢复用户最近选择的执行权限。原生 `planFilePath` 只在 Connector 内使用；批准前再次核对可读文件与所审正文，审批后原生实际正文发生变化时停止继续实施并保存外部版本。
 
-DSH 必须组合原生 Plan 插件；缺少服务的旧 composition 返回明确不可用。已演练 `@deepseek-ai/dsh-plan-mode@0.2.0-rc.2`。该版本取消审阅会产生工具错误，因此 AA 的「暂不执行」使用原生回合取消结束等待，避免额外模型步骤。普通 AskUserQuestion 与工具权限审批保留原有流程。
+DSH 必须组合原生 Plan 插件；缺少服务的旧 composition 返回明确不可用。已演练 `@deepseek-ai/dsh-plan-mode@0.2.0-rc.2`。该版本取消审阅会产生工具错误，因此 Afield 的「暂不执行」使用原生回合取消结束等待，避免额外模型步骤。普通 AskUserQuestion 与工具权限审批保留原有流程。
 
 ## HTTP API
 

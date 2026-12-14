@@ -147,7 +147,7 @@ class IpcConn:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--client-type", default="agents-anywhere")
+    ap.add_argument("--client-type", default="afield")
     ap.add_argument("--listen", type=float, default=5.0)
     ap.add_argument("conversation_ids", nargs="*")
     args = ap.parse_args()

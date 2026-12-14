@@ -1,4 +1,4 @@
-// Compile-time stub substituted for `@/lib/storage/idb` under `AA_MOBILE_EMBED=1`.
+// Compile-time stub substituted for `@/lib/storage/idb` under `AFIELD_MOBILE_EMBED=1`.
 // Guarantees the mobile WebView bundle contains zero IndexedDB vault or Noise private-key logic:
 // native iOS Keychain / Android Keystore owns all credentials and E2EE device trust.
 
@@ -25,7 +25,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
 
 function disabledVaultMethod(name: string): () => Promise<never> {
   return async () => {
-    throw new Error(`Browser vault.${name}() is disabled in AA_MOBILE_EMBED mode; native host owns credentials and keys.`)
+    throw new Error(`Browser vault.${name}() is disabled in AFIELD_MOBILE_EMBED mode; native host owns credentials and keys.`)
   }
 }
 

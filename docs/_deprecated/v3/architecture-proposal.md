@@ -1,6 +1,6 @@
-# AA v3 总体架构：控制面、隧道、聚合 RPC 与 MCP
+# Afield v3 总体架构：控制面、隧道、聚合 RPC 与 MCP
 
-> **已失效（2026-11-26）**：被 [v3 新版全栈架构整理方案](../../v3/next-architecture-proposal.md) 取代，仅作历史参考。旧契约 `_deprecated/contracts/aa-v3/1.0/` 与旧 v3 实现（`_deprecated/*-v3/`）按本文实现。
+> **已失效（2026-11-26）**：被 [v3 新版全栈架构整理方案](../../v3/next-architecture-proposal.md) 取代，仅作历史参考。旧契约 `_deprecated/contracts/afield-v1/1.0/` 与旧 v3 实现（`_deprecated/*-v3/`）按本文实现。
 
 状态：已定稿（待实现）。加密设备的准入与端到端加密见 [e2ee-admission-proposal.md](e2ee-admission-proposal.md)；编排子产品 Orches 与限额大文件云盘见 [assistant-and-files-proposal.md](../../v3/assistant-and-files-proposal.md)；会话数据模型和 RPC 形状沿用 `v3poc/protocol/`（照搬 Effi Cloud 的 `cloud.v1.Conversations`）。本文依赖的 MeshCall 能力（隧道、双向 E2EE `Noise_IK`/`IKpsk2`、`require_e2e_peer`、`issue_token` 自定义 `principal` 透传、可续期 Token 与 5 端 SDK）均已在 **`meshcall v0.4.0`** 正式发版。
 
@@ -17,13 +17,13 @@
 ```text
                     ┌──────────────── 控制面（Server）────────────────┐
   客户端             │  HTTP：登录 / OAuth / MCP（FastAPI）             │
-  Web · Desktop ────▶│  aa.v3.Control：设备、状态、开隧道、聚合 RPC     │──┐
+  Web · Desktop ────▶│  afield.v1.Control：设备、状态、开隧道、聚合 RPC     │──┐
   iOS · Android      │  PostgreSQL：账号、设备、客户端、授权、审计      │  │ 账号凭据
        │             │  Redis：在线状态（带过期）                      │  │（签发 Token / 隧道，
        │             └────────────────────────────────────────────────┘  │  调用普通设备）
        │ mt_ Token / mtun_ 隧道凭据                                      ▼
        └──────────────────────────────▶ MeshCall Router（一个或多个）◀──────── Connector（工作设备）
-                                          只转发、校验凭据和 scope        注册 aa.v3.Sessions / Terminals /
+                                          只转发、校验凭据和 scope        注册 afield.v1.Sessions / Terminals /
                                           加密隧道里只看得到帧头           Device / DeviceAdmin（instance = 设备 id）
 ```
 
@@ -38,7 +38,7 @@
 
 ### 3.1 接口放在哪里
 
-控制面自己也是一个 MeshCall 服务（`aa.v3.Control`），注册到 Router 上，客户端通过 Router 调用它：浏览器走 Router 的 HTTP 映射（`POST /v1/call/aa.v3.Control/<method>`，服务端流为 NDJSON），原生端和 Desktop 走 WebSocket。只有 MeshCall 表达不了的部分留给 FastAPI：登录、OAuth 回调、MCP 端点、健康检查。
+控制面自己也是一个 MeshCall 服务（`afield.v1.Control`），注册到 Router 上，客户端通过 Router 调用它：浏览器走 Router 的 HTTP 映射（`POST /v1/call/afield.v1.Control/<method>`，服务端流为 NDJSON），原生端和 Desktop 走 WebSocket。只有 MeshCall 表达不了的部分留给 FastAPI：登录、OAuth 回调、MCP 端点、健康检查。
 
 这样做的好处：
 
@@ -53,10 +53,10 @@
 | 凭据 | 谁持有 | 怎么来 | 有效期 |
 | --- | --- | --- | --- |
 | 账号会话（refresh token） | 客户端 | FastAPI 登录（密码 / OAuth） | 长期，可撤销，存数据库 |
-| 客户端 Router Token（`mt_`，scope 只含 `aa.v3.Control`） | 客户端 | 控制面用账号会话换 | 数小时，可续期 |
+| 客户端 Router Token（`mt_`，scope 只含 `afield.v1.Control`） | 客户端 | 控制面用账号会话换 | 数小时，可续期 |
 | 设备密钥 | Connector | 设备注册时生成，数据库只存摘要 | 长期，可撤销 |
 | 设备 Router Token（`register: true`，`instance_ids: [设备 id]`） | Connector | 控制面用设备密钥换 | 数天，控制面定期续期 |
-| 隧道凭据（`mtun_` / `mtun_e2e.`） | 客户端 | `aa.v3.Control/open_tunnel` | 数小时，只限制新连接 |
+| 隧道凭据（`mtun_` / `mtun_e2e.`） | 客户端 | `afield.v1.Control/open_tunnel` | 数小时，只限制新连接 |
 
 Router 的 Token 和隧道都只存在单个 Router 进程里，Router 重启就全部失效。所以客户端和 Connector 都必须能在收到 `401` / `4401` 时回到控制面重新领取，这条路径是常规路径，不是异常处理。设备 Token 绑定 `instance_ids`，别人拿不到设备密钥就无法在设备离线时冒充它注册。
 
@@ -72,7 +72,7 @@ Router 的 Token 和隧道都只存在单个 Router 进程里，Router 重启就
 
 加密设备的「模式」对控制面只是提示：客户端以本地记录为准（见准入设计稿第 6 节）。名称对服务端可见，设备注册时提醒用户这一点。
 
-**在线状态**：Connector 启动后对 `aa.v3.Control/presence` 开一条长期的客户端流，定期上报心跳和状态摘要。这条流在就是在线，流断了就是离线；控制面多实例时把在线状态写进 Redis（带过期时间）。状态摘要按模式区分：
+**在线状态**：Connector 启动后对 `afield.v1.Control/presence` 开一条长期的客户端流，定期上报心跳和状态摘要。这条流在就是在线，流断了就是离线；控制面多实例时把在线状态写进 Redis（带过期时间）。状态摘要按模式区分：
 
 | | 普通设备 | 加密设备 |
 | --- | --- | --- |
@@ -80,11 +80,11 @@ Router 的 Token 和隧道都只存在单个 Router 进程里，Router 重启就
 | 可用 Runtime、能力 | 上报 | 不上报 |
 | 运行中的会话数、待审批数 | 上报 | 不上报 |
 
-客户端订阅 `aa.v3.Control/watch_devices`（服务端流：先快照，之后每台设备变化时整条替换）。
+客户端订阅 `afield.v1.Control/watch_devices`（服务端流：先快照，之后每台设备变化时整条替换）。
 
 ### 3.4 部分控制
 
-Connector 注册一个和内容无关的管理服务 `aa.v3.DeviceAdmin`，控制面用自己的账号直接定向调用。两种模式都接受，但只放这类方法：
+Connector 注册一个和内容无关的管理服务 `afield.v1.DeviceAdmin`，控制面用自己的账号直接定向调用。两种模式都接受，但只放这类方法：
 
 - `ping`：探测延迟和可达性；
 - `close_tunnel_sessions(tunnel_id)`：撤销隧道后让设备立即丢弃相关会话；
@@ -95,10 +95,10 @@ Connector 注册一个和内容无关的管理服务 `aa.v3.DeviceAdmin`，控�
 
 ### 3.5 开启隧道
 
-`aa.v3.Control/open_tunnel({device_id})`：
+`afield.v1.Control/open_tunnel({device_id})`：
 
 1. 检查调用者拥有这台设备、设备在线；
-2. 选一个 Router（设备在每个 Router 上都有注册），调用 `TunnelService/open`，参数为 `instance_id` = 设备 id，`principal` = `user:<uid>/client:<cid>`，scope 为 `aa.v3.Sessions`、`aa.v3.Terminals`、`aa.v3.Device` 的全部方法；加密设备另带 E2E 参数；
+2. 选一个 Router（设备在每个 Router 上都有注册），调用 `TunnelService/open`，参数为 `instance_id` = 设备 id，`principal` = `user:<uid>/client:<cid>`，scope 为 `afield.v1.Sessions`、`afield.v1.Terminals`、`afield.v1.Device` 的全部方法；加密设备另带 E2E 参数；
 3. 返回 `{router_url, credential, tunnel_id, expires_at, mode}`。
 
 设备接受或拒绝 offer（加密设备的真正判断在握手时做）。客户端用这个凭据连接 Router 之后，对这台设备的所有单设备操作（`watch`、`send`、`answer`、终端、文件）都走这条隧道。
@@ -109,10 +109,10 @@ Connector 注册一个和内容无关的管理服务 `aa.v3.DeviceAdmin`，控�
 
 ### 4.1 普通设备：控制面扇出
 
-`aa.v3.Control/list_sessions({device_ids?, limit_per_device?})` 是服务端流：
+`afield.v1.Control/list_sessions({device_ids?, limit_per_device?})` 是服务端流：
 
 1. 控制面找出调用者名下所有在线的普通设备（或请求里指定的那几台）；
-2. 并发向每台设备定向调用 `aa.v3.Sessions/list`，每台设备单独设截止时间（建议 3 秒）；
+2. 并发向每台设备定向调用 `afield.v1.Sessions/list`，每台设备单独设截止时间（建议 3 秒）；
 3. 哪台先回就先推哪台的结果，全部结束（或超时）后结束这个流。
 
 每条结果的形状：
@@ -128,7 +128,7 @@ DeviceResult<T> = {
 
 用流而不是一元调用，是为了让界面先画出快的设备，不被最慢的那台拖住；MCP 和不支持流的调用方可以用一元版 `list_sessions_once`，等全部结束后一起返回。
 
-控制面调用设备时在元数据里带 `aa-on-behalf-of: user:<uid>` 和 `aa-via: client | mcp`。普通设备本来就信任服务端，设备用这两个字段做本机授权和日志，不能当作安全边界。
+控制面调用设备时在元数据里带 `afield-on-behalf-of: user:<uid>` 和 `afield-via: client | mcp`。普通设备本来就信任服务端，设备用这两个字段做本机授权和日志，不能当作安全边界。
 
 结果只在控制面内存里经过，不落库，也不缓存。
 
@@ -136,11 +136,11 @@ DeviceResult<T> = {
 
 控制面无法调用加密设备的业务服务。客户端对每台加密设备各开一条隧道，自己并发调用，结果套进同样的 `DeviceResult`。控制面的聚合流里，加密设备以 `status: encrypted` 出现，告诉客户端「这台要你自己去问」。
 
-合并规则写进契约（`contracts/aa-v3/`），Web/Desktop（TS）、iOS（Swift）、Android（Kotlin）各实现一遍并共用测试 fixtures：按 `updated_at` 倒序合并、按设备分组、同一设备的结果整体替换。
+合并规则写进契约（`contracts/afield-v1/`），Web/Desktop（TS）、iOS（Swift）、Android（Kotlin）各实现一遍并共用测试 fixtures：按 `updated_at` 倒序合并、按设备分组、同一设备的结果整体替换。
 
 ### 4.3 聚合的 watch
 
-列表需要实时更新时，`aa.v3.Control/watch_sessions` 让控制面对每台普通设备维持**一条**上游 `watch_list`，同一用户的多个订阅者共用这一条，引用计数归零就关掉。控制面只在内存里保存每台设备的最新列表，用来给新订阅者发快照。
+列表需要实时更新时，`afield.v1.Control/watch_sessions` 让控制面对每台普通设备维持**一条**上游 `watch_list`，同一用户的多个订阅者共用这一条，引用计数归零就关掉。控制面只在内存里保存每台设备的最新列表，用来给新订阅者发快照。
 
 这是控制面上唯一会随在线设备数增长的内存开销，首版可以不做，只提供 `list_sessions` 加客户端定时刷新。
 
@@ -160,7 +160,7 @@ DeviceResult<T> = {
 2. 设备本机打开了「允许外部 Agent 控制」（默认关闭，只能在设备本机或已连接的客户端上修改）；
 3. 这台设备在该 MCP 授权的设备范围里。
 
-条件 2 由设备检查 `aa-via: mcp`。对普通设备而言，服务端本来就是可信的，所以这项检查防的是误操作和配置错误，不防恶意服务端。真正防恶意服务端的只有加密模式。加密设备不会出现在 MCP 的任何结果里，即使出现，它也会拒绝调用（准入设计稿第 7 节）。
+条件 2 由设备检查 `afield-via: mcp`。对普通设备而言，服务端本来就是可信的，所以这项检查防的是误操作和配置错误，不防恶意服务端。真正防恶意服务端的只有加密模式。加密设备不会出现在 MCP 的任何结果里，即使出现，它也会拒绝调用（准入设计稿第 7 节）。
 
 ### 5.3 工具
 
@@ -182,7 +182,7 @@ MCP 的调用结果会经过控制面内存，这一点和普通设备的聚合 
 
 - 实例 id 就是设备 id，注册到控制面给出的所有 Router 上，服务以 `targeted: true` 注册。
 - 普通模式：接受普通隧道，也接受控制面账号的直接定向调用（聚合和 MCP）。
-- 加密模式：业务服务只接受已完成双向认证的 E2E 会话（依赖 MeshCall 上游的新挂载选项）；`aa.v3.DeviceAdmin` 仍接受控制面的直接调用。
+- 加密模式：业务服务只接受已完成双向认证的 E2E 会话（依赖 MeshCall 上游的新挂载选项）；`afield.v1.DeviceAdmin` 仍接受控制面的直接调用。
 - 模式切换按准入设计稿第 7 节：先停掉旧入口和现有连接，再开放新入口。
 - 断线和凭据失效（`401` / `4401`）时，用设备密钥找控制面重新领 Token 后重连。
 
@@ -207,7 +207,7 @@ v3 是架构变更（`3.0.0`）。v2 的 Timeline 存储、`/api/v2` 实时通�
 
 已全部定稿（2026-11-20～2026-11-21）：
 
-1. **控制面接口形式**：注册为 MeshCall 服务 `aa.v3.Control`，借助 `meshcall v0.4.0` 的 `meshcall-token-principal` 识别调用者身份。
+1. **控制面接口形式**：注册为 MeshCall 服务 `afield.v1.Control`，借助 `meshcall v0.4.0` 的 `meshcall-token-principal` 识别调用者身份。
 2. **普通设备的单设备操作**：统一走 MeshCall 隧道，与加密设备复用同一条客户端调用路径，控制面不承接对话流量。
 3. **聚合 `watch`（第 4.3 节）**：首版不做，先提供流式 `list_sessions` 加客户端刷新，后续按需演进。
 4. **MCP 审批工具**：保留 `answer_approval`，授权页默认不勾选。

@@ -113,7 +113,7 @@ export interface SasCodeInput extends SasCommitInput {
 export function computeSasCommit(input: SasCommitInput): Uint8Array {
   assertFixed32("clientPub", input.clientPub);
   assertFixed32("nonceC", input.nonceC);
-  const payload = encodeLengthPrefixedFields("aa-v3/sas/commit", [
+  const payload = encodeLengthPrefixedFields("afield-v1/sas/commit", [
     input.deviceId,
     input.pairingId,
     input.clientPub,
@@ -127,7 +127,7 @@ export function computeSasCode(input: SasCodeInput): string {
   assertFixed32("devicePub", input.devicePub);
   assertFixed32("nonceC", input.nonceC);
   assertFixed32("nonceD", input.nonceD);
-  const payload = encodeLengthPrefixedFields("aa-v3/sas/code", [
+  const payload = encodeLengthPrefixedFields("afield-v1/sas/code", [
     input.deviceId,
     input.pairingId,
     input.clientPub,

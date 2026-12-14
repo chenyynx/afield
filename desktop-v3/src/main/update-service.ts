@@ -629,7 +629,7 @@ export class DesktopUpdateService {
           }
         }
 
-        // Track 1: Primary Generic HTTPS Feed (`www.agents-anywhere.com/api/download/v3/update*`
+        // Track 1: Primary Generic HTTPS Feed (`afield.pipicore.cn/api/download/v3/update*`
         // or server-advertised mirror). Preferred over `/healthz` version fallback whenever it
         // reports a newer update.
         const feedUrl = this.effectiveFeedUrl();
@@ -1461,7 +1461,7 @@ export class DesktopUpdateService {
       });
       if (
         res.status === 404 &&
-        res.headers.get("x-aa-update-status")?.trim().toLowerCase() === "no-release"
+        res.headers.get("x-afield-update-status")?.trim().toLowerCase() === "no-release"
       ) {
         return { kind: "no-release" };
       }

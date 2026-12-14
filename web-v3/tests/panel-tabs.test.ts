@@ -313,7 +313,7 @@ describe("the layout saved with the conversation", () => {
     const second = addBrowserTab(
       opened.tabs,
       opened.active,
-      "https://abc.preview.agents-anywhere.com/dash?aa_preview_code=secret&tab=2",
+      "https://abc.preview.afield.pipicore.cn/dash?afield_preview_code=secret&tab=2",
       "Dashboard",
       nextId
     )
@@ -322,7 +322,7 @@ describe("the layout saved with the conversation", () => {
 
     // Metadata updates preserve reference when unchanged and update cleanly when changed.
     const same = setPanelTabBrowserMeta(second.tabs, "tab:b1", {
-      url: "https://abc.preview.agents-anywhere.com/dash?aa_preview_code=secret&tab=2",
+      url: "https://abc.preview.afield.pipicore.cn/dash?afield_preview_code=secret&tab=2",
       title: "Dashboard",
     })
     expect(same).toBe(second.tabs)
@@ -341,7 +341,7 @@ describe("the layout saved with the conversation", () => {
         {
           id: "tab:b1",
           kind: "browser",
-          url: "https://abc.preview.agents-anywhere.com/dash?tab=2",
+          url: "https://abc.preview.afield.pipicore.cn/dash?tab=2",
           title: "Dashboard",
         },
       ],
@@ -352,7 +352,7 @@ describe("the layout saved with the conversation", () => {
       {
         id: "tab:b1",
         kind: "browser",
-        url: "https://abc.preview.agents-anywhere.com/dash?tab=2",
+        url: "https://abc.preview.afield.pipicore.cn/dash?tab=2",
         title: "Dashboard",
       },
     ])
@@ -360,7 +360,7 @@ describe("the layout saved with the conversation", () => {
     // URL shorthand detection for new-tab omnibox.
     expect(isUrlLikeQuery(":3000")).toBe(true)
     expect(isUrlLikeQuery("localhost:5173/admin")).toBe(true)
-    expect(isUrlLikeQuery("https://v3.agents-anywhere.com")).toBe(true)
+    expect(isUrlLikeQuery("https://afield.pipicore.cn")).toBe(true)
     expect(isUrlLikeQuery("/Users/foo/bar.ts")).toBe(false)
     expect(isUrlLikeQuery("search term")).toBe(false)
   })
@@ -396,7 +396,7 @@ describe("the layout saved with the conversation", () => {
     expect(resolveActiveAfterRemoteTabs(tabs, "files", [])).toBeNull()
   })
 
-  it("parses browser tabs and revision from aa/layout and keeps local focus independent of remote active", () => {
+  it("parses browser tabs and revision from afield/layout and keeps local focus independent of remote active", () => {
     const cap = { supported: true, available: true }
     const rawLayout = {
       tabs: [
@@ -433,7 +433,7 @@ describe("the layout saved with the conversation", () => {
         selections: [],
         commands: [],
         actions: [],
-        ext: { "aa/layout": rawLayout },
+        ext: { "afield/layout": rawLayout },
       },
       "dev-1"
     )
@@ -472,7 +472,7 @@ describe("the layout saved with the conversation", () => {
         selections: [],
         commands: [],
         actions: [],
-        ext: { "aa/layout": rawLayout },
+        ext: { "afield/layout": rawLayout },
       },
       { id: "dev-1", name: "Mac" }
     )
@@ -494,7 +494,7 @@ describe("the layout saved with the conversation", () => {
     })
 
     // Local panel width & open helpers continue working independently on the client.
-    const spec: PanelWidthSpec = { key: "aa.conversation.panel.width:dev-1:ses-1", initial: 480, min: 320, max: () => 900 }
+    const spec: PanelWidthSpec = { key: "afield.conversation.panel.width:dev-1:ses-1", initial: 480, min: 320, max: () => 900 }
     expect(resolvePanelWidth(spec, 710, 640)).toBe(710)
     expect(resolvePanelWidth(spec, null, null)).toBe(480)
     expect(resolvePanelOpen(false, true)).toBe(false)

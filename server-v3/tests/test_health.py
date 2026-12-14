@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from aa_control.core.config import DesktopUpdateConfig, parse_desktop_update_env
+from afield_control.core.config import DesktopUpdateConfig, parse_desktop_update_env
 
 
 async def test_root_redirects_browsers_to_the_web_workbench(http_client) -> None:
@@ -17,7 +17,7 @@ async def test_root_without_web_origin_describes_the_service(app, http_client) -
     app.state.settings = dataclasses.replace(app.state.settings, web_origin=None)
     response = await http_client.get("/")
     assert response.status_code == 200
-    assert response.json()["service"] == "aa-control-plane"
+    assert response.json()["service"] == "afield-control-plane"
 
 
 async def test_help_redirects_to_web_origin(http_client) -> None:
@@ -37,7 +37,7 @@ async def test_help_without_web_origin_returns_404(app, http_client) -> None:
 
 
 async def test_auth_config_exposes_effective_web_origin(app, http_client) -> None:
-    # Explicit AA_CONTROL_WEB_ORIGIN is returned verbatim.
+    # Explicit AFIELD_CONTROL_WEB_ORIGIN is returned verbatim.
     explicit = (await http_client.get("/auth/config")).json()
     assert explicit["web_origin"] == "https://v3.example.test"
 
@@ -73,13 +73,13 @@ async def test_healthz_announces_the_desktop_release(app, http_client) -> None:
         desktop_update=DesktopUpdateConfig(
             latest_version="3.0.0",
             release_notes="首个正式版",
-            download_urls={"darwin": "https://example.test/AA-3.0.0.dmg"},
+            download_urls={"darwin": "https://example.test/Afield-3.0.0.dmg"},
         ),
     )
     body = (await http_client.get("/healthz")).json()
     assert body["desktop_latest_version"] == "3.0.0"
     assert body["desktop_release_notes"] == "首个正式版"
-    assert body["desktop_download_urls"] == {"darwin": "https://example.test/AA-3.0.0.dmg"}
+    assert body["desktop_download_urls"] == {"darwin": "https://example.test/Afield-3.0.0.dmg"}
 
 
 async def test_healthz_omits_desktop_fields_when_unconfigured(http_client) -> None:
@@ -89,14 +89,14 @@ async def test_healthz_omits_desktop_fields_when_unconfigured(http_client) -> No
 
 
 def test_desktop_update_env_parsing(monkeypatch) -> None:
-    monkeypatch.setenv("AA_CONTROL_DESKTOP_LATEST_VERSION", "3.0.1")
-    monkeypatch.setenv("AA_CONTROL_DESKTOP_DOWNLOAD_URLS", '{"darwin": "https://example.test/a.dmg"}')
+    monkeypatch.setenv("AFIELD_CONTROL_DESKTOP_LATEST_VERSION", "3.0.1")
+    monkeypatch.setenv("AFIELD_CONTROL_DESKTOP_DOWNLOAD_URLS", '{"darwin": "https://example.test/a.dmg"}')
     parsed = parse_desktop_update_env()
     assert parsed.latest_version == "3.0.1"
     assert parsed.download_urls == {"darwin": "https://example.test/a.dmg"}
 
 
 def test_desktop_update_env_rejects_bad_json(monkeypatch) -> None:
-    monkeypatch.setenv("AA_CONTROL_DESKTOP_DOWNLOAD_URLS", "{not json")
+    monkeypatch.setenv("AFIELD_CONTROL_DESKTOP_DOWNLOAD_URLS", "{not json")
     with pytest.raises(ValueError):
         parse_desktop_update_env()

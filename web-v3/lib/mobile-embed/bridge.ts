@@ -1,8 +1,8 @@
-// `aa.native/3` bidirectional runtime bridge supporting:
-//   - iOS `WKWebView`: `window.webkit.messageHandlers.aa.postMessage(obj)` ←→ `window.aa.receive(obj)`
-//   - Android `WebView`: `window.AndroidAAWebMsg` (`WebMessageListener`) preferred, fallback to
-//     `window.AndroidAA.postMessage(JSON.stringify(obj))` (`@JavascriptInterface`) ←→ `window.aa.receive(obj)`
-//   - Browser Debug Harness: `window.parent.postMessage` ←→ `window.postMessage` / `window.aa.receive`
+// `afield.native/3` bidirectional runtime bridge supporting:
+//   - iOS `WKWebView`: `window.webkit.messageHandlers.afield.postMessage(obj)` ←→ `window.afield.receive(obj)`
+//   - Android `WebView`: `window.AndroidAfieldWebMsg` (`WebMessageListener`) preferred, fallback to
+//     `window.AndroidAfield.postMessage(JSON.stringify(obj))` (`@JavascriptInterface`) ←→ `window.afield.receive(obj)`
+//   - Browser Debug Harness: `window.parent.postMessage` ←→ `window.postMessage` / `window.afield.receive`
 
 import {
   CallCancelledError,
@@ -62,11 +62,11 @@ interface AndroidJsiHost {
 
 interface MobileEmbedWindow extends Window {
   webkit?: WebKitHost
-  AndroidAAWebMsg?: AndroidWebMsgHost
-  AndroidAA?: AndroidJsiHost
+  AndroidAfieldWebMsg?: AndroidWebMsgHost
+  AndroidAfield?: AndroidJsiHost
   aa?: { receive: (raw: unknown) => void }
-  aaNative?: boolean
-  __aaPendingMessages?: unknown[]
+  afieldNative?: boolean
+  __afieldPendingMessages?: unknown[]
 }
 
 const PAIRING_ERROR_CODES = new Set<PairingErrorCode>([
@@ -112,7 +112,7 @@ export const DEFAULT_BRIDGE_CAPABILITIES = [
 ] as const
 
 export function isMobileEmbedBuild(): boolean {
-  return process.env.NEXT_PUBLIC_AA_MOBILE_EMBED === "1"
+  return process.env.NEXT_PUBLIC_AFIELD_MOBILE_EMBED === "1"
 }
 
 export function detectBridgeTransport(win?: Window | null): BridgeTransportKind {
@@ -121,10 +121,10 @@ export function detectBridgeTransport(win?: Window | null): BridgeTransportKind 
   if (typeof target.webkit?.messageHandlers?.aa?.postMessage === "function") {
     return "ios"
   }
-  if (typeof target.AndroidAAWebMsg?.postMessage === "function") {
+  if (typeof target.AndroidAfieldWebMsg?.postMessage === "function") {
     return "android-webmsg"
   }
-  if (typeof target.AndroidAA?.postMessage === "function") {
+  if (typeof target.AndroidAfield?.postMessage === "function") {
     return "android-jsi"
   }
   try {
@@ -148,7 +148,7 @@ export function isNativeMobileBridgeActive(): boolean {
   if (forceNativeActive || isMobileEmbedBuild()) return true
   if (typeof window === "undefined") return false
   const win = window as MobileEmbedWindow
-  if (win.aaNative) return true
+  if (win.afieldNative) return true
   const kind = detectBridgeTransport(win)
   return kind === "ios" || kind === "android-webmsg" || kind === "android-jsi"
 }
@@ -262,7 +262,7 @@ export class MobileBridge {
     }
 
     // Listen to Android WebMessageListener replies if the host posts via JavaScriptReplyProxy.
-    const webMsg = win.AndroidAAWebMsg
+    const webMsg = win.AndroidAfieldWebMsg
     if (webMsg) {
       const handler = (ev: { data: unknown }) => {
         this.receive(ev?.data)
@@ -322,8 +322,8 @@ export class MobileBridge {
     win.addEventListener("contextmenu", onInteract, true)
 
     // Drain any early messages buffered before hydration.
-    if (Array.isArray(win.__aaPendingMessages) && win.__aaPendingMessages.length > 0) {
-      const queued = win.__aaPendingMessages.splice(0)
+    if (Array.isArray(win.__afieldPendingMessages) && win.__afieldPendingMessages.length > 0) {
+      const queued = win.__afieldPendingMessages.splice(0)
       for (const item of queued) this.receive(item)
     }
   }
@@ -342,7 +342,7 @@ export class MobileBridge {
         this.win.removeEventListener("contextmenu", this.interactionCaptureHandler, true)
         this.interactionCaptureHandler = null
       }
-      const webMsg = this.win.AndroidAAWebMsg
+      const webMsg = this.win.AndroidAfieldWebMsg
       if (webMsg && this.androidWebMsgHandler) {
         if (typeof webMsg.removeEventListener === "function") {
           webMsg.removeEventListener("message", this.androidWebMsgHandler)
@@ -481,9 +481,9 @@ export class MobileBridge {
       if (kind === "ios") {
         win.webkit!.messageHandlers!.aa!.postMessage(envelope)
       } else if (kind === "android-webmsg") {
-        win.AndroidAAWebMsg!.postMessage(JSON.stringify(envelope))
+        win.AndroidAfieldWebMsg!.postMessage(JSON.stringify(envelope))
       } else if (kind === "android-jsi") {
-        win.AndroidAA!.postMessage(JSON.stringify(envelope))
+        win.AndroidAfield!.postMessage(JSON.stringify(envelope))
       } else if (kind === "iframe") {
         win.parent.postMessage(envelope, "*")
       }

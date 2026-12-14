@@ -14,5 +14,5 @@ License Compliance Notice:
    ("您应在软件中特别注明使用了 MiSans 字体").
 3. The font binary (MiSansVF.ttf) is distributed unmodified directly from Xiaomi's official
    package ("您不得对 MiSans 字体或其任何单独组件进行改编或二次开发").
-4. The font file is bundled strictly as part of the Agents Anywhere application and is not
+4. The font file is bundled strictly as part of the Afield application and is not
    independently distributed, sublicensed, leased, or sold as a standalone font package.

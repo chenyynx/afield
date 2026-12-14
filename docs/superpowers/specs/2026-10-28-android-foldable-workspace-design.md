@@ -45,7 +45,7 @@
 
 ## 4. 状态、数据流与实现边界
 
-现有入口为 [AgentsAnywhereApp.kt](../../../android/app/src/main/java/com/agentsanywhere/app/app/AgentsAnywhereApp.kt)，由根状态持有 `selectedSessionId`、目标页面与新建草稿，现有 `onOpenSession` 同时处理打开详情和标记已读。[AgentsAnywhereNavHost.kt](../../../android/app/src/main/java/com/agentsanywhere/app/app/AgentsAnywhereNavHost.kt) 目前分别渲染 [HomeScreen.kt](../../../android/app/src/main/java/com/agentsanywhere/app/ui/screens/home/HomeScreen.kt) 与 [SessionDetailScreen.kt](../../../android/app/src/main/java/com/agentsanywhere/app/ui/screens/sessiondetail/SessionDetailScreen.kt)。
+现有入口为 [AfieldApp.kt](../../../android/app/src/main/java/com/afield/app/app/AfieldApp.kt)，由根状态持有 `selectedSessionId`、目标页面与新建草稿，现有 `onOpenSession` 同时处理打开详情和标记已读。[AfieldNavHost.kt](../../../android/app/src/main/java/com/afield/app/app/AfieldNavHost.kt) 目前分别渲染 [HomeScreen.kt](../../../android/app/src/main/java/com/afield/app/ui/screens/home/HomeScreen.kt) 与 [SessionDetailScreen.kt](../../../android/app/src/main/java/com/afield/app/ui/screens/sessiondetail/SessionDetailScreen.kt)。
 
 实施时在现有导航装配层增加工作台布局，继续调用现有真实回调，不新增会话数据源或更改 API：
 

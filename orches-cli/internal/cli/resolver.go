@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/config"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/mcp"
+	"github.com/chenyynx/afield/orches-cli/internal/config"
+	"github.com/chenyynx/afield/orches-cli/internal/mcp"
 )
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)

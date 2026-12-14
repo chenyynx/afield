@@ -15,8 +15,8 @@ import { Card, Group, Row } from "@/components/workbench/settings-parts"
 import { COMPILED_APP_VERSION, COMPILED_CHANGELOG } from "@/lib/generated/changelog"
 import { getDesktopBridge, isDesktopApp } from "@/lib/platform/desktop"
 
-const REPO_URL = "https://github.com/anywhere-labs/Agents-Anywhere"
-const ISSUES_URL = "https://github.com/anywhere-labs/Agents-Anywhere/issues"
+const REPO_URL = "https://github.com/chenyynx/afield"
+const ISSUES_URL = "https://github.com/chenyynx/afield/issues"
 
 export function SettingsAboutSection({ onClose }: { onClose: () => void }) {
   const { t } = useI18n()
@@ -54,7 +54,7 @@ export function SettingsAboutSection({ onClose }: { onClose: () => void }) {
 
       <Group title={t("settings.about.linksTitle")}>
         <Card>
-          <Row label={t("settings.about.sourceCode")} hint="github.com/anywhere-labs/Agents-Anywhere">
+          <Row label={t("settings.about.sourceCode")} hint="github.com/chenyynx/afield">
             <Button variant="outline" size="sm" onClick={() => openExternal(REPO_URL)}>
               <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
               {t("settings.about.openLink")}

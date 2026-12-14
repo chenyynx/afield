@@ -9,8 +9,8 @@ RUN_DIR="${LOCAL_DIR}/run"
 LOG_DIR="${LOCAL_DIR}/logs"
 CONTROL_LOG="${LOG_DIR}/dev-control.log"
 COMPOSE_FILE="${ROOT_DIR}/docker/docker-compose.local.yml"
-CONTROL_SESSION="aa-dev-control"
-ENV_FILE="${AGENTS_ANYWHERE_ENV_FILE:-${ROOT_DIR}/.env.local}"
+CONTROL_SESSION="afield-dev-control"
+ENV_FILE="${AFIELD_ENV_FILE:-${ROOT_DIR}/.env.local}"
 
 if [[ -f "${ENV_FILE}" ]]; then
   set -a
@@ -30,12 +30,12 @@ readonly CONTROL_URL="http://127.0.0.1:${CONTROL_PORT}"
 # Keep every entry point on the same port contract even if .env.local contains
 # values from an older checkout.
 export SERVER_PORT WEB_PORT DESKTOP_PORT
-export AGENTS_ANYWHERE_POSTGRES_PORT="${POSTGRES_PORT}"
-export AGENTS_ANYWHERE_REDIS_PORT="${REDIS_PORT}"
+export AFIELD_POSTGRES_PORT="${POSTGRES_PORT}"
+export AFIELD_REDIS_PORT="${REDIS_PORT}"
 
 usage() {
   cat <<'EOF'
-Manage the fixed-port Agents Anywhere local development stack.
+Manage the fixed-port Afield local development stack.
 
 Usage:
   ./dev-control.sh start
@@ -74,7 +74,7 @@ listener_pids() {
 }
 
 open_control_page() {
-  case "${AGENTS_ANYWHERE_NO_BROWSER:-}" in
+  case "${AFIELD_NO_BROWSER:-}" in
     1|true|TRUE|yes|YES)
       return
       ;;
@@ -158,11 +158,11 @@ down_stack() {
   fi
   stop_control
   for session in \
-    aa-dev-server \
-    aa-dev-web \
-    aa-desktop-workbench \
-    aa-dev-connector \
-    aa-source-connector; do
+    afield-dev-server \
+    afield-dev-web \
+    afield-desktop-workbench \
+    afield-dev-connector \
+    afield-source-connector; do
     if session_exists "${session}"; then
       screen -S "${session}" -X quit >/dev/null 2>&1 || true
     fi
@@ -170,7 +170,7 @@ down_stack() {
   if docker info >/dev/null 2>&1; then
     docker compose -f "${COMPOSE_FILE}" down --remove-orphans
   fi
-  printf 'Agents Anywhere local stack stopped.\n'
+  printf 'Afield local stack stopped.\n'
 }
 
 case "${1:-start}" in

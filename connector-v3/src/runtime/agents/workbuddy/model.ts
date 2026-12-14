@@ -20,7 +20,7 @@ import {
   type TimelineItem,
   type ToolItem,
   type Turn,
-} from "@anywhere-labs/aap";
+} from "@afield/aap";
 
 import { readLocalAttachmentBytes } from "./channel.js";
 import type { LocalToolDetail } from "./local-jsonl.js";

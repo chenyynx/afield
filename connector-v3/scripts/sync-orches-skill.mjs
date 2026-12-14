@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Syncs `skills/agents-anywhere/{SKILL.md,references/tools.md}` into embedded TypeScript string
+ * Syncs `skills/afield/{SKILL.md,references/tools.md}` into embedded TypeScript string
  * constants so `orches skill print/install` (including Desktop's single-file esbuild bundle) and
  * `web-v3`'s Orches CLI Landing copy button always serve the exact canonical skill text.
  *
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
-const skillDir = path.join(repoRoot, "skills", "agents-anywhere");
+const skillDir = path.join(repoRoot, "skills", "afield");
 const skillMdPath = path.join(skillDir, "SKILL.md");
 const toolsMdPath = path.join(skillDir, "references", "tools.md");
 
@@ -30,10 +30,10 @@ const toolsMd = readFileSync(toolsMdPath, "utf8");
 
 function renderTsModule(includeTools) {
   const lines = [
-    "// AUTO-GENERATED from skills/agents-anywhere/ — do not edit by hand.",
+    "// AUTO-GENERATED from skills/afield/ — do not edit by hand.",
     "// Regenerate with: cd connector-v3 && node scripts/sync-orches-skill.mjs generate",
     "",
-    `export const ORCHES_SKILL_NAME = "agents-anywhere" as const;`,
+    `export const ORCHES_SKILL_NAME = "afield" as const;`,
     `export const ORCHES_SKILL_MD = ${JSON.stringify(skillMd)};`,
   ];
   if (includeTools) {
@@ -67,7 +67,7 @@ for (const target of targets) {
   if (mode === "check") {
     const actual = existsSync(target.file) ? readFileSync(target.file, "utf8") : null;
     if (actual !== target.content) {
-      console.error(`DRIFT: ${path.relative(repoRoot, target.file)} is out of sync with skills/agents-anywhere/`);
+      console.error(`DRIFT: ${path.relative(repoRoot, target.file)} is out of sync with skills/afield/`);
       drifted = true;
     }
   } else {

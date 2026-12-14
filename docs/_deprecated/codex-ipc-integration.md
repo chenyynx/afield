@@ -42,7 +42,7 @@ that cannot connect to a live endpoint creates the Unix server and becomes the
 router. Later IDE/App processes connect as ordinary clients. This is why it is
 incorrect to model the topology as two processes both binding the same path.
 
-Agents Anywhere deliberately does not participate in that election. It never
+Afield deliberately does not participate in that election. It never
 listens on, unlinks, or replaces the Codex IPC endpoint. At the beginning of
 each normal session-sync cycle it discovers the endpoint again and connects
 when a router is available. No router is a normal condition: app-server sync
@@ -179,7 +179,7 @@ Deprecated implementation sequence:
 3. Add a state registry keyed by Codex `conversationId` with role, owner id,
    revision, canonical state, followers, and followed/unfollowed status.
 4. During `sync_existing_sessions`, bind every discovered Codex thread to its
-   stable Agents Anywhere session id, including threads skipped by the normal
+   stable Afield session id, including threads skipped by the normal
    fingerprint optimization, then follow that thread over IPC.
 5. On a remote IPC snapshot, flatten canonical history in island order and call
    `TimelineReducer.reduce_thread_snapshot`. Emit `session.updated` plus one
@@ -274,7 +274,7 @@ active turn. It derives `expectedTurnId` from that state and calls app-server
 `turn/steer`; ownership alone is insufficient because a completed turn cannot
 be steered.
 
-When Agents Anywhere is the follower, it materializes attachments, targets the
+When Afield is the follower, it materializes attachments, targets the
 owner recorded by the current IPC snapshot when available, and sends version-1
 `thread-follower-start-turn` or `thread-follower-steer-turn` requests through
 the discovered router. The owner response is returned through the normal

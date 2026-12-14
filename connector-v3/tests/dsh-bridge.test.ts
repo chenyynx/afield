@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { AapError, cap, type AapHandler, type AgentDescriptor } from "@anywhere-labs/aap";
-import { AAP_MESHCALL_AGENTS_SERVICE, AAP_MESHCALL_SESSIONS_SERVICE, createAapMeshServices } from "@anywhere-labs/aap/meshcall";
+import { AapError, cap, type AapHandler, type AgentDescriptor } from "@afield/aap";
+import { AAP_MESHCALL_AGENTS_SERVICE, AAP_MESHCALL_SESSIONS_SERVICE, createAapMeshServices } from "@afield/aap/meshcall";
 import { LocalRouter, Mesh, Router, findRouterBinary } from "meshcall";
 
 import { resolveSpawnCommand } from "../src/common/executable.js";
@@ -144,7 +144,7 @@ test("AGENT_CATALOG registers dsh with protocol aap and native dsh", () => {
   assert.equal(entry.protocol, "aap");
   assert.equal(entry.native, "dsh");
   assert.deepEqual(entry.programs, ["dsh-agent-bridge"]);
-  assert.deepEqual(entry.folders, ["~/.agents-anywhere/dsh-agent-bridge/bin"]);
+  assert.deepEqual(entry.folders, ["~/.afield/dsh-agent-bridge/bin"]);
   assert.deepEqual(entry.scratchDirs, ["~/.dsh"]);
 
   const resolved = resolveAgentLaunchSpec({
@@ -163,7 +163,7 @@ test("AGENT_CATALOG registers dsh with protocol aap and native dsh", () => {
 });
 
 test("readDshBridgeEndpoints sorts valid live endpoints newest-first and filters stale/invalid ones", async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-endpoints-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-endpoints-"));
   t.after(async () => {
     await rm(home, { recursive: true, force: true });
   });
@@ -207,7 +207,7 @@ test("readDshBridgeEndpoints sorts valid live endpoints newest-first and filters
 });
 
 test("connectDshBridge connects to embedded LocalRouter AAP services and fires onExit when stopped", { timeout: 30_000 }, async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-connect-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-connect-"));
   const instanceId = "test-dsh-instance";
   const serverKey = generateApiKey("server");
   const clientKey = generateApiKey("client");
@@ -355,7 +355,7 @@ async function startTestDshRouter(home: string, instanceId: string): Promise<{
 }
 
 test("connectDshBridge auto-starts DSH via bin/dsh-agent-bridge.json --ensure-started when no endpoint is running", { timeout: 30_000 }, async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-autostart-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-autostart-"));
   const instanceId = "autostart-instance";
   const server = await startTestDshRouter(home, instanceId);
   t.after(async () => {
@@ -422,7 +422,7 @@ test("connectDshBridge auto-starts DSH via bin/dsh-agent-bridge.json --ensure-st
 });
 
 test("connectDshBridge does not spawn launcher when startup.json has enabled=false", async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-disabled-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-disabled-"));
   t.after(async () => {
     await rm(home, { recursive: true, force: true });
   });
@@ -456,7 +456,7 @@ test("connectDshBridge does not spawn launcher when startup.json has enabled=fal
 });
 
 test("connectDshBridge surfaces launcher stderr message when auto-start fails", async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-fail-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-fail-"));
   t.after(async () => {
     await rm(home, { recursive: true, force: true });
   });
@@ -489,7 +489,7 @@ test("connectDshBridge surfaces launcher stderr message when auto-start fails", 
 });
 
 test("connectDshBridge aborts and kills in-flight launcher child when signal aborts", { timeout: 15_000 }, async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-abort-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-abort-"));
   t.after(async () => {
     await rm(home, { recursive: true, force: true });
   });
@@ -552,7 +552,7 @@ test("connectDshBridge aborts and kills in-flight launcher child when signal abo
 });
 
 test("connectDshBridge prefers endpoint matching startup.json defaultApp over newer non-matching endpoint", { timeout: 30_000 }, async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-defaultapp-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-defaultapp-"));
   const preferredId = "preferred-app-instance";
   const newerOtherId = "newer-other-instance";
   const preferredServer = await startTestDshRouter(home, preferredId);
@@ -612,7 +612,7 @@ test("connectDshBridge prefers endpoint matching startup.json defaultApp over ne
 });
 
 test("connectDshBridge respects --no-start in args even when startup.json enables auto-start", async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-nostart-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-nostart-"));
   t.after(async () => {
     await rm(home, { recursive: true, force: true });
   });
@@ -645,7 +645,7 @@ test("connectDshBridge respects --no-start in args even when startup.json enable
 });
 
 test("connectDshBridge honors --app for live endpoint selection and forwards --app to --ensure-started", { timeout: 30_000 }, async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-app-arg-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-app-arg-"));
   const targetAppId = "1fcb5d941778fcee77e5e5bd";
   const otherAppId = "3a950a4f251bde95b81a2642";
   const targetInstanceId = "app-target-instance";
@@ -726,7 +726,7 @@ test("connectDshBridge honors --app for live endpoint selection and forwards --a
 });
 
 test("connectDshBridge honors --instance prefix strictly without auto-starting", { timeout: 30_000 }, async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-instance-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-instance-"));
   const instanceId = "inst-abc12345";
   const otherId = "inst-zzz99999";
   const server = await startTestDshRouter(home, instanceId);
@@ -791,8 +791,8 @@ test("connectDshBridge honors --instance prefix strictly without auto-starting",
 });
 
 test("parseDshBridgeArgs & resolveDshStartupTimeoutMs honor --home and --start-timeout", async (t) => {
-  const defaultHome = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-defhome-"));
-  const customHome = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-custhome-"));
+  const defaultHome = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-defhome-"));
+  const customHome = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-custhome-"));
   t.after(async () => {
     await rm(defaultHome, { recursive: true, force: true });
     await rm(customHome, { recursive: true, force: true });
@@ -818,7 +818,7 @@ test("parseDshBridgeArgs & resolveDshStartupTimeoutMs honor --home and --start-t
 });
 
 test("connectDshBridge uses custom command override instead of bin/dsh-agent-bridge.json", { timeout: 30_000 }, async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-cmd-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-cmd-"));
   const instanceId = "custom-cmd-instance";
   const server = await startTestDshRouter(home, instanceId);
   t.after(async () => {
@@ -912,7 +912,7 @@ test("parseDshBridgeArgs validates --protocol values", () => {
 });
 
 test("DshAgentAdapter.connect implements AapHandler and fires onExit when router stops", async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-adapter-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-adapter-"));
   const instanceId = "adapter-instance";
   const server = await startTestDshRouter(home, instanceId);
   t.after(async () => {
@@ -953,7 +953,7 @@ test("DshAgentAdapter.connect implements AapHandler and fires onExit when router
 });
 
 test("ensureDshStarted escalates SIGTERM to SIGKILL when launcher ignores SIGTERM", { timeout: 10_000 }, async (t) => {
-  const home = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-sigkill-"));
+  const home = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-sigkill-"));
   let childPid: number | undefined;
   t.after(async () => {
     if (childPid) {
@@ -1076,7 +1076,7 @@ test("AgentProcess honors factory.resolveStartupTimeoutMs unless startupTimeoutM
 });
 
 test("probeDshBridgeInstallation validates proof files, rejects stale launchers, and recognizes live endpoints", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "aa-dsh-install-probe-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "afield-dsh-install-probe-"));
   const home = path.join(root, "dsh-agent-bridge");
   const binDir = path.join(home, "bin");
   const endpointsDir = path.join(home, "endpoints");

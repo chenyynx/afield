@@ -130,7 +130,7 @@ export const ReadImagePreview = memo(function ReadImagePreview({
     if (!effectiveSrc) return
     env.haptic?.("light")
     if (isNativeMobileBridgeActive()) {
-      if (effectiveSrc.startsWith("aa-app://")) {
+      if (effectiveSrc.startsWith("afield-app://")) {
         nativeImageViewer({ title: target.name, path: resolvedPath || target.name })
       } else {
         void blobUrlToBase64(effectiveSrc).then((dataBase64) => {

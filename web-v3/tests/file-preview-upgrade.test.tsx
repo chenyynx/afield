@@ -224,8 +224,8 @@ describe("SSR rendering smoke for upgraded preview viewers", () => {
   it("replaces Download with Save to Cloud Drive in FileFallbackActionCard when file exceeds 10 MiB", () => {
     const oversizedDriveOn = renderToStaticMarkup(
       <FileFallbackActionCard
-        path="/Users/demo/Agents-Anywhere.dmg"
-        name="Agents-Anywhere.dmg"
+        path="/Users/demo/Afield.dmg"
+        name="Afield.dmg"
         size={627 * 1024 * 1024}
         reason="binary"
         driveEnabled
@@ -233,7 +233,7 @@ describe("SSR rendering smoke for upgraded preview viewers", () => {
         onSaveToDrive={() => undefined}
       />
     )
-    expect(oversizedDriveOn).toContain("Agents-Anywhere.dmg")
+    expect(oversizedDriveOn).toContain("Afield.dmg")
     expect(oversizedDriveOn).toContain("627 MB")
     expect(oversizedDriveOn).toContain("10 MB")
     expect(oversizedDriveOn).toMatch(/转存到云盘|Save to Cloud Drive/)
@@ -241,8 +241,8 @@ describe("SSR rendering smoke for upgraded preview viewers", () => {
 
     const oversizedSaving = renderToStaticMarkup(
       <FileFallbackActionCard
-        path="/Users/demo/Agents-Anywhere.dmg"
-        name="Agents-Anywhere.dmg"
+        path="/Users/demo/Afield.dmg"
+        name="Afield.dmg"
         size={627 * 1024 * 1024}
         reason="binary"
         driveEnabled
@@ -256,8 +256,8 @@ describe("SSR rendering smoke for upgraded preview viewers", () => {
 
     const oversizedDriveOff = renderToStaticMarkup(
       <FileFallbackActionCard
-        path="/Users/demo/Agents-Anywhere.dmg"
-        name="Agents-Anywhere.dmg"
+        path="/Users/demo/Afield.dmg"
+        name="Afield.dmg"
         size={627 * 1024 * 1024}
         reason="too_large"
         previewLimit={10 * 1024 * 1024}
@@ -289,7 +289,7 @@ describe("SSR rendering smoke for upgraded preview viewers", () => {
         <TransferRow
           task={{
             id: "drv_tx_1",
-            name: "Agents-Anywhere.dmg",
+            name: "Afield.dmg",
             folder: "/",
             size: 627 * 1024 * 1024,
             transferred: 0,
@@ -297,7 +297,7 @@ describe("SSR rendering smoke for upgraded preview viewers", () => {
             sourceKind: "device",
             sourceDeviceId: "dev_1",
             sourceDeviceName: "MacBook Pro",
-            sourcePath: "/Users/demo/Agents-Anywhere.dmg",
+            sourcePath: "/Users/demo/Afield.dmg",
             directStream: true,
             createdAt: Date.now(),
           }}

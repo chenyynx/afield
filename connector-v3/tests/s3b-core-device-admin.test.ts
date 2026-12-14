@@ -30,7 +30,7 @@ function enableStrictMode(t: test.TestContext): void {
 }
 
 function makeStateDb(t: test.TestContext): StateDb {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-s3b-devadmin-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-s3b-devadmin-"));
   const db = new StateDb(dir);
   t.after(() => {
     db.close();
@@ -112,7 +112,7 @@ test("DeviceAdmin: strict contract, ping without waking agents, rename, update c
   assert.equal(contractWarnings(DeviceAdminService).length, 0);
   const contractJson = renderContract([svc]);
   for (const name of [
-    "aa.v3.DeviceAdmin",
+    "afield.v1.DeviceAdmin",
     "ping",
     "close_tunnel_sessions",
     "check_update",
@@ -130,10 +130,10 @@ test("DeviceAdmin: strict contract, ping without waking agents, rename, update c
   await using _serving = await serverMesh.startServing({ instanceId: INSTANCE, accessLog: false, strict: true });
   await using client = await Mesh.connect(router);
   const call = <Req, Res>(method: string, request: Req) =>
-    client.unary<Req, Res>("aa.v3.DeviceAdmin", method, request, { instance: INSTANCE });
+    client.unary<Req, Res>("afield.v1.DeviceAdmin", method, request, { instance: INSTANCE });
 
   // targeted: a call without `instance` is refused.
-  await assert.rejects(() => client.unary("aa.v3.DeviceAdmin", "ping", {}));
+  await assert.rejects(() => client.unary("afield.v1.DeviceAdmin", "ping", {}));
 
   controller.calls.length = 0;
   const ping = await call<object, { ok: boolean; device_id: string | null; mode: string | null; connector_version: string; uptime_seconds: number; server_time: string; device_name: string | null }>("ping", {});
@@ -215,7 +215,7 @@ test("DeviceAdmin: only the control plane may call it (local host, tunnel client
   const serverMesh = new Mesh(router).mount(svc, { instanceId: INSTANCE, accessLog: false });
   await using _serving = await serverMesh.startServing({ instanceId: INSTANCE, accessLog: false });
   await using client = await Mesh.connect(router);
-  const ping = () => client.unary("aa.v3.DeviceAdmin", "ping", {}, { instance: INSTANCE });
+  const ping = () => client.unary("afield.v1.DeviceAdmin", "ping", {}, { instance: INSTANCE });
 
   await ping();
   controller.calls.length = 0;
@@ -244,7 +244,7 @@ test("DeviceAdmin: only the control plane may call it (local host, tunnel client
   await assert.rejects(
     () =>
       client.unary(
-        "aa.v3.DeviceAdmin",
+        "afield.v1.DeviceAdmin",
         "pairing_start",
         {
           pairing_id: "p-normal",
@@ -271,7 +271,7 @@ test("DeviceAdmin: full SAS pairing relay never leaks the SAS code and only loca
     devicePublicKey: deviceKeys.publicKey,
   };
   // The allow-list rows reference a real profile row.
-  stateDb.upsertProfileBinding(profile.profileId, "https://aa.example.com", "user-1", {
+  stateDb.upsertProfileBinding(profile.profileId, "https://afield.example.com", "user-1", {
     enrollOnline: true,
     mode: "encrypted",
     deviceId: profile.deviceId,
@@ -291,7 +291,7 @@ test("DeviceAdmin: full SAS pairing relay never leaks the SAS code and only loca
   await using _serving = await serverMesh.startServing({ instanceId: INSTANCE, accessLog: false, strict: true });
   await using client = await Mesh.connect(router);
   const call = <Res>(method: string, request: object) =>
-    client.unary<object, Res>("aa.v3.DeviceAdmin", method, request, { instance: INSTANCE });
+    client.unary<object, Res>("afield.v1.DeviceAdmin", method, request, { instance: INSTANCE });
 
   const commitFor = (pairingId: string, nonceC: Uint8Array) =>
     Buffer.from(

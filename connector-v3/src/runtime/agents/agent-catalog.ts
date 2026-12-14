@@ -1,5 +1,5 @@
 /**
- * The agents Agents Anywhere knows: their own program (whether it is there says whether the agent is installed), how
+ * The agents Afield knows: their own program (whether it is there says whether the agent is installed), how
  * it is started (as an ACP agent, or a native AAP child) and how it is installed. The catalog itself is data only;
  * the functions below look programs up, scan the device (with a 30s cache in `cache.db`) and resolve the command an
  * agent is started with from catalog → `agent_configs` / `custom_agents` → CC Switch provider.
@@ -14,7 +14,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { resolveWindowsSpawnCommand } from "@anywhere-labs/aap/adapters";
+import { resolveWindowsSpawnCommand } from "@afield/aap/adapters";
 
 import type { AgentConfigRecord, AgyAppDataDir, CustomAgentRecord } from "../../storage/state-db.js";
 import type { CacheDb } from "../../storage/cache-db.js";
@@ -153,10 +153,10 @@ export const AGENT_CATALOG: readonly CatalogAgent[] = [
   {
     id: "dsh",
     name: "DeepSeek Harness",
-    website: "https://github.com/anywhere-labs/dsh-agent-bridge",
+    website: "https://github.com/chenyynx/dsh-agent-bridge",
     protocol: "aap",
     programs: ["dsh-agent-bridge"],
-    folders: ["~/.agents-anywhere/dsh-agent-bridge/bin"],
+    folders: ["~/.afield/dsh-agent-bridge/bin"],
     native: "dsh",
     scratchDirs: ["~/.dsh"],
     install: [],
@@ -169,7 +169,7 @@ export const AGENT_CATALOG: readonly CatalogAgent[] = [
     programs: ["workbuddy"],
     native: "workbuddy",
     supportsArgs: false,
-    scratchDirs: ["~/WorkBuddy", "~/.workbuddy", "~/.agents-anywhere/workbuddy-placeholder"],
+    scratchDirs: ["~/WorkBuddy", "~/.workbuddy", "~/.afield/workbuddy-placeholder"],
     install: [],
   },
   {

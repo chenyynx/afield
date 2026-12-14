@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { AapError, type CallOptions } from "@anywhere-labs/aap";
+import { AapError, type CallOptions } from "@afield/aap";
 
 import { offlineListAgents } from "../src/cli/offline-ops.js";
 import { AGENT_CATALOG, findCatalogAgent, resolveAgentLaunchSpec, scanAgents } from "../src/runtime/agents/agent-catalog.js";
@@ -222,7 +222,7 @@ test("normalizeWbipcConnectPath handles Windows unix: prefix and POSIX paths", (
 });
 
 test("probeWorkBuddyInstallation detects running endpoint and macOS app Info.plist version", async (t) => {
-  const tmp = await makeTempDir("aa-wb-probe-");
+  const tmp = await makeTempDir("afield-wb-probe-");
   t.after(() => rm(tmp, { recursive: true, force: true }));
 
   const configDir = path.join(tmp, ".workbuddy");
@@ -273,7 +273,7 @@ test("probeWorkBuddyInstallation detects running endpoint and macOS app Info.pli
 });
 
 test("WbipcClient completes mutual HMAC-SHA256 handshake, calls httpFetch, rejects bad server proof, and cancels on timeout", async (t) => {
-  const tmp = await makeTempDir("aa-wb-ipc-");
+  const tmp = await makeTempDir("afield-wb-ipc-");
   t.after(() => rm(tmp, { recursive: true, force: true }));
 
   const socketPath = path.join(tmp, "wbipc.sock");
@@ -438,7 +438,7 @@ test("WorkBuddyChannel enforces www.workbuddy.cn host allowlist for WS and publi
 });
 
 test("LocalWorkBuddyJsonlStore parses function_call/function_call_result and guards unsafe session IDs", async (t) => {
-  const tmp = await makeTempDir("aa-wb-jsonl-");
+  const tmp = await makeTempDir("afield-wb-jsonl-");
   t.after(() => rm(tmp, { recursive: true, force: true }));
 
   const sample = [
@@ -470,7 +470,7 @@ test("LocalWorkBuddyJsonlStore parses function_call/function_call_result and gua
 });
 
 test("model projections handle thinking, local tool enrichment, stream chunks, pending forms, plans, queues, and timeline paging", async (t) => {
-  const tmp = await makeTempDir("aa-wb-model-");
+  const tmp = await makeTempDir("afield-wb-model-");
   t.after(() => rm(tmp, { recursive: true, force: true }));
 
   const localTools = parseWorkBuddyJsonlTools(
@@ -610,7 +610,7 @@ test("model projections handle thinking, local tool enrichment, stream chunks, p
 });
 
 test("WorkBuddyAgentAdapter drives full AAP session lifecycle, queue, selections, approvals, commands, and realtime push", async (t) => {
-  const tmp = await makeTempDir("aa-wb-adapter-");
+  const tmp = await makeTempDir("afield-wb-adapter-");
   t.after(() => rm(tmp, { recursive: true, force: true }));
 
   const eventListeners = new Set<(event: WorkBuddyRemoteEvent) => void>();
@@ -925,7 +925,7 @@ test("WorkBuddyAgentAdapter drives full AAP session lifecycle, queue, selections
 });
 
 test("legacy custom_agents row colliding with built-in catalog ID never crashes scanAgents or hijacks built-in WorkBuddy", async (t) => {
-  const dir = await makeTempDir("aa-workbuddy-collision-");
+  const dir = await makeTempDir("afield-workbuddy-collision-");
   t.after(async () => {
     await rm(dir, { recursive: true, force: true });
   });

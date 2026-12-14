@@ -37,27 +37,27 @@ test("readMacReleaseCredentials validates all-or-nothing signing and notarizatio
   );
 
   const profileCreds = mod.readMacReleaseCredentials({
-    CSC_NAME: "Developer ID Application: Anywhere Labs (TEAM123456)",
-    APPLE_KEYCHAIN_PROFILE: "aa-notary",
+    CSC_NAME: "Developer ID Application: Afield (TEAM123456)",
+    APPLE_KEYCHAIN_PROFILE: "afield-notary",
   });
   assert.equal(profileCreds.signing.source, "keychain");
   assert.equal(profileCreds.notarization, "keychain-profile");
-  assert.equal(profileCreds.environment.CSC_NAME, "Anywhere Labs (TEAM123456)");
+  assert.equal(profileCreds.environment.CSC_NAME, "Afield (TEAM123456)");
 });
 
 test("applyKeychainIdentity restricts auto-discovery to Developer ID Application identities", () => {
   const identities = mod.parseDeveloperIdIdentities(
     [
       '  1) AAAA "Apple Development: Alice (DEV1)"',
-      '  2) BBBB "Developer ID Application: Anywhere Labs (TEAM1)"',
+      '  2) BBBB "Developer ID Application: Afield (TEAM1)"',
     ].join("\n"),
   );
-  assert.deepEqual(identities, ["Developer ID Application: Anywhere Labs (TEAM1)"]);
+  assert.deepEqual(identities, ["Developer ID Application: Afield (TEAM1)"]);
 
   const base = mod.readMacReleaseCredentials({});
   const withId = mod.applyKeychainIdentity(base, identities[0]!);
   assert.equal(withId.signing.source, "keychain");
-  assert.equal(withId.environment.CSC_NAME, "Anywhere Labs (TEAM1)");
+  assert.equal(withId.environment.CSC_NAME, "Afield (TEAM1)");
 
   const withoutId = mod.applyKeychainIdentity(base, null);
   assert.equal(withoutId.signing.source, "none");

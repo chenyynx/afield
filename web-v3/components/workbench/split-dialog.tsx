@@ -154,11 +154,11 @@ export function SplitDialog<Id extends string>({
           {showList ? (
             nav
           ) : (
-            <div className="px-4 pt-3 pb-[max(2.5rem,var(--aa-inset-bottom,env(safe-area-inset-bottom)))]">{children}</div>
+            <div className="px-4 pt-3 pb-[max(2.5rem,var(--afield-inset-bottom,env(safe-area-inset-bottom)))]">{children}</div>
           )}
         </div>
         {!showList && footer && (
-          <div className="sticky bottom-0 z-10 shrink-0 border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,var(--aa-inset-bottom,env(safe-area-inset-bottom)))] backdrop-blur">
+          <div className="sticky bottom-0 z-10 shrink-0 border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,var(--afield-inset-bottom,env(safe-area-inset-bottom)))] backdrop-blur">
             {footer}
           </div>
         )}
@@ -175,7 +175,7 @@ export function SplitDialog<Id extends string>({
         className={cn(
           "flex gap-0 overflow-hidden p-0",
           phone
-            ? "top-0 left-0 h-[var(--aa-vvh,100dvh)] w-full max-w-none translate-x-0 translate-y-0 rounded-none sm:max-w-none"
+            ? "top-0 left-0 h-[var(--afield-vvh,100dvh)] w-full max-w-none translate-x-0 translate-y-0 rounded-none sm:max-w-none"
             : "h-[min(620px,calc(100dvh-7rem))] w-[calc(100%-3rem)] max-w-[56rem] sm:max-w-[56rem]"
         )}
       >
@@ -185,7 +185,7 @@ export function SplitDialog<Id extends string>({
             className="flex min-w-0 flex-1 flex-col"
             style={{
               paddingTop: nativeEmbed
-                ? "var(--aa-safe-top, env(safe-area-inset-top))"
+                ? "var(--afield-safe-top, env(safe-area-inset-top))"
                 : "env(safe-area-inset-top)",
             }}
           >
@@ -209,11 +209,11 @@ export function SplitDialog<Id extends string>({
                   {navFooter && <div className="border-t border-border/60 px-4 py-3">{navFooter}</div>}
                 </>
               ) : (
-                <div className="px-4 pt-2 pb-[max(2rem,var(--aa-inset-bottom,env(safe-area-inset-bottom)))]">{children}</div>
+                <div className="px-4 pt-2 pb-[max(2rem,var(--afield-inset-bottom,env(safe-area-inset-bottom)))]">{children}</div>
               )}
             </div>
             {!showList && footer && (
-              <div className="shrink-0 border-t border-border px-4 pt-3 pb-[max(0.75rem,var(--aa-inset-bottom,env(safe-area-inset-bottom)))]">{footer}</div>
+              <div className="shrink-0 border-t border-border px-4 pt-3 pb-[max(0.75rem,var(--afield-inset-bottom,env(safe-area-inset-bottom)))]">{footer}</div>
             )}
           </div>
         ) : (

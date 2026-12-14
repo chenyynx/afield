@@ -1,7 +1,7 @@
 "use client"
 
 // UI renderers for Codex Desktop markdown directives (parsed in `@/lib/codex-directives`).
-// Follows Anywhere UI design tokens: borderless/hairline cards, semantic color tokens, crisp truncation,
+// Follows Afield UI design tokens: borderless/hairline cards, semantic color tokens, crisp truncation,
 // native right-click context menus, and graceful fallback when a handler is absent.
 
 import type * as React from "react"
@@ -351,7 +351,7 @@ function CodexInlineVisFallback({ item }: { item: CodexInlineVisDirective }) {
   )
 }
 
-/** Block-level Codex directive rendered via `MarkdownCode` (`language-aa-codex-directive`). */
+/** Block-level Codex directive rendered via `MarkdownCode` (`language-afield-codex-directive`). */
 export function CodexDirectiveBlock({ raw }: { raw: string }) {
   const directive = parseCodexDirectiveBlock(raw)
   if (!directive) return null

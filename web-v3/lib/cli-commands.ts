@@ -1,7 +1,7 @@
-const OFFICIAL_CLOUD_HOSTS = new Set(["v3.agents-anywhere.com", "agents-anywhere.com"])
+const OFFICIAL_CLOUD_HOSTS = new Set(["afield.pipicore.cn", "afield.pipicore.cn"])
 
 /**
- * Returns true when `serverUrl` points to an official HTTPS `agents-anywhere.com` service
+ * Returns true when `serverUrl` points to an official HTTPS `afield.pipicore.cn` service
  * (or is empty, which defaults to the official cloud control plane).
  */
 export function isOfficialCloudServer(serverUrl?: string | null, origin?: string): boolean {
@@ -11,19 +11,19 @@ export function isOfficialCloudServer(serverUrl?: string | null, origin?: string
     const parsed = trimmed.startsWith("/") && origin ? new URL(trimmed, origin) : new URL(trimmed)
     if (parsed.protocol !== "https:") return false
     const host = parsed.hostname.toLowerCase()
-    return host === "agents-anywhere.com" || host.endsWith(".agents-anywhere.com")
+    return host === "afield.pipicore.cn" || host.endsWith(".afield.pipicore.cn")
   } catch {
     return false
   }
 }
 
 /**
- * Formats `aa-connector login` or `orches login` cleanly for human copy/paste:
- * - Official cloud server (`https://v3.agents-anywhere.com/api/control` or bare origin) omits `--server`.
+ * Formats `afield-connector login` or `orches login` cleanly for human copy/paste:
+ * - Official cloud server (`https://afield.pipicore.cn/api/control` or bare origin) omits `--server`.
  * - Self-hosted servers strip `/api/control` so humans copy `--server https://my.host`.
  */
 export function formatCliLoginCommand(
-  binary: "aa-connector" | "orches",
+  binary: "afield-connector" | "orches",
   serverUrl?: string | null
 ): string {
   const trimmed = (serverUrl ?? "").trim()

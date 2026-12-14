@@ -25,7 +25,7 @@ export interface ThreadEnv {
   /** `host`: the native app draws the approval buttons (its dock); the thread only marks the waiting call. */
   approvals: 'inline' | 'host'
   reduceMotion: boolean
-  /** Where an attachment's bytes come from (`aa-app://file?path=…` on mobile, a local preview on the web). */
+  /** Where an attachment's bytes come from (`afield-app://file?path=…` on mobile, a local preview on the web). */
   imageSrc: (path: string, mime: string, name: string) => string
   /**
    * Where `imageSrc` has nothing yet (an image this browser did not send): read the bytes from the device and resolve

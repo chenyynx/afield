@@ -2,7 +2,7 @@
 
 // The workbench sidebar:
 //
-// Default mode (aligned with AA v2 `web-next/src/components/app-sidebar.tsx`):
+// Default mode (aligned with Afield v2 `web-next/src/components/app-sidebar.tsx`):
 //   Top actions (+ New conversation, Orches, Drive when signed in)
 //   → Devices (collapsible section, flat device rows with semantic color dots)
 //   → Pinned (collapsible section, shown when pinned projects or pinned sessions exist)
@@ -1140,7 +1140,7 @@ export function WorkbenchSidebar({ resize }: { resize: SidebarResize }) {
     })
   }
 
-  /** Renders an AA v2-style collapsible project row (`Folder`/`FolderOpen` + hover `...` & `SquarePen` + indented sessions). */
+  /** Renders an Afield v2-style collapsible project row (`Folder`/`FolderOpen` + hover `...` & `SquarePen` + indented sessions). */
   const renderCrossDeviceProjectItem = (
     project: CrossDeviceProjectGroup,
     sectionList: readonly CrossDeviceProjectGroup[],

@@ -7,7 +7,7 @@ import { PassThrough } from "node:stream";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { AcpAgentAdapter, AcpJsonRpcConnection } from "@anywhere-labs/aap-adapter-acp";
+import { AcpAgentAdapter, AcpJsonRpcConnection } from "@afield/aap-adapter-acp";
 import { generateE2EKey, LocalRouter, Mesh, Router } from "meshcall";
 
 import {
@@ -35,7 +35,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONNECTOR_ROOT = path.resolve(__dirname, "..", "..");
 const CLI_DIST = path.join(CONNECTOR_ROOT, "dist", "src", "cli.js");
 const CONTRACTS_SCRIPT = path.join(CONNECTOR_ROOT, "scripts", "contracts.mjs");
-const SERVER = "https://aa.example.test";
+const SERVER = "https://afield.example.test";
 
 function makeTempDir(t: test.TestContext, prefix: string): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -251,7 +251,7 @@ test("Generated contracts check passes and all 7 typed MeshCall clients work end
   );
   assert.equal(checkRes.status, 0, `contracts check failed: ${checkRes.stderr || checkRes.stdout}`);
 
-  const dataDir = makeTempDir(t, "aa-s4-clients-");
+  const dataDir = makeTempDir(t, "afield-s4-clients-");
   const host = new ConnectorHost({
     dataDir,
     mode: "rpc",
@@ -301,7 +301,7 @@ test("Generated contracts check passes and all 7 typed MeshCall clients work end
 
 test("Real subprocess serve --rpc: single-line ready JSON, zero stderr, exit 4 conflict, live RPC CLI, --replace, stdin-close shutdown", { timeout: 90_000 }, async (t) => {
   enableStrictMode(t);
-  const dataDir = makeTempDir(t, "aa-s4-subproc-");
+  const dataDir = makeTempDir(t, "afield-s4-subproc-");
 
   // 1. Spawn first `serve --rpc --shutdown-on-stdin-close` subprocess.
   const child1 = await spawnServeRpc(t, dataDir, ["--shutdown-on-stdin-close"]);
@@ -347,13 +347,13 @@ test("Real subprocess serve --rpc: single-line ready JSON, zero stderr, exit 4 c
     dataDir,
     "local-token",
     "--scopes",
-    "aa.v3.Device,aa.v3.Logs",
+    "afield.v1.Device,afield.v1.Logs",
     "--principal",
     "sdk",
   ]);
   assert.equal(tokRes.code, EXIT_OK);
   assert.equal(tokRes.json.data?.principal, "local_client:sdk");
-  assert.deepEqual(tokRes.json.data?.scopes.sort(), ["aa.v3.Device", "aa.v3.Logs"]);
+  assert.deepEqual(tokRes.json.data?.scopes.sort(), ["afield.v1.Device", "afield.v1.Logs"]);
 
   const tunRes = await execCliJson<{ credential: string; device_id: string }>([
     "--data-dir",
@@ -361,7 +361,7 @@ test("Real subprocess serve --rpc: single-line ready JSON, zero stderr, exit 4 c
     "local-token",
     "--tunnel",
     "--scopes",
-    "aa.v3.Device",
+    "afield.v1.Device",
   ]);
   assert.equal(tunRes.code, EXIT_OK);
   assert.match(tunRes.json.data?.credential ?? "", /^mtun_/);
@@ -410,7 +410,7 @@ test("Real subprocess serve --rpc: single-line ready JSON, zero stderr, exit 4 c
 
 test("Single-writer offline vs runtime-only commands and offline->online pending_login handoff", { timeout: 60_000 }, async (t) => {
   enableStrictMode(t);
-  const dataDir = makeTempDir(t, "aa-s4-offline-");
+  const dataDir = makeTempDir(t, "afield-s4-offline-");
   await using cloudRouter = await LocalRouter.start({ port: 0 });
 
   let pollCount = 0;
@@ -663,7 +663,7 @@ test("Conditional live smoke: real agy ACP v1 probe and enable through Connector
     return;
   }
 
-  const dataDir = makeTempDir(t, "aa-s4-live-agy-");
+  const dataDir = makeTempDir(t, "afield-s4-live-agy-");
   const host = new ConnectorHost({
     dataDir,
     mode: "rpc",
@@ -706,7 +706,7 @@ test("Conditional live smoke: real agy ACP v1 probe and enable through Connector
 });
 
 test("defaultProbeBinary probes Windows .cmd wrappers even when folder path contains spaces", { skip: process.platform !== "win32" }, async (t) => {
-  const root = makeTempDir(t, "aa-probe-cmd-");
+  const root = makeTempDir(t, "afield-probe-cmd-");
   const dir = path.join(root, "dsh bridge bin");
   mkdirSync(dir, { recursive: true });
   const cmdPath = path.join(dir, "dsh-agent-bridge.cmd");

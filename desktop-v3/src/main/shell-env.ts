@@ -7,7 +7,7 @@
 import { spawn } from "node:child_process";
 
 const TIMEOUT_MS = 5_000;
-const MARKER = "__AA_DESKTOP_ENV__";
+const MARKER = "__AFIELD_DESKTOP_ENV__";
 
 export function parseEnvOutput(output: string): NodeJS.ProcessEnv {
   const start = output.indexOf(MARKER);

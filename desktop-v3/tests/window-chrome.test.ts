@@ -178,11 +178,11 @@ test("applyWindowBackdrop updates existing windows live for macOS and Windows 11
 })
 
 test("SettingsStore defaults sidebarTranslucency to true / 20 / mica and validates allowed values", () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-settings-translucent-"))
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-settings-translucent-"))
   try {
     const file = path.join(tmpDir, "desktop-settings.json")
     const store = new SettingsStore(file, {
-      controlUrl: "https://v3.agents-anywhere.com",
+      controlUrl: "https://afield.pipicore.cn",
       sidebarTranslucency: true,
       sidebarTranslucencyLevel: 20,
       sidebarTranslucencyMaterial: "mica",

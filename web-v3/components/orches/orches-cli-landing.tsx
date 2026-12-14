@@ -57,11 +57,11 @@ const TYPE = {
 } as const
 
 const FEATURED_AGENTS = [
-  { id: "claude", label: "Claude Code", defaultPath: "~/.claude/skills/agents-anywhere" },
-  { id: "codex", label: "Codex CLI", defaultPath: "~/.codex/skills/agents-anywhere" },
-  { id: "workbuddy", label: "WorkBuddy", defaultPath: "~/.workbuddy/skills/agents-anywhere" },
-  { id: "cursor", label: "Cursor", defaultPath: "~/.cursor/skills/agents-anywhere" },
-  { id: "opencode", label: "OpenCode", defaultPath: "~/.config/opencode/skills/agents-anywhere" },
+  { id: "claude", label: "Claude Code", defaultPath: "~/.claude/skills/afield" },
+  { id: "codex", label: "Codex CLI", defaultPath: "~/.codex/skills/afield" },
+  { id: "workbuddy", label: "WorkBuddy", defaultPath: "~/.workbuddy/skills/afield" },
+  { id: "cursor", label: "Cursor", defaultPath: "~/.cursor/skills/afield" },
+  { id: "opencode", label: "OpenCode", defaultPath: "~/.config/opencode/skills/afield" },
 ] as const
 
 function shortenHomeDir(dir: string): string {
@@ -91,7 +91,7 @@ interface DemoMentionPillProps {
   deviceDotClass: string
 }
 
-/** Visual mirror of MentionEditor's inline @ mention pill using pure Anywhere UI semantic tokens. */
+/** Visual mirror of MentionEditor's inline @ mention pill using pure Afield UI semantic tokens. */
 function DemoMentionPill({
   kind,
   label,
@@ -345,7 +345,7 @@ export function OrchesCliLanding({
     ? activeAccount.serverUrl.replace(/\/api\/control\/?$/, "")
     : typeof window !== "undefined" && window.location.origin.startsWith("http")
       ? window.location.origin
-      : "https://v3.agents-anywhere.com"
+      : "https://afield.pipicore.cn"
 
   const headlessLoginCommand = formatCliLoginCommand("orches", serverOrigin)
   const manualCliCommands = `${headlessLoginCommand}\norches skill install`
@@ -889,7 +889,7 @@ export function OrchesCliLanding({
                 <details
                   key={item.q}
                   open={index === 0}
-                  className="aa-changelog-details group border-b border-border"
+                  className="afield-changelog-details group border-b border-border"
                 >
                   <summary
                     className={`flex cursor-pointer list-none items-center justify-between gap-6 rounded-md py-5 ${TYPE.itemTitle} focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden`}
@@ -907,7 +907,7 @@ export function OrchesCliLanding({
               ))}
 
               {/* Collapsed advanced / headless CLI commands for power users only */}
-              <details className="aa-changelog-details group border-b border-border">
+              <details className="afield-changelog-details group border-b border-border">
                 <summary
                   className={`flex cursor-pointer list-none items-center justify-between gap-6 rounded-md py-5 ${TYPE.itemTitle} focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden`}
                 >

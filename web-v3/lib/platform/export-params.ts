@@ -1,8 +1,8 @@
-// Static export (`AA_DESKTOP_EXPORT=1` or `AA_MOBILE_EMBED=1`, see `next.config.ts`): dynamic routes are
+// Static export (`AFIELD_DESKTOP_EXPORT=1` or `AFIELD_MOBILE_EMBED=1`, see `next.config.ts`): dynamic routes are
 // pre-rendered once for a placeholder param so Next.js `output: "export"` succeeds cleanly.
 
-export const desktopExport = process.env.NEXT_PUBLIC_AA_DESKTOP_EXPORT === "1"
-export const mobileEmbedExport = process.env.NEXT_PUBLIC_AA_MOBILE_EMBED === "1"
+export const desktopExport = process.env.NEXT_PUBLIC_AFIELD_DESKTOP_EXPORT === "1"
+export const mobileEmbedExport = process.env.NEXT_PUBLIC_AFIELD_MOBILE_EMBED === "1"
 export const staticExport = desktopExport || mobileEmbedExport
 
 /** Param value static exports pre-render dynamic routes for. */

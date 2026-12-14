@@ -56,7 +56,7 @@ describe("Composer minimal Codex-style running actions", () => {
     expect(html).toContain('aria-label="停止"')
     expect(html).toContain("bg-secondary")
     expect(html).toContain('aria-label="排队"')
-    expect(html).toContain("aa-composer-action-in")
+    expect(html).toContain("afield-composer-action-in")
     expect(html).not.toContain('aria-label="更多"')
   })
 

@@ -1,6 +1,6 @@
 /**
- * Sandboxed CommonJS preload (`dist/src/preload/preload.cjs`): exposes the frozen `window.aaDesktop`
- * bridge to `app://aa/`. A sandboxed preload cannot require local modules, so IPC channel names are
+ * Sandboxed CommonJS preload (`dist/src/preload/preload.cjs`): exposes the frozen `window.afieldDesktop`
+ * bridge to `app://afield/`. A sandboxed preload cannot require local modules, so IPC channel names are
  * repeated here verbatim and verified against `src/shared/bridge.ts` in unit tests.
  */
 
@@ -311,4 +311,4 @@ const bridge: DesktopBridge = {
   onSystemResume: (listener: () => void) => subscribe<void>(IPC.systemResumeEvent, () => listener()),
 };
 
-contextBridge.exposeInMainWorld("aaDesktop", Object.freeze(bridge));
+contextBridge.exposeInMainWorld("afieldDesktop", Object.freeze(bridge));

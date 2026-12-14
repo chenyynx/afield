@@ -24,21 +24,21 @@ function makeTool(partial: Partial<ToolPart> & { title: string }): ToolPart {
 }
 
 describe("Natural-language tool summaries", () => {
-  it("formats AA MCP discovery and session reads in natural zh-CN and en without leaking raw tool names or key=value params", () => {
+  it("formats Afield MCP discovery and session reads in natural zh-CN and en without leaking raw tool names or key=value params", () => {
     const listSessions = makeTool({
       title: "list_sessions",
-      input: { agent: "claude", cwd: "/Users/dev/code/Agents-Anywhere", limit: 20, offset: 0 },
+      input: { agent: "claude", cwd: "/Users/dev/code/Afield", limit: 20, offset: 0 },
       output: JSON.stringify({ sessions: new Array(12).fill({}), total: 48 }),
     })
     const zh = formatNaturalToolSummary(listSessions, "done", String(listSessions.output), "zh-CN")
     expect(zh?.headline).toBe("查看了 Claude 对话列表")
-    expect(zh?.detail).toBe("Agents-Anywhere · 12/48 条")
+    expect(zh?.detail).toBe("Afield · 12/48 条")
     expect(zh?.detail).not.toContain("agent=")
     expect(zh?.detail).not.toContain("limit=")
 
     const en = formatNaturalToolSummary(listSessions, "done", String(listSessions.output), "en")
     expect(en?.headline).toBe("Checked Claude sessions")
-    expect(en?.detail).toBe("Agents-Anywhere · 12 of 48")
+    expect(en?.detail).toBe("Afield · 12 of 48")
 
     const readSession = makeTool({
       title: "read_session",
@@ -100,7 +100,7 @@ describe("Natural-language tool summaries", () => {
   it("humanizes external MCP tools and hides pagination/id noise", () => {
     const ext = makeTool({
       title: "github__create_issue",
-      input: { repo: "anywhere-labs/aa", title: "Fix OAuth callback", limit: 10 },
+      input: { repo: "chenyynx/aa", title: "Fix OAuth callback", limit: 10 },
     })
     const zh = formatNaturalToolSummary(ext, "done", "", "zh-CN")
     expect(zh?.headline).toBe("创建了 Issue")

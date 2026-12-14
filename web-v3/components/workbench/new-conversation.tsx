@@ -3,7 +3,7 @@
 // New conversation (client-experience-proposal §2.6; v2 task-composer + use-session-creation): pick the device (online
 // ones), the agent (what the device reports), and the working directory (home, the device's recent projects, or a
 // folder browser) — the last choice is remembered — then write the first message. Once the agent and the directory
-// are chosen the agent is started (aa.v3.Sessions/prepare), so its model, permission and thinking options sit in the
+// are chosen the agent is started (afield.v1.Sessions/prepare), so its model, permission and thinking options sit in the
 // composer before anything is sent (starting with the ones last used with this agent). The conversation is created
 // when the first message is sent (create takes the started agent over, with the options picked here), its attachments
 // are uploaded into it, the message is sent, and the page moves into the conversation.
@@ -185,7 +185,7 @@ function NewConversationInner() {
     return candidates.find((a) => a && ids.includes(a)) ?? null
   }, [deviceId, last?.agentByDevice, pickedAgent, runtimes])
 
-  // Directory: user pick for current link, else ?cwd=, else the last one used on this device; null = no project (temporary chat under AA user dir).
+  // Directory: user pick for current link, else ?cwd=, else the last one used on this device; null = no project (temporary chat under Afield user dir).
   const [pickedCwdState, setPickedCwdState] = useState<{ key: string; device: string | null; cwd: string | null } | null>(null)
   const pickedCwd =
     pickedCwdState?.key === searchKey

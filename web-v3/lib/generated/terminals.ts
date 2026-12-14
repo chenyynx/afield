@@ -964,7 +964,7 @@ export class TerminalsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<TerminalListResponse> {
     return this.rpc.unary<TerminalsServiceListRequest, TerminalListResponse>(
-      "aa.v3.Terminals",
+      "afield.v1.Terminals",
       "list",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: TerminalListResponseSchema },
@@ -986,7 +986,7 @@ export class TerminalsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<TerminalInfo> {
     return this.rpc.unary<TerminalsServiceCreateRequest, TerminalInfo>(
-      "aa.v3.Terminals",
+      "afield.v1.Terminals",
       "create",
       {
         cwd: cwd,
@@ -1015,7 +1015,7 @@ export class TerminalsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<TerminalExecResponse> {
     return this.rpc.unary<TerminalsServiceExecCommandRequest, TerminalExecResponse>(
-      "aa.v3.Terminals",
+      "afield.v1.Terminals",
       "exec_command",
       {
         command: command,
@@ -1041,7 +1041,7 @@ export class TerminalsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<TerminalReadOutputResponse> {
     return this.rpc.unary<TerminalsServiceReadOutputRequest, TerminalReadOutputResponse>(
-      "aa.v3.Terminals",
+      "afield.v1.Terminals",
       "read_output",
       {
         terminal_id: terminal_id,
@@ -1066,7 +1066,7 @@ export class TerminalsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<TerminalWriteInputResponse> {
     return this.rpc.unary<TerminalsServiceWriteInputRequest, TerminalWriteInputResponse>(
-      "aa.v3.Terminals",
+      "afield.v1.Terminals",
       "write_input",
       {
         terminal_id: terminal_id,
@@ -1089,7 +1089,7 @@ export class TerminalsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<TerminalInfo> {
     return this.rpc.unary<TerminalsServiceResizeRequest, TerminalInfo>(
-      "aa.v3.Terminals",
+      "afield.v1.Terminals",
       "resize",
       {
         terminal_id: terminal_id,
@@ -1108,7 +1108,7 @@ export class TerminalsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<TerminalCloseResponse> {
     return this.rpc.unary<TerminalsServiceCloseRequest, TerminalCloseResponse>(
-      "aa.v3.Terminals",
+      "afield.v1.Terminals",
       "close",
       {
         terminal_id: terminal_id,
@@ -1130,10 +1130,10 @@ export class TerminalsClient {
     options?: Omit<DuplexCallOptions, "instance">,
   ): RpcDuplex<TerminalInputFrame, TerminalOutputFrame> {
     if (this.rpc.duplex === undefined) {
-      throw new TypeError("aa.v3.Terminals.attach needs a client with duplex calls, such as MeshCallClient");
+      throw new TypeError("afield.v1.Terminals.attach needs a client with duplex calls, such as MeshCallClient");
     }
     return this.rpc.duplex<TerminalsServiceAttachRequest, TerminalInputFrame, TerminalOutputFrame>(
-      "aa.v3.Terminals",
+      "afield.v1.Terminals",
       "attach",
       {
         terminal_id: terminal_id,

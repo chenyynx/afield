@@ -13,7 +13,7 @@
 - 定义字段按实际需要收敛：启动前检查用 `check`、`version`，没有实现 `min_version`；可选目录用 `settings`（实例配置键 → 环境变量）；没有单独的 `authentication`、`model_discovery` 字段，模型目录始终来自会话配置项。
 - 安装、补丁、后台准备和原生历史统一由 `prepare_launch` 与 `runtime` 两个钩子承担，没有单独的 `history` 字段。Pi 的后台准备与原生历史运行时原样保留，由 `runtime` 钩子装配。
 - 方言实际钩子：`capabilities`、`supports_steer`、`adapt_configuration`、`translate_update`、`acceptance_evidence`、`interaction`、`before_prompt`、`verify_session`、`prepare_resume`、`configure`、`extension`、`classify_error`，以及属性 `steer`、`guarantees`、`echoes_user_prompt`。`extension_notification` 没有实现，目前没有 Agent 需要。
-- 图片输入能力检查（读取模型配置项的 `_meta.aa.modelInputModalities`）对所有 Agent 生效，不再是 Pi 专用。ACP 的 `thought_level` 统一归为推理强度。
+- 图片输入能力检查（读取模型配置项的 `_meta.afield.modelInputModalities`）对所有 Agent 生效，不再是 Pi 专用。ACP 的 `thought_level` 统一归为推理强度。
 - 错误事实只包含稳定错误码和文案，没有加入发生阶段和能否重试，以免改动工作流失败结构。
 - 2.2.0 尚未打 tag，各端版本号都是 2.2.0，因此统一错误码并入 2.2.0 的接口变化，没有再升 MINOR。
 - 待决问题 3 已定：回放样本为 JSONL，每行一条带方向的 JSON-RPC 消息，本机路径替换为占位符，存放在 `connector/tests/fixtures/acp-recordings/`。
@@ -24,8 +24,8 @@ Connector 的通用 ACP 层（`connector/connector/runtimes/acp/`）目前有两
 
 | Profile | 接入方式 | 代码量 |
 | --- | --- | --- |
-| Pi（`profiles/pi/`） | 第三方 `@openma/pi-acp` 加 AA 补丁、npm 安装、审批守卫、原生历史 | 约 2900 行 |
-| Hermes（`profiles/hermes/`，[#591](https://github.com/anywhere-labs/Agents-Anywhere/pull/591)） | 启动本机自带的 `hermes acp` | 约 430 行 |
+| Pi（`profiles/pi/`） | 第三方 `@openma/pi-acp` 加 Afield 补丁、npm 安装、审批守卫、原生历史 | 约 2900 行 |
+| Hermes（`profiles/hermes/`，[#591](https://github.com/chenyynx/afield/pull/591)） | 启动本机自带的 `hermes acp` | 约 430 行 |
 
 接入 Hermes 时发现两类问题：
 
@@ -58,8 +58,8 @@ Connector 的通用 ACP 层（`connector/connector/runtimes/acp/`）目前有两
 | 握手与版本检查 | `initialize` | 只启用 v1 |
 | 新建会话、发消息、中断 | `session/new`、`session/prompt`、`session/cancel` | 消息用稳定的 `clientMessageId` 去重 |
 | 流式输出 | `session/update` | 消息、思考、工具调用投影为 Timeline |
-| 审批 | `session/request_permission` | Agent 提供的选项原样转为 AA 审批卡 |
-| 表单 | `elicitation/create`（form） | 转为 AA 表单交互 |
+| 审批 | `session/request_permission` | Agent 提供的选项原样转为 Afield 审批卡 |
+| 表单 | `elicitation/create`（form） | 转为 Afield 表单交互 |
 | 模型与推理强度 | `session/set_config_option` | 按 `category`（`model`、`thought_level`）映射，与配置 ID 无关 |
 | 恢复 | `session/resume`，否则 `session/load` | `session.recover` 能力按握手结果推导 |
 | 关闭 | `session/close` | Agent 声明支持时才调用 |
@@ -70,8 +70,8 @@ Connector 的通用 ACP 层（`connector/connector/runtimes/acp/`）目前有两
 | 行为 | Pi | Hermes | 标准 Agent 现状 |
 | --- | --- | --- | --- |
 | 用户消息写进 Timeline、确认接纳 | 自己实现 | 自己实现（与 Pi 基本相同） | 用户消息不进 Timeline，接纳要等整轮结束 |
-| 声明命令、附件、追加等会话能力 | 在 `_meta.aa.capabilities` 里写死 | 同左，附件按 `promptCapabilities.image` | 一个都不声明 |
-| 权限选项 | AA 自加 `aa-permission` | `edit_approval_policy`（category `mode`）改为 `permission` | 无法识别 |
+| 声明命令、附件、追加等会话能力 | 在 `_meta.afield.capabilities` 里写死 | 同左，附件按 `promptCapabilities.image` | 一个都不声明 |
+| 权限选项 | Afield 自加 `afield-permission` | `edit_approval_policy`（category `mode`）改为 `permission` | 无法识别 |
 | 运行中追加 | 扩展方法 `_session/steering` | 文本命令 `/steer` | 不可用 |
 | 发送前校验 | 图片输入能力、`/bash` 审批 | — | — |
 | 私有通知与怪癖 | 审批守卫加载校验、守卫异常 | 过滤审批卡片自身的更新 | — |
@@ -163,13 +163,13 @@ HERMES = AcpAgentDefinition(
 
 | 钩子 | 用途 | 现有例子 |
 | --- | --- | --- |
-| `adapt_configuration` | 把 Agent 的配置项归入 AA 类别（模型、推理强度、权限），选项和名称保持原样 | Hermes 把 `edit_approval_policy` 归为权限 |
+| `adapt_configuration` | 把 Agent 的配置项归入 Afield 类别（模型、推理强度、权限），选项和名称保持原样 | Hermes 把 `edit_approval_policy` 归为权限 |
 | `translate_update` | 把私有通知、`_meta` 或特殊工具输出翻译为标准更新，或丢弃 Agent 内部更新 | Hermes 丢弃审批卡片自身的更新 |
-| `acceptance_evidence` | 额外的「已开始处理当前输入」证据 | Pi 守卫发出的 `aa-prompt-started` 状态 |
-| `interaction` | 自行回答或转换 Agent 的请求 | Pi 把守卫的表单请求转为 AA 工具审批；Hermes 记下审批卡片 |
+| `acceptance_evidence` | 额外的「已开始处理当前输入」证据 | Pi 守卫发出的 `afield-prompt-started` 状态 |
+| `interaction` | 自行回答或转换 Agent 的请求 | Pi 把守卫的表单请求转为 Afield 工具审批；Hermes 记下审批卡片 |
 | `before_prompt` | 发送前校验；拒绝时视为未发送 | Pi 的 `/bash` 审批 |
 | `verify_session`、`prepare_resume` | 新建或恢复前后核验与准备 | Pi 的审批守卫加载校验、恢复前写入权限；Hermes 要求有模型配置项 |
-| `configure`、`extension` | AA 自有的配置项和操作 | Pi 的权限选项、认证状态与资源查询 |
+| `configure`、`extension` | Afield 自有的配置项和操作 | Pi 的权限选项、认证状态与资源查询 |
 | `steer`、`supports_steer` | 运行中追加的方式 | Pi 用扩展方法，Hermes 用 `/steer` 文本命令 |
 | `capabilities`、`guarantees` | 额外的会话能力与保证 | Pi 声明 `managed_tool_permissions` |
 | `classify_error` | 把 Agent 错误识别为统一错误事实 | 未安装、ACP 不可用、需要认证、模型不可用、额度不足 |
@@ -213,7 +213,7 @@ HERMES = AcpAgentDefinition(
 4. 更新 CHANGELOG 和 [ACP Runtime 当前实现](acp-runtime-implementation.md)。
 5. 专属图标按需另补；四端不需要为新 Agent 做其他修改。
 
-其余要求沿用 [#276](https://github.com/anywhere-labs/Agents-Anywhere/issues/276) 中确定的合入约定：Agent 专属内容只放在它的定义和方言里，不进公共参数；没有实现的能力明确返回 unsupported；CI 全部通过。
+其余要求沿用 [#276](https://github.com/chenyynx/afield/issues/276) 中确定的合入约定：Agent 专属内容只放在它的定义和方言里，不进公共参数；没有实现的能力明确返回 unsupported；CI 全部通过。
 
 ## 7. 验证分层
 
@@ -281,7 +281,7 @@ Pi 现有的 CI 场景（`verify-pi-managed.py --scenario all`）和 pi-compat �
 | 流式输出 | `session/update` | 另有 `compaction_update` | 另有 `plan` |
 | 恢复 | `session/resume`、`session/load` | 支持 | 支持；加载时重放历史 |
 | 配置 | `session/set_config_option` | `model`、`thinking`（`thought_level`）、`auto_compaction` | `model`、`reasoning_effort`（`thought_level`）、`edit_approval_policy`（`mode`）、`service_tier` |
-| 审批 | `session/request_permission` | 只用于 Pi 界面上的选择；工具审批走 AA 守卫和表单 | 命令与编辑审批，选项 `allow_once`、`allow_session`、`allow_always`、`deny` |
+| 审批 | `session/request_permission` | 只用于 Pi 界面上的选择；工具审批走 Afield 守卫和表单 | 命令与编辑审批，选项 `allow_once`、`allow_session`、`allow_always`、`deny` |
 | 表单 | `elicitation/create` | 用于提问 | 客户端声明支持表单时用于追问 |
 | 运行中追加 | 无标准方法 | `_session/steering` | 文本命令 `/steer` |
 | 认证 | `authenticate` | 另有 `logout`、`_auth/status_update` | 终端配置引导 |

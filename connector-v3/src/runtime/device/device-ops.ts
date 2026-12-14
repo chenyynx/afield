@@ -673,7 +673,7 @@ async function atomicWriteUserFile(
 ): Promise<void> {
   const dir = path.dirname(filePath);
   await fs.mkdir(dir, { recursive: true });
-  const tmpPath = path.join(dir, `.aa-tmp-${randomBytes(8).toString("hex")}`);
+  const tmpPath = path.join(dir, `.afield-tmp-${randomBytes(8).toString("hex")}`);
   let handle: fs.FileHandle | undefined;
   try {
     handle = await fs.open(tmpPath, "wx", mode ?? 0o644);
@@ -903,7 +903,7 @@ function gitFailure(run: GitRun, command: string): DeviceOpsError {
   );
 }
 
-const CONFLICT_CODES = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+const CONFLICT_CODES = new Set(["DD", "AU", "UD", "UA", "DU", "Afield", "UU"]);
 
 function parseBranchLine(line: string): {
   branch: string | null;
@@ -1227,7 +1227,7 @@ export async function saveAttachment(
   const safeName = sanitizeFileName(opts.filename);
   const safeSession = sanitizeSessionSegment(opts.sessionId);
   const rootDir = opts.cwd
-    ? path.join(resolveUserPath(opts.cwd), ".agents-anywhere", "attachments")
+    ? path.join(resolveUserPath(opts.cwd), ".afield", "attachments")
     : path.join(path.resolve(dataDir), "attachments");
   const baseDir = safeSession ? path.join(rootDir, safeSession) : rootDir;
   const uniquePrefix = `${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`;

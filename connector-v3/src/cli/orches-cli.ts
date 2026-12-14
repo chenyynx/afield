@@ -1,6 +1,6 @@
 /**
- * Orches CLI (`orches` / `aa-connector orches`) — an ergonomic, agent- and human-optimized CLI
- * backed purely by Agents Anywhere MCP (`tools/list`, `tools/call`) sharing Connector credentials.
+ * Orches CLI (`orches` / `afield-connector orches`) — an ergonomic, agent- and human-optimized CLI
+ * backed purely by Afield MCP (`tools/list`, `tools/call`) sharing Connector credentials.
  *
  * Highlights:
  * - Zero duplicated orchestration logic: every resource command maps 1:1 to a standard MCP tool.
@@ -69,7 +69,7 @@ export interface OrchesCliIo {
   env?: NodeJS.ProcessEnv;
   homeDir?: string;
   fetchImpl?: typeof fetch;
-  /** Callback to run base `aa-connector` commands (`login`, `logout`) sharing the exact same IO. */
+  /** Callback to run base `afield-connector` commands (`login`, `logout`) sharing the exact same IO. */
   delegateConnectorCli?: (argv: readonly string[]) => Promise<number>;
 }
 
@@ -320,17 +320,17 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function mainHelpText(): string {
   return [
-    `orches v${CONNECTOR_VERSION} — Agents Anywhere Orchestration CLI (thin MCP proxy)`,
+    `orches v${CONNECTOR_VERSION} — Afield Orchestration CLI (thin MCP proxy)`,
     "",
     "Usage: orches [global flags] <command> [args...]",
-    "Alias: aa-connector orches [args...]",
+    "Alias: afield-connector orches [args...]",
     "",
     "Global flags:",
     "  -j, --json               Machine-readable JSON output ({ ok, mode, tool, data })",
     "  -r, --raw                Raw text / stdout output without table formatting",
     "  --cloud                  Force Cloud /mcp (cross-device; requires full login)",
     "  --local                  Force Local Connector MCP (this machine only)",
-    "  --data-dir <dir>         Override Connector data directory (~/.agents-anywhere/connector-v3)",
+    "  --data-dir <dir>         Override Connector data directory (~/.afield/connector-v3)",
     "  --scopes <s1,s2,...>     Override Cloud MCP scopes",
     "  --endpoint <url>         Direct MCP endpoint override (pair with --token)",
     "  -v, --version            Print version",
@@ -341,7 +341,7 @@ function mainHelpText(): string {
     "  login [--server URL] [--no-browser]  Sign in with full access (shared with Connector & Desktop)",
     "  logout [--cache-only]    Clear cached MCP token (and sign out Connector unless --cache-only)",
     "  use [<device>|--clear]   Show, set, or clear the default device (name or ID)",
-    "  skill [status|print|install]  Inspect, print, or install the agents-anywhere agent Skill",
+    "  skill [status|print|install]  Inspect, print, or install the afield agent Skill",
     "  completion <zsh|bash|fish>    Print shell tab-completion script",
     "",
     "Orchestration Commands (proxied to MCP tools):",
@@ -448,7 +448,7 @@ function commandHelpText(command: string): string | null {
         "Usage: orches skill <status|print|install> [flags]",
         "",
         "Subcommands:",
-        "  status                             Check where the agents-anywhere Skill is installed",
+        "  status                             Check where the afield Skill is installed",
         "  print [--ref skill|tools]          Print SKILL.md or references/tools.md to stdout",
         "  install [--target all|agents|claude|codex|cursor|opencode] [--dir PATH] [--dry-run]",
         "",
@@ -464,7 +464,7 @@ function commandHelpText(command: string): string | null {
       return [
         "Usage: orches use [<device_name_or_id> | --clear]",
         "",
-        "Show, set, or clear the default device saved in ~/.agents-anywhere/connector-v3/orches-config.json.",
+        "Show, set, or clear the default device saved in ~/.afield/connector-v3/orches-config.json.",
         "",
       ].join("\n");
     default:

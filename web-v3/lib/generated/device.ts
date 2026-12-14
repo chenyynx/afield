@@ -2319,7 +2319,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceInfo> {
     return this.rpc.unary<DeviceServiceInfoRequest, DeviceInfo>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "info",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: DeviceInfoSchema },
@@ -2339,7 +2339,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceSettings> {
     return this.rpc.unary<DeviceServiceUpdateSettingsRequest, DeviceSettings>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "update_settings",
       {
         idle_sleep_seconds: idle_sleep_seconds,
@@ -2362,7 +2362,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<ProjectsListResponse> {
     return this.rpc.unary<DeviceServiceListProjectsRequest, ProjectsListResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "list_projects",
       {
         include_archived: include_archived,
@@ -2381,7 +2381,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<ProjectRecord> {
     return this.rpc.unary<DeviceServiceEnsureProjectRequest, ProjectRecord>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "ensure_project",
       {
         cwd: cwd,
@@ -2402,7 +2402,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<ProjectRecord> {
     return this.rpc.unary<DeviceServiceUpdateProjectRequest, ProjectRecord>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "update_project",
       {
         id: id,
@@ -2424,7 +2424,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<ProjectRecord> {
     return this.rpc.unary<DeviceServiceReorderProjectRequest, ProjectRecord>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "reorder_project",
       {
         id: id,
@@ -2443,7 +2443,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeleteProjectResponse> {
     return this.rpc.unary<DeviceServiceDeleteProjectRequest, DeleteProjectResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "delete_project",
       {
         id: id,
@@ -2461,7 +2461,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceSetSessionPinnedRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "set_session_pinned",
       {
         session_id: session_id,
@@ -2481,7 +2481,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceReorderSessionRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "reorder_session",
       {
         session_id: session_id,
@@ -2501,7 +2501,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceMarkSessionReadRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "mark_session_read",
       {
         session_id: session_id,
@@ -2520,7 +2520,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceSetSessionLayoutRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "set_session_layout",
       {
         session_id: session_id,
@@ -2542,7 +2542,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceOpenSessionTabRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "open_session_tab",
       {
         session_id: session_id,
@@ -2565,7 +2565,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceUpdateSessionTabRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "update_session_tab",
       {
         session_id: session_id,
@@ -2585,7 +2585,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceCloseSessionTabsRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "close_session_tabs",
       {
         session_id: session_id,
@@ -2604,7 +2604,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceReorderSessionTabsRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "reorder_session_tabs",
       {
         session_id: session_id,
@@ -2615,7 +2615,7 @@ export class DeviceClient {
   }
 
   /**
-   * Rename a workbench session. The new title is stored in AA; `also_agent` (the default) additionally asks the agent to rename the conversation, falling back to AA-only when it cannot.
+   * Rename a workbench session. The new title is stored in Afield; `also_agent` (the default) additionally asks the agent to rename the conversation, falling back to Afield-only when it cannot.
    */
   public rename_session(
     session_id: string,
@@ -2624,7 +2624,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceRenameSessionRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "rename_session",
       {
         session_id: session_id,
@@ -2636,7 +2636,7 @@ export class DeviceClient {
   }
 
   /**
-   * Move a workbench session into or out of the archived group. AA's archive is metadata only; `also_agent` additionally runs the agent's own archive action when the live session offers one.
+   * Move a workbench session into or out of the archived group. Afield's archive is metadata only; `also_agent` additionally runs the agent's own archive action when the live session offers one.
    */
   public set_session_archived(
     session_id: string,
@@ -2645,7 +2645,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<WorkbenchSessionMeta> {
     return this.rpc.unary<DeviceServiceSetSessionArchivedRequest, WorkbenchSessionMeta>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "set_session_archived",
       {
         session_id: session_id,
@@ -2665,7 +2665,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<FsListResponse> {
     return this.rpc.unary<DeviceServiceFsListRequest, FsListResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "fs_list",
       {
         dir_path: dir_path,
@@ -2685,7 +2685,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<FsSearchResponse> {
     return this.rpc.unary<DeviceServiceFsSearchRequest, FsSearchResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "fs_search",
       {
         cwd: cwd,
@@ -2705,7 +2705,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<FsStatResponse> {
     return this.rpc.unary<DeviceServiceFsStatRequest, FsStatResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "fs_stat",
       {
         file_path: file_path,
@@ -2725,7 +2725,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<FsReadResponse> {
     return this.rpc.unary<DeviceServiceFsReadRequest, FsReadResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "fs_read",
       {
         file_path: file_path,
@@ -2746,7 +2746,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<FsWriteResponse> {
     return this.rpc.unary<DeviceServiceFsWriteRequest, FsWriteResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "fs_write",
       {
         file_path: file_path,
@@ -2765,7 +2765,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<GitStatusResponse> {
     return this.rpc.unary<DeviceServiceGitStatusRequest, GitStatusResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "git_status",
       {
         cwd: cwd,
@@ -2784,7 +2784,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<GitDiffResponse> {
     return this.rpc.unary<DeviceServiceGitDiffRequest, GitDiffResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "git_diff",
       {
         cwd: cwd,
@@ -2796,7 +2796,7 @@ export class DeviceClient {
   }
 
   /**
-   * Save a base64-encoded attachment (up to 10 MiB decoded) with 0600 permissions inside <cwd>/.agents-anywhere/attachments when cwd is given, or under the Connector data directory.
+   * Save a base64-encoded attachment (up to 10 MiB decoded) with 0600 permissions inside <cwd>/.afield/attachments when cwd is given, or under the Connector data directory.
    */
   public save_attachment(
     filename: string,
@@ -2806,7 +2806,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<SavedFileResponse> {
     return this.rpc.unary<DeviceServiceSaveAttachmentRequest, SavedFileResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "save_attachment",
       {
         filename: filename,
@@ -2831,7 +2831,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<SavedFileResponse> {
     return this.rpc.unary<DeviceServiceFetchDriveFileRequest, SavedFileResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "fetch_drive_file",
       {
         download_url: download_url,
@@ -2857,7 +2857,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<PushedDriveFileResponse> {
     return this.rpc.unary<DeviceServicePushDriveFileRequest, PushedDriveFileResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "push_drive_file",
       {
         file_path: file_path,
@@ -2877,7 +2877,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<PairedClientsListResponse> {
     return this.rpc.unary<DeviceServiceListPairedClientsRequest, PairedClientsListResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "list_paired_clients",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: PairedClientsListResponseSchema },
@@ -2892,7 +2892,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<RevokePairedClientResponse> {
     return this.rpc.unary<DeviceServiceRevokePairedClientRequest, RevokePairedClientResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "revoke_paired_client",
       {
         client_pub_key: client_pub_key,
@@ -2908,7 +2908,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceRemoteUpdateState> {
     return this.rpc.unary<DeviceServiceGetUpdateStateRequest, DeviceRemoteUpdateState>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "get_update_state",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: DeviceRemoteUpdateStateSchema },
@@ -2922,7 +2922,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceRemoteUpdateState> {
     return this.rpc.unary<DeviceServiceCheckUpdateRequest, DeviceRemoteUpdateState>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "check_update",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: DeviceRemoteUpdateStateSchema },
@@ -2936,7 +2936,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceRemoteUpdateState> {
     return this.rpc.unary<DeviceServiceStartUpdateRequest, DeviceRemoteUpdateState>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "start_update",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: DeviceRemoteUpdateStateSchema },
@@ -2950,7 +2950,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceRemoteUpdateState> {
     return this.rpc.unary<DeviceServiceCancelUpdateRequest, DeviceRemoteUpdateState>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "cancel_update",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: DeviceRemoteUpdateStateSchema },
@@ -2964,7 +2964,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceInstallUpdateResponse> {
     return this.rpc.unary<DeviceServiceInstallUpdateRequest, DeviceInstallUpdateResponse>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "install_update",
       {},
       { ...options, instance: this.#instance, responseSchema: DeviceInstallUpdateResponseSchema },
@@ -2978,7 +2978,7 @@ export class DeviceClient {
     options?: Omit<CallOptions, "instance">,
   ): RpcStream<DeviceWatchEvent> {
     return this.rpc.serverStream<DeviceServiceWatchRequest, DeviceWatchEvent>(
-      "aa.v3.Device",
+      "afield.v1.Device",
       "watch",
       {},
       { idempotent: true, ...options, instance: this.#instance, itemSchema: DeviceWatchEventSchema },

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Turn the raw recordings (embed/fixtures/raw/*.json, written by record-fixtures.mjs, not committed: they hold the
 // recording machine's names and paths) into the harness fixtures (embed/fixtures/*.json, committed): personal details
-// replaced, wrapped as `aa.render/2` messages with their recorded timing. Also writes the synthetic "showcase"
+// replaced, wrapped as `afield.render/2` messages with their recorded timing. Also writes the synthetic "showcase"
 // fixture covering what a short real recording cannot (approvals, plans, subagents, attachments, paging).
 //
 //   node embed/scripts/build-fixtures.mjs        (run from web-v3/)
@@ -25,10 +25,10 @@ const DEVICE_NAME = "Dev Laptop"
 
 function scrubText(s) {
   return s
-    .replace(/(?:\/private)?\/var\/folders\/[^\s"'`)\]\\]*?\/T\/aa-embed-fixture-[A-Za-z0-9]+/g, DEMO_CWD)
+    .replace(/(?:\/private)?\/var\/folders\/[^\s"'`)\]\\]*?\/T\/afield-embed-fixture-[A-Za-z0-9]+/g, DEMO_CWD)
     // A path cut off mid-stream (a text item still being written).
     .replace(/(?:\/private)?\/var\/folders\/[A-Za-z0-9_/.-]*/g, DEMO_CWD)
-    .replace(/aa-embed-fixture-[A-Za-z0-9]+/g, "demo")
+    .replace(/afield-embed-fixture-[A-Za-z0-9]+/g, "demo")
     .replace(/HUAWEI[- ]MateBook[- ]Pro[^"\\\s:/]*/g, "dev-laptop")
     .replace(/t4wefan/g, "dev")
     .replace(/usr_[0-9a-f]{8,}/g, "usr_dev")
@@ -77,7 +77,7 @@ function conversationFixture(raw) {
   }
   return {
     name: `conversation-${raw.agent}`,
-    description: `Real aa.v3.Sessions/watch events of a ${raw.agent} session (two turns: reading files, then an edit), recorded ${raw.recorded_at.slice(0, 10)} from the local v3 stack.`,
+    description: `Real afield.v1.Sessions/watch events of a ${raw.agent} session (two turns: reading files, then an edit), recorded ${raw.recorded_at.slice(0, 10)} from the local v3 stack.`,
     steps,
     responders: { older: { messages: [], page_size: 0 }, files: {} },
   }
@@ -116,7 +116,7 @@ function terminalFixture(raw) {
   }
   return {
     name: "terminal",
-    description: `A real aa.v3.Terminals/attach stream (zsh: ls, colours, CJK, cat), recorded ${raw.recorded_at.slice(0, 10)}; replayed with another device in control.`,
+    description: `A real afield.v1.Terminals/attach stream (zsh: ls, colours, CJK, cat), recorded ${raw.recorded_at.slice(0, 10)}; replayed with another device in control.`,
     steps,
     responders: { older: { messages: [], page_size: 0 }, files: {} },
   }
@@ -158,7 +158,7 @@ function showcaseFixture() {
   const t0 = Date.parse("2026-11-22T09:00:00Z")
   let seq = 100
   const at = (s) => new Date(t0 + s * 1000).toISOString()
-  const user = (text, extra = {}) => ({ id: `u${seq}`, seq: seq++, done: true, role: "user", created_at: at(seq), author: "dev@aa.local", parts: [{ type: "text", text }], ...extra })
+  const user = (text, extra = {}) => ({ id: `u${seq}`, seq: seq++, done: true, role: "user", created_at: at(seq), author: "dev@afield.local", parts: [{ type: "text", text }], ...extra })
   const asst = (turn, part, extra = {}) => ({ id: `a${seq}`, seq: seq++, done: true, role: "assistant", turn_id: turn, created_at: at(seq * 3), parts: [part], ...extra })
 
   // Older pages (load_older): two short turns before the snapshot's first item.
@@ -167,7 +167,7 @@ function showcaseFixture() {
     const msgs = []
     for (let k = 0; k < 2; k++) {
       const n = page * 2 + k
-      const u = { id: `old-u${n}`, seq: 10 + n * 2, done: true, role: "user", created_at: at(n), author: "dev@aa.local", parts: [{ type: "text", text: `Earlier question #${n + 1}: what does step ${n + 1} of the setup do?` }] }
+      const u = { id: `old-u${n}`, seq: 10 + n * 2, done: true, role: "user", created_at: at(n), author: "dev@afield.local", parts: [{ type: "text", text: `Earlier question #${n + 1}: what does step ${n + 1} of the setup do?` }] }
       const a = { id: `old-a${n}`, seq: 11 + n * 2, done: true, role: "assistant", turn_id: u.id, created_at: at(n + 1), parts: [{ type: "text", text: `Step ${n + 1} installs the Connector and pairs it with your account. Nothing else changes on the machine.` }] }
       msgs.push(u, a)
     }
@@ -177,8 +177,8 @@ function showcaseFixture() {
   const u1 = user("帮我看看这张截图里的布局问题，顺便把 `README.md` 里的安装步骤整理成表格。", {
     parts: [
       { type: "text", text: "帮我看看这张截图里的布局问题，顺便把 `README.md` 里的安装步骤整理成表格。" },
-      { type: "image", path: `${DEMO_CWD}/.agents-anywhere/attachments/${sid}/a1b2-screenshot.png`, mime: "image/png", name: "screenshot.png", size: 48213 },
-      { type: "file", path: `${DEMO_CWD}/.agents-anywhere/attachments/${sid}/c3d4-spec.pdf`, mime: "application/pdf", name: "spec.pdf", size: 1_284_000 },
+      { type: "image", path: `${DEMO_CWD}/.afield/attachments/${sid}/a1b2-screenshot.png`, mime: "image/png", name: "screenshot.png", size: 48213 },
+      { type: "file", path: `${DEMO_CWD}/.afield/attachments/${sid}/c3d4-spec.pdf`, mime: "application/pdf", name: "spec.pdf", size: 1_284_000 },
     ],
   })
   const turn1 = u1.id
@@ -195,7 +195,7 @@ function showcaseFixture() {
     asst(turn1, { type: "tool", id: "call_edit", title: "Edit src/layout.tsx", kind: "edit", status: "completed", input: { path: `${DEMO_CWD}/src/layout.tsx` }, diffs: [{ path: `${DEMO_CWD}/src/layout.tsx`, old_text: "      <Header className=\"fixed top-0\" />\n      <main>{children}</main>\n", new_text: "      <Header className=\"sticky top-0 z-10\" />\n      <main className=\"pt-2\">{children}</main>\n" }] }),
     asst(turn1, { type: "subagent", id: "sub_1", title: "Check other pages for the same overlap", agent_type: "explorer", status: "completed", started_at: at(400), ended_at: at(430), tool_count: 2, parts: [], result: "Only `src/settings.tsx` uses the same fixed header; it needs the same change." }),
     { ...asst(turn1, { type: "tool", id: "call_sub_grep", title: "grep -rn \"<Header\" src", kind: "execute", status: "completed", input: { command: "grep -rn \"<Header\" src" }, output: { stdout: "src/layout.tsx:13:      <Header className=\"sticky top-0 z-10\" />\nsrc/settings.tsx:8:      <Header className=\"fixed top-0\" />\n", exit_code: 0 } }), subagent_id: "sub_1" },
-    asst(turn1, { type: "text", text: "布局问题出在 `Header` 用了 `fixed`，内容被盖住了。我改成了 `sticky`，并给主区加了一点上边距。\n\n安装步骤整理如下：\n\n| 步骤 | 命令 | 说明 |\n| --- | --- | --- |\n| 1 | `npm i -g @anywhere-labs/connector` | 安装 Connector |\n| 2 | `aa login` | 登录账号 |\n| 3 | `aa pair` | 扫码配对手机 |\n\n```ts\nexport function Layout({ children }: { children: React.ReactNode }) {\n  return <Header className=\"sticky top-0 z-10\" />\n}\n```\n\n复杂度大约是 $O(n \\log n)$。另见 [settings.tsx](file://" + DEMO_CWD + "/src/settings.tsx#L8) 和 [文档](https://example.com/docs)。" }),
+    asst(turn1, { type: "text", text: "布局问题出在 `Header` 用了 `fixed`，内容被盖住了。我改成了 `sticky`，并给主区加了一点上边距。\n\n安装步骤整理如下：\n\n| 步骤 | 命令 | 说明 |\n| --- | --- | --- |\n| 1 | `npm i -g @afield/connector` | 安装 Connector |\n| 2 | `aa login` | 登录账号 |\n| 3 | `aa pair` | 扫码配对手机 |\n\n```ts\nexport function Layout({ children }: { children: React.ReactNode }) {\n  return <Header className=\"sticky top-0 z-10\" />\n}\n```\n\n复杂度大约是 $O(n \\log n)$。另见 [settings.tsx](file://" + DEMO_CWD + "/src/settings.tsx#L8) 和 [文档](https://example.com/docs)。" }),
   ]
   const u2 = user("顺便跑一下测试")
   const turn2 = u2.id
@@ -222,13 +222,13 @@ function showcaseFixture() {
     steer: "native",
     pending: [pending],
     answered: [],
-    queued: [{ client_msg_id: "q1", author: "dev@aa.local", content: "测试通过后帮我提交一下" }],
+    queued: [{ client_msg_id: "q1", author: "dev@afield.local", content: "测试通过后帮我提交一下" }],
     usage: { used: 41_000, size: 200_000, updated_at: at(610) },
   }
   const session = { id: sid, title: "Fix header overlap", agent: "claude", device: { id: "dev_demo", name: DEVICE_NAME }, cwd: DEMO_CWD, created_at: at(0), updated_at: at(610), message_count: m.length + 8, config: [] }
 
   // After the answer: the tool runs and streams, then the turn ends.
-  const answered = { ...control, pending: [], answered: [{ request_id: "perm_1", by: "dev@aa.local", device: "iPhone", option_id: "allow", at: at(620) }] }
+  const answered = { ...control, pending: [], answered: [{ request_id: "perm_1", by: "dev@afield.local", device: "iPhone", option_id: "allow", at: at(620) }] }
   const running = { ...runTool, done: false, parts: [{ ...runTool.parts[0], status: "in_progress" }] }
   const done = { ...runTool, done: true, parts: [{ ...runTool.parts[0], status: "completed", output: { stdout: " ✓ src/layout.test.tsx (3 tests) 41ms\n ✓ src/nav.test.tsx (2 tests) 12ms\n\n Test Files  2 passed (2)\n      Tests  5 passed (5)\n", exit_code: 0 } }] }
   const finalText = { id: `a${seq}`, seq: seq++, done: false, role: "assistant", turn_id: turn2, created_at: at(700), parts: [{ type: "text", text: "测试全部通过（5 个用例）。" }] }
@@ -238,7 +238,7 @@ function showcaseFixture() {
     name: "conversation-showcase",
     description: "Synthetic: every part the thread draws (thinking, plan, tools, diff, subagent, compaction, table, code, math, file links, image and file attachments, a queued message) with a pending approval that is answered, then streamed to the end. has_more pages back twice.",
     steps: [
-      { at: 0, message: v2("view.conversation", { device_id: "dev_demo", session_id: sid, agent: "claude", readonly: false, encrypted: true, me: "dev@aa.local" }) },
+      { at: 0, message: v2("view.conversation", { device_id: "dev_demo", session_id: sid, agent: "claude", readonly: false, encrypted: true, me: "dev@afield.local" }) },
       { at: 50, message: v2("conversation.event", { session_id: sid, event: { type: "snapshot", session, messages: m, has_more: true, control } }) },
       { at: 4000, message: v2("conversation.event", { session_id: sid, event: { type: "control", control: answered } }) },
       { at: 4200, message: v2("conversation.event", { session_id: sid, event: { type: "message", message: running } }) },

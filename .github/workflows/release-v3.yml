@@ -1,14 +1,14 @@
 name: Release v3
 
-# End-to-end build and delivery workflow for Agents Anywhere v3:
+# End-to-end build and delivery workflow for Afield v3:
 #   1. Desktop v3 installers (Windows x64, Linux x64 & arm64; macOS signed/notarized builds run locally)
 #      using desktop-v3/scripts/dist-desktop.mjs and the existing env-var signing scheme.
 #      When signing secrets are omitted, builds proceed unsigned cleanly without failing.
 #   2. Android v3 signed Release APK & Play App Bundle (.aab) with bundled web-v3 mobile embed,
 #      signed via ANDROID_KEYSTORE_* secrets (falls back to unsigned dry-run when omitted).
 #   3. Multi-arch Docker images (linux/amd64 + linux/arm64 built natively without QEMU)
-#      published to GHCR: aa-control (server-v3), aa-web (web-v3), aa-router (meshcall-router).
-#   4. npm package @agents-anywhere/connector (aa-connector + orches CLIs), bundled cleanly
+#      published to GHCR: afield-control (server-v3), afield-web (web-v3), afield-router (meshcall-router).
+#   4. npm package @afield/connector (afield-connector + orches CLIs), bundled cleanly
 #      without monorepo file:../vendor/aap dependencies, smoke-tested via isolated npm install +
 #      live `serve --rpc`, and published idempotently via `environment: npm` (NPM_TOKEN for initial
 #      publish, or npm Trusted Publishing OIDC with `--provenance`; skips gracefully if unconfigured).
@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
       publish_npm:
-        description: Publish @agents-anywhere/connector to npm (manual run; auto on v3.* tag)
+        description: Publish @afield/connector to npm (manual run; auto on v3.* tag)
         type: boolean
         default: false
       create_release:
@@ -251,8 +251,8 @@ jobs:
           WIN_CERT_P12_BASE64: ${{ secrets.WIN_CERT_P12_BASE64 }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-          AA_DESKTOP_UPDATE_FEED_URL: ${{ vars.AA_DESKTOP_UPDATE_FEED_URL }}
-          AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL: ${{ vars.AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL }}
+          AFIELD_DESKTOP_UPDATE_FEED_URL: ${{ vars.AFIELD_DESKTOP_UPDATE_FEED_URL }}
+          AFIELD_DESKTOP_UPDATE_PRERELEASE_FEED_URL: ${{ vars.AFIELD_DESKTOP_UPDATE_PRERELEASE_FEED_URL }}
         run: node scripts/dist-desktop.mjs win "${{ matrix.arch_flag }}"
 
       - name: Package Linux Desktop
@@ -260,8 +260,8 @@ jobs:
         working-directory: desktop-v3
         shell: bash
         env:
-          AA_DESKTOP_UPDATE_FEED_URL: ${{ vars.AA_DESKTOP_UPDATE_FEED_URL }}
-          AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL: ${{ vars.AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL }}
+          AFIELD_DESKTOP_UPDATE_FEED_URL: ${{ vars.AFIELD_DESKTOP_UPDATE_FEED_URL }}
+          AFIELD_DESKTOP_UPDATE_PRERELEASE_FEED_URL: ${{ vars.AFIELD_DESKTOP_UPDATE_PRERELEASE_FEED_URL }}
         run: node scripts/dist-desktop.mjs linux "${{ matrix.arch_flag }}"
 
       - name: Upload Desktop release artifacts
@@ -349,13 +349,13 @@ jobs:
         shell: bash
         env:
           MESHCALL_JVM_DIR: ${{ runner.temp }}/meshcall/meshcall-jvm
-          AA_ANDROID_VERSION_NAME: ${{ needs.prepare.outputs.version }}
-          AA_ANDROID_VERSION_CODE: ${{ needs.prepare.outputs.android_version_code }}
+          AFIELD_ANDROID_VERSION_NAME: ${{ needs.prepare.outputs.version }}
+          AFIELD_ANDROID_VERSION_CODE: ${{ needs.prepare.outputs.android_version_code }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          AA_JPUSH_APP_KEY: ${{ secrets.AA_JPUSH_APP_KEY }}
+          AFIELD_JPUSH_APP_KEY: ${{ secrets.AFIELD_JPUSH_APP_KEY }}
         run: |
           set -euo pipefail
           mkdir -p release
@@ -368,7 +368,7 @@ jobs:
             SIGNED=true
           else
             echo "::warning::Android signing secrets not configured; building UNSIGNED release dry-run."
-            export AA_ALLOW_UNSIGNED_RELEASE=1
+            export AFIELD_ALLOW_UNSIGNED_RELEASE=1
           fi
 
           ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease
@@ -376,13 +376,13 @@ jobs:
           if [[ "${SIGNED}" == "true" ]]; then
             APK_SRC="app/build/outputs/apk/release/app-release.apk"
             AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
-            APK_DST="release/AgentsAnywhere-${AA_ANDROID_VERSION_NAME}-android.apk"
-            AAB_DST="release/AgentsAnywhere-${AA_ANDROID_VERSION_NAME}-android.aab"
+            APK_DST="release/Afield-${AFIELD_ANDROID_VERSION_NAME}-android.apk"
+            AAB_DST="release/Afield-${AFIELD_ANDROID_VERSION_NAME}-android.aab"
           else
             APK_SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
             AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
-            APK_DST="release/AgentsAnywhere-${AA_ANDROID_VERSION_NAME}-android-unsigned.apk"
-            AAB_DST="release/AgentsAnywhere-${AA_ANDROID_VERSION_NAME}-android-unsigned.aab"
+            APK_DST="release/Afield-${AFIELD_ANDROID_VERSION_NAME}-android-unsigned.apk"
+            AAB_DST="release/Afield-${AFIELD_ANDROID_VERSION_NAME}-android-unsigned.aab"
           fi
 
           if [[ ! -f "${APK_SRC}" || ! -f "${AAB_SRC}" ]]; then
@@ -434,37 +434,37 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - image: aa-control
+          - image: afield-control
             context: server-v3
             file: server-v3/Dockerfile
             platform: linux/amd64
             arch: amd64
             os: ubuntu-24.04
-          - image: aa-control
+          - image: afield-control
             context: server-v3
             file: server-v3/Dockerfile
             platform: linux/arm64
             arch: arm64
             os: ubuntu-24.04-arm
-          - image: aa-web
+          - image: afield-web
             context: .
             file: docker/v3/web.Dockerfile
             platform: linux/amd64
             arch: amd64
             os: ubuntu-24.04
-          - image: aa-web
+          - image: afield-web
             context: .
             file: docker/v3/web.Dockerfile
             platform: linux/arm64
             arch: arm64
             os: ubuntu-24.04-arm
-          - image: aa-router
+          - image: afield-router
             context: docker/v3
             file: docker/v3/router.Dockerfile
             platform: linux/amd64
             arch: amd64
             os: ubuntu-24.04
-          - image: aa-router
+          - image: afield-router
             context: docker/v3
             file: docker/v3/router.Dockerfile
             platform: linux/arm64
@@ -537,7 +537,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [aa-control, aa-web, aa-router]
+        image: [afield-control, afield-web, afield-router]
     steps:
       - name: Download per-arch digests
         uses: actions/download-artifact@v4
@@ -595,10 +595,10 @@ jobs:
           docker buildx imagetools create "${tags[@]}" "${sources[@]}"
           docker buildx imagetools inspect "${repo}:${VERSION}"
 
-  # ── 3. npm package @agents-anywhere/connector (pack + isolated install smoke test + idempotent publish) ────────
+  # ── 3. npm package @afield/connector (pack + isolated install smoke test + idempotent publish) ────────
 
   npm-pack:
-    name: npm pack & smoke (@agents-anywhere/connector)
+    name: npm pack & smoke (@afield/connector)
     needs: prepare
     if: needs.prepare.outputs.run_npm == 'true'
     runs-on: ubuntu-latest
@@ -628,7 +628,7 @@ jobs:
       - name: Run connector-v3 full check suite
         run: corepack yarn check
 
-      - name: Stage, pack, and smoke-test @agents-anywhere/connector
+      - name: Stage, pack, and smoke-test @afield/connector
         run: corepack yarn pack:npm --skip-build --smoke
 
       - name: Upload packed npm tarball
@@ -642,7 +642,7 @@ jobs:
           retention-days: 14
 
   npm-publish:
-    name: npm publish (@agents-anywhere/connector)
+    name: npm publish (@afield/connector)
     needs: [prepare, npm-pack]
     if: needs.prepare.outputs.run_npm == 'true' && needs.prepare.outputs.do_publish_npm == 'true'
     runs-on: ubuntu-latest
@@ -673,7 +673,7 @@ jobs:
       #   environment, delete NPM_TOKEN and OIDC (`id-token: write`) authenticates automatically.
       # - Idempotent: skips cleanly if `name@version` already exists on npm.
       # - Unconfigured credentials warn and skip without blocking Desktop / Docker releases.
-      - name: Publish @agents-anywhere/connector to npm
+      - name: Publish @afield/connector to npm
         shell: bash
         env:
           NPM_TOKEN_VALUE: ${{ secrets.NPM_TOKEN }}
@@ -800,7 +800,7 @@ jobs:
           const [outFile, owner] = process.argv.slice(2);
           const { TAG, VERSION, NPM_DIST_TAG } = process.env;
           const body = [
-            `## Agents Anywhere ${TAG}`,
+            `## Afield ${TAG}`,
             "",
             "### Desktop Installers",
             "Download the installer for your platform from the assets below (includes `latest*.yml` and `.blockmap` feeds for automatic updates, plus `SHA256SUMS.txt`).",
@@ -808,17 +808,17 @@ jobs:
             "### Android Client",
             "Download the signed `.apk` (direct install) or `.aab` (Play Store bundle) from the release assets below.",
             "",
-            "### Connector & Orches CLI (`aa-connector` / `orches`)",
+            "### Connector & Orches CLI (`afield-connector` / `orches`)",
             "```bash",
-            `npm install -g @agents-anywhere/connector@${NPM_DIST_TAG}`,
+            `npm install -g @afield/connector@${NPM_DIST_TAG}`,
             "```",
             "*(Offline `.tgz` package is also attached in release assets.)*",
             "",
             "### Server v3 Docker Images (GHCR, `linux/amd64` + `linux/arm64`)",
             "```bash",
-            `docker pull ghcr.io/${owner}/aa-control:${VERSION}`,
-            `docker pull ghcr.io/${owner}/aa-web:${VERSION}`,
-            `docker pull ghcr.io/${owner}/aa-router:${VERSION}`,
+            `docker pull ghcr.io/${owner}/afield-control:${VERSION}`,
+            `docker pull ghcr.io/${owner}/afield-web:${VERSION}`,
+            `docker pull ghcr.io/${owner}/afield-router:${VERSION}`,
             "```",
             "",
           ].join("\n");
@@ -835,7 +835,7 @@ jobs:
             fi
           else
             flags=(
-              --title "Agents Anywhere ${TAG}"
+              --title "Afield ${TAG}"
               --notes-file "$notes_file"
               --generate-notes
             )

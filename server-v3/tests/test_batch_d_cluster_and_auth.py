@@ -12,29 +12,29 @@ from redis.asyncio import Redis
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from aa_control.app import create_app
-from aa_control.core.config import (
+from afield_control.app import create_app
+from afield_control.core.config import (
     ControlSettings,
     OAuthProviderConfig,
     OidcAuthConfig,
     PreviewConfig,
     RouterEndpoint,
 )
-from aa_control.core.errors import ConflictError, UnauthenticatedError
-from aa_control.core.models import (
+from afield_control.core.errors import ConflictError, UnauthenticatedError
+from afield_control.core.models import (
     CreatePreviewSlotRequest,
     DeviceAuthStartRequest,
     NormalDeviceSummary,
     PresenceReport,
     UpdateDeviceRequest,
 )
-from aa_control.core.utc import utc_now_iso
-from aa_control.infra.db import schema
-from aa_control.infra.db.repositories import ControlRepository
-from aa_control.infra.redis_store import RedisControlStore
-from aa_control.infra.router_pool import MeshCallRouterPool
-from aa_control.services.auth_service import AuthService
-from aa_control.services.preview_service import PreviewCleanupWorker
+from afield_control.core.utc import utc_now_iso
+from afield_control.infra.db import schema
+from afield_control.infra.db.repositories import ControlRepository
+from afield_control.infra.redis_store import RedisControlStore
+from afield_control.infra.router_pool import MeshCallRouterPool
+from afield_control.services.auth_service import AuthService
+from afield_control.services.preview_service import PreviewCleanupWorker
 from tests.conftest import FakeRouterPool
 
 
@@ -239,7 +239,7 @@ async def test_auth_and_tls_ask_and_mcp_endpoints_enforce_rate_limits(
     # /internal/previews/tls-ask rate limit (120/min)
     got_tls_429 = False
     for i in range(125):
-        res = await http_client.get(f"/internal/previews/tls-ask?domain=p-{i}.aa-preview.test")
+        res = await http_client.get(f"/internal/previews/tls-ask?domain=p-{i}.afield-preview.test")
         if res.status_code == 429:
             got_tls_429 = True
             break
@@ -331,8 +331,8 @@ async def test_preview_internal_secret_fails_closed_cleanup_and_disabled_owner(
         secret_key="preview-fail-closed-secret",
         previews=PreviewConfig(
             enabled=True,
-            domain="aa-preview.test",
-            frp_server_addr="frp.aa-preview.test:7000",
+            domain="afield-preview.test",
+            frp_server_addr="frp.afield-preview.test:7000",
             frp_plugin_secret=None,
             tls_ask_secret="tls-secret-xyz",
         ),
@@ -356,14 +356,14 @@ async def test_preview_internal_secret_fails_closed_cleanup_and_disabled_owner(
         assert r_frps.status_code == 403
         assert r_frps.json()["code"] == "plugin_secret_unconfigured"
 
-        r_check = await client.get("/internal/previews/check", headers={"X-Forwarded-Host": "p-1.aa-preview.test"})
+        r_check = await client.get("/internal/previews/check", headers={"X-Forwarded-Host": "p-1.afield-preview.test"})
         assert r_check.status_code == 403
         assert r_check.json()["code"] == "plugin_secret_unconfigured"
 
         # tls-ask enforces tls_ask_secret when configured
-        r_tls_unauth = await client.get("/internal/previews/tls-ask?domain=p-1.aa-preview.test")
+        r_tls_unauth = await client.get("/internal/previews/tls-ask?domain=p-1.afield-preview.test")
         assert r_tls_unauth.status_code == 403
-        r_tls_auth = await client.get("/internal/previews/tls-ask?domain=p-1.aa-preview.test&secret=tls-secret-xyz")
+        r_tls_auth = await client.get("/internal/previews/tls-ask?domain=p-1.afield-preview.test&secret=tls-secret-xyz")
         assert r_tls_auth.status_code == 404
 
     # 2. PreviewCleanupWorker closes expired active previews & NewProxy rejects disabled owner
@@ -424,7 +424,7 @@ async def test_preview_internal_secret_fails_closed_cleanup_and_disabled_owner(
     assert "disabled" in decision["reject_reason"]
 
     allowed, _, _ = await app_no_secret.state.preview_service.check_gateway_access(
-        host=f"{grant_live.subdomain}.aa-preview.test",
+        host=f"{grant_live.subdomain}.afield-preview.test",
         cookie_value=None,
     )
     assert allowed is False
@@ -433,9 +433,9 @@ async def test_preview_internal_secret_fails_closed_cleanup_and_disabled_owner(
 async def test_router_pool_cluster_token_dedup_and_offline_failover() -> None:
     # 1. Three endpoints sharing public_url (same cluster) -> issue ONE token, failing over if first fails
     eps_same_cluster = (
-        RouterEndpoint(id="r1", url="ws://r1:8765", public_url="wss://aa.test/mesh", username="c", password="p"),
-        RouterEndpoint(id="r2", url="ws://r2:8765", public_url="wss://aa.test/mesh", username="c", password="p"),
-        RouterEndpoint(id="r3", url="ws://r3:8765", public_url="wss://aa.test/mesh", username="c", password="p"),
+        RouterEndpoint(id="r1", url="ws://r1:8765", public_url="wss://afield.test/mesh", username="c", password="p"),
+        RouterEndpoint(id="r2", url="ws://r2:8765", public_url="wss://afield.test/mesh", username="c", password="p"),
+        RouterEndpoint(id="r3", url="ws://r3:8765", public_url="wss://afield.test/mesh", username="c", password="p"),
     )
     pool = MeshCallRouterPool(eps_same_cluster)
     issued_calls: list[str] = []
@@ -471,7 +471,7 @@ async def test_router_pool_cluster_token_dedup_and_offline_failover() -> None:
         RouterEndpoint(id="r2", url="ws://r2:8765", public_url="wss://r2.test/mesh", username="c", password="p"),
     )
     pool2 = MeshCallRouterPool(eps_two)
-    svc_entry = SimpleNamespace(name="aa.v3.Device", instances=[SimpleNamespace(id="dev-1")])
+    svc_entry = SimpleNamespace(name="afield.v1.Device", instances=[SimpleNamespace(id="dev-1")])
 
     class _FakeMesh:
         def __init__(self, *, offline: bool = False, timeout_err: bool = False) -> None:
@@ -526,7 +526,7 @@ async def test_router_pool_cluster_token_dedup_and_offline_failover() -> None:
     pool2._rr_index = 0
     rpc_res = await pool2.call_device_rpc(
         device_id="dev-1",
-        service="aa.v3.Device",
+        service="afield.v1.Device",
         method="list_projects",
         payload={},
         on_behalf_of="user:u1",
@@ -566,7 +566,7 @@ async def test_multi_worker_oidc_profile_sync_marker_shared_in_redis(
         auth_mode="oidc",
         oidc_auth=OidcAuthConfig(
             issuer="https://id.example.test",
-            client_id="aa-v3",
+            client_id="afield-v1",
             profile_sync_interval_seconds=60,
         ),
     )

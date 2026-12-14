@@ -123,7 +123,7 @@
       "type": "object"
     }
   },
-  "$id": "urn:agents-anywhere:protocol:1.0:capabilities-response",
+  "$id": "urn:afield:protocol:1.0:capabilities-response",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
     "capabilitySet": {

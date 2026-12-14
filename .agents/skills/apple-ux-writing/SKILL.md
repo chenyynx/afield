@@ -24,7 +24,7 @@ description: >-
 - **严禁直接出现在面向普通用户的界面文案中**：
   - 密码学算法、协议名与密钥机制（如 `Noise_IK`、`X25519`、`AES-256-GCM`、`KEK/DEK`、`PBKDF2`、`Commit-Reveal`、`Crockford Base32`、`VAPID`、`OAuth PKCE`）；
   - 内部存储、传输与工程实现词（如 `state.db`、`IndexedDB`、`Redis`、`RPC`、`FRP`、`VFS`、`本地优先`、`显式下发`、`三路指纹`、`元数据`、`白名单`、`落盘`、`回环`）；
-  - 原始配置键或错误码（如 `aa.drive_quota_mb`、`turn_running`、`locked_by_other_writer`）。
+  - 原始配置键或错误码（如 `afield.drive_quota_mb`、`turn_running`、`locked_by_other_writer`）。
 - **给好奇者与安全审计者的出口**：
   - 在设置说明末尾挂一个安静的行内链接：`了解更多…`（或更具体的 `了解数据如何保护…`），指向独立的帮助文章或安全技术白皮书。
 

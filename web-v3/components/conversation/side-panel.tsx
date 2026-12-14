@@ -170,7 +170,7 @@ export const SidePanel = memo(function SidePanel({
   activeFileEditVersion?: number
   /** Reserve right-side clearance for Windows native titleBarOverlay when docked against the window's right edge. */
   clearWinTitlebar?: boolean
-  /** Omit Web's `<GlassPillGroup>` (`[+ ×]`) when native hosts its own Liquid Glass button group aligned to `--aa-panel-tabbar-height`. */
+  /** Omit Web's `<GlassPillGroup>` (`[+ ×]`) when native hosts its own Liquid Glass button group aligned to `--afield-panel-tabbar-height`. */
   hideTopControls?: boolean
   className?: string
 }) {
@@ -303,7 +303,7 @@ export const SidePanel = memo(function SidePanel({
         data-slot="panel-tabbar"
         className={cn(
           "desktop-drag relative flex shrink-0 items-center overflow-hidden",
-          hideTopControls ? "h-[var(--aa-panel-tabbar-height,44px)]" : "h-12 md:h-14"
+          hideTopControls ? "h-[var(--afield-panel-tabbar-height,44px)]" : "h-12 md:h-14"
         )}
       >
         <div
@@ -314,16 +314,16 @@ export const SidePanel = memo(function SidePanel({
             hideTopControls
               ? {
                   WebkitMaskImage:
-                    "linear-gradient(to right, black calc(100% - var(--aa-panel-controls-clearance, 116px) - 24px), transparent calc(100% - var(--aa-panel-controls-clearance, 116px) + 4px))",
+                    "linear-gradient(to right, black calc(100% - var(--afield-panel-controls-clearance, 116px) - 24px), transparent calc(100% - var(--afield-panel-controls-clearance, 116px) + 4px))",
                   maskImage:
-                    "linear-gradient(to right, black calc(100% - var(--aa-panel-controls-clearance, 116px) - 24px), transparent calc(100% - var(--aa-panel-controls-clearance, 116px) + 4px))",
+                    "linear-gradient(to right, black calc(100% - var(--afield-panel-controls-clearance, 116px) - 24px), transparent calc(100% - var(--afield-panel-controls-clearance, 116px) + 4px))",
                 }
               : undefined
           }
           className={cn(
             "no-scrollbar flex h-full w-full min-w-0 items-center overflow-x-auto overscroll-x-contain",
             hideTopControls
-              ? "scroll-pl-4 scroll-pr-[var(--aa-panel-controls-clearance,116px)] pl-4 pr-[var(--aa-panel-controls-clearance,116px)]"
+              ? "scroll-pl-4 scroll-pr-[var(--afield-panel-controls-clearance,116px)] pl-4 pr-[var(--afield-panel-controls-clearance,116px)]"
               : "scroll-pl-3 scroll-pr-24 pl-3 pr-24",
             tabsOverflow && "desktop-no-drag",
             clearWinTitlebar && "desktop-win-tablist-end"
@@ -361,7 +361,7 @@ export const SidePanel = memo(function SidePanel({
                   setTabDropTarget(null)
                   e.dataTransfer.effectAllowed = "move"
                   try {
-                    e.dataTransfer.setData("application/x-aa-panel-tab", tab.id)
+                    e.dataTransfer.setData("application/x-afield-panel-tab", tab.id)
                     e.dataTransfer.setData("text/plain", tab.id)
                   } catch {
                     // ignore restricted drag payloads
@@ -385,7 +385,7 @@ export const SidePanel = memo(function SidePanel({
                   e.preventDefault()
                   const fromId =
                     draggingTabId ||
-                    e.dataTransfer.getData("application/x-aa-panel-tab") ||
+                    e.dataTransfer.getData("application/x-afield-panel-tab") ||
                     e.dataTransfer.getData("text/plain")
                   const rect = e.currentTarget.getBoundingClientRect()
                   const position: "before" | "after" =
@@ -1424,7 +1424,7 @@ function ChangesTab({
                 {t("wb.retry")}
               </Button>
             </div>
-            <details className="aa-disclosure group/giterr border-t border-border/60 pt-2.5">
+            <details className="afield-disclosure group/giterr border-t border-border/60 pt-2.5">
               <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground select-none transition-colors hover:text-foreground">
                 <ChevronRightIcon className="size-3.5 shrink-0 transition-transform duration-150 group-open/giterr:rotate-90" />
                 <span>{t("panel.gitFailureReason")}</span>
@@ -1578,7 +1578,7 @@ function ChangesTab({
  * the key used before tabs existed, still read by a conversation's first terminal tab.
  */
 const terminalStorageKey = (deviceId: string, sessionId: string, tabId?: string) =>
-  tabId ? `aa-v3.conv-terminal.${deviceId}.${sessionId}.${tabId}` : `aa-v3.conv-terminal.${deviceId}.${sessionId}`
+  tabId ? `afield-v1.conv-terminal.${deviceId}.${sessionId}.${tabId}` : `afield-v1.conv-terminal.${deviceId}.${sessionId}`
 
 /** One terminal in the conversation's directory: the one this tab used before (if it still runs), or a new one. */
 function ConversationTerminal({

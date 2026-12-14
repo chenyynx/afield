@@ -6,8 +6,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { AapHandler } from "@anywhere-labs/aap";
-import { createAapMeshServices } from "@anywhere-labs/aap/meshcall";
+import type { AapHandler } from "@afield/aap";
+import { createAapMeshServices } from "@afield/aap/meshcall";
 import {
   MeshCallError,
   UnauthenticatedError,
@@ -33,7 +33,7 @@ import { PreviewsService } from "../src/services/previews-service.js";
 import { StateDb } from "../src/storage/state-db.js";
 
 function makeTempDir(t: test.TestContext): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-v3-share-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-v1-share-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -154,7 +154,7 @@ test("DeviceGate enforces collaborator ACL in normal mode and aborts in-flight s
   let observedCaller: ReturnType<typeof getCurrentCaller>;
   await interceptor(
     makeRpcContext({
-      service: "aa.v3.Device",
+      service: "afield.v1.Device",
       method: "list_projects",
       tunnel: collabTunnel,
       metadata: {
@@ -176,16 +176,16 @@ test("DeviceGate enforces collaborator ACL in normal mode and aborts in-flight s
 
   // Denied methods & denied services MUST throw collaborator_forbidden.
   const forbiddenCases: Array<[string, string]> = [
-    ["aa.v3.Logs", "list"],
-    ["aa.v3.Device", "update_settings"],
-    ["aa.v3.Device", "list_paired_clients"],
-    ["aa.v3.Device", "revoke_paired_client"],
-    ["aa.v3.Device", "delete_project"],
-    ["aa.v3.Device", "reorder_project"],
+    ["afield.v1.Logs", "list"],
+    ["afield.v1.Device", "update_settings"],
+    ["afield.v1.Device", "list_paired_clients"],
+    ["afield.v1.Device", "revoke_paired_client"],
+    ["afield.v1.Device", "delete_project"],
+    ["afield.v1.Device", "reorder_project"],
     ["aap.v1.Sessions", "delete"],
     ["aap.v1.Agents", "authenticate"],
-    ["aa.v3.Agents", "update_settings"],
-    ["aa.v3.Agents", "install"],
+    ["afield.v1.Agents", "update_settings"],
+    ["afield.v1.Agents", "install"],
   ];
   for (const [service, method] of forbiddenCases) {
     await assert.rejects(
@@ -263,7 +263,7 @@ test("DeviceGate pins E2EE collaborator role locally (prevents server privilege 
     () =>
       interceptor(
         makeRpcContext({
-          service: "aa.v3.Logs",
+          service: "afield.v1.Logs",
           method: "list",
           tunnel: spoofedOwnerTunnel,
           e2ePeerKey: collabClientKey.publicKey,
@@ -296,7 +296,7 @@ test("DeviceGate pins E2EE collaborator role locally (prevents server privilege 
   // Owner CAN call owner-only methods with owner key + owner tunnel.
   await interceptor(
     makeRpcContext({
-      service: "aa.v3.Logs",
+      service: "afield.v1.Logs",
       method: "list",
       tunnel: spoofedOwnerTunnel,
       e2ePeerKey: ownerClientKey.publicKey,
@@ -509,7 +509,7 @@ test("DeviceAdmin/revoke_collaborator_clients forwards shrink-only revocation an
     "dsh_admin_1",
     "usr_bob",
     ["tun_gone"],
-    makeRpcContext({ service: "aa.v3.DeviceAdmin", method: "revoke_collaborator_clients" }),
+    makeRpcContext({ service: "afield.v1.DeviceAdmin", method: "revoke_collaborator_clients" }),
   );
   assert.equal(res.revoked_clients, 1);
   assert.equal(stateDb.getPairedClient(profileId, collabKey.publicKey), null);
@@ -521,7 +521,7 @@ test("DeviceAdmin/revoke_collaborator_clients forwards shrink-only revocation an
   const collabWatch = (async () => {
     for await (const ev of devSvc.watch(
       makeRpcContext({
-        service: "aa.v3.Device",
+        service: "afield.v1.Device",
         method: "watch",
         tunnel: { id: "tun_w", principal: "share:dsh_1/user:usr_bob/client:web", scopes: [], sealed: false },
         signal: collabAbort.signal,
@@ -547,7 +547,7 @@ test("DeviceAdmin/revoke_collaborator_clients forwards shrink-only revocation an
       openedVisibilities.push(input.visibility ?? "private");
       return {
         preview_id: "prv_1",
-        url: "https://prv.aa-preview.test",
+        url: "https://prv.afield-preview.test",
         subdomain: "prv",
         local_host: "127.0.0.1",
         local_port: 3000,
@@ -583,7 +583,7 @@ test("DeviceAdmin/revoke_collaborator_clients forwards shrink-only revocation an
         "public",
         undefined,
         undefined,
-        makeRpcContext({ service: "aa.v3.Previews", method: "open" }),
+        makeRpcContext({ service: "afield.v1.Previews", method: "open" }),
       ),
     (err: unknown) => err instanceof MeshCallError && err.details?.reason === "collaborator_forbidden",
   );
@@ -593,7 +593,7 @@ test("DeviceAdmin/revoke_collaborator_clients forwards shrink-only revocation an
         "prv_1",
         "public",
         undefined,
-        makeRpcContext({ service: "aa.v3.Previews", method: "update" }),
+        makeRpcContext({ service: "afield.v1.Previews", method: "update" }),
       ),
     (err: unknown) => err instanceof MeshCallError && err.details?.reason === "collaborator_forbidden",
   );
@@ -604,7 +604,7 @@ test("DeviceAdmin/revoke_collaborator_clients forwards shrink-only revocation an
     undefined,
     undefined,
     undefined,
-    makeRpcContext({ service: "aa.v3.Previews", method: "open" }),
+    makeRpcContext({ service: "afield.v1.Previews", method: "open" }),
   );
   assert.deepEqual(openedVisibilities, ["private"]);
 });
@@ -616,7 +616,7 @@ test("COLLABORATOR_ALLOWED_METHODS references only real registered RPC methods a
 
   // 1. Collect every real method name from generated connector contract + live AAP MeshCall services.
   const contract = JSON.parse(
-    readFileSync(path.join(connectorRoot, "generated/aa-v3-connector.meshcall.json"), "utf8"),
+    readFileSync(path.join(connectorRoot, "generated/afield-v1-connector.meshcall.json"), "utf8"),
   ) as { services: Array<{ name: string; methods: Array<{ name: string }> }> };
   const realMethods = new Map<string, Set<string>>();
   for (const svc of contract.services) {
@@ -647,8 +647,8 @@ test("COLLABORATOR_ALLOWED_METHODS references only real registered RPC methods a
   }
   assert.equal(sessionMethods.has("delete"), false, "aap.v1.Sessions/delete must stay owner-only");
 
-  // 2. Assert 1:1 parity with server-v3/aa_control/core/sharing.py (`COLLABORATOR_TUNNEL_SERVICE_METHODS`).
-  const serverSharingPy = readFileSync(path.join(repoRoot, "server-v3/aa_control/core/sharing.py"), "utf8");
+  // 2. Assert 1:1 parity with server-v3/afield_control/core/sharing.py (`COLLABORATOR_TUNNEL_SERVICE_METHODS`).
+  const serverSharingPy = readFileSync(path.join(repoRoot, "server-v3/afield_control/core/sharing.py"), "utf8");
   const dictMatch = /COLLABORATOR_TUNNEL_SERVICE_METHODS[\s\S]*?=\s*\{([\s\S]*?)\n\}/u.exec(serverSharingPy);
   assert.ok(dictMatch?.[1], "failed to locate COLLABORATOR_TUNNEL_SERVICE_METHODS in server-v3");
   const serverMap = new Map<string, Set<string>>();

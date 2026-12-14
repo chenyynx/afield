@@ -1,4 +1,4 @@
-/* Agents Anywhere v3 Service Worker — offline Web Push delivery & notification click navigation.
+/* Afield v3 Service Worker — offline Web Push delivery & notification click navigation.
  *
  * Intentionally does NOT register a `fetch` handler so Next.js static assets, API calls, and app
  * updates are never trapped behind a stale cache.
@@ -216,11 +216,11 @@ async function renderSwNotificationIcon(payload) {
 
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "Agents Anywhere",
+    title: "Afield",
     body: "",
     event_type: "activity",
     url: "/",
-    tag: "aa-notification",
+    tag: "afield-notification",
     encrypted: false,
     device_id: "",
     agent_id: "",
@@ -245,9 +245,9 @@ self.addEventListener("push", (event) => {
 
   const targetUrl = safeRelativeUrl(payload.url)
   const eventType = typeof payload.event_type === "string" ? payload.event_type : "activity"
-  const title = typeof payload.title === "string" && payload.title.trim() ? payload.title.trim() : "Agents Anywhere"
+  const title = typeof payload.title === "string" && payload.title.trim() ? payload.title.trim() : "Afield"
   const body = typeof payload.body === "string" ? payload.body.trim() : ""
-  const tag = typeof payload.tag === "string" && payload.tag.trim() ? payload.tag.trim() : `aa-${eventType}`
+  const tag = typeof payload.tag === "string" && payload.tag.trim() ? payload.tag.trim() : `afield-${eventType}`
 
   event.waitUntil(
     (async () => {
@@ -305,7 +305,7 @@ self.addEventListener("notificationclick", (event) => {
           if ("focus" in client) {
             await client.focus()
           }
-          client.postMessage({ type: "aa-notification-navigate", url: targetUrl })
+          client.postMessage({ type: "afield-notification-navigate", url: targetUrl })
           return
         } catch {
           // Fall through to try next client or open a new window.

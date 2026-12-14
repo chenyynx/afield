@@ -5,10 +5,10 @@ from pathlib import Path
 
 from meshcall import get_service_warnings
 
-from aa_control.rpc.control_service import ControlRpcService
+from afield_control.rpc.control_service import ControlRpcService
 from scripts.export_contracts import build_artifacts
 
-PACKAGE_ROOT = Path(__file__).parents[1] / "aa_control"
+PACKAGE_ROOT = Path(__file__).parents[1] / "afield_control"
 
 
 def _imports(path: Path) -> set[str]:
@@ -35,10 +35,10 @@ def test_core_does_not_depend_on_outer_layers() -> None:
     assert _violations(
         "core",
         (
-            "aa_control.api",
-            "aa_control.rpc",
-            "aa_control.infra",
-            "aa_control.services",
+            "afield_control.api",
+            "afield_control.rpc",
+            "afield_control.infra",
+            "afield_control.services",
             "fastapi",
             "starlette",
             "sqlalchemy",
@@ -52,8 +52,8 @@ def test_services_do_not_depend_on_fastapi_or_api() -> None:
     assert _violations(
         "services",
         (
-            "aa_control.api",
-            "aa_control.rpc",
+            "afield_control.api",
+            "afield_control.rpc",
             "fastapi",
             "starlette",
         ),

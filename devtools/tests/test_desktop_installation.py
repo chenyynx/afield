@@ -13,7 +13,7 @@ from devtools import control
 @pytest.fixture
 def runtime_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(control._connector_runtime(), "system_home", lambda: tmp_path)
-    return tmp_path / ".agents-anywhere" / "connector-runtime.json"
+    return tmp_path / ".afield" / "connector-runtime.json"
 
 
 @pytest.mark.parametrize("kind", ["cli", "desktop-workbench", "dsh-plugin"])
@@ -43,7 +43,7 @@ def test_clear_only_desktop_installation(runtime_file: Path, kind: str) -> None:
 
 
 def test_clear_migrates_legacy_records_without_losing_ids_or_pid(runtime_file: Path) -> None:
-    legacy = runtime_file.parent.parent / ".agentsanywhere" / "machine.json"
+    legacy = runtime_file.parent.parent / ".afield" / "machine.json"
     legacy.parent.mkdir()
     legacy.write_text(json.dumps({
         "version": 1, "connectorIds": ["conn_old"], "desktop": {"appPath": "/old"},
@@ -75,7 +75,7 @@ def test_clear_before_first_launch_prevents_legacy_installation_reappearing(runt
     assert json.loads(runtime_file.read_text()) == {
         "version": 2, "connectorIds": [], "legacyMachineMigrated": True,
     }
-    installation = runtime_file.parent.parent / ".agentsanywhere" / "desktop" / "install.json"
+    installation = runtime_file.parent.parent / ".afield" / "desktop" / "install.json"
     installation.parent.mkdir(parents=True)
     installation.write_text(json.dumps({"version": 1, "appPath": "/old"}))
     with control._connector_runtime().state_transaction(runtime_file) as state:

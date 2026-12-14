@@ -91,7 +91,7 @@ export function ConversationView({
     <ThreadEnvContext.Provider value={env}>
       <ScrollRootContext.Provider value={documentRoot}>
         {view.stale && (
-          <div className="sticky z-10 mb-4 flex justify-center" style={{ top: "calc(var(--aa-inset-top) + 0.5rem)" }}>
+          <div className="sticky z-10 mb-4 flex justify-center" style={{ top: "calc(var(--afield-inset-top) + 0.5rem)" }}>
             <p role="status" className="rounded-xl bg-banner px-3 py-1.5 text-center text-xs text-banner-foreground shadow-sm">
               {strings.stale}
             </p>

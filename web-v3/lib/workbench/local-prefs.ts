@@ -77,7 +77,7 @@ const DEFAULTS: WorkbenchLocalPrefs = {
 const listeners = new Set<() => void>()
 const cache = new Map<string, WorkbenchLocalPrefs>()
 
-const storageKey = (accountId: string) => `aa-v3.workbench.${accountId}`
+const storageKey = (accountId: string) => `afield-v1.workbench.${accountId}`
 
 function read(accountId: string): WorkbenchLocalPrefs {
   const hit = cache.get(accountId)
@@ -126,7 +126,7 @@ export function updateLocalPrefs(
 function subscribe(listener: () => void) {
   listeners.add(listener)
   const onStorage = (e: StorageEvent) => {
-    if (e.key?.startsWith("aa-v3.workbench.")) {
+    if (e.key?.startsWith("afield-v1.workbench.")) {
       cache.clear()
       listener()
     }

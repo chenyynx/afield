@@ -112,7 +112,7 @@ export function useDraftAttachments(opts: {
   ports: TransferPorts | null
   /** Upload on add when the conversation exists. */
   sessionId?: string
-  /** Optional conversation cwd so Connector saves attachments inside `<cwd>/.agents-anywhere/attachments/`. */
+  /** Optional conversation cwd so Connector saves attachments inside `<cwd>/.afield/attachments/`. */
   cwd?: string
   /** True when targeting this Desktop machine's own local device (folders & non-image local files auto-ref paths). */
   isLocalDevice?: boolean

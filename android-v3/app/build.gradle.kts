@@ -10,11 +10,11 @@ fun resolveBuildOption(gradleProp: String, envVar: String): String? =
     providers.gradleProperty(gradleProp).orNull?.trim()?.takeIf { it.isNotEmpty() }
         ?: providers.environmentVariable(envVar).orNull?.trim()?.takeIf { it.isNotEmpty() }
 
-val releaseKeystorePath = resolveBuildOption("aa.keystorePath", "ANDROID_KEYSTORE_PATH")
-val releaseKeystorePassword = resolveBuildOption("aa.keystorePassword", "ANDROID_KEYSTORE_PASSWORD")
-val releaseKeyAlias = resolveBuildOption("aa.keyAlias", "ANDROID_KEY_ALIAS")
-val releaseKeyPassword = resolveBuildOption("aa.keyPassword", "ANDROID_KEY_PASSWORD")
-val allowUnsignedRelease = resolveBuildOption("aa.allowUnsignedRelease", "AA_ALLOW_UNSIGNED_RELEASE")
+val releaseKeystorePath = resolveBuildOption("afield.keystorePath", "ANDROID_KEYSTORE_PATH")
+val releaseKeystorePassword = resolveBuildOption("afield.keystorePassword", "ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = resolveBuildOption("afield.keyAlias", "ANDROID_KEY_ALIAS")
+val releaseKeyPassword = resolveBuildOption("afield.keyPassword", "ANDROID_KEY_PASSWORD")
+val allowUnsignedRelease = resolveBuildOption("afield.allowUnsignedRelease", "AFIELD_ALLOW_UNSIGNED_RELEASE")
     ?.lowercase() in setOf("true", "1", "yes")
 
 val releaseSigningInputs = mapOf(
@@ -30,31 +30,31 @@ val releaseKeystoreFile: File? = releaseKeystorePath?.let { raw ->
     if (f.isAbsolute) f else rootProject.file(raw)
 }
 
-val resolvedVersionName = resolveBuildOption("aa.versionName", "AA_ANDROID_VERSION_NAME") ?: "3.0.0-beta.6"
-val resolvedVersionCode = resolveBuildOption("aa.versionCode", "AA_ANDROID_VERSION_CODE")?.let { raw ->
+val resolvedVersionName = resolveBuildOption("afield.versionName", "AFIELD_ANDROID_VERSION_NAME") ?: "3.0.0-beta.6"
+val resolvedVersionCode = resolveBuildOption("afield.versionCode", "AFIELD_ANDROID_VERSION_CODE")?.let { raw ->
     val parsed = raw.toIntOrNull()
     if (parsed == null || parsed <= 0) {
-        throw GradleException("Invalid aa.versionCode / AA_ANDROID_VERSION_CODE: '$raw' (must be a positive integer).")
+        throw GradleException("Invalid afield.versionCode / AFIELD_ANDROID_VERSION_CODE: '$raw' (must be a positive integer).")
     }
     parsed
 } ?: 300002006
 
 android {
-    namespace = "dev.agentsanywhere.v3"
+    namespace = "dev.afield.v3"
     compileSdk {
         // backdrop 2.0.1 and Compose 1.12 require compileSdk 37 (sdkmanager: "platforms;android-37.0"); the app targets 36.
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "dev.agentsanywhere.v3"
+        applicationId = "dev.afield.v3"
         minSdk = 29
         targetSdk = 36
         versionCode = resolvedVersionCode
         versionName = resolvedVersionName
 
-        // Optional JPush AppKey supplied via -Paa.jpushAppKey=... or AA_JPUSH_APP_KEY env var.
-        val jpushAppKey = resolveBuildOption("aa.jpushAppKey", "AA_JPUSH_APP_KEY") ?: ""
+        // Optional JPush AppKey supplied via -Paa.jpushAppKey=... or AFIELD_JPUSH_APP_KEY env var.
+        val jpushAppKey = resolveBuildOption("afield.jpushAppKey", "AFIELD_JPUSH_APP_KEY") ?: ""
         buildConfigField("String", "JPUSH_APP_KEY", "\"${jpushAppKey.replace("\"", "")}\"")
     }
 
@@ -180,14 +180,14 @@ tasks.register("verifyReleaseSigningConfig") {
                 )
             }
             allowUnsigned -> {
-                logger.lifecycle("[release] Building UNSIGNED release artifact (aa.allowUnsignedRelease=true).")
+                logger.lifecycle("[release] Building UNSIGNED release artifact (afield.allowUnsignedRelease=true).")
             }
             else -> {
                 throw GradleException(
                     "Release signing credentials are required for Release builds (debug keystore fallback is disabled). " +
                         "Set ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD " +
                         "(or -Paa.keystorePath / -Paa.keystorePassword / -Paa.keyAlias / -Paa.keyPassword), " +
-                        "or pass -Paa.allowUnsignedRelease=true (AA_ALLOW_UNSIGNED_RELEASE=1) for an unsigned CI dry-run.",
+                        "or pass -Paa.allowUnsignedRelease=true (AFIELD_ALLOW_UNSIGNED_RELEASE=1) for an unsigned CI dry-run.",
                 )
             }
         }

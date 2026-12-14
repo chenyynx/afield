@@ -8,7 +8,7 @@ WEB_DIR="${ROOT_DIR}/web-next"
 CONNECTOR_DIR="${ROOT_DIR}/connector"
 COMPOSE_FILE="${ROOT_DIR}/docker/docker-compose.local.yml"
 
-ENV_FILE="${AGENTS_ANYWHERE_ENV_FILE:-${ROOT_DIR}/.env.local}"
+ENV_FILE="${AFIELD_ENV_FILE:-${ROOT_DIR}/.env.local}"
 ENV_FILE_EXPLICIT=false
 CONNECTOR_CONFIG_EXPLICIT=false
 LISTEN_HOST_CLI=""
@@ -25,7 +25,7 @@ OUTPUT_PIDS=()
 
 usage() {
   cat <<'EOF'
-Start the local Agents Anywhere source stack.
+Start the local Afield source stack.
 
 Usage:
   ./local-up.sh [options]
@@ -55,7 +55,7 @@ fail() {
   exit 1
 }
 
-CONNECTOR_CONFIG="${AGENT_CONNECTOR_CONFIG:-${HOME}/.agents-anywhere/connector.json}"
+CONNECTOR_CONFIG="${AGENT_CONNECTOR_CONFIG:-${HOME}/.afield/connector.json}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -144,10 +144,10 @@ fi
 export AGENT_SERVER_SECRET
 
 if [[ "${CONNECTOR_CONFIG_EXPLICIT}" != true ]]; then
-  CONNECTOR_CONFIG="${AGENT_CONNECTOR_CONFIG:-${HOME}/.agents-anywhere/connector.json}"
+  CONNECTOR_CONFIG="${AGENT_CONNECTOR_CONFIG:-${HOME}/.afield/connector.json}"
 fi
 
-LISTEN_HOST="${AGENTS_ANYWHERE_LISTEN_HOST:-127.0.0.1}"
+LISTEN_HOST="${AFIELD_LISTEN_HOST:-127.0.0.1}"
 if [[ -n "${LISTEN_HOST_CLI}" ]]; then
   LISTEN_HOST="${LISTEN_HOST_CLI}"
   SERVER_HOST="${LISTEN_HOST}"
@@ -158,19 +158,19 @@ SERVER_PORT="${SERVER_PORT:-8000}"
 WEB_HOST="${WEB_HOST:-${LISTEN_HOST}}"
 WEB_PORT="${WEB_PORT:-5174}"
 LOCAL_ACCESS_HOST="127.0.0.1"
-LOCAL_DIR="${AGENTS_ANYWHERE_LOCAL_DIR:-${ROOT_DIR}/.local-dev}"
+LOCAL_DIR="${AFIELD_LOCAL_DIR:-${ROOT_DIR}/.local-dev}"
 LOG_DIR="${LOCAL_DIR}/logs"
 RUN_DIR="${LOCAL_DIR}/run"
 LOCAL_UP_PID_FILE="${RUN_DIR}/local-up.pid"
 AGENT_SERVER_FILES_LOCAL_ROOT="${AGENT_SERVER_FILES_LOCAL_ROOT:-${LOCAL_DIR}/files}"
-POSTGRES_PORT="${AGENTS_ANYWHERE_POSTGRES_PORT:-55432}"
-REDIS_PORT="${AGENTS_ANYWHERE_REDIS_PORT:-56379}"
-POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-agents_anywhere_dev_password}"
-AGENT_SERVER_DB_URL="${AGENT_SERVER_DB_URL:-postgresql+asyncpg://agents_anywhere:${POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT}/agents_anywhere}"
+POSTGRES_PORT="${AFIELD_POSTGRES_PORT:-55432}"
+REDIS_PORT="${AFIELD_REDIS_PORT:-56379}"
+POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-afield_dev_password}"
+AGENT_SERVER_DB_URL="${AGENT_SERVER_DB_URL:-postgresql+asyncpg://afield:${POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT}/afield}"
 AGENT_SERVER_REDIS_URL="${AGENT_SERVER_REDIS_URL:-redis://127.0.0.1:${REDIS_PORT}/0}"
 LOCAL_SERVER_URL="http://${LOCAL_ACCESS_HOST}:${SERVER_PORT}"
 LOCAL_WEB_URL="http://${LOCAL_ACCESS_HOST}:${WEB_PORT}"
-AGENTS_ANYWHERE_API="${AGENTS_ANYWHERE_API:-${LOCAL_SERVER_URL}}"
+AFIELD_API="${AFIELD_API:-${LOCAL_SERVER_URL}}"
 SERVER_PUBLIC_ORIGIN="${AGENT_SERVER_PUBLIC_ORIGIN:-${LOCAL_WEB_URL}}"
 SERVER_CORS_ORIGINS="${AGENT_SERVER_CORS_ORIGINS:-${LOCAL_WEB_URL},http://localhost:${WEB_PORT}}"
 
@@ -422,7 +422,7 @@ mkdir -p "${LOG_DIR}" "${RUN_DIR}" "${AGENT_SERVER_FILES_LOCAL_ROOT}"
 chmod 700 "${LOCAL_DIR}"
 printf '%s\n' "$$" >"${LOCAL_UP_PID_FILE}"
 chmod 600 "${LOCAL_UP_PID_FILE}"
-RUNTIME_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agents-anywhere-local.XXXXXX")"
+RUNTIME_DIR="$(mktemp -d "${TMPDIR:-/tmp}/afield-local.XXXXXX")"
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -441,8 +441,8 @@ if [[ "${SKIP_INSTALL}" != true ]]; then
 fi
 
 printf '%s[setup]%s Starting PostgreSQL and Redis...\n' "${CYAN}" "${RESET}"
-AGENTS_ANYWHERE_POSTGRES_PORT="${POSTGRES_PORT}" \
-AGENTS_ANYWHERE_REDIS_PORT="${REDIS_PORT}" \
+AFIELD_POSTGRES_PORT="${POSTGRES_PORT}" \
+AFIELD_REDIS_PORT="${REDIS_PORT}" \
 POSTGRES_PASSWORD="${POSTGRES_PASSWORD}" \
   docker compose -f "${COMPOSE_FILE}" up -d --wait
 
@@ -478,11 +478,11 @@ fi
 
 start_service server "${CYAN}" "${SERVER_DIR}" "${SERVER_COMMAND[@]}"
 start_service web "${GREEN}" "${WEB_DIR}" \
-  env "AGENTS_ANYWHERE_API=${AGENTS_ANYWHERE_API}" \
+  env "AFIELD_API=${AFIELD_API}" \
   corepack yarn exec next dev --hostname "${WEB_HOST}" --port "${WEB_PORT}"
 
 if [[ "${WITH_CONNECTOR}" == true ]]; then
-  CONNECTOR_COMMAND=(uv run anywhere-cli start --config "${CONNECTOR_CONFIG}")
+  CONNECTOR_COMMAND=(uv run afield-cli start --config "${CONNECTOR_CONFIG}")
   if [[ -n "${AGENT_CONNECTOR_ID:-}" && -n "${AGENT_CONNECTOR_TOKEN:-}" ]]; then
     CONNECTOR_COMMAND+=(
       --server-url "${LOCAL_SERVER_URL}"
@@ -499,21 +499,21 @@ wait_for_url web "${LOCAL_WEB_URL}/"
 
 printf '\n%s[local]%s Stack is ready.\n' "${GREEN}" "${RESET}"
 printf '  Web:       %s\n' "${LOCAL_WEB_URL}"
-printf '  Server:    %s\n' "${AGENTS_ANYWHERE_API}"
+printf '  Server:    %s\n' "${AFIELD_API}"
 printf '  Listen:    server=%s:%s web=%s:%s\n' \
   "${SERVER_HOST}" "${SERVER_PORT}" "${WEB_HOST}" "${WEB_PORT}"
 if [[ "${SERVER_HOST}" != "127.0.0.1" || "${WEB_HOST}" != "127.0.0.1" ]]; then
-  LAN_HOST="${AGENTS_ANYWHERE_LAN_HOST:-$(discover_lan_ipv4)}"
+  LAN_HOST="${AFIELD_LAN_HOST:-$(discover_lan_ipv4)}"
   if [[ -n "${LAN_HOST}" ]]; then
     [[ "${WEB_HOST}" != "127.0.0.1" ]] &&
       printf '  LAN Web:   http://%s:%s\n' "${LAN_HOST}" "${WEB_PORT}"
     [[ "${SERVER_HOST}" != "127.0.0.1" ]] &&
       printf '  LAN Server: http://%s:%s\n' "${LAN_HOST}" "${SERVER_PORT}"
   else
-    printf '  LAN:       address unavailable (set AGENTS_ANYWHERE_LAN_HOST)\n'
+    printf '  LAN:       address unavailable (set AFIELD_LAN_HOST)\n'
   fi
 fi
-printf '  PostgreSQL: 127.0.0.1:%s/agents_anywhere\n' "${POSTGRES_PORT}"
+printf '  PostgreSQL: 127.0.0.1:%s/afield\n' "${POSTGRES_PORT}"
 printf '  Redis:      127.0.0.1:%s\n' "${REDIS_PORT}"
 printf '  Logs:      %s\n' "${LOG_DIR}"
 if [[ "${WITH_CONNECTOR}" == true ]]; then

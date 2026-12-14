@@ -1,7 +1,7 @@
 "use client"
 
 // Top-level RFC 8628 Device Flow authorization page (`/claim`, spec §4.3).
-// Aligned with Anywhere UI's `SignInShell`, `Tokens Anywhere /oauth/device`, and `Anywhere Account /oauth/consent`:
+// Aligned with Afield UI's `SignInShell`, `Tokens Anywhere /oauth/device`, and `Afield Account /oauth/consent`:
 //   - Skips the single-button `/sign-in` interstitial on OIDC deployments via one-shot direct IdP redirect.
 //   - Clean 3-state UX: Code Entry (when no `?code=`) -> Verify Code + Current Account + Permissions -> ResultCard.
 //   - Never mixes the manual code input into the confirmation screen once a code is verified.
@@ -223,7 +223,7 @@ function ClaimPageInner() {
         const isFull = view.preview.access_level === "full"
         const clientTitle =
           view.preview.client_label?.trim() ||
-          (isFull ? "Agents Anywhere Desktop" : "Agents Anywhere Connector")
+          (isFull ? "Afield Desktop" : "Afield Connector")
         const permissions = isFull
           ? [t("claim.fullPerm1"), t("claim.fullPerm2"), t("claim.fullPerm3")]
           : [t("claim.devicePerm1"), t("claim.devicePerm2"), t("claim.devicePerm3")]

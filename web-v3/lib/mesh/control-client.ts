@@ -1,4 +1,4 @@
-// Browser MeshCall client for `aa.v3.Control/*` via `meshcall/web`.
+// Browser MeshCall client for `afield.v1.Control/*` via `meshcall/web`.
 // Automatically obtains and renews Router `mt_` tokens from `server-v3` (`POST /auth/router-token`)
 // whenever a Router restarts (401 / UnauthenticatedError) or tokens near expiry.
 
@@ -14,7 +14,7 @@ import type {
   WatchDevicesEvent,
 } from "@/lib/types/v3"
 
-const CONTROL_SERVICE = "aa.v3.Control"
+const CONTROL_SERVICE = "afield.v1.Control"
 const TOKEN_FRESH_MARGIN_MS = 60_000
 
 export interface ControlPlaneCredentials {
@@ -290,7 +290,7 @@ export class ControlPlaneClient {
     })
   }
 
-  // ── SAS Cross-Device Pairing Relay (untrusted relay -> aa.v3.DeviceAdmin) ──
+  // ── SAS Cross-Device Pairing Relay (untrusted relay -> afield.v1.DeviceAdmin) ──
 
   async pairingStart(params: {
     deviceId: string

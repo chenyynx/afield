@@ -10,12 +10,12 @@ COPY pyproject.toml ./
 RUN uv sync --no-dev --no-install-project
 
 COPY alembic.ini ./
-COPY aa_control ./aa_control
+COPY afield_control ./afield_control
 COPY migrations ./migrations
 
-ENV AA_CONTROL_HOST=0.0.0.0 \
-    AA_CONTROL_PORT=8080
+ENV AFIELD_CONTROL_HOST=0.0.0.0 \
+    AFIELD_CONTROL_PORT=8080
 
 EXPOSE 8080
 
-CMD ["uv", "run", "--no-sync", "python", "-m", "aa_control.main"]
+CMD ["uv", "run", "--no-sync", "python", "-m", "afield_control.main"]

@@ -31,7 +31,7 @@ export interface DeviceColorSwatch {
 /** Number of primary palette slots used for deterministic hash fallback when a device has no custom color set. */
 export const DEFAULT_DEVICE_COLOR_COUNT = 8
 
-/** Anywhere UI validated semantic categorical palette (16 chromatic options across 2 rows of 8; neutral grey is reserved for offline). */
+/** Afield UI validated semantic categorical palette (16 chromatic options across 2 rows of 8; neutral grey is reserved for offline). */
 export const DEVICE_COLOR_PALETTE: readonly DeviceColorSwatch[] = [
   { id: "emerald", dotClass: "bg-series-3", labelKey: "device.color.emerald" },
   { id: "blue", dotClass: "bg-series-1", labelKey: "device.color.blue" },

@@ -25,7 +25,7 @@ describe("Phase 2 RPC error inspection & router refusal detection", () => {
       details: {
         reason: "agent_auth_required",
         agent_message: "Run claude login",
-        auth_methods: [{ id: "aa:program", name: "claude login", kind: "terminal" }],
+        auth_methods: [{ id: "afield:program", name: "claude login", kind: "terminal" }],
       },
     })
     expect(inspectRpcError(aapErr)).toMatchObject({
@@ -142,7 +142,7 @@ describe("Phase 2 AAP v0.1 timeline adapter: interactions, slots, capabilities, 
             kind: "edit",
             title: "Edit file",
             status: "completed",
-            ext: { "aa/resolved_by": "user:u_2" },
+            ext: { "afield/resolved_by": "user:u_2" },
           },
         ],
       },
@@ -429,14 +429,14 @@ describe("Phase 3 Spec §7 project hierarchy & manual/recent sorting", () => {
   })
 
   it("groups Windows sessions under one project across drive case and separator spellings", () => {
-    const cwd = "D:\\anywhere-labs"
+    const cwd = "D:\\chenyynx"
     const groups = buildProjectGroups("dev_1", [
       { ...sessions[0], cwd },
-      { ...sessions[1], cwd: "d:/anywhere-labs/" },
-      { ...sessions[0], id: "s3", cwd: "d:\\anywhere-labs\\.claude\\worktrees\\topic" },
-    ], [{ ...records[0], cwd, name: "Anywhere Labs", pinned: true }])
+      { ...sessions[1], cwd: "d:/chenyynx/" },
+      { ...sessions[0], id: "s3", cwd: "d:\\chenyynx\\.claude\\worktrees\\topic" },
+    ], [{ ...records[0], cwd, name: "Afield", pinned: true }])
     expect(groups).toHaveLength(1)
-    expect(groups[0]).toMatchObject({ cwd, id: "p1", name: "Anywhere Labs", pinned: true })
+    expect(groups[0]).toMatchObject({ cwd, id: "p1", name: "Afield", pinned: true })
     expect(groups[0].sessions.map((s) => s.id).sort()).toEqual(["s1", "s2", "s3"])
   })
 })
@@ -473,7 +473,7 @@ describe("DeviceTunnelManager.attachTerminal UTF-8 <-> base64 transcoding", () =
       {
         type: "output",
         seq: 2,
-        data: "\r\nAA_LIVE_TERM_OK\r\n",
+        data: "\r\nAFIELD_LIVE_TERM_OK\r\n",
       },
     ]
 
@@ -546,7 +546,7 @@ describe("DeviceTunnelManager.attachTerminal UTF-8 <-> base64 transcoding", () =
     expect(session.getState().status).toBe("live")
     expect(session.getState().attempt).toBe(0)
     expect(session.getState().you).toBe(true)
-    expect(decodedChunks.join("")).toBe("\x1b[1m~ %\x1b[0m 你好\r\nAA_LIVE_TERM_OK\r\n")
+    expect(decodedChunks.join("")).toBe("\x1b[1m~ %\x1b[0m 你好\r\nAFIELD_LIVE_TERM_OK\r\n")
 
     expect(session.input("echo ok\r", { intent: "type" })).toBe("sent")
     await new Promise((r) => setTimeout(r, 10))
@@ -559,12 +559,12 @@ describe("DeviceTunnelManager.attachTerminal UTF-8 <-> base64 transcoding", () =
     session.dispose()
   })
 
-  it("forwards args in createTerminal and wires cancelSignIn to aa.v3.Agents/cancel_sign_in", async () => {
+  it("forwards args in createTerminal and wires cancelSignIn to afield.v1.Agents/cancel_sign_in", async () => {
     const calls: Array<{ service: string; method: string; req: unknown }> = []
     const fakeMesh = {
       unary: async (service: string, method: string, req: unknown) => {
         calls.push({ service, method, req })
-        if (service === "aa.v3.Terminals" && method === "create") {
+        if (service === "afield.v1.Terminals" && method === "create") {
           return {
             id: "term_login_1",
             title: "Sign in: codex login",
@@ -587,7 +587,7 @@ describe("DeviceTunnelManager.attachTerminal UTF-8 <-> base64 transcoding", () =
             pid: 1234,
           }
         }
-        if (service === "aa.v3.Agents" && method === "cancel_sign_in") {
+        if (service === "afield.v1.Agents" && method === "cancel_sign_in") {
           return { agent_id: "codex", cancelled: true }
         }
         throw new Error(`Unexpected RPC ${service}/${method}`)
@@ -607,7 +607,7 @@ describe("DeviceTunnelManager.attachTerminal UTF-8 <-> base64 transcoding", () =
     const term = await manager.createTerminal(dev, { shell: "codex", args: ["login", "--device-auth"] })
     expect(term.id).toBe("term_login_1")
     expect(calls[0]).toEqual({
-      service: "aa.v3.Terminals",
+      service: "afield.v1.Terminals",
       method: "create",
       req: { shell: "codex", args: ["login", "--device-auth"], owner: "user" },
     })
@@ -615,7 +615,7 @@ describe("DeviceTunnelManager.attachTerminal UTF-8 <-> base64 transcoding", () =
     const cancel = await manager.cancelSignIn(dev, "codex")
     expect(cancel).toEqual({ agent_id: "codex", cancelled: true })
     expect(calls[1]).toEqual({
-      service: "aa.v3.Agents",
+      service: "afield.v1.Agents",
       method: "cancel_sign_in",
       req: { agent_id: "codex" },
     })

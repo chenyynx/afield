@@ -1,6 +1,6 @@
 // `MobileTunnelAdapter`: adapts `DeviceTunnelManager` + generated MeshCall clients (`DeviceClient`,
 // `AgentsClient`, `TerminalsClient`, `LogsClient`, `PreviewsClient`) + `AapWebClient` to run over
-// `aa.native/3` (`rpc.unary`, `rpc.stream.open`, `rpc.stream.cancel`, and `term.*` duplex).
+// `afield.native/3` (`rpc.unary`, `rpc.stream.open`, `rpc.stream.cancel`, and `term.*` duplex).
 //
 // Zero WebSockets, zero IndexedDB/vault reads, zero real credentials, zero Ajv `new Function` eval.
 
@@ -33,7 +33,7 @@ const TERMINAL_INBOUND_FRAMES = new Set([
 ])
 
 /**
- * Implements `MeshCallRpc` over `aa.native/3` for a specific `deviceId`.
+ * Implements `MeshCallRpc` over `afield.native/3` for a specific `deviceId`.
  * All 7 whitelisted business services flow through the native host's single pooled tunnel.
  */
 export function createBridgeMeshRpc(bridge: MobileBridge, defaultDeviceId: string): MeshCallRpc {
@@ -78,7 +78,7 @@ export function createBridgeMeshRpc(bridge: MobileBridge, defaultDeviceId: strin
         return Promise.reject(
           new MeshCallError(
             "method_not_found",
-            `Client streaming (${service}/${method}) is not supported over aa.native/3`
+            `Client streaming (${service}/${method}) is not supported over afield.native/3`
           )
         )
       },
@@ -86,7 +86,7 @@ export function createBridgeMeshRpc(bridge: MobileBridge, defaultDeviceId: strin
       duplex(service: string, method: string) {
         const err = new MeshCallError(
           "method_not_found",
-          `Generic duplex (${service}/${method}) is not supported over aa.native/3; terminals use term.*`
+          `Generic duplex (${service}/${method}) is not supported over afield.native/3; terminals use term.*`
         )
         const trailers: Record<string, string> = {}
         const rejected: RpcDuplex<unknown, never> = {
@@ -127,7 +127,7 @@ export function createBridgeMeshRpc(bridge: MobileBridge, defaultDeviceId: strin
 }
 
 /**
- * Adapts `aa.native/3`'s `term.*` channel into an `RpcDuplex<TerminalInputFrame, TerminalOutputFrame>`
+ * Adapts `afield.native/3`'s `term.*` channel into an `RpcDuplex<TerminalInputFrame, TerminalOutputFrame>`
  * so both `TerminalsPanel` and `SidePanel`'s terminal tabs work seamlessly over the native bridge.
  */
 export function createBridgeTerminalDuplex(
@@ -303,7 +303,7 @@ export function createBridgeTerminalDuplex(
 }
 
 /**
- * Full `DeviceTunnelManager` instance backed exclusively by `aa.native/3` (`rpc.unary`,
+ * Full `DeviceTunnelManager` instance backed exclusively by `afield.native/3` (`rpc.unary`,
  * `rpc.stream.*`, and `term.*`). Compatible with every `web-v3` component accepting
  * `tunnelManager: DeviceTunnelManager`.
  */

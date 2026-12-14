@@ -1,4 +1,4 @@
-// Projection between first-party AAP v0.1 (`@anywhere-labs/aap`) entities and `web-v3`'s
+// Projection between first-party AAP v0.1 (`@afield/aap`) entities and `web-v3`'s
 // `TimelineStore` / workbench UI types (`lib/types/v3.ts`).
 //
 // Keeps all existing conversation renderers (Markdown, Shiki, diffs, approval cards, subagents,
@@ -121,7 +121,7 @@ export function mapAapSession(
   aap: AapSession,
   device: { id: string; name: string }
 ): Session {
-  const layout = readSessionLayout(aap.ext?.["aa/layout"])
+  const layout = readSessionLayout(aap.ext?.["afield/layout"])
   return {
     id: aap.id,
     title: aap.title,
@@ -147,7 +147,7 @@ export function mapAapSession(
   }
 }
 
-/** `aa/layout` as the device saved it; unknown or malformed individual tabs are skipped instead of dropping the whole layout. */
+/** `afield/layout` as the device saved it; unknown or malformed individual tabs are skipped instead of dropping the whole layout. */
 function readSessionLayout(raw: unknown): SessionLayout | null {
   if (!raw || typeof raw !== "object") return null
   const { tabs, active, open: rawOpen, width: rawWidth, revision: rawRevision } = raw as {
@@ -219,8 +219,8 @@ function readSessionLayout(raw: unknown): SessionLayout | null {
 
 export function mapAapSessionSummary(aap: AapSession, deviceId: string): SessionSummary {
   const ext = aap.ext ?? {}
-  const sortKey = typeof ext["aa/sort_key"] === "string" ? ext["aa/sort_key"] : undefined
-  const layout = readSessionLayout(ext["aa/layout"])
+  const sortKey = typeof ext["afield/sort_key"] === "string" ? ext["afield/sort_key"] : undefined
+  const layout = readSessionLayout(ext["afield/layout"])
   return {
     id: aap.id,
     title: aap.title,
@@ -228,10 +228,10 @@ export function mapAapSessionSummary(aap: AapSession, deviceId: string): Session
     device_id: deviceId,
     cwd: aap.cwd ?? "",
     state: mapAapSessionState(aap.status),
-    unread: Boolean(ext["aa/unread"]),
-    pinned: Boolean(ext["aa/pinned"]),
-    ...(ext["aa/archived"] ? { archived: true } : {}),
-    ...(ext["aa/hidden"] ? { hidden: true } : {}),
+    unread: Boolean(ext["afield/unread"]),
+    pinned: Boolean(ext["afield/pinned"]),
+    ...(ext["afield/archived"] ? { archived: true } : {}),
+    ...(ext["afield/hidden"] ? { hidden: true } : {}),
     ...(layout ? { layout } : {}),
     ...(sortKey ? { sort_key: sortKey } : {}),
     updated_at: aap.updated_at,
@@ -434,13 +434,13 @@ export function mapAapItemToMessage(
   if (item.type === "user") {
     const ext = item.ext ?? {}
     const author =
-      typeof ext["aa/author_label"] === "string" ? ext["aa/author_label"] : undefined
+      typeof ext["afield/author_label"] === "string" ? ext["afield/author_label"] : undefined
     const authorPlatform =
-      typeof ext["aa/author_platform"] === "string" ? ext["aa/author_platform"] : undefined
+      typeof ext["afield/author_platform"] === "string" ? ext["afield/author_platform"] : undefined
     const authorUserId =
-      typeof ext["aa/author_user_id"] === "string" ? ext["aa/author_user_id"] : undefined
+      typeof ext["afield/author_user_id"] === "string" ? ext["afield/author_user_id"] : undefined
     const authorName =
-      typeof ext["aa/author_name"] === "string" ? ext["aa/author_name"] : undefined
+      typeof ext["afield/author_name"] === "string" ? ext["afield/author_name"] : undefined
     const firstUser = turn.items.find((entry) => entry.type === "user")
     const steered = firstUser != null && firstUser.id !== item.id
     const msg: UserMessage = {
@@ -504,7 +504,7 @@ export function mapAapItemToMessage(
         parts: [],
       }
     } else {
-      const resolvedMeta = readResolvedByExt(item.ext?.["aa/resolved_by"])
+      const resolvedMeta = readResolvedByExt(item.ext?.["afield/resolved_by"])
       part = {
         type: "tool",
         id: item.id,
@@ -548,7 +548,7 @@ export function mapAapItemToMessage(
       const trigger = rawTrigger === "manual" || rawTrigger === "auto" ? rawTrigger : undefined
       const positiveFiniteNumber = (v: unknown): number | undefined =>
         typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : undefined
-      const compExt = item.ext?.["aa/compaction"]
+      const compExt = item.ext?.["afield/compaction"]
       const extObj =
         typeof compExt === "object" && compExt !== null && !Array.isArray(compExt)
           ? (compExt as Record<string, unknown>)
@@ -676,12 +676,12 @@ export function mapAapSnapshotToControl(snapshot: AapSnapshot): {
   const answered = snapshot.turns.flatMap((turn) =>
     turn.items.flatMap((item) => {
       if (item.type !== "tool") return []
-      const resolvedMeta = readResolvedByExt(item.ext?.["aa/resolved_by"])
+      const resolvedMeta = readResolvedByExt(item.ext?.["afield/resolved_by"])
       if (!resolvedMeta?.label && !resolvedMeta?.platform) return []
       const optionId =
         resolvedMeta.actionId ??
-        (typeof item.ext?.["aa/resolved_action"] === "string"
-          ? item.ext["aa/resolved_action"]
+        (typeof item.ext?.["afield/resolved_action"] === "string"
+          ? item.ext["afield/resolved_action"]
           : item.status === "failed"
             ? "reject"
             : "allow")

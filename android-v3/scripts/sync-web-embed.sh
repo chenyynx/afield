@@ -6,13 +6,13 @@ set -euo pipefail
 #
 # Usage:
 #   ./scripts/sync-web-embed.sh                # copy existing web-v3/out-mobile/
-#   ./scripts/sync-web-embed.sh --build        # run `AA_MOBILE_EMBED=1 corepack yarn mobile:build` first
-#   AA_WEB_V3_DIR=/path/to/web-v3 ./scripts/sync-web-embed.sh
+#   ./scripts/sync-web-embed.sh --build        # run `AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build` first
+#   AFIELD_WEB_V3_DIR=/path/to/web-v3 ./scripts/sync-web-embed.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANDROID_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${ANDROID_DIR}/.." && pwd)"
-WEB_V3_DIR="${AA_WEB_V3_DIR:-${REPO_ROOT}/web-v3}"
+WEB_V3_DIR="${AFIELD_WEB_V3_DIR:-${REPO_ROOT}/web-v3}"
 OUT_DIR="${WEB_V3_DIR}/out-mobile"
 DEST_DIR="${ANDROID_DIR}/app/src/main/assets/web-embed"
 
@@ -22,7 +22,7 @@ for arg in "$@"; do
     --build) BUILD=1 ;;
     -h|--help)
       echo "Usage: $0 [--build]"
-      echo "Env: AA_WEB_V3_DIR (default: ../web-v3)"
+      echo "Env: AFIELD_WEB_V3_DIR (default: ../web-v3)"
       exit 0
       ;;
     *)
@@ -34,12 +34,12 @@ done
 
 if [[ "${BUILD}" -eq 1 ]]; then
   echo "[sync-web-embed] Building mobile embed bundle in ${WEB_V3_DIR}..."
-  (cd "${WEB_V3_DIR}" && AA_MOBILE_EMBED=1 corepack yarn mobile:build)
+  (cd "${WEB_V3_DIR}" && AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build)
 fi
 
 if [[ ! -f "${OUT_DIR}/index.html" && ! -f "${OUT_DIR}/embed/index.html" && ! -f "${OUT_DIR}/embed.html" ]]; then
   echo "[sync-web-embed] Missing Next.js mobile static export in ${OUT_DIR}" >&2
-  echo "Run with --build or execute 'cd ${WEB_V3_DIR} && AA_MOBILE_EMBED=1 corepack yarn mobile:build' first." >&2
+  echo "Run with --build or execute 'cd ${WEB_V3_DIR} && AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build' first." >&2
   exit 1
 fi
 

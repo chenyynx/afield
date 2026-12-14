@@ -70,7 +70,7 @@ export function syncAppBadgeCount(count: number): void {
   }
 
   if (typeof document !== "undefined" && !bridge) {
-    const nextTitle = formatDocumentTitleWithBadge(document.title || "Agents Anywhere", safeCount)
+    const nextTitle = formatDocumentTitleWithBadge(document.title || "Afield", safeCount)
     if (document.title !== nextTitle) {
       document.title = nextTitle
     }

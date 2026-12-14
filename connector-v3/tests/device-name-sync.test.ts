@@ -14,7 +14,7 @@ import {
 import { computeProfileId } from "../src/common/paths.js";
 import { ConnectorHost } from "../src/host/connector-host.js";
 
-const SERVER = "https://aa.example.test";
+const SERVER = "https://afield.example.test";
 
 function makeTempDir(t: test.TestContext, prefix: string): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -152,7 +152,7 @@ test("device-name helpers classify placeholders and resolve OS device name clean
 });
 
 test("ConnectorHost.goOnline syncs locally configured deviceName on first enrollment and re-online", { timeout: 30_000 }, async (t) => {
-  const dataDir = makeTempDir(t, "aa-devname-custom-");
+  const dataDir = makeTempDir(t, "afield-devname-custom-");
   const cloudRouter = new LocalRouter();
   await cloudRouter.start();
   t.after(() => cloudRouter.stop());
@@ -187,7 +187,7 @@ test("ConnectorHost.goOnline syncs locally configured deviceName on first enroll
 });
 
 test("ConnectorHost.goOnline replaces default 'This Computer' placeholder with OS device name", { timeout: 30_000 }, async (t) => {
-  const dataDir = makeTempDir(t, "aa-devname-default-");
+  const dataDir = makeTempDir(t, "afield-devname-default-");
   const cloudRouter = new LocalRouter();
   await cloudRouter.start();
   t.after(() => cloudRouter.stop());
@@ -223,7 +223,7 @@ test("ConnectorHost.goOnline replaces default 'This Computer' placeholder with O
 });
 
 test("ConnectorHost reconciles server-side offline rename and syncs Device/update_settings appearance to cloud", { timeout: 30_000 }, async (t) => {
-  const dataDir = makeTempDir(t, "aa-devname-bidir-");
+  const dataDir = makeTempDir(t, "afield-devname-bidir-");
   const cloudRouter = new LocalRouter();
   await cloudRouter.start();
   t.after(() => cloudRouter.stop());
@@ -349,7 +349,7 @@ test("ConnectorHost reconciles server-side offline rename and syncs Device/updat
   assert.ok(localDeviceId);
 
   await localClient.unary(
-    "aa.v3.Device",
+    "afield.v1.Device",
     "update_settings",
     { device_name: "Mobile Renamed Mac", device_color: null },
     { instance: localDeviceId },
@@ -401,7 +401,7 @@ test("ConnectorHost reconciles server-side offline rename and syncs Device/updat
           agents?: Array<{ agent_id: string; name: string }>;
           agent?: { agent_id: string; name: string };
         }
-      >("aa.v3.Agents", "watch", {}, { instance: localDeviceId, signal: watchAbort.signal })) {
+      >("afield.v1.Agents", "watch", {}, { instance: localDeviceId, signal: watchAbort.signal })) {
         receivedAgentEvents.push(ev);
       }
     } catch {
@@ -421,7 +421,7 @@ test("ConnectorHost reconciles server-side offline rename and syncs Device/updat
   await waitForAgentEvent(() => receivedAgentEvents.some((e) => e.type === "snapshot"), "initial agents snapshot");
 
   await localClient.unary(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "add_custom",
     { agent_id: "custom_sync_test", name: "Custom One", protocol: "acp", command: "echo", enabled: false },
     { instance: localDeviceId },
@@ -432,7 +432,7 @@ test("ConnectorHost reconciles server-side offline rename and syncs Device/updat
   );
 
   await localClient.unary(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "update_settings",
     { agent_id: "custom_sync_test", name: "Custom Renamed" },
     { instance: localDeviceId },
@@ -444,7 +444,7 @@ test("ConnectorHost reconciles server-side offline rename and syncs Device/updat
 
   const countBeforeRemove = receivedAgentEvents.length;
   await localClient.unary(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "remove_custom",
     { agent_id: "custom_sync_test" },
     { instance: localDeviceId },

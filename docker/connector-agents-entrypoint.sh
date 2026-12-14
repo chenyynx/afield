@@ -51,7 +51,7 @@ setup_ssh() {
     printf 'UsePAM yes\n'
     printf 'X11Forwarding no\n'
     printf 'AllowTcpForwarding yes\n'
-  } > /etc/ssh/sshd_config.d/99-agents-anywhere.conf
+  } > /etc/ssh/sshd_config.d/99-afield.conf
 
   /usr/sbin/sshd -D -e &
   log "sshd listening on 0.0.0.0:${port} as user agent"
@@ -154,10 +154,10 @@ cd "${AGENT_CONNECTOR_WORKDIR:-/workspace}"
 cmd="$(connector_args)"
 if [ "$cmd" = "start" ]; then
   log "starting connector with token credentials"
-  exec sudo -E -H -u agent /opt/anywhere-cli-venv/bin/anywhere-cli start
+  exec sudo -E -H -u agent /opt/afield-cli-venv/bin/afield-cli start
 fi
 
 log "starting connector pairing flow"
-exec sudo -E -H -u agent /opt/anywhere-cli-venv/bin/anywhere-cli pair \
+exec sudo -E -H -u agent /opt/afield-cli-venv/bin/afield-cli pair \
   "${AGENT_SERVER_URL}" \
   ${AGENT_CONNECTOR_PAIR_NO_START:+--no-start}

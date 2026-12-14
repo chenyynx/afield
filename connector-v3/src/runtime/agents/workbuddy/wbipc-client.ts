@@ -487,7 +487,7 @@ export class WbipcClient implements WbipcClientLike {
         ticket_id: computeWbipcTicketId(ticket),
         client: {
           kind: options.clientKind ?? "tool",
-          id: options.clientId ?? "agents-anywhere",
+          id: options.clientId ?? "afield",
           version: options.clientVersion ?? "3.0.0",
         },
       };

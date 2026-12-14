@@ -1,8 +1,8 @@
 /**
  * Path resolution for development checkouts and packaged Electron builds.
  *
- * Per spec §1.8 & §9, Desktop shares the exact same default Connector `dataDir` as `aa-connector` CLI:
- * `~/.agents-anywhere/connector-v3` (overrideable via `AA_CONNECTOR_DATA_DIR`).
+ * Per spec §1.8 & §9, Desktop shares the exact same default Connector `dataDir` as `afield-connector` CLI:
+ * `~/.afield/connector-v3` (overrideable via `AFIELD_CONNECTOR_DATA_DIR`).
  */
 
 import { existsSync } from "node:fs";
@@ -10,14 +10,14 @@ import os from "node:os";
 import * as path from "node:path";
 
 export function resolveConnectorDataDir(env: NodeJS.ProcessEnv = process.env): string {
-  const explicit = env.AA_CONNECTOR_DATA_DIR?.trim() || env.AA_DESKTOP_CONNECTOR_DATA_DIR?.trim();
+  const explicit = env.AFIELD_CONNECTOR_DATA_DIR?.trim() || env.AFIELD_DESKTOP_CONNECTOR_DATA_DIR?.trim();
   if (explicit) return path.resolve(explicit);
-  return path.join(os.homedir(), ".agents-anywhere", "connector-v3");
+  return path.join(os.homedir(), ".afield", "connector-v3");
 }
 
 export function resolveWebRoot(appRoot: string, env: NodeJS.ProcessEnv = process.env): string {
-  return env.AA_DESKTOP_WEB_DIR?.trim()
-    ? path.resolve(env.AA_DESKTOP_WEB_DIR.trim())
+  return env.AFIELD_DESKTOP_WEB_DIR?.trim()
+    ? path.resolve(env.AFIELD_DESKTOP_WEB_DIR.trim())
     : path.join(appRoot, "build", "web");
 }
 
@@ -28,8 +28,8 @@ export function resolveConnectorEntry(options: {
   env?: NodeJS.ProcessEnv;
 }): string {
   const env = options.env ?? process.env;
-  if (env.AA_DESKTOP_CONNECTOR_ENTRY?.trim()) {
-    return path.resolve(env.AA_DESKTOP_CONNECTOR_ENTRY.trim());
+  if (env.AFIELD_DESKTOP_CONNECTOR_ENTRY?.trim()) {
+    return path.resolve(env.AFIELD_DESKTOP_CONNECTOR_ENTRY.trim());
   }
   if (options.isPackaged) {
     return path.join(options.resourcesPath, "connector", "desktop-entry.mjs");
@@ -43,7 +43,7 @@ export function resolveConnectorEntry(options: {
 /**
  * Resolves the standalone CLI entry (`cli-entry.mjs` without parent-PID watchdog in packaged builds,
  * or sibling `connector-v3/dist/src/cli.js` in development) invoked by PATH-installed `orches` and
- * `aa-connector` shims.
+ * `afield-connector` shims.
  */
 export function resolveConnectorCliEntry(options: {
   isPackaged: boolean;
@@ -52,8 +52,8 @@ export function resolveConnectorCliEntry(options: {
   env?: NodeJS.ProcessEnv;
 }): string {
   const env = options.env ?? process.env;
-  if (env.AA_DESKTOP_CONNECTOR_CLI_ENTRY?.trim()) {
-    return path.resolve(env.AA_DESKTOP_CONNECTOR_CLI_ENTRY.trim());
+  if (env.AFIELD_DESKTOP_CONNECTOR_CLI_ENTRY?.trim()) {
+    return path.resolve(env.AFIELD_DESKTOP_CONNECTOR_CLI_ENTRY.trim());
   }
   if (options.isPackaged) {
     const cliEntry = path.join(options.resourcesPath, "connector", "cli-entry.mjs");
@@ -68,7 +68,7 @@ export function resolveConnectorCliEntry(options: {
 /**
  * Resolves the bundled `frpc` binary shipped with Desktop (`@corsair-dev/frpc-<platform>-<arch>`).
  * Returns `null` when no bundled binary exists for the current platform/architecture so the
- * Connector falls back to `AA_FRPC_BIN` or `frpc` on `$PATH`.
+ * Connector falls back to `AFIELD_FRPC_BIN` or `frpc` on `$PATH`.
  */
 export function resolveBundledFrpcPath(options: {
   isPackaged: boolean;
@@ -106,8 +106,8 @@ export function resolveBundledOrchesBinPath(options: {
   env?: NodeJS.ProcessEnv;
 }): string | null {
   const env = options.env ?? process.env;
-  if (env.AA_ORCHES_BIN?.trim()) {
-    const explicit = path.resolve(env.AA_ORCHES_BIN.trim());
+  if (env.AFIELD_ORCHES_BIN?.trim()) {
+    const explicit = path.resolve(env.AFIELD_ORCHES_BIN.trim());
     if (existsSync(explicit)) return explicit;
   }
   const platform = options.platform ?? process.platform;
@@ -192,7 +192,7 @@ export function resolveConnectorLogsDir(dataDir: string): string {
 
 /**
  * Matches `connector-v3`'s scratch workspace root:
- * - Default production `dataDir` (`~/.agents-anywhere/connector-v3`) -> `~/.agents-anywhere/workspaces`
+ * - Default production `dataDir` (`~/.afield/connector-v3`) -> `~/.afield/workspaces`
  * - Isolated / custom `dataDir` -> `<dataDir>/workspaces`
  */
 export function resolveScratchWorkspacesDir(dataDir: string): string {

@@ -1,6 +1,6 @@
 {
  "name": "terminal",
- "description": "A real aa.v3.Terminals/attach stream (zsh: ls, colours, CJK, cat), recorded 2026-11-22; replayed with another device in control.",
+ "description": "A real afield.v1.Terminals/attach stream (zsh: ls, colours, CJK, cat), recorded 2026-11-22; replayed with another device in control.",
  "steps": [
   {
    "at": 0,

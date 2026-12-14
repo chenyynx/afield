@@ -5,8 +5,8 @@ import { isDesktopApp } from "@/lib/platform/desktop"
 export type ClientSurface = "desktop" | "web"
 
 /**
- * Cross-platform author attribution token carried in RPC metadata (`aa-client-platform`)
- * and timeline item extensions (`aa/author_platform`, `aa/resolved_by.platform`).
+ * Cross-platform author attribution token carried in RPC metadata (`afield-client-platform`)
+ * and timeline item extensions (`afield/author_platform`, `afield/resolved_by.platform`).
  */
 export type ClientAuthorPlatform =
   | "desktop"
@@ -17,8 +17,8 @@ export type ClientAuthorPlatform =
   | "cli"
   | "mcp"
 
-export const CLIENT_PLATFORM_METADATA_KEY = "aa-client-platform"
-export const CLIENT_USER_NAME_METADATA_KEY = "aa-client-user-name"
+export const CLIENT_PLATFORM_METADATA_KEY = "afield-client-platform"
+export const CLIENT_USER_NAME_METADATA_KEY = "afield-client-user-name"
 
 const VALID_AUTHOR_PLATFORMS = new Set<string>([
   "desktop",
@@ -97,7 +97,7 @@ export interface ClientAuthor {
 const LOCAL_CLIENT = /^local_client(?::([A-Za-z0-9._-]{1,64}))?$/
 
 /**
- * A message's `aa/author_label` is the caller's mesh principal — `local_client:desktop` for the Desktop app's own
+ * A message's `afield/author_label` is the caller's mesh principal — `local_client:desktop` for the Desktop app's own
  * local tunnel, `local_client` for the local CLI. Those are not names; map the ones we know, drop the rest to their
  * readable label, and flag a client that is this window (a message you wrote here shows no author at all).
  */
@@ -188,7 +188,7 @@ export function resolveMessageAuthorLabel(input: {
 
   if (!author) return null
   if (input.myUserId && author.includes(`user:${input.myUserId}`)) {
-    // Legacy message from our own account sent by an older client that did not attach `aa-client-platform`:
+    // Legacy message from our own account sent by an older client that did not attach `afield-client-platform`:
     // we cannot distinguish its platform reliably, so keep it quiet instead of printing a raw `user:<id>` string.
     return null
   }

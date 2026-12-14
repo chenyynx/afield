@@ -21,7 +21,7 @@ import { StateDb } from "../src/storage/state-db.js";
 test("SessionLayout atomic tab helpers support browser URL sync, auth stripping, concurrent opens, and client-local focus", () => {
   // Ephemeral auth params are always stripped from synced browser URLs.
   assert.equal(
-    sanitizeBrowserSyncUrl("https://p-1.previews.example.com/app?aa_preview_code=secret123&tab=2#top"),
+    sanitizeBrowserSyncUrl("https://p-1.previews.example.com/app?afield_preview_code=secret123&tab=2#top"),
     "https://p-1.previews.example.com/app?tab=2#top",
   );
   assert.equal(sanitizeBrowserSyncUrl("about:blank"), undefined);
@@ -43,7 +43,7 @@ test("SessionLayout atomic tab helpers support browser URL sync, auth stripping,
     tab: {
       id: "ignored-new-id",
       kind: "browser",
-      url: "http://127.0.0.1:3000/dashboard?aa_preview_code=dropme",
+      url: "http://127.0.0.1:3000/dashboard?afield_preview_code=dropme",
       title: "Dashboard",
     },
     replaceTabId: "blank:home",
@@ -83,8 +83,8 @@ test("SessionLayout atomic tab helpers support browser URL sync, auth stripping,
   assert.deepEqual(l7.tabs, []);
 });
 
-test("DeviceService atomic tab RPCs persist, bump revision, broadcast onSessionMetaChanged, and DeviceGate reads aa-client-platform", async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-tabs-rpc-"));
+test("DeviceService atomic tab RPCs persist, bump revision, broadcast onSessionMetaChanged, and DeviceGate reads afield-client-platform", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-tabs-rpc-"));
   const stateDb = new StateDb(path.join(tmpDir, "state.db"));
   const changed: string[] = [];
   const gate = new DeviceGate({ stateDb });
@@ -126,17 +126,17 @@ test("DeviceService atomic tab RPCs persist, bump revision, broadcast onSessionM
 
   const baseClientMesh = await Mesh.connect(router);
   const clientMesh = baseClientMesh.withOptions({
-    metadata: { "aa-client-platform": "web_mobile" },
+    metadata: { "afield-client-platform": "web_mobile" },
   });
   const client = new DeviceClient(clientMesh, "dev-tab-sync");
 
   try {
-    // Verify DeviceGate resolves declared aa-client-platform metadata on remote tunnels too.
+    // Verify DeviceGate resolves declared afield-client-platform metadata on remote tunnels too.
     const resolved = gate.resolveCaller("remote", {
       service: "aap.v1.Sessions",
       method: "send",
       callId: "c1",
-      metadata: { "aa-client-platform": "web_mobile" },
+      metadata: { "afield-client-platform": "web_mobile" },
       signal: new AbortController().signal,
       tunnel: { id: "t1", principal: "user:u1/client:c_abc", sealed: false },
       e2e: null,
@@ -151,7 +151,7 @@ test("DeviceService atomic tab RPCs persist, bump revision, broadcast onSessionM
     const m1 = await client.open_session_tab("codex:s1", {
       id: "tab-browser-1",
       kind: "browser",
-      url: "http://127.0.0.1:4096/preview?aa_preview_code=ephemeral",
+      url: "http://127.0.0.1:4096/preview?afield_preview_code=ephemeral",
       title: "Preview",
     });
     assert.equal(m1.layout?.revision, 1);
@@ -189,7 +189,7 @@ test("DeviceService atomic tab RPCs persist, bump revision, broadcast onSessionM
     );
 
     assert.equal(changed.length, 4);
-    // Live wire-level verification that `aa-client-platform` metadata reached DeviceGate over LocalRouter!
+    // Live wire-level verification that `afield-client-platform` metadata reached DeviceGate over LocalRouter!
     assert.ok(observedPlatforms.every((p) => p === "web_mobile"));
   } finally {
     await baseClientMesh.close().catch(() => undefined);

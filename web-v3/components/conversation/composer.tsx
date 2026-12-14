@@ -1,9 +1,9 @@
 "use client"
 
-// The conversation's input. Look after Effi's PromptInput / Effi Cloud's Composer (in Anywhere UI): attachments above
+// The conversation's input. Look after Effi's PromptInput / Effi Cloud's Composer (in Afield UI): attachments above
 // a see-through, frosted card (on the conversation page the thread scrolls under it) whose field grows with its text;
 // "+" (upload image / file — also paste or drop), the model chip, then on the right the permission chip, the context
-// ring and the primary button. Behaviour after AA v2 (web-next session-composer.tsx):
+// ring and the primary button. Behaviour after Afield v2 (web-next session-composer.tsx):
 //   - Enter sends, Shift+Enter is a new line, nothing happens while an IME composes;
 //   - while the agent works, Enter follows `defaultRunningDelivery` (queue or steer) and ⌘/Ctrl+Enter uses the other
 //     (when supported), as the placeholder says; the right action cluster stays strictly circular (Codex style): Stop
@@ -104,7 +104,7 @@ const isMac = () =>
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect
 
-const draftStorageKey = (key: string) => `aa-v3.draft.${key}`
+const draftStorageKey = (key: string) => `afield-v1.draft.${key}`
 
 function readDraft(key?: string): string {
   if (!key || typeof window === "undefined") return ""
@@ -563,7 +563,7 @@ export const Composer = memo(function Composer({
           <div
             role="listbox"
             aria-label={t("composer.commands")}
-            className="aa-dock-entry absolute inset-x-6 bottom-full z-30 -mb-px overflow-hidden rounded-t-2xl rounded-b-none border border-b-0 border-input bg-card/90 backdrop-blur-xl backdrop-saturate-150 dark:bg-card/90"
+            className="afield-dock-entry absolute inset-x-6 bottom-full z-30 -mb-px overflow-hidden rounded-t-2xl rounded-b-none border border-b-0 border-input bg-card/90 backdrop-blur-xl backdrop-saturate-150 dark:bg-card/90"
           >
             <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2">
               <div className="flex items-center gap-2">
@@ -909,7 +909,7 @@ export const Composer = memo(function Composer({
                           variant="default"
                           className={cn(
                             "size-8 rounded-full",
-                            running && "aa-composer-action-in",
+                            running && "afield-composer-action-in",
                             !canSend && "opacity-40"
                           )}
                           aria-label={sendAriaLabel}

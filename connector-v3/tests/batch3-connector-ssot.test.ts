@@ -16,7 +16,7 @@ import {
   type SelectionValue,
   type Session,
   type SessionCapabilities,
-} from "@anywhere-labs/aap";
+} from "@afield/aap";
 
 import { offlineAgentSettings } from "../src/cli/offline-ops.js";
 import { assertX25519PublicKey } from "../src/common/caller.js";
@@ -58,7 +58,7 @@ test("Batch 3: CONNECTOR_VERSION stays aligned with connector-v3/package.json", 
 });
 
 test("Batch 3: canonicalizePath, isTempCwd, and resolveCanonicalProjectCwd unify symlink/temp/worktree rules", (t) => {
-  const root = tmpDir(t, "aa-b3-paths-");
+  const root = tmpDir(t, "afield-b3-paths-");
   const realProject = path.join(root, "real-repo");
   const linkProject = path.join(root, "link-repo");
   mkdirSync(realProject, { recursive: true });
@@ -93,7 +93,7 @@ test("Batch 3: canonicalizePath, isTempCwd, and resolveCanonicalProjectCwd unify
 });
 
 test("Batch 3: findExecutable performs case-insensitive Windows PATHEXT matching", (t) => {
-  const binDir = tmpDir(t, "aa-b3-winbin-");
+  const binDir = tmpDir(t, "afield-b3-winbin-");
   const exePath = path.join(binDir, "CLAUDE.EXE");
   writeFileSync(exePath, "binary", "utf8");
 
@@ -106,7 +106,7 @@ test("Batch 3: findExecutable performs case-insensitive Windows PATHEXT matching
 });
 
 test("Windows findExecutable prefers .cmd over extensionless npm POSIX #!/bin/sh shim and never returns a POSIX shim", (t) => {
-  const npmDir = tmpDir(t, "aa-win-npm-");
+  const npmDir = tmpDir(t, "afield-win-npm-");
   const posixShim = path.join(npmDir, "claude");
   const cmdShim = path.join(npmDir, "claude.cmd");
   const ps1Shim = path.join(npmDir, "claude.ps1");
@@ -124,7 +124,7 @@ test("Windows findExecutable prefers .cmd over extensionless npm POSIX #!/bin/sh
   );
 
   // Even when only the extensionless POSIX shim exists, Windows lookup must skip it.
-  const onlyPosixDir = tmpDir(t, "aa-win-posix-only-");
+  const onlyPosixDir = tmpDir(t, "afield-win-posix-only-");
   writeFileSync(path.join(onlyPosixDir, "claude"), "#!/bin/sh\necho hi\n", "utf8");
   assert.equal(
     findExecutable(["claude"], {
@@ -167,7 +167,7 @@ test("Batch 3: MultiAgentAapHub passes remembered model in inspectContext, order
   assert.equal(isPermissionSelection({ id: "approval_sandbox", role: "sandbox" }), true);
   assert.equal(isPermissionSelection({ id: "model", role: "model" }), false);
 
-  const dataDir = tmpDir(t, "aa-b3-hub-");
+  const dataDir = tmpDir(t, "afield-b3-hub-");
   const stateDb = new StateDb(dataDir);
   const cacheDb = new CacheDb(dataDir);
   t.after(() => {
@@ -389,8 +389,8 @@ test("Batch 3: MultiAgentAapHub passes remembered model in inspectContext, order
 });
 
 test("Batch 3: offlineAgentSettings supports scratch_dirs and invalidates caps/scan caches on launch edits", async (t) => {
-  const dataDir = tmpDir(t, "aa-b3-offline-");
-  const customScratch = path.join(os.homedir(), ".aa-b3-test-scratch");
+  const dataDir = tmpDir(t, "afield-b3-offline-");
+  const customScratch = path.join(os.homedir(), ".afield-b3-test-scratch");
 
   // Pre-seed cacheDb and auto project
   {
@@ -413,7 +413,7 @@ test("Batch 3: offlineAgentSettings supports scratch_dirs and invalidates caps/s
   {
     const db = new StateDb(dataDir);
     const cacheDb = new CacheDb(dataDir);
-    assert.equal(db.listProjects().some((p) => p.cwd.includes(".aa-b3-test-scratch")), false);
+    assert.equal(db.listProjects().some((p) => p.cwd.includes(".afield-b3-test-scratch")), false);
     assert.ok(cacheDb.getAgentCaps("claude"));
     cacheDb.close();
     db.close();
@@ -430,7 +430,7 @@ test("Batch 3: offlineAgentSettings supports scratch_dirs and invalidates caps/s
 });
 
 test("MultiAgentAapHub does not spawn uninstalled built-in adapter agents (e.g. stale amp.enabled = 1) on boot or resolveSpec", async (t) => {
-  const dataDir = tmpDir(t, "aa-stale-amp-");
+  const dataDir = tmpDir(t, "afield-stale-amp-");
   const stateDb = new StateDb(dataDir);
   const cacheDb = new CacheDb(dataDir);
   t.after(() => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generate embed/protocol.schema.json (JSON Schema draft-07) from embed/src/protocol.ts: every `aa.render/2` message,
+// Generate embed/protocol.schema.json (JSON Schema draft-07) from embed/src/protocol.ts: every `afield.render/2` message,
 // either way. iOS / Android validate their fixtures and their own outgoing messages against it in tests; the web side
 // checks it is current (tests/embed-protocol.test.ts).
 //
@@ -28,8 +28,8 @@ export function generateProtocolSchema() {
   const schema = generator.createSchema("BridgeMessage")
   return {
     $schema: "http://json-schema.org/draft-07/schema#",
-    $id: "https://agents-anywhere.dev/schemas/aa.render/2/protocol.schema.json",
-    title: "aa.render/2 bridge messages",
+    $id: "https://afield.dev/schemas/afield.render/2/protocol.schema.json",
+    title: "afield.render/2 bridge messages",
     description:
       "Every message between the native iOS / Android apps and the WebView render bundle (docs/v3/mobile-bridge.md). Generated from web-v3/embed/src/protocol.ts by `corepack yarn embed:schema`; do not edit by hand.",
     ...Object.fromEntries(Object.entries(schema).filter(([k]) => k !== "$schema")),

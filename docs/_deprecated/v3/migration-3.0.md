@@ -1,12 +1,12 @@
-# Agents Anywhere 2.x → 3.0 数据清理迁移与短停服方案
+# Afield 2.x → 3.0 数据清理迁移与短停服方案
 
 > **已停用（2026-11-26）**：旧 v3 实现，已移入 `_deprecated/`，不参与构建与 CI。v3 按 [新版全栈架构](../../v3/next-architecture-proposal.md) 干净重写；需要复用某个模块时把它移回新项目并按新架构改写。
 
-本文面向部署者，说明从 Agents Anywhere 2.x（`server/`，`v2_56`）升级到 3.0 轻控制面（`server-v3/`，`v3_0`）时的停服窗口、数据去留与回滚步骤。
+本文面向部署者，说明从 Afield 2.x（`server/`，`v2_56`）升级到 3.0 轻控制面（`server-v3/`，`v3_0`）时的停服窗口、数据去留与回滚步骤。
 
 ## 1. 数据变化一览
 
-Agents Anywhere 3.0 中，Server 变为纯轻控制面，**不再保存任何会话、消息、附件、项目、终端、用量统计、模型配置或全局实例设置**（单设备设置改由隧道 RPC `aa.v3.Device` 管理，控制面服务配置改由环境变量提供）。
+Afield 3.0 中，Server 变为纯轻控制面，**不再保存任何会话、消息、附件、项目、终端、用量统计、模型配置或全局实例设置**（单设备设置改由隧道 RPC `afield.v1.Device` 管理，控制面服务配置改由环境变量提供）。
 
 | 类别 | 处理方式 |
 | --- | --- |
@@ -26,20 +26,20 @@ Agents Anywhere 3.0 中，Server 变为纯轻控制面，**不再保存任何会
    - 停止所有 2.x `agent-server` 实例与后台 worker，确认不再有写入连接。
 2. **全量备份 PostgreSQL**
    ```bash
-   pg_dump --format=custom --file=aa-v2-backup-$(date +%Y%m%d%H%M%S).dump "$AA_CONTROL_DB_URL_SYNC"
+   pg_dump --format=custom --file=afield-v2-backup-$(date +%Y%m%d%H%M%S).dump "$AFIELD_CONTROL_DB_URL_SYNC"
    ```
 3. **部署并启动 MeshCall Router（v0.4.0+）**
    - Router 放在 TLS 反向代理之后（关闭 nginx 请求/响应缓冲）；
-   - `auth.json` 仅配置控制面账号（具备 `aa.v3.*` 与 `meshcall.router.v1.{AuthService,TunnelService,Registry}/*` 权限），**不要开启 `anonymous`**。
+   - `auth.json` 仅配置控制面账号（具备 `afield.*` 与 `meshcall.router.v1.{AuthService,TunnelService,Registry}/*` 权限），**不要开启 `anonymous`**。
 4. **执行 3.0 数据库迁移**
    ```bash
    cd server-v3
-   AA_CONTROL_DB_URL="postgresql+asyncpg://..." uv run alembic upgrade head
+   AFIELD_CONTROL_DB_URL="postgresql+asyncpg://..." uv run alembic upgrade head
    ```
    - 迁移会在单个事务内删除旧表、保留 `users` 与 `oauth_accounts` 并创建 3.0 新表。
 5. **清空旧 Redis 键并启动 `server-v3`**
    - 2.x 的 Redis 键（Timeline 写入缓冲、旧连接租约）在 3.0 中不再使用；启动前可 `FLUSHDB` 对应逻辑库；
-   - 配置 `AA_CONTROL_DB_URL`、`AA_CONTROL_REDIS_URL`、`AA_CONTROL_SECRET`、`AA_CONTROL_ROUTER_*` 等环境变量后启动 `server-v3`；
+   - 配置 `AFIELD_CONTROL_DB_URL`、`AFIELD_CONTROL_REDIS_URL`、`AFIELD_CONTROL_SECRET`、`AFIELD_CONTROL_ROUTER_*` 等环境变量后启动 `server-v3`；
    - 访问 `GET /readyz` 确认 `postgres`、`redis`、`meshcall_routers` 三项均为 `true`。
 6. **恢复客户端与设备接入**
    - 用户使用原账号密码或原 OAuth 账号登录 3.0 客户端；

@@ -14,7 +14,7 @@ export const PORT_RANGE_PRESETS: readonly { id: "dev" | "user"; min: number; max
   { id: "user", min: 1024, max: 49151 },
 ]
 
-const STORAGE_KEY = "aa-v3:listening-port-range"
+const STORAGE_KEY = "afield-v1:listening-port-range"
 
 export function validatePortRange(minRaw: number, maxRaw: number): PortRange | null {
   if (!Number.isInteger(minRaw) || !Number.isInteger(maxRaw)) return null

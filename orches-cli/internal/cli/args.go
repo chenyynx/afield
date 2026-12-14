@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/format"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/mcp"
+	"github.com/chenyynx/afield/orches-cli/internal/format"
+	"github.com/chenyynx/afield/orches-cli/internal/mcp"
 )
 
 type usageError struct {

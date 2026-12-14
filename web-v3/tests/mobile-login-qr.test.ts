@@ -24,11 +24,11 @@ describe("QR matrix & SVG encoder (ISO/IEC 18004)", () => {
 
   it("encodes full UTF-8 v3 mobile-login JSON payloads deterministically (Version >= 7)", () => {
     const payload = JSON.stringify({
-      type: "agents-anywhere.mobile-login",
+      type: "afield.mobile-login",
       version: 3,
-      serverUrl: "https://v3.agents-anywhere.com/api/control",
+      serverUrl: "https://afield.pipicore.cn/api/control",
       userId: "usr_0192837465abcdef",
-      userLabel: "李白 · Agents Anywhere (libai@example.com)",
+      userLabel: "李白 · Afield (libai@example.com)",
       loginToken: "aaml_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
       expiresAt: "2026-12-11T04:00:00Z",
     })
@@ -48,8 +48,8 @@ describe("QR matrix & SVG encoder (ISO/IEC 18004)", () => {
 
 describe("resolveQrServerUrl", () => {
   it("resolves relative /api/control paths against browser origin", () => {
-    expect(resolveQrServerUrl("/api/control", "https://v3.agents-anywhere.com/")).toBe(
-      "https://v3.agents-anywhere.com/api/control"
+    expect(resolveQrServerUrl("/api/control", "https://afield.pipicore.cn/")).toBe(
+      "https://afield.pipicore.cn/api/control"
     )
   })
 

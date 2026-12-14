@@ -1,7 +1,7 @@
 /**
- * Lightweight built-in diagnostic page served at `app://aa/` whenever `build/web/index.html`
+ * Lightweight built-in diagnostic page served at `app://afield/` whenever `build/web/index.html`
  * (the `web-v3` static export) is not yet built. Lets developers launch `desktop-v3` immediately,
- * inspect `window.aaDesktop` live state, local tunnel readiness, and SAS pairings.
+ * inspect `window.afieldDesktop` live state, local tunnel readiness, and SAS pairings.
  */
 export function fallbackPageHtml(): string {
   return `<!doctype html>
@@ -9,7 +9,7 @@ export function fallbackPageHtml(): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Agents Anywhere v3 Desktop (Host Diagnostic)</title>
+  <title>Afield v3 Desktop (Host Diagnostic)</title>
   <style>
     :root { color-scheme: dark light; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
     body { margin: 0; padding: 52px 28px 28px; background: #000000; color: #fafafa; line-height: 1.5; }
@@ -31,15 +31,15 @@ export function fallbackPageHtml(): string {
 </head>
 <body>
   <div class="wrap">
-    <h1>Agents Anywhere v3 Desktop — 宿主诊断页</h1>
-    <p>当前未检测到 <code>web-v3</code> 静态导出（<code>build/web/index.html</code>），正在显示内建宿主诊断页。下方展示 <code>window.aaDesktop</code> 实时状态。</p>
+    <h1>Afield v3 Desktop — 宿主诊断页</h1>
+    <p>当前未检测到 <code>web-v3</code> 静态导出（<code>build/web/index.html</code>），正在显示内建宿主诊断页。下方展示 <code>window.afieldDesktop</code> 实时状态。</p>
     <div class="bar">
       <button id="refresh">刷新状态</button>
       <button id="start">启动 / 重连 Connector</button>
       <button id="restart">重启 Connector</button>
       <button id="tunnel">刷新本机隧道</button>
     </div>
-    <pre id="out">Loading window.aaDesktop...</pre>
+    <pre id="out">Loading window.afieldDesktop...</pre>
   </div>
   <script>
     const out = document.getElementById("out");
@@ -47,8 +47,8 @@ export function fallbackPageHtml(): string {
       out.textContent = JSON.stringify(data, null, 2);
     }
     async function boot() {
-      const api = window.aaDesktop;
-      if (!api) { render({ error: "window.aaDesktop bridge unavailable" }); return; }
+      const api = window.afieldDesktop;
+      if (!api) { render({ error: "window.afieldDesktop bridge unavailable" }); return; }
       const state = await api.connector.getState();
       const keychain = await api.secureStore.available();
       render({ version: api.version, platform: api.platform, keychainAvailable: keychain, state });

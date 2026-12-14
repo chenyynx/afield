@@ -76,14 +76,14 @@ function EmbedDriveContent({ route }: { route: BridgeRoute }) {
 
   if (resolvingRef) {
     return (
-      <main data-embed-view="drive" className="aa-mobile-embed-page flex min-h-dvh items-center justify-center">
+      <main data-embed-view="drive" className="afield-mobile-embed-page flex min-h-dvh items-center justify-center">
         <FullPageSpinner />
       </main>
     )
   }
 
   return (
-    <main data-embed-view="drive" className="aa-mobile-embed-page min-w-0 w-full">
+    <main data-embed-view="drive" className="afield-mobile-embed-page min-w-0 w-full">
       <DriveBrowser
         embedMode
         path={folderPath}

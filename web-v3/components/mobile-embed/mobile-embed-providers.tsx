@@ -1,6 +1,6 @@
 "use client"
 
-// Lightweight root provider tree for `AA_MOBILE_EMBED=1` and `/embed`:
+// Lightweight root provider tree for `AFIELD_MOBILE_EMBED=1` and `/embed`:
 //   - Zero IndexedDB vault reads, zero real Bearer tokens, zero WebSockets, zero Orches/QuickJS/Pi-Agent.
 //   - Bridges `chrome.theme`, `chrome.locale`, `chrome.route` into document root + React context.
 //   - Bridges `control-http.ts` relative paths via `MobileControlHttpAdapter` (`http.request`).
@@ -128,12 +128,12 @@ export function applyThemeToDocument(theme: BridgeTheme): void {
       root.style.setProperty(name, value)
     }
   }
-  setVarIfChanged("--aa-inset-top", `${Math.max(0, theme.insets.top)}px`)
-  setVarIfChanged("--aa-inset-bottom", `${Math.max(0, theme.insets.bottom)}px`)
-  setVarIfChanged("--aa-inset-left", `${Math.max(0, theme.insets.left)}px`)
-  setVarIfChanged("--aa-inset-right", `${Math.max(0, theme.insets.right)}px`)
+  setVarIfChanged("--afield-inset-top", `${Math.max(0, theme.insets.top)}px`)
+  setVarIfChanged("--afield-inset-bottom", `${Math.max(0, theme.insets.bottom)}px`)
+  setVarIfChanged("--afield-inset-left", `${Math.max(0, theme.insets.left)}px`)
+  setVarIfChanged("--afield-inset-right", `${Math.max(0, theme.insets.right)}px`)
   const scale = Number.isFinite(theme.font_scale) && theme.font_scale > 0 ? theme.font_scale : 1
-  setVarIfChanged("--aa-font-scale", String(scale))
+  setVarIfChanged("--afield-font-scale", String(scale))
   if (theme.reduce_motion) {
     if (root.dataset.reduceMotion !== "true") root.dataset.reduceMotion = "true"
   } else if (root.dataset.reduceMotion !== undefined) {
@@ -158,12 +158,12 @@ function readInitialThemeFromDocument(): BridgeTheme {
   return {
     scheme: dark ? "dark" : "light",
     insets: {
-      top: px("--aa-inset-top"),
-      bottom: px("--aa-inset-bottom"),
-      left: px("--aa-inset-left"),
-      right: px("--aa-inset-right"),
+      top: px("--afield-inset-top"),
+      bottom: px("--afield-inset-bottom"),
+      left: px("--afield-inset-left"),
+      right: px("--afield-inset-right"),
     },
-    font_scale: Number.parseFloat(root.style.getPropertyValue("--aa-font-scale")) || 1,
+    font_scale: Number.parseFloat(root.style.getPropertyValue("--afield-font-scale")) || 1,
     reduce_motion: root.dataset.reduceMotion === "true",
     high_contrast: root.dataset.highContrast === "true",
   }
@@ -245,7 +245,7 @@ export function MobileEmbedProviders({ children }: { children: ReactNode }) {
   const applyTheme = useCallback((next: BridgeTheme) => {
     applyThemeToDocument(next)
     // Only trigger a root React Context re-render when React-consumed theme properties change.
-    // `insets.bottom` / `insets.left` / `insets.right` are pure CSS custom properties (`--aa-inset-*`),
+    // `insets.bottom` / `insets.left` / `insets.right` are pure CSS custom properties (`--afield-inset-*`),
     // so keyboard / composer / dock height transitions update CSS directly with zero React tree churn.
     setTheme((prev) => {
       if (
@@ -415,7 +415,7 @@ export function MobileEmbedProviders({ children }: { children: ReactNode }) {
     }
   }, [applyTheme, bridge, chatController, tunnelManager])
 
-  // Subscribe to `aa.v3.Device/watch` while viewing an embedded Device or Device Settings route so
+  // Subscribe to `afield.v1.Device/watch` while viewing an embedded Device or Device Settings route so
   // remote rename, color clear, project mutations, and paired-client revocations update immediately.
   const watchedDeviceId =
     route && (route.kind === "device" || route.kind === "device_settings") && route.device_id
@@ -472,7 +472,7 @@ export function MobileEmbedProviders({ children }: { children: ReactNode }) {
           }
         }
       } catch {
-        // Older Connector without `aa.v3.Device/watch` or transient disconnect: keep existing cached state.
+        // Older Connector without `afield.v1.Device/watch` or transient disconnect: keep existing cached state.
       }
     })()
 

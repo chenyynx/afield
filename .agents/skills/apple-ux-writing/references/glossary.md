@@ -1,6 +1,6 @@
 # 词表与禁用黑话映射（`references/glossary.md`）
 
-本附录为 `apple-ux-writing` 的配套参考，统一 **Agents Anywhere** 全端（Web / Desktop / iOS / Android / 帮助文档）的中英文核心术语，避免同一概念在不同页面出现两三种叫法，并列出面向普通用户时必须替换掉的工程黑话。
+本附录为 `apple-ux-writing` 的配套参考，统一 **Afield** 全端（Web / Desktop / iOS / Android / 帮助文档）的中英文核心术语，避免同一概念在不同页面出现两三种叫法，并列出面向普通用户时必须替换掉的工程黑话。
 
 ---
 
@@ -63,7 +63,7 @@
 | 三路指纹同步 / tombstone | 自动跨设备同步 |
 | `locked_by_other_writer` | 这条对话正在另一个窗口中使用（当前为只读） |
 | `turn_running` | Agent 正在回复中 |
-| `aa.max_devices` / `aa.drive_quota_mb` | 最多可连接设备数 / 云盘空间 |
+| `afield.max_devices` / `afield.drive_quota_mb` | 最多可连接设备数 / 云盘空间 |
 
 ---
 

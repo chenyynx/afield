@@ -14,7 +14,7 @@ import { readFile, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { resolveWindowsSpawnCommand } from "@anywhere-labs/aap/adapters";
+import { resolveWindowsSpawnCommand } from "@afield/aap/adapters";
 
 import { inheritedEnv } from "../../common/child-env.js";
 import { findExecutable } from "../../common/executable.js";

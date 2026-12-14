@@ -1,6 +1,6 @@
 # Orches CLI (`orches`)
 
-Zero-dependency native Go CLI for Agents Anywhere orchestration (thin MCP proxy sharing `~/.agents-anywhere/connector-v3` credentials).
+Zero-dependency native Go CLI for Afield orchestration (thin MCP proxy sharing `~/.afield/connector-v3` credentials).
 
 ## Why Go?
 

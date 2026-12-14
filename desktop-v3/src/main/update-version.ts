@@ -1,5 +1,5 @@
 /**
- * SemVer + numeric multi-segment version comparison (compatible with both AA Server versions and
+ * SemVer + numeric multi-segment version comparison (compatible with both Afield Server versions and
  * Electron SemVer / prerelease tags such as `3.0.0-alpha.1 < 3.0.0-alpha.2 < 3.0.0`).
  */
 

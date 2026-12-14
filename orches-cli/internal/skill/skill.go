@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/config"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/format"
+	"github.com/chenyynx/afield/orches-cli/internal/config"
+	"github.com/chenyynx/afield/orches-cli/internal/format"
 )
 
-const SkillName = "agents-anywhere"
+const SkillName = "afield"
 
 //go:embed assets/SKILL.md
 var SkillMarkdown string
@@ -234,7 +234,7 @@ func Install(homeDir string, targetArgs []string, customDirs []string, dryRun bo
 
 func FormatStatus(items []TargetStatus, st format.Style) string {
 	var b strings.Builder
-	b.WriteString("Agents Anywhere skill installation status:\n")
+	b.WriteString("Afield skill installation status:\n")
 	for i, t := range items {
 		state := "not installed"
 		if t.Installed {

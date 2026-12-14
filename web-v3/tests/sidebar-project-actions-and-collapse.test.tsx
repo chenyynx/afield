@@ -20,7 +20,7 @@ describe("CollapsibleContent smooth height & opacity animation", () => {
   it("renders height/opacity transition classes and motion-reduce fallback when open", () => {
     const html = renderToStaticMarkup(
       <Collapsible open>
-        <CollapsibleTrigger>Agents-Anywhere</CollapsibleTrigger>
+        <CollapsibleTrigger>Afield</CollapsibleTrigger>
         <CollapsibleContent className="-mx-1 px-1">
           <ul>
             <li>Session 1</li>
@@ -43,7 +43,7 @@ describe("CollapsibleContent smooth height & opacity animation", () => {
   it("unmounts panel content when collapsed", () => {
     const html = renderToStaticMarkup(
       <Collapsible open={false}>
-        <CollapsibleTrigger>Agents-Anywhere</CollapsibleTrigger>
+        <CollapsibleTrigger>Afield</CollapsibleTrigger>
         <CollapsibleContent>
           <ul>
             <li>Hidden Session</li>

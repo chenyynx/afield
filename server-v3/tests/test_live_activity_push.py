@@ -9,21 +9,21 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from fakeredis.aioredis import FakeRedis
 
-from aa_control.core.config import ApnsConfig
-from aa_control.core.models import PushNotificationRequest, PutLiveActivityTokenRequest
-from aa_control.infra.push import (
+from afield_control.core.config import ApnsConfig
+from afield_control.core.models import PushNotificationRequest, PutLiveActivityTokenRequest
+from afield_control.infra.push import (
     ApnsSender,
     PlatformPushProvider,
     PushDeliveryEnvelope,
     PushRetryWorker,
     PushTokenInvalidError,
 )
-from aa_control.infra.push.payload import (
+from afield_control.infra.push.payload import (
     LIVE_ACTIVITY_DISMISS_AFTER_SECONDS,
     build_apns_live_activity_payload,
 )
-from aa_control.infra.redis_store import RedisControlStore
-from aa_control.services.push_service import PushService
+from afield_control.infra.redis_store import RedisControlStore
+from afield_control.services.push_service import PushService
 
 
 def _generate_p8_pem() -> str:
@@ -156,7 +156,7 @@ def test_apns_sender_builds_liveactivity_headers_and_sandbox_host_override() -> 
     cfg = ApnsConfig(
         key_id="KEY1234567",
         team_id="UM3Z9G5DNH",
-        bundle_id="dev.agentsanywhere.v3",
+        bundle_id="dev.afield.v3",
         private_key_pem=_generate_p8_pem(),
         environment="production",
     )
@@ -182,7 +182,7 @@ def test_apns_sender_builds_liveactivity_headers_and_sandbox_host_override() -> 
     url, headers, body = sender.build_request(env)
     assert url.startswith("https://api.sandbox.push.apple.com/3/device/")
     assert headers["apns-push-type"] == "liveactivity"
-    assert headers["apns-topic"] == "dev.agentsanywhere.v3.push-type.liveactivity"
+    assert headers["apns-topic"] == "dev.afield.v3.push-type.liveactivity"
     assert headers["apns-priority"] == "10"
     assert body["aps"]["event"] == "update"
     assert body["aps"]["content-state"]["phase"] == "waiting_approval"
@@ -199,7 +199,7 @@ async def test_platform_push_provider_routes_live_activity_directly_to_apns_even
     cfg = ApnsConfig(
         key_id="KEY1234567",
         team_id="UM3Z9G5DNH",
-        bundle_id="dev.agentsanywhere.v3",
+        bundle_id="dev.afield.v3",
         private_key_pem=_generate_p8_pem(),
         environment="sandbox",
     )

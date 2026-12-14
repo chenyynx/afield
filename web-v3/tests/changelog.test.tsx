@@ -70,7 +70,7 @@ describe("compile-time structured changelog pipeline", () => {
   })
 
   it("filters versions strictly <= localVersion, sorts newest-first, supports localized siblings, and detects drift", () => {
-    const tmp = makeTempDir("aa-changelog-")
+    const tmp = makeTempDir("afield-changelog-")
     try {
       const changelogDir = path.join(tmp, "changelog")
       fs.mkdirSync(path.join(changelogDir, "3.0.0-beta.4"), { recursive: true })
@@ -129,7 +129,7 @@ describe("compile-time structured changelog pipeline", () => {
   })
 
   it("rejects non-SemVer version directories and missing changelog.md", () => {
-    const tmp = makeTempDir("aa-changelog-bad-")
+    const tmp = makeTempDir("afield-changelog-bad-")
     try {
       const badDir = path.join(tmp, "bad-name")
       fs.mkdirSync(path.join(badDir, "v3.0.0"), { recursive: true })

@@ -221,7 +221,7 @@
       "type": "object"
     }
   },
-  "$id": "urn:agents-anywhere:runtime-workflows:1.2:workflow-view",
+  "$id": "urn:afield:runtime-workflows:1.2:workflow-view",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {

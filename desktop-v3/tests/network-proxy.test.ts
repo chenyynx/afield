@@ -87,11 +87,11 @@ test("Desktop service proxy plan builds system, direct, and fixed_servers config
 });
 
 test("SettingsStore persists serviceProxyMode, serviceProxyUrl, and serviceProxyNoProxy", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-proxy-settings-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-proxy-settings-"));
   try {
     const file = path.join(dir, "desktop-settings.json");
     const store1 = new SettingsStore(file, {
-      controlUrl: "https://v3.agents-anywhere.com/api/control",
+      controlUrl: "https://afield.pipicore.cn/api/control",
       serviceProxyMode: "system",
       serviceProxyUrl: null,
       serviceProxyNoProxy: null,
@@ -103,7 +103,7 @@ test("SettingsStore persists serviceProxyMode, serviceProxyUrl, and serviceProxy
       serviceProxyNoProxy: "intranet.local; *.corp",
     });
     const store2 = new SettingsStore(file, {
-      controlUrl: "https://v3.agents-anywhere.com/api/control",
+      controlUrl: "https://afield.pipicore.cn/api/control",
       serviceProxyMode: "system",
     });
     assert.equal(store2.get().serviceProxyMode, "custom");

@@ -82,7 +82,7 @@ async function tryWriteOpfs(accountId: string, vfsPath: string, bytes: Uint8Arra
   try {
     if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) return
     const root = await navigator.storage.getDirectory()
-    const ns = await root.getDirectoryHandle("aa-assistant-vfs", { create: true })
+    const ns = await root.getDirectoryHandle("afield-assistant-vfs", { create: true })
     const acctDir = await ns.getDirectoryHandle(accountId.replace(/[^A-Za-z0-9_-]/g, "_"), {
       create: true,
     })
@@ -100,7 +100,7 @@ async function tryDeleteOpfs(accountId: string, vfsPath: string): Promise<void> 
   try {
     if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) return
     const root = await navigator.storage.getDirectory()
-    const ns = await root.getDirectoryHandle("aa-assistant-vfs")
+    const ns = await root.getDirectoryHandle("afield-assistant-vfs")
     const acctDir = await ns.getDirectoryHandle(accountId.replace(/[^A-Za-z0-9_-]/g, "_"))
     const safeFile = vfsPath.replace(/[^A-Za-z0-9._-]/g, "__")
     await acctDir.removeEntry(safeFile)

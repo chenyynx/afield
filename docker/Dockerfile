@@ -5,7 +5,7 @@ ARG YARN_REGISTRY=
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     NEXT_OUTPUT=export \
-    AGENTS_ANYWHERE_API=
+    AFIELD_API=
 
 WORKDIR /app/web-next
 

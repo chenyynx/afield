@@ -58,7 +58,7 @@ function createControllableCipher(opts: { failDecrypt?: boolean } = {}) {
 }
 
 test("MacKeychainNoticeGate prompts once before first macOS keychain read/write, deduplicates concurrent ops, and persists only on success", async (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-kc-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-kc-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const settingsFile = path.join(dir, "settings.json");
   const secretFile = path.join(dir, "secure-store.json");
@@ -142,7 +142,7 @@ test("MacKeychainNoticeGate prompts once before first macOS keychain read/write,
 });
 
 test("MacKeychainNoticeGate does not persist acknowledgment on Keychain denial, handles cancel, native fallback, and non-darwin no-op", async (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-kc-deny-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-kc-deny-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const secretFile = path.join(dir, "secure-store.json");
 

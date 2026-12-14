@@ -9,7 +9,7 @@ test("buildQuitDialogContent formats localized warnings for managed and attached
 
   const managedZh = buildQuitDialogContent(zh, "managed");
   assert.equal(managedZh.type, "warning");
-  assert.equal(managedZh.title, "退出 Agents Anywhere？");
+  assert.equal(managedZh.title, "退出 Afield？");
   assert.match(managedZh.detail, /离线/);
   assert.deepEqual(managedZh.buttons, ["取消", "退出程序"]);
   assert.equal(managedZh.cancelId, 0);
@@ -19,7 +19,7 @@ test("buildQuitDialogContent formats localized warnings for managed and attached
   assert.match(attachedZh.detail, /外部本机服务仍会继续运行/);
 
   const managedEn = buildQuitDialogContent(en, "managed");
-  assert.equal(managedEn.title, "Quit Agents Anywhere?");
+  assert.equal(managedEn.title, "Quit Afield?");
   assert.match(managedEn.detail, /go offline/i);
   assert.deepEqual(managedEn.buttons, ["Cancel", "Quit"]);
 });

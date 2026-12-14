@@ -3,7 +3,7 @@ import type { HelpMessages } from "./en-help"
 export const zhCNHelp: HelpMessages = {
   "shell.navHelp": "帮助文档",
   "signIn.helpLink": "帮助文档",
-  "signIn.helpFooterPrompt": "第一次使用 Agents Anywhere？",
+  "signIn.helpFooterPrompt": "第一次使用 Afield？",
   "signIn.helpFooterLink": "查看使用指南",
   "help.brandSuffix": "帮助中心",
   "help.backToWorkbench": "返回工作台",
@@ -41,5 +41,5 @@ export const zhCNHelp: HelpMessages = {
   "help.page.orches": "Orches 与 @ 协同",
   "help.page.sharing": "设备共享与排障",
   "help.learnMore": "了解更多…",
-  "help.footerNote": "Agents Anywhere 帮助中心",
+  "help.footerNote": "Afield 帮助中心",
 }

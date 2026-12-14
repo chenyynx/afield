@@ -19,7 +19,7 @@ import { ConnectorHost } from "../src/host/connector-host.js";
 import { ConnectorLock, lockFilePath } from "../src/storage/lock.js";
 import { LogStore } from "../src/storage/log-store.js";
 
-function makeTempDir(t: test.TestContext, prefix = "aa-v3-stab-"): string {
+function makeTempDir(t: test.TestContext, prefix = "afield-v1-stab-"): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;

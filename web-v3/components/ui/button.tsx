@@ -26,9 +26,9 @@ const buttonVariants = cva(
         xs: "h-6 gap-1 px-3 text-xs has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-8 gap-1.5 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         lg: "h-10 gap-2 px-5 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
-        // Calls to action on the public pages: a full pill, as on AA-landingpage.
+        // Calls to action on the public pages: a full pill, as on Afield-landingpage.
         xl: "h-[50px] gap-2.5 rounded-full px-[26px] text-[15px] font-normal [&_svg:not([class*='size-'])]:size-[17px]",
-        // AA-landingpage's .button-small, for header actions.
+        // Afield-landingpage's .button-small, for header actions.
         pill: "h-[34px] gap-2.5 rounded-full px-[17px] text-xs font-normal [&_svg:not([class*='size-'])]:size-[17px]",
         icon: "size-9",
         "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",

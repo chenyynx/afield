@@ -12,7 +12,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP_ROOT = path.resolve(__dirname, "..", "..");
 
 test("resolveBundledFrpcPath prefers packaged Resources on packaged builds and build/connector over node_modules in dev", (t) => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-frpc-path-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-frpc-path-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
   const resourcesPath = path.join(root, "Resources");
@@ -110,7 +110,7 @@ test("installed @corsair-dev/frpc binary for current platform executes --version
   });
   assert.ok(found, `expected bundled frpc binary under ${DESKTOP_ROOT}`);
 
-  const tmp = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-frpc-exec-"));
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-frpc-exec-"));
   t.after(() => rmSync(tmp, { recursive: true, force: true }));
 
   const binCopy = path.join(tmp, process.platform === "win32" ? "frpc.exe" : "frpc");

@@ -111,7 +111,7 @@ describe("Device sharing core helpers & UX invariants", () => {
     ).toBe("协作者")
   })
 
-  it("extracts aa/author_user_id and aa/author_name from AAP timeline turns", () => {
+  it("extracts afield/author_user_id and afield/author_name from AAP timeline turns", () => {
     const messages = mapAapTurnsToMessages(
       [
         {
@@ -126,10 +126,10 @@ describe("Device sharing core helpers & UX invariants", () => {
               type: "user",
               parts: [{ type: "text", text: "Hello from Bob" }],
               ext: {
-                "aa/author_platform": "web",
-                "aa/author_label": "Bob",
-                "aa/author_user_id": "u-bob",
-                "aa/author_name": "Bob",
+                "afield/author_platform": "web",
+                "afield/author_label": "Bob",
+                "afield/author_user_id": "u-bob",
+                "afield/author_name": "Bob",
               },
             },
           ],

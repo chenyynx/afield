@@ -86,7 +86,7 @@ export async function downloadDesktopInstaller(options: {
   try {
     options.signal.throwIfAborted();
     await fs.mkdir(options.directory, { recursive: true, mode: 0o700 });
-    const target = path.join(options.directory, `Agents-Anywhere-${randomUUID()}${extension}`);
+    const target = path.join(options.directory, `Afield-${randomUUID()}${extension}`);
     partial = `${target}.part`;
     output = await fs.open(partial, "wx", 0o600);
 

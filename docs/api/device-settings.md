@@ -61,6 +61,6 @@ Connector 返回 `{"applied": true}`。旧版 Connector 不认识这个方法时
 
 ## Connector 与 Desktop
 
-Connector 把收到的设置放进本机控制通道 `aa.local.v2.Control` 的状态（见[本机 Connector 记录](../../contracts/local-machine/2.0/README.md)）：`getState` 和 `events` 的 `state` 增加 `deviceSettings` 字段，Connector 本次运行还没收到下发时为 `null`。
+Connector 把收到的设置放进本机控制通道 `afield.local.v2.Control` 的状态（见[本机 Connector 记录](../../contracts/local-machine/2.0/README.md)）：`getState` 和 `events` 的 `state` 增加 `deviceSettings` 字段，Connector 本次运行还没收到下发时为 `null`。
 
 Desktop 收到后保存到本机设置文件，所以离线或 Connector 未连上时，仍按最后一次收到的值处理关机；从未收到过时按默认值 `false` 处理。

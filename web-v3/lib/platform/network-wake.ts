@@ -2,7 +2,7 @@
 // `watchDeviceSessions`, `/assistant/events` SSE). Wakes immediately on browser `online`
 // events or explicit `emitNetworkWake()` (visibility return, Electron `powerMonitor.resume`).
 
-export const NETWORK_WAKE_EVENT = "aa-v3:network-wake"
+export const NETWORK_WAKE_EVENT = "afield-v1:network-wake"
 
 export function emitNetworkWake(): void {
   if (typeof window === "undefined") return

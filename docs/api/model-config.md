@@ -10,7 +10,7 @@
 - **按能力渲染**：Runtime 是否接受模型连接、支持哪些协议、改动的范围和生效时机，都来自它声明的 `modelConnection`，客户端不按 Runtime 名称判断。
 - **先拒绝、不忽略**：Runtime 不支持的组合在保存前就被拒绝（`model_connection_unsupported`），不会保存后静默不用。
 - **已应用不等于已验证**：`applied` 表示 Runtime 已采用配置，不代表网关连通。
-- **默认只改 AA 管理的实例**：`scope=native_global` 的 Runtime 会修改其自身全局配置，不跟随当前渠道（`unsupported`，原因 `confirmation_required`），只能单独指定并带 `confirmNativeGlobal: true`。
+- **默认只改 Afield 管理的实例**：`scope=native_global` 的 Runtime 会修改其自身全局配置，不跟随当前渠道（`unsupported`，原因 `confirmation_required`），只能单独指定并带 `confirmNativeGlobal: true`。
 - **切换失败不丢可用性**：切换前保存快照，失败时恢复原配置，见「当前渠道与切换」。
 
 服务器需要设置至少 32 个字符的 `AGENT_SERVER_SECRET` 才能保存手动 Key 和链接 Tokens Anywhere；没有设置时相关写接口返回 409 `secret_unconfigured`，快照中 `secretConfigured` 为 `false`。
@@ -74,7 +74,7 @@ Server 先解析地址的主机名，所有解析结果都必须是公网地址�
 
 已知限制：识别只能确认网关提供某个协议的路由，不能确认每个模型都能走这个协议；Responses 和 Chat Completions 使用同一份模型列表。
 
-`assignments` 是各 Runtime 实际在用的 AA 渠道记录（`actual` 不是 `native` 的 Runtime 各一条）：`{connectorId, runtimeId, profileId, offerFormat, createdRuntime, status, appliedAt, modelConnectionStatus}`，`status` 为 `applied`、`modified`（之后手动改过连接）或 `outdated`（渠道的模型或 Key 已变化，等待重新写入）。切换进度只看渠道状态。
+`assignments` 是各 Runtime 实际在用的 Afield 渠道记录（`actual` 不是 `native` 的 Runtime 各一条）：`{connectorId, runtimeId, profileId, offerFormat, createdRuntime, status, appliedAt, modelConnectionStatus}`，`status` 为 `applied`、`modified`（之后手动改过连接）或 `outdated`（渠道的模型或 Key 已变化，等待重新写入）。切换进度只看渠道状态。
 
 ## 当前渠道与切换
 
@@ -84,7 +84,7 @@ Server 先解析地址的主机名，所有解析结果都必须是公网地址�
 
 | 值 | 含义 |
 | --- | --- |
-| `native` | 设备自带配置：不使用 AA 写入的模型连接 |
+| `native` | 设备自带配置：不使用 Afield 写入的模型连接 |
 | `tokens` | Anywhere 渠道（当前用户已链接的 Tokens Anywhere 配置） |
 | `mpr_…` | 某个手动添加的模型服务（`source=manual` 且 `state=active` 的配置 ID） |
 
@@ -94,7 +94,7 @@ Server 先解析地址的主机名，所有解析结果都必须是公网地址�
 | --- | --- | --- |
 | GET | `/model-config/channel` | 返回渠道状态（见下） |
 | PUT | `/model-config/channel` | `{channel}`；应用当前渠道并立即切换，允许中断运行中的任务；立即返回渠道状态，不等切换完成 |
-| PUT | `/model-config/channel/runtimes/{connectorId}/{runtimeId}` | `{channel: string \| null, confirmNativeGlobal?: boolean}`；`null` 表示跟随当前渠道；`scope=native_global` 的 Runtime 指定 AA 渠道时必须带 `confirmNativeGlobal: true` |
+| PUT | `/model-config/channel/runtimes/{connectorId}/{runtimeId}` | `{channel: string \| null, confirmNativeGlobal?: boolean}`；`null` 表示跟随当前渠道；`scope=native_global` 的 Runtime 指定 Afield 渠道时必须带 `confirmNativeGlobal: true` |
 | POST | `/model-config/channel/retry` | 重新尝试所有 `restored` 和 `failed` 的 Runtime；上次恢复失败时会先完成恢复，再继续应用最新目标；也可带 `{connectorId, runtimeId}` 只重试一个 |
 
 错误：渠道不存在 404 `channel_not_found`；配置已断开 409 `profile_detached`；`tokens` 但未链接 409 `tokens_not_linked`；Runtime 不存在 404。
@@ -159,7 +159,7 @@ Tokens 模型选择变化、轮换 Key、切换账号后，使用 Anywhere 渠�
 
 Connector 2.2.0 起在 `runtime.discover` 结果中声明 `switchFence` 和 `modelProbe`（渠道切换不调用模型探针）。Server 只对声明了 `switchFence` 的 Connector 在 `runtime.validateConfig`、`runtime.start` 中带 `operationId` 和 `switchRevision`：Connector 拒绝比已接受的更早的 `switchRevision`（`switch_revision_stale`），带这两个字段的 `runtime.start` 总是硬替换实例，并在启动结果中回报实际加载的 `configDigest` 和进程标识 `instanceId`。声明了 `modelProbe` 的 Connector 支持独立的 `runtime.probeModelConnection`，不作为切换或恢复的成功条件。渠道自动同步还要求声明 `channelReconcileFence`，将持久化防过期保护扩展到停止操作；缺少该能力时保留配置并提示升级，不执行兼容切换。
 
-外部管理的实例不在切换的保证范围内，例如 Codex App 自己持有的线程、本机独立运行的 Pi。要保证切换生效，让会话交给 AA 管理的实例执行。
+外部管理的实例不在切换的保证范围内，例如 Codex App 自己持有的线程、本机独立运行的 Pi。要保证切换生效，让会话交给 Afield 管理的实例执行。
 
 ## Runtime 模型
 
@@ -167,7 +167,7 @@ Connector 2.2.0 起在 `runtime.discover` 结果中声明 `switchFence` 和 `mod
 
 - **只影响新会话**：新建会话时客户端没有选模型，Connector 就把这个模型写进该会话自己的选择；之后改设置，已有会话的模型不变。会话里仍然可以手动切换模型。
 - **必须是已配置的模型**：接入了模型连接时，`modelId` 必须是 `customModels` 里的模型，否则 Runtime 拒绝保存；没有接入时取 Runtime 自己的模型目录。
-- **不重启**：只改 `model` 时 Runtime 不会重启，也不会打断任务。Codex 和 Claude Code 刷新模型目录；Pi 改写 AA 私有配置里的 `defaultModel`，下一个会话起生效。
+- **不重启**：只改 `model` 时 Runtime 不会重启，也不会打断任务。Codex 和 Claude Code 刷新模型目录；Pi 改写 Afield 私有配置里的 `defaultModel`，下一个会话起生效。
 - **目录标记**：模型目录里对应的那一项 `default` 为 `true`，各端新建会话时会预先选中它。
 
 启用了模型连接的 Runtime 返回的模型目录只展示它实际所在渠道当前启用的模型，保留 Runtime 原生的模型选择标识和目录 revision（与查询或分页一样，仅投影可见模型，不改变 Runtime 的目录）。模型与推理强度继续在输入框中选择。Web 和 Desktop 在 Runtime 实际渠道为 `tokens` 且状态为 `applied` 时，在输入框的模型选择前显示 Anywhere 图标。Pi 自动复用或创建隔离的受管实例，不覆盖本机 Pi；渠道改回 `native` 后新会话回到本机实例。
@@ -182,7 +182,7 @@ Connector 2.2.0 起在 `runtime.discover` 结果中声明 `switchFence` 和 `mod
 
 ## Tokens Anywhere 链接
 
-Tokens Anywhere 是 OAuth 授权服务器，每个 AA 实例是公共 PKCE 客户端 `agents-anywhere`，以 origin 区分。Tokens Anywhere 地址是实例设置，默认取环境变量 `AGENT_SERVER_TOKENS_URL`，必须与 Tokens 的 `TOKENS_PUBLIC_ORIGIN` 完全一致（回跳的 `iss` 按它校验）；回调地址用 `AGENT_SERVER_PUBLIC_ORIGIN` 拼出。同步模型时，网关地址取 Tokens `GET /api/v1/status` 返回的 `apiBaseUrl`，没有时用 Tokens 地址。Tokens 必须设置 `TOKENS_SECRETS_KEY`：否则托管 Key 的明文只在创建时返回一次，AA 之后每次应用都要重新取回，会得到 409 `key_not_kept`。
+Tokens Anywhere 是 OAuth 授权服务器，每个 Afield 实例是公共 PKCE 客户端 `afield`，以 origin 区分。Tokens Anywhere 地址是实例设置，默认取环境变量 `AGENT_SERVER_TOKENS_URL`，必须与 Tokens 的 `TOKENS_PUBLIC_ORIGIN` 完全一致（回跳的 `iss` 按它校验）；回调地址用 `AGENT_SERVER_PUBLIC_ORIGIN` 拼出。同步模型时，网关地址取 Tokens `GET /api/v1/status` 返回的 `apiBaseUrl`，没有时用 Tokens 地址。Tokens 必须设置 `TOKENS_SECRETS_KEY`：否则托管 Key 的明文只在创建时返回一次，Afield 之后每次应用都要重新取回，会得到 409 `key_not_kept`。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -210,7 +210,7 @@ Tokens Anywhere 是 OAuth 授权服务器，每个 AA 实例是公共 PKCE 客�
 | GET | `/integrations/tokens/account` | `{account: {id, displayName, email}, balance: {balance, available, held, bonus}, links: {console, billing, usage}}`。金额是 Tokens Anywhere 给出的人民币元字符串（4 位小数），客户端只做展示，求和时按 0.0001 元的整数计算 |
 | GET | `/integrations/tokens/usage?days=` | `days` 为 1–92，默认 30。返回 `{from, to, items}`，`items` 是整个 Tokens 账户按北京时间日期和模型统计的已结算用量：`date`、`model`、`requests`、`inputTokens`、`outputTokens`、`cacheReadTokens`、`cacheWrite5mTokens`、`cacheWrite1hTokens`、`amountCharged`；没有请求的日期不返回 |
 | POST | `/integrations/tokens/embed-ticket` | `{next?}`，`next` 是要打开的控制台页面，默认 `/console/`，只接受 `/console/` 下的页面（否则 422 `invalid_embed_path`）。返回 `{url, origin, expiresAt}`：`url` 是 Tokens Anywhere 的嵌入起始页，带一次性票据，约 1 分钟内有效、打开即作废；`origin` 是控制台的来源，客户端只接受这个来源发来的 `postMessage`。未链接时 409 `tokens_not_linked`。access token 不离开 Server；响应带 `Cache-Control: no-store` |
-| PUT | `/integrations/tokens/models` | `{disabled: [模型 ID], names: {模型 ID: 名称}}`，关闭模型或改名，只影响 Agents Anywhere。返回 `{applying}`：为 `true` 时使用 Anywhere 渠道的 Runtime 按切换流程重新写入，进度在渠道状态里 |
+| PUT | `/integrations/tokens/models` | `{disabled: [模型 ID], names: {模型 ID: 名称}}`，关闭模型或改名，只影响 Afield。返回 `{applying}`：为 `true` 时使用 Anywhere 渠道的 Runtime 按切换流程重新写入，进度在渠道状态里 |
 
 Tokens 配置的 `offers` 始终是 Tokens 给出的完整模型目录，模型带 `vendor`、`contextWindow`、`maxOutputTokens`（来自 Tokens 价格表，可能为空）；配置另有 `preferences: {disabled, names}`。写入 Runtime 时 Server 先去掉关闭的模型、换上新名称；某种协议的模型全部关闭时，这种协议不再提供给 Runtime。同步模型目录时保留 `preferences`。
 
@@ -227,7 +227,7 @@ Server 保存加密的 refresh token，access token 放在 Redis（没有 Redis 
 ```json
 {
   "secretConfigured": true,
-  "profiles": [{"id": "mpr_…", "source": "tokens", "name": "Tokens Anywhere", "originHost": "tokens.example", "offers": [], "keyHint": "sk-aa-se", "strategyName": "Default", "state": "active", "etag": "1", "updatedAt": "…"}],
+  "profiles": [{"id": "mpr_…", "source": "tokens", "name": "Tokens Anywhere", "originHost": "tokens.example", "offers": [], "keyHint": "sk-afield-se", "strategyName": "Default", "state": "active", "etag": "1", "updatedAt": "…"}],
   "assignments": [{"connectorId": "…", "runtimeId": "codex", "profileId": "mpr_…", "offerFormat": "openai_responses", "createdRuntime": false, "status": "applied", "error": null, "appliedAt": "…", "modelConnectionStatus": {"state": "applied"}}],
   "channel": {"channel": "tokens", "revision": 7, "switch": null, "runtimes": []},
   "tokens": {"available": true, "tokensUrl": "https://tokens.example", "secretConfigured": true, "link": {"status": "linked", "issuer": "https://tokens.example", "account": {"id": "42", "displayName": "Ada", "email": null}, "linkedAt": "…", "relinkSoon": false}}

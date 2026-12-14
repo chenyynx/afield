@@ -13,7 +13,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
     id: "agents-claude",
     title: "Claude Code",
     description:
-      "Agents Anywhere connects to Claude Code on your computer and keeps terminal and workbench conversations in sync. This chapter explains how to install and sign in to Claude Code, use Plan mode, adjust thinking effort, and check subscription quotas.",
+      "Afield connects to Claude Code on your computer and keeps terminal and workbench conversations in sync. This chapter explains how to install and sign in to Claude Code, use Plan mode, adjust thinking effort, and check subscription quotas.",
     keywords: [
       "claude code",
       "claude",
@@ -36,7 +36,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
             items: [
               {
                 title: "Auto-discover or install in one click",
-                body: "If `claude` is already installed on your computer, Agents Anywhere detects it automatically. Otherwise open the device page, click **Claude Code**, and install via official script, Homebrew, WinGet, or npm.",
+                body: "If `claude` is already installed on your computer, Afield detects it automatically. Otherwise open the device page, click **Claude Code**, and install via official script, Homebrew, WinGet, or npm.",
               },
               {
                 title: "Sign in or apply Model Credentials",
@@ -91,7 +91,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
           {
             type: "bullets",
             items: [
-              "**Native SDK runtime**: Agents Anywhere drives Claude Code through its official SDK, so extra CLI launch arguments aren't needed in **Launch** settings.",
+              "**Native SDK runtime**: Afield drives Claude Code through its official SDK, so extra CLI launch arguments aren't needed in **Launch** settings.",
               "**Scratch folders**: Quick chats without a chosen repository live under scratch folders (`~/Documents/Claude`, `~/.claude`) so your project list stays tidy.",
               "**Isolated network proxy**: To route only Claude Code through a proxy, configure **Claude Code Settings › General › Network Proxy** and click **Restart**.",
             ],
@@ -114,7 +114,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
     id: "agents-codex",
     title: "Codex",
     description:
-      "Agents Anywhere connects to Codex on your computer so terminal history and new tasks stay together. This chapter covers installing and signing in to Codex, tuning reasoning effort, managing approvals, and steering active turns.",
+      "Afield connects to Codex on your computer so terminal history and new tasks stay together. This chapter covers installing and signing in to Codex, tuning reasoning effort, managing approvals, and steering active turns.",
     keywords: [
       "codex",
       "openai",
@@ -202,7 +202,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
             type: "bullets",
             items: [
               "**Persistent app-server runtime**: Codex runs through its official `app-server` mode so multiple project conversations stay responsive in parallel.",
-              "**Automatic read-only guard & one-click takeover**: If another Codex window (such as a local terminal) currently holds the write lock for the same conversation, Agents Anywhere opens it read-only while keeping history in sync. Once the other window closes, click **Retry takeover** in the bottom bar to resume writing.",
+              "**Automatic read-only guard & one-click takeover**: If another Codex window (such as a local terminal) currently holds the write lock for the same conversation, Afield opens it read-only while keeping history in sync. Once the other window closes, click **Retry takeover** in the bottom bar to resume writing.",
               "**Custom launch args & isolated proxy**: Override executable paths, arguments, or env vars in **Codex Settings › Launch**, and set a Codex-only proxy in **General › Network Proxy** (click **Restart** after saving).",
               "**Scratch folders**: Quick chats without a project folder are grouped under scratch directories (`~/Documents/Codex`, `~/.codex`).",
             ],
@@ -216,7 +216,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
     id: "agents-antigravity",
     title: "Antigravity",
     description:
-      "Agents Anywhere connects to Antigravity on your computer so its conversations and models stay synced. This chapter covers installing and signing in to Antigravity and choosing whether new chats share storage with Antigravity Desktop.",
+      "Afield connects to Antigravity on your computer so its conversations and models stay synced. This chapter covers installing and signing in to Antigravity and choosing whether new chats share storage with Antigravity Desktop.",
     keywords: [
       "antigravity",
       "agy",
@@ -302,7 +302,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
     id: "agents-dsh",
     title: "DeepSeek Harness",
     description:
-      "Agents Anywhere connects to both the latest DSH Next and the official DSH Desktop app so your DSH conversations sync across desktop, web, and mobile. This chapter covers setup for both desktop clients and everyday notes.",
+      "Afield connects to both the latest DSH Next and the official DSH Desktop app so your DSH conversations sync across desktop, web, and mobile. This chapter covers setup for both desktop clients and everyday notes.",
     keywords: [
       "deepseek harness",
       "dsh",
@@ -335,11 +335,11 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
               },
               {
                 title: "Turn on the plugin on the Plugins page",
-                body: "Open DSH Next, go to its **Plugins** page, and enable the bundled **Agents Anywhere** plugin.",
+                body: "Open DSH Next, go to its **Plugins** page, and enable the bundled **Afield** plugin.",
               },
               {
-                title: "Toggle DeepSeek Harness on in Agents Anywhere",
-                body: "Switch back to **Agents Anywhere**, open your computer's device page, and turn on the **DeepSeek Harness** toggle to start syncing and chatting.",
+                title: "Toggle DeepSeek Harness on in Afield",
+                body: "Switch back to **Afield**, open your computer's device page, and turn on the **DeepSeek Harness** toggle to start syncing and chatting.",
               },
             ],
           },
@@ -360,15 +360,15 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
               {
                 title: "Install via npm package on the Plugins page",
                 body: "Open the **Plugins** page in the official DSH Desktop app and manually install the npm package below:",
-                code: "@agents-anywhere/dsh-agent-bridge",
+                code: "@afield/dsh-agent-bridge",
               },
               {
                 title: "Allow build scripts if prompted",
                 body: "If DSH asks whether to **allow build scripts** during installation, choose **Allow** so the bridge finishes setting up properly.",
               },
               {
-                title: "Enable the plugin and toggle DSH on in Agents Anywhere",
-                body: "Enable the plugin in DSH, then return to **Agents Anywhere** (click **Check again** if needed) and turn on the **DeepSeek Harness** switch on your device page.",
+                title: "Enable the plugin and toggle DSH on in Afield",
+                body: "Enable the plugin in DSH, then return to **Afield** (click **Check again** if needed) and turn on the **DeepSeek Harness** switch on your device page.",
               },
             ],
           },
@@ -376,7 +376,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
             type: "callout",
             tone: "caution",
             title: "Web edition is still in progress",
-            text: "We recommend **DSH Next** or the **official DSH Desktop** app. The standalone web edition is still being adapted—you can install the plugin and try enabling it, though unexpected errors may occur. If you run the standalone DeepSeek Harness CLI, you can also install the bridge with `dsh plugin --profile desktop add @agents-anywhere/dsh-agent-bridge`.",
+            text: "We recommend **DSH Next** or the **official DSH Desktop** app. The standalone web edition is still being adapted—you can install the plugin and try enabling it, though unexpected errors may occur. If you run the standalone DeepSeek Harness CLI, you can also install the bridge with `dsh plugin --profile desktop add @afield/dsh-agent-bridge`.",
           },
         ],
       },
@@ -388,7 +388,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
           {
             type: "bullets",
             items: [
-              "**Two-way live sync**: Messages, approvals, and tool progress stay synchronized in real time between your DSH desktop client and Agents Anywhere on web or phone.",
+              "**Two-way live sync**: Messages, approvals, and tool progress stay synchronized in real time between your DSH desktop client and Afield on web or phone.",
               "**Reuses your existing DSH setup**: Uses the models, skills, and plugins already configured in DSH—no duplicate API keys needed.",
               "**Multi-window read-only guard**: If another window is actively writing to the same conversation, secondary views open read-only to prevent conflicts.",
             ],
@@ -403,7 +403,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
           {
             type: "callout",
             title: "DSH Next starts automatically for you",
-            text: "If you use **DSH Next** and have already enabled the Agents Anywhere plugin once, you don't have to launch DSH Next manually beforehand—Agents Anywhere will automatically start DSH Next for you when needed. If you use the **official DSH Desktop** app, keep it running with the plugin enabled.",
+            text: "If you use **DSH Next** and have already enabled the Afield plugin once, you don't have to launch DSH Next manually beforehand—Afield will automatically start DSH Next for you when needed. If you use the **official DSH Desktop** app, keep it running with the plugin enabled.",
           },
         ],
       },
@@ -414,7 +414,7 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
     id: "agents-workbuddy",
     title: "WorkBuddy",
     description:
-      "Agents Anywhere connects to WorkBuddy so your WorkBuddy conversations are synced and managed alongside your other chats. You can use WorkBuddy in Agents Anywhere just like any other agent; this chapter covers setup, everyday controls, and built-in slash commands.",
+      "Afield connects to WorkBuddy so your WorkBuddy conversations are synced and managed alongside your other chats. You can use WorkBuddy in Afield just like any other agent; this chapter covers setup, everyday controls, and built-in slash commands.",
     keywords: [
       "workbuddy",
       "workbuddy.cn",
@@ -434,12 +434,12 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "Unlike CLI agents that need separate API keys, Agents Anywhere connects directly to the WorkBuddy Desktop app running on your computer:",
+            text: "Unlike CLI agents that need separate API keys, Afield connects directly to the WorkBuddy Desktop app running on your computer:",
           },
           {
             type: "bullets",
             items: [
-              "**Reuses your WorkBuddy account and models**: Once WorkBuddy Desktop is signed in, Agents Anywhere detects your account and loads your available models automatically—no extra login or API key needed.",
+              "**Reuses your WorkBuddy account and models**: Once WorkBuddy Desktop is signed in, Afield detects your account and loads your available models automatically—no extra login or API key needed.",
               "**Syncs existing history**: Conversations created in WorkBuddy Desktop appear in your sidebar so you can pick them up from phone, web, or another laptop.",
               "**Full tool timelines**: File reads, edits, and shell commands with their outputs are enriched locally and shown inline alongside replies.",
               "**Local-first bridge**: Communication with WorkBuddy stays on your computer first, then travels over your computer's Standard Protection or End-to-End Encrypted tunnel.",
@@ -464,8 +464,8 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
                 body: "Sign in with your WorkBuddy account and turn on remote mobile access for this device in WorkBuddy settings.",
               },
               {
-                title: "Switch back to Agents Anywhere",
-                body: "Return to the device page (or click **Search again** in the WorkBuddy setup sheet). Agents Anywhere detects your running WorkBuddy automatically and marks it ready.",
+                title: "Switch back to Afield",
+                body: "Return to the device page (or click **Search again** in the WorkBuddy setup sheet). Afield detects your running WorkBuddy automatically and marks it ready.",
               },
             ],
           },
@@ -638,16 +638,16 @@ export const HELP_AGENT_ARTICLES_EN: Record<AgentArticleId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "Agents Anywhere supports two open protocols for driving local agents so you can connect both community CLI tools and native integrations:",
+            text: "Afield supports two open protocols for driving local agents so you can connect both community CLI tools and native integrations:",
           },
           {
             type: "table",
-            head: ["", "ACP (Agent Client Protocol)", "Native AAP (Anywhere Agent Protocol)"],
+            head: ["", "ACP (Agent Client Protocol)", "Native AAP (Afield Agent Protocol)"],
             rows: [
               [
                 "Role",
                 "Broad open protocol supported by many third-party coding CLIs",
-                "Agents Anywhere's native protocol with the richest set of controls",
+                "Afield's native protocol with the richest set of controls",
               ],
               [
                 "Built-in examples",

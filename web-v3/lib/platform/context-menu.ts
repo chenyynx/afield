@@ -1,7 +1,7 @@
 /**
  * Unified context menu dispatcher for `web-v3` & `desktop-v3`:
  *
- * - Inside Agents Anywhere Desktop (`window.aaDesktop.showContextMenu`), EVERY right-click menu
+ * - Inside Afield Desktop (`window.afieldDesktop.showContextMenu`), EVERY right-click menu
  *   opens a genuine OS-native menu (`Electron.Menu.popup`) that renders natively above all
  *   surfaces (including embedded `WebContentsView` side browsers).
  * - In standard web browsers, `openContextMenu` falls back to an accessible top-layer popover

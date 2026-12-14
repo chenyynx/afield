@@ -1,16 +1,16 @@
 // Experimental controlled mode ("被控模式", docs/v3/assistant-and-files-proposal.md §7): this browser tab's Portable
-// Assistant temporarily registers as an online instance on the MeshCall Router, serving `aa.v3.Sessions` so other AA
+// Assistant temporarily registers as an online instance on the MeshCall Router, serving `afield.v1.Sessions` so other Afield
 // clients can list and open its conversations. Closing or hiding the tab takes it offline.
 //
 // What exists today (no server-v3 change needed for the control-plane half):
 //   1. POST /devices/register      (user Bearer)   → device id + secret          (kept in IndexedDB, reused)
-//   2. POST /devices/router-token  (device secret) → `mt_` tokens whose scopes allow registering aa.v3.Sessions,
+//   2. POST /devices/router-token  (device secret) → `mt_` tokens whose scopes allow registering afield.v1.Sessions,
 //                                                    pinned to instance_id = device id
-//   3. aa.v3.Control/presence      (client stream) → online while the stream lives (45 s TTL in Redis)
+//   3. afield.v1.Control/presence      (client stream) → online while the stream lives (45 s TTL in Redis)
 //
 // What is missing: `meshcall/web` 0.4 is call-only. Its WebSocket transport always says `role: "client"` in `hello`
 // and its `Mesh` has no `mount` / `startServing`, no tunnel host and no Noise responder; serving lives only in the
-// Node entry (`node:http`, `ws`). So there is no way to *serve* `aa.v3.Sessions` from a browser yet. The serving side
+// Node entry (`node:http`, `ws`). So there is no way to *serve* `afield.v1.Sessions` from a browser yet. The serving side
 // is therefore behind `BrowserServiceHost`; until an implementation exists the controller refuses to start, and it
 // never publishes presence for a device that cannot answer calls.
 
@@ -26,7 +26,7 @@ import type {
 } from "@/lib/types/v3"
 
 export const CONTROLLED_MODE_VERSION = "3.0.0-web-experimental"
-export const SESSIONS_SERVICE = "aa.v3.Sessions"
+export const SESSIONS_SERVICE = "afield.v1.Sessions"
 const PRESENCE_INTERVAL_MS = 20_000
 
 // ── Availability ──
@@ -100,7 +100,7 @@ export function getBrowserServiceHost(): BrowserServiceHost | null {
   return registeredHost
 }
 
-// ── aa.v3.Sessions adapter (read-only for now) ──
+// ── afield.v1.Sessions adapter (read-only for now) ──
 
 export function conversationToSessionSummary(conv: LocalAssistantConversation, deviceId: string): SessionSummary {
   return {
@@ -127,7 +127,7 @@ export function conversationsToSessionList(
 }
 
 /**
- * The `aa.v3.Sessions` surface this tab would serve: `list` and `watch_list` over the local conversations. Turn
+ * The `afield.v1.Sessions` surface this tab would serve: `list` and `watch_list` over the local conversations. Turn
  * streaming (`watch`, `send`, approvals) needs the assistant run loop to be driven remotely and is left for when
  * serving is possible at all.
  */
@@ -214,7 +214,7 @@ export interface ControlledModeDeps {
   store: ControlledDeviceStore
   registerDevice: (payload: { name: string; platform: DeviceRecord["platform"]; mode_hint: "normal"; connector_version: string }) => Promise<RegisterDeviceResponse>
   issueDeviceRouterToken: (payload: { device_id: string; device_secret: string }) => Promise<DeviceRouterTokenResponse>
-  /** Keep `aa.v3.Control/presence` open with these reports until `signal` aborts. */
+  /** Keep `afield.v1.Control/presence` open with these reports until `signal` aborts. */
   runPresence: (entry: RouterTokenEntry, reports: AsyncIterable<PresenceReport>, signal: AbortSignal) => Promise<void>
   services: (deviceId: string) => ServedService[]
   host: BrowserServiceHost | null
@@ -386,7 +386,7 @@ export async function runPresenceOverMeshcallWeb(
   signal.addEventListener("abort", onAbort, { once: true })
   try {
     await mesh.connect()
-    await mesh.clientStream("aa.v3.Control", "presence", {}, reports, { signal })
+    await mesh.clientStream("afield.v1.Control", "presence", {}, reports, { signal })
   } finally {
     signal.removeEventListener("abort", onAbort)
     await mesh.close().catch(() => undefined)

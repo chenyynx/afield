@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/cli"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/config"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/mcp"
+	"github.com/chenyynx/afield/orches-cli/internal/cli"
+	"github.com/chenyynx/afield/orches-cli/internal/config"
+	"github.com/chenyynx/afield/orches-cli/internal/mcp"
 )
 
 type mockMcpEnv struct {
@@ -235,7 +235,7 @@ func newMockMcpEnv(t *testing.T) *mockMcpEnv {
 	env.adminSrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		env.adminCalls.Add(1)
 		switch r.URL.Path {
-		case "/v1/call/aa.v3.LocalAdmin/status":
+		case "/v1/call/afield.v1.LocalAdmin/status":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"device_id":   env.localDeviceID,
 				"device_name": "mac",
@@ -245,14 +245,14 @@ func newMockMcpEnv(t *testing.T) *mockMcpEnv {
 				"mcp_url":     env.localSrv.URL + "/mcp",
 				"server_url":  env.cloudSrv.URL + "/api/control",
 			})
-		case "/v1/call/aa.v3.LocalAdmin/auth_status":
+		case "/v1/call/afield.v1.LocalAdmin/auth_status":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"logged_in":    true,
 				"server_url":   env.cloudSrv.URL + "/api/control",
 				"access_level": "full",
 				"user":         map[string]any{"id": "u1", "email": "dev@example.com"},
 			})
-		case "/v1/call/aa.v3.LocalAdmin/get_access_token":
+		case "/v1/call/afield.v1.LocalAdmin/get_access_token":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"access_token": "user_full_tok",
 				"server_url":   env.cloudSrv.URL + "/api/control",

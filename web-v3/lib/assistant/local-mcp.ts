@@ -8,7 +8,7 @@ import type {
 } from "@/lib/platform/desktop"
 import type { AssistantMcpServerConfig, UserPreferences } from "@/lib/storage/idb"
 
-export const LOCAL_MCP_SERVER_ID = "aa-local-mcp"
+export const LOCAL_MCP_SERVER_ID = "afield-local-mcp"
 
 /** Whether the local Connector currently permits loopback Local MCP (offline, normal, or encrypted when opted in). */
 export function isLocalMcpAvailable(status: LocalAdminStatus | null | undefined): boolean {
@@ -30,8 +30,8 @@ export function isOrchesLocalMcpEnabled(
   if (typeof preferences.assistantLocalMcpEnabled === "boolean") {
     return preferences.assistantLocalMcpEnabled
   }
-  // Default ON offline when no remote built-in AA /mcp is mounted.
-  return !preferences.assistantMcpServers.some((srv) => srv.enabled && srv.isBuiltInAA)
+  // Default ON offline when no remote built-in Afield /mcp is mounted.
+  return !preferences.assistantMcpServers.some((srv) => srv.enabled && srv.isBuiltInAfield)
 }
 
 /** Fetch the current local MCP URL & Bearer token as an `AssistantMcpServerConfig` for Pi Lite. */
@@ -50,7 +50,7 @@ export async function resolveOrchesLocalMcpServer(
     url: cfg.url,
     token: cfg.token,
     enabled: true,
-    isBuiltInAA: true,
+    isBuiltInAfield: true,
   }
 }
 
@@ -64,14 +64,14 @@ export function buildExternalMcpJsonSnippets(config: LocalAdminLocalMcpConfig): 
   const stdioEnv = config.stdio_env ?? {}
   const hasEnv = Object.keys(stdioEnv).length > 0
   const stdioEntry: Record<string, unknown> = {
-    command: config.stdio_command ?? "aa-connector",
+    command: config.stdio_command ?? "afield-connector",
     args: config.stdio_args ?? ["mcp-stdio"],
     ...(hasEnv ? { env: stdioEnv } : {}),
   }
   const stdioJson = JSON.stringify(
     {
       mcpServers: {
-        "agents-anywhere": stdioEntry,
+        "afield": stdioEntry,
       },
     },
     null,
@@ -85,7 +85,7 @@ export function buildExternalMcpJsonSnippets(config: LocalAdminLocalMcpConfig): 
   const httpJson = JSON.stringify(
     {
       mcpServers: {
-        "agents-anywhere": httpEntry,
+        "afield": httpEntry,
       },
     },
     null,

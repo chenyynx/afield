@@ -3,8 +3,8 @@
  *
  *   - single-instance lock + `local-admin.json` discovery (spec 1.8)
  *   - `state.db` / `cache.db` / logs, SAS pairing, `DeviceGate`, terminals, previews, `MultiAgentAapHub`
- *   - `LocalMesh`  (embedded 127.0.0.1 router): `aa.v3.LocalAdmin` + the 7 business services, no pairing
- *   - `RemoteMesh` (cloud edge router, only while online): `aa.v3.DeviceAdmin` + the 7 business services behind `DeviceGate`
+ *   - `LocalMesh`  (embedded 127.0.0.1 router): `afield.v1.LocalAdmin` + the 7 business services, no pairing
+ *   - `RemoteMesh` (cloud edge router, only while online): `afield.v1.DeviceAdmin` + the 7 business services behind `DeviceGate`
  *
  * It also implements the controller interfaces of `LocalAdminService` and `DeviceAdminService`, i.e. all account,
  * enrollment, mode, pairing and client state changes of the device live here (single writer).
@@ -167,7 +167,7 @@ export interface ConnectorHostOptions {
   agentHandlerFactory?: AgentHandlerFactory;
   hubOptions?: Partial<MultiAgentAapHubOptions>;
   sasOptions?: Partial<SasPairingManagerOptions>;
-  /** Presence heartbeats to `aa.v3.Control` (default on while online). */
+  /** Presence heartbeats to `afield.v1.Control` (default on while online). */
   enablePresence?: boolean;
   /** Tests build the Mesh to the "cloud" edge Router here (default: bearer token from `fetchRouterTokens`). */
   buildRemoteMesh?: (entry: RouterTokenEntry, credentials: { token: () => Promise<string> }) => Mesh;
@@ -219,7 +219,7 @@ export async function probeLocalAdminOverMesh(
     }
     mesh = connected;
     const status = await connected.unary<Record<string, never>, LocalAdminStatus>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "status",
       {},
       { timeoutMs },
@@ -334,7 +334,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
   #appearanceSyncRequested = false;
   #driveProgressInFlight = new Set<string>();
 
-  /** `aa.v3.LocalAdmin` lives on its own Mesh for the whole host lifetime (never re-mounted). */
+  /** `afield.v1.LocalAdmin` lives on its own Mesh for the whole host lifetime (never re-mounted). */
   #localAdminMesh: Mesh | null = null;
   #localAdminServing: RunningServer | null = null;
   /** The 7 business services follow the active instance id (machine id <-> device id). */
@@ -536,7 +536,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
           getMode: () => this.#activeProfile()?.binding?.mode ?? null,
           isMcpAllowed: () => this.#effectiveAllowLocalMcp(),
           getToken: () => this.#stateDb.getOrCreateLocalMcpToken(),
-          httpCorsOrigins: this.options.httpCorsOrigins ?? ["app://aa"],
+          httpCorsOrigins: this.options.httpCorsOrigins ?? ["app://afield"],
           preferredPort: this.#resolveLocalMcpPort(),
           onLog: (level, message, fields) => this.#log(level, message, fields),
         });
@@ -546,7 +546,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
           ...(this.options.host ? { host: this.options.host } : {}),
           ...(this.options.port !== undefined ? { port: this.options.port } : {}),
           ...(this.options.routerBinaryPath ? { binaryPath: this.options.routerBinaryPath } : {}),
-          httpCorsOrigins: this.options.httpCorsOrigins ?? ["app://aa"],
+          httpCorsOrigins: this.options.httpCorsOrigins ?? ["app://afield"],
         });
         await this.#router.start();
         checkNotStopped();
@@ -848,7 +848,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
   #resolveLocalMcpPort(): number {
     if (this.options.mcpPort !== undefined) return this.options.mcpPort;
     if (this.options.skipLock || this.options.port !== undefined) return 0;
-    const rawEnv = process.env.AA_LOCAL_MCP_PORT?.trim();
+    const rawEnv = process.env.AFIELD_LOCAL_MCP_PORT?.trim();
     if (rawEnv) {
       const parsed = Number.parseInt(rawEnv, 10);
       if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535) return parsed;
@@ -872,7 +872,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
     const extraDirArgs = path.resolve(this.dataDir) !== path.resolve(defaultDir) ? ["--data-dir", this.dataDir] : [];
     const argvEntry = process.argv[1] ? path.resolve(process.argv[1]) : "";
     const hasScriptEntry = /\.(?:[cm]?js)$/i.test(argvEntry);
-    const stdioCommand = hasScriptEntry ? process.execPath : "aa-connector";
+    const stdioCommand = hasScriptEntry ? process.execPath : "afield-connector";
     const stdioArgs = hasScriptEntry
       ? [argvEntry, "mcp", "serve", ...extraDirArgs]
       : ["mcp", "serve", ...extraDirArgs];
@@ -1149,7 +1149,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
           ? input.serverUrl
           : (this.#activeProfile()?.serverUrl ||
               this.options.defaultServerUrl ||
-              process.env.AA_SERVER_URL?.trim() ||
+              process.env.AFIELD_SERVER_URL?.trim() ||
               DEFAULT_CLOUD_SERVER_URL);
       let serverUrl = normalizeCliServerUrl(rawServer);
       if (serverUrl === "") {
@@ -2429,7 +2429,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
     if (this.#hostUpdateWatchers.size === 0 || !current.supported) {
       throw new MeshCallError(
         "failed_precondition",
-        "Remote updates require Agents Anywhere Desktop on this device",
+        "Remote updates require Afield Desktop on this device",
         { retryable: false, details: { reason: "remote_update_unsupported" } },
       );
     }

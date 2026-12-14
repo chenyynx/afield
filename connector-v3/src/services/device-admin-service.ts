@@ -5,7 +5,7 @@ import { CONNECTOR_VERSION } from "../common/version.js";
 import { DeviceModeSchema, type DeviceMode } from "../contracts/timeline-types.js";
 import type { SasPairingManager } from "../security/sas-pairing.js";
 
-export const DEVICE_ADMIN_SERVICE_NAME = "aa.v3.DeviceAdmin";
+export const DEVICE_ADMIN_SERVICE_NAME = "afield.v1.DeviceAdmin";
 
 // ── schemas ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -195,7 +195,7 @@ function defaultResolveCaller(ctx: RpcContext): CallerIdentity {
   if (principal.startsWith("local_")) {
     return { surface: "local", kind: "local_client", clientId: `principal:${principal}`, tokenPrincipal: principal };
   }
-  if (principal.startsWith("mcp:") || ctx.metadata["aa-caller"] === "mcp") {
+  if (principal.startsWith("mcp:") || ctx.metadata["afield-caller"] === "mcp") {
     return { surface: "remote", kind: "mcp", clientId: `principal:${principal}`, tokenPrincipal: principal };
   }
   return {
@@ -211,7 +211,7 @@ function failedPrecondition(reason: string, message: string): MeshCallError {
 }
 
 /**
- * `aa.v3.DeviceAdmin` (RemoteMesh only, targeted): the control-plane management channel without business
+ * `afield.v1.DeviceAdmin` (RemoteMesh only, targeted): the control-plane management channel without business
  * content: liveness, tunnel session teardown, update check, rename and the public SAS pairing relay.
  * It never reads or writes sessions and never changes mode / allow-list on its own.
  */

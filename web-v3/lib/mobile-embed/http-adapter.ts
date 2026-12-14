@@ -1,4 +1,4 @@
-// `MobileControlHttpAdapter`: routes `control-http.ts` relative-path requests through `aa.native/3`
+// `MobileControlHttpAdapter`: routes `control-http.ts` relative-path requests through `afield.native/3`
 // `http.request` / `http.response` so the WebView never holds real Bearer tokens or talks directly
 // to `server-v3` (working seamlessly under `connect-src 'none'` strict CSP).
 
@@ -52,12 +52,12 @@ async function bodyInitToBase64(body: BodyInit | null | undefined): Promise<stri
   if (typeof Blob !== "undefined" && body instanceof Blob) {
     return bytesToBase64(new Uint8Array(await body.arrayBuffer()))
   }
-  throw new Error("Unsupported request body type for aa.native/3 http.request")
+  throw new Error("Unsupported request body type for afield.native/3 http.request")
 }
 
 /**
  * Strips the configured `serverUrl` prefix so only a strictly validated relative path
- * (e.g. `/drive/list?path=%2F`) is ever sent over `aa.native/3`.
+ * (e.g. `/drive/list?path=%2F`) is ever sent over `afield.native/3`.
  */
 export function toBridgeRelativePath(pathOrUrl: string, serverUrl?: string): string {
   let candidate = pathOrUrl
@@ -105,7 +105,7 @@ export class MobileControlHttpAdapter {
     }
     let text: string
     if (resp.bodyBlobUrl) {
-      // Zero-Base64 binary bypass over iOS `WKURLSchemeHandler` (`aa-app://blob/<token>`).
+      // Zero-Base64 binary bypass over iOS `WKURLSchemeHandler` (`afield-app://blob/<token>`).
       const blobResp = await fetch(resp.bodyBlobUrl, init.signal ? { signal: init.signal } : undefined)
       text = await blobResp.text()
     } else {

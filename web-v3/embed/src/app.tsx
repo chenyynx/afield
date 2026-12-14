@@ -17,10 +17,10 @@ function useAppearance(a: Appearance) {
     const html = document.documentElement
     html.classList.toggle("dark", a.scheme === "dark")
     html.style.colorScheme = a.scheme
-    html.style.setProperty("--aa-inset-top", `${a.insets.top}px`)
-    html.style.setProperty("--aa-inset-bottom", `${a.insets.bottom}px`)
-    html.style.setProperty("--aa-inset-left", `${a.insets.left}px`)
-    html.style.setProperty("--aa-inset-right", `${a.insets.right}px`)
+    html.style.setProperty("--afield-inset-top", `${a.insets.top}px`)
+    html.style.setProperty("--afield-inset-bottom", `${a.insets.bottom}px`)
+    html.style.setProperty("--afield-inset-left", `${a.insets.left}px`)
+    html.style.setProperty("--afield-inset-right", `${a.insets.right}px`)
     // Read by the thread's height estimates (thread.tsx): the root size is set inline.
     html.style.fontSize = `${16 * a.fontScale}px`
     html.toggleAttribute("data-reduce-motion", a.reduceMotion)
@@ -49,10 +49,10 @@ export function App({ controller }: { controller: EmbedController }) {
           <main
             className="min-h-dvh"
             style={{
-              paddingTop: "calc(var(--aa-inset-top) + 0.75rem)",
-              paddingBottom: "calc(var(--aa-inset-bottom) + 1rem)",
-              paddingLeft: "calc(var(--aa-inset-left) + 1rem)",
-              paddingRight: "calc(var(--aa-inset-right) + 1rem)",
+              paddingTop: "calc(var(--afield-inset-top) + 0.75rem)",
+              paddingBottom: "calc(var(--afield-inset-bottom) + 1rem)",
+              paddingLeft: "calc(var(--afield-inset-left) + 1rem)",
+              paddingRight: "calc(var(--afield-inset-right) + 1rem)",
             }}
           >
             <ConversationView key={view.session_id} controller={controller} view={view} appearance={appearance} strings={strings} />
@@ -88,13 +88,13 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   }
 
   componentDidCatch(error: Error) {
-    console.error("[aa.render] render failed", error)
+    console.error("[afield.render] render failed", error)
   }
 
   render() {
     if (this.state.error)
       return (
-        <pre className="m-4 rounded-xl bg-muted p-3 text-xs whitespace-pre-wrap text-destructive" style={{ marginTop: "calc(var(--aa-inset-top) + 1rem)" }}>
+        <pre className="m-4 rounded-xl bg-muted p-3 text-xs whitespace-pre-wrap text-destructive" style={{ marginTop: "calc(var(--afield-inset-top) + 1rem)" }}>
           {String(this.state.error.stack ?? this.state.error.message)}
         </pre>
       )

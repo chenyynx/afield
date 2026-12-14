@@ -46,7 +46,7 @@ export interface GlobalSettings {
   allowMcp: boolean;
   /** Local loopback (`127.0.0.1`) MCP preference (default `true`). */
   allowLocalMcp: boolean;
-  /** Outbound proxy for connecting to Agents Anywhere services (login, tunnel, drive, previews — never Agents). */
+  /** Outbound proxy for connecting to Afield services (login, tunnel, drive, previews — never Agents). */
   serviceProxy: ProxyConfig;
   /** Outbound proxy policy for newly opened terminals and one-shot terminal commands (`system` | `custom` | `direct` = do not inject). */
   terminalProxy: ProxyConfig;

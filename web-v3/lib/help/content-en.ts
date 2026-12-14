@@ -7,7 +7,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
     id: "overview",
     title: "Help Center",
     description:
-      "User documentation for Agents Anywhere. Start here if you're new to the workbench, looking for where a setting lives, deciding between protection levels, or setting up a specific agent.",
+      "User documentation for Afield. Start here if you're new to the workbench, looking for where a setting lives, deciding between protection levels, or setting up a specific agent.",
     keywords: ["overview", "help", "guide", "documentation", "start", "docs"],
     actions: [
       { href: "/help/settings", label: "Explore settings", variant: "default" },
@@ -16,12 +16,12 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
     sections: [
       {
         id: "what-it-is",
-        title: "What Agents Anywhere Is",
+        title: "What Afield Is",
         keywords: ["workbench", "desktop", "web", "mobile", "how it works"],
         blocks: [
           {
             type: "prose",
-            text: "Agents Anywhere is a cross-device workbench for coding agents. Run Claude Code, Codex, WorkBuddy, DeepSeek Harness, Antigravity, OpenCode, and other agents on your own computers, then continue conversations, approve actions, preview files, and use terminals from Desktop, Web, iOS, or Android.",
+            text: "Afield is a cross-device workbench for coding agents. Run Claude Code, Codex, WorkBuddy, DeepSeek Harness, Antigravity, OpenCode, and other agents on your own computers, then continue conversations, approve actions, preview files, and use terminals from Desktop, Web, iOS, or Android.",
           },
           {
             type: "prose",
@@ -93,7 +93,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
               {
                 href: "/help/agents/dsh",
                 title: "DeepSeek Harness",
-                body: "Supports both DSH Next and official DSH Desktop—enable the plugin and toggle DSH on in Agents Anywhere.",
+                body: "Supports both DSH Next and official DSH Desktop—enable the plugin and toggle DSH on in Afield.",
                 agentIds: ["dsh"],
               },
               {
@@ -141,7 +141,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
                 defaultOpen: true,
               },
               {
-                question: "Can I use Agents Anywhere without signing in?",
+                question: "Can I use Afield without signing in?",
                 answer:
                   "Yes. The Desktop app (macOS, Windows, Linux) works completely offline for local agents, conversations, files, and terminals. You only need a cloud account when you want remote access from another device, cross-device sync, or device sharing.",
               },
@@ -166,12 +166,12 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
     id: "getting-started",
     title: "Quickstart & Modes",
     description:
-      "This chapter introduces what Agents Anywhere does and what problems it solves, explains what works offline versus signed in to a cloud account, and walks through connecting your first computer, server, or phone.",
+      "This chapter introduces what Afield does and what problems it solves, explains what works offline versus signed in to a cloud account, and walks through connecting your first computer, server, or phone.",
     keywords: ["quickstart", "introduction", "purpose", "offline", "sign in", "desktop", "mobile", "qr", "headless", "server", "add device"],
     sections: [
       {
         id: "what-it-solves",
-        title: "What Agents Anywhere Does & Why Use It",
+        title: "What Afield Does & Why Use It",
         keywords: ["introduction", "purpose", "workbench", "cross-device"],
         blocks: [
           {
@@ -180,7 +180,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
           },
           {
             type: "prose",
-            text: "Agents Anywhere brings those tools together into one **cross-device coding agent workbench**:",
+            text: "Afield brings those tools together into one **cross-device coding agent workbench**:",
           },
           {
             type: "bullets",
@@ -224,7 +224,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
             items: [
               {
                 title: "Daily laptop or workstation: install Desktop",
-                body: "Install Agents Anywhere Desktop on macOS, Windows, or Linux. Its built-in connection service starts automatically and discovers installed agents such as Claude Code, Codex, WorkBuddy, DeepSeek Harness, and Antigravity.",
+                body: "Install Afield Desktop on macOS, Windows, or Linux. Its built-in connection service starts automatically and discovers installed agents such as Claude Code, Codex, WorkBuddy, DeepSeek Harness, and Antigravity.",
               },
               {
                 title: "Turn on remote access when ready",
@@ -265,7 +265,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
     id: "mobile",
     title: "iOS & Android Apps",
     description:
-      "Agents Anywhere ships native apps for iPhone, iPad, and Android phones, tablets, and foldables. This chapter covers system requirements, QR code sign-in, push notifications, Dynamic Island Live Activities, and how background updates work on mobile.",
+      "Afield ships native apps for iPhone, iPad, and Android phones, tablets, and foldables. This chapter covers system requirements, QR code sign-in, push notifications, Dynamic Island Live Activities, and how background updates work on mobile.",
     keywords: [
       "ios",
       "ipad",
@@ -383,7 +383,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
     id: "settings",
     title: "Settings",
     description:
-      "Agents Anywhere separates settings across Global Settings, Device Settings, and Agent Settings so options don't collide. This chapter maps out each entry point and what lives inside it so you can find any control quickly.",
+      "Afield separates settings across Global Settings, Device Settings, and Agent Settings so options don't collide. This chapter maps out each entry point and what lives inside it so you can find any control quickly.",
     keywords: ["settings", "this app", "account", "device settings", "agent settings", "sleep", "hidden"],
     actions: [{ href: "/help/proxies", label: "Network proxies guide", variant: "outline" }],
     sections: [
@@ -556,7 +556,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "Developers often need different routing for different traffic—for example, connecting the app directly to a local or regional server while routing only one agent or terminal through a proxy. Agents Anywhere keeps three separate proxy scopes that never interfere with each other:",
+            text: "Developers often need different routing for different traffic—for example, connecting the app directly to a local or regional server while routing only one agent or terminal through a proxy. Afield keeps three separate proxy scopes that never interfere with each other:",
           },
           {
             type: "table",
@@ -572,7 +572,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
                 "**Terminal Proxy**",
                 "Device Settings › **General › Terminal Proxy**",
                 "Newly opened interactive terminals and one-shot commands on this computer (`git`, `npm`, `uv`, `curl`, etc.)",
-                "Agents Anywhere service or coding agents",
+                "Afield service or coding agents",
               ],
               [
                 "**Agent Proxy**",
@@ -748,7 +748,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "Agents Anywhere has two independent encryption controls that protect different data:",
+            text: "Afield has two independent encryption controls that protect different data:",
           },
           {
             type: "table",
@@ -810,7 +810,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
     id: "agents",
     title: "Agents & Updates",
     description:
-      "This chapter explains how Agents Anywhere discovers, checks, and updates coding agents on your computers, compares the three ways to configure models, and covers subscription usage and process restarts.",
+      "This chapter explains how Afield discovers, checks, and updates coding agents on your computers, compares the three ways to configure models, and covers subscription usage and process restarts.",
     keywords: ["agents", "claude", "codex", "workbuddy", "deepseek harness", "antigravity", "opencode", "kilo code", "goose", "updates", "version check", "models", "credentials", "usage"],
     actions: [{ href: "/help/credentials", label: "Model Credentials guide", variant: "outline" }],
     sections: [
@@ -821,7 +821,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "Agents Anywhere automatically detects coding agents installed on each work computer—no manual config files required. Five flagship agents ship with first-party native integrations, alongside a wide catalog of one-click CLI agents:",
+            text: "Afield automatically detects coding agents installed on each work computer—no manual config files required. Five flagship agents ship with first-party native integrations, alongside a wide catalog of one-click CLI agents:",
           },
           {
             type: "figure",
@@ -952,7 +952,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "For built-in CLI agents (such as Claude Code, Codex, and OpenCode), Agents Anywhere checks for newer versions and lets you upgrade in one click without switching to a terminal:",
+            text: "For built-in CLI agents (such as Claude Code, Codex, and OpenCode), Afield checks for newer versions and lets you upgrade in one click without switching to a terminal:",
           },
           {
             type: "bullets",
@@ -960,7 +960,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
               "**Automatic checks with device caching**: Opening an online computer's device page checks installed built-in agents for updates (cached on the device for 6 hours to avoid redundant requests) and shows an inline **Update to vX.Y.Z** pill whenever a newer release is available.",
               "**Manual refresh & one-click upgrade**: Under **Agent Settings › General › Version**, click **Check for updates** anytime or click **Update now** to upgrade and cleanly restart the agent.",
               "**Expandable logs on failure**: If an upgrade fails due to network or permission issues, expand **Show update log** right inside the dialog to inspect the output (installer and updater network traffic follows **Settings › This App › General › Network Proxy**).",
-              "**Remote Desktop app updates**: To upgrade Agents Anywhere Desktop itself remotely on an online computer, open **Device Settings › General › Remote App Updates** (see [Settings](/help/settings#device-settings)).",
+              "**Remote Desktop app updates**: To upgrade Afield Desktop itself remotely on an online computer, open **Device Settings › General › Remote App Updates** (see [Settings](/help/settings#device-settings)).",
             ],
           },
         ],
@@ -1084,7 +1084,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
           {
             type: "callout",
             title: "Per-protocol change tracking, never silent overwrites",
-            text: "After you edit a profile's name, endpoint URL, API key, models, display names, or default effort, Agents Anywhere compares changes against the exact protocol each bound agent uses. Only affected agents are flagged **Update available** (with a badge count on the card), and reopening **Apply** summarizes what changed and preselects affected online agents.",
+            text: "After you edit a profile's name, endpoint URL, API key, models, display names, or default effort, Afield compares changes against the exact protocol each bound agent uses. Only affected agents are flagged **Update available** (with a badge count on the card), and reopening **Apply** summarizes what changed and preselects affected online agents.",
           },
           {
             type: "bullets",
@@ -1226,7 +1226,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "Orches is a CLI program—though you never have to memorize commands or run it yourself. After one-click install, your coding agent can operate other agents and conversations connected to Agents Anywhere just like you do, across any device and any network.",
+            text: "Orches is a CLI program—though you never have to memorize commands or run it yourself. After one-click install, your coding agent can operate other agents and conversations connected to Afield just like you do, across any device and any network.",
           },
           {
             type: "steps",
@@ -1353,7 +1353,7 @@ export const HELP_ARTICLES_EN: Record<HelpPageId, HelpArticle> = {
               {
                 question: "My computer shows Offline on phone or web",
                 answer:
-                  "Confirm the computer isn't asleep, has internet access, and is running Agents Anywhere Desktop (or the headless connector service). If it drops after a short idle period, open **Device Settings › General** and increase **Idle Sleep** or set it to Never.",
+                  "Confirm the computer isn't asleep, has internet access, and is running Afield Desktop (or the headless connector service). If it drops after a short idle period, open **Device Settings › General** and increase **Idle Sleep** or set it to Never.",
                 defaultOpen: true,
               },
               {

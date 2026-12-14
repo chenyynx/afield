@@ -132,7 +132,7 @@ class WsOverUnix:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--client-name", default="agents-anywhere-probe")
+    ap.add_argument("--client-name", default="afield-probe")
     ap.add_argument("--listen", type=float, default=0.0, help="seconds to keep listening for notifications")
     args = ap.parse_args()
 
@@ -147,7 +147,7 @@ def main() -> int:
     init = ws.request(
         "initialize",
         {
-            "clientInfo": {"name": args.client_name, "title": "Agents Anywhere probe", "version": "0.0.1"},
+            "clientInfo": {"name": args.client_name, "title": "Afield probe", "version": "0.0.1"},
             "capabilities": {"experimentalApi": True},
         },
     )

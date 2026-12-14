@@ -365,7 +365,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminPingResponse> {
     return this.rpc.unary<DeviceAdminServicePingRequest, DeviceAdminPingResponse>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "ping",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: DeviceAdminPingResponseSchema },
@@ -382,7 +382,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminCloseTunnelSessionsResponse> {
     return this.rpc.unary<DeviceAdminServiceCloseTunnelSessionsRequest, DeviceAdminCloseTunnelSessionsResponse>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "close_tunnel_sessions",
       {
         client_pub_key: client_pub_key,
@@ -400,7 +400,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminUpdateInfo> {
     return this.rpc.unary<DeviceAdminServiceCheckUpdateRequest, DeviceAdminUpdateInfo>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "check_update",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: DeviceAdminUpdateInfoSchema },
@@ -415,7 +415,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminRenameResponse> {
     return this.rpc.unary<DeviceAdminServiceRenameRequest, DeviceAdminRenameResponse>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "rename",
       {
         device_name: device_name,
@@ -432,7 +432,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminSetColorResponse> {
     return this.rpc.unary<DeviceAdminServiceSetColorRequest, DeviceAdminSetColorResponse>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "set_color",
       {
         device_color: device_color,
@@ -449,7 +449,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminForceLogoutResponse> {
     return this.rpc.unary<DeviceAdminServiceForceLogoutRequest, DeviceAdminForceLogoutResponse>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "force_logout",
       {
         reason: reason,
@@ -468,7 +468,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminRevokeCollaboratorClientsResponse> {
     return this.rpc.unary<DeviceAdminServiceRevokeCollaboratorClientsRequest, DeviceAdminRevokeCollaboratorClientsResponse>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "revoke_collaborator_clients",
       {
         share_id: share_id,
@@ -496,7 +496,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminPairingStartResponse> {
     return this.rpc.unary<DeviceAdminServicePairingStartRequest, DeviceAdminPairingStartResponse>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "pairing_start",
       {
         pairing_id: pairing_id,
@@ -523,7 +523,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminPairingStatusResponse> {
     return this.rpc.unary<DeviceAdminServicePairingRevealRequest, DeviceAdminPairingStatusResponse>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "pairing_reveal",
       {
         pairing_id: pairing_id,
@@ -541,7 +541,7 @@ export class DeviceAdminClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<DeviceAdminPairingStatusResponse> {
     return this.rpc.unary<DeviceAdminServicePairingStatusRequest, DeviceAdminPairingStatusResponse>(
-      "aa.v3.DeviceAdmin",
+      "afield.v1.DeviceAdmin",
       "pairing_status",
       {
         pairing_id: pairing_id,

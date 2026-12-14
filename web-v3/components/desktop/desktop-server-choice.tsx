@@ -1,8 +1,8 @@
 "use client"
 
-// AA v2 Desktop server choice interaction (mirrors `desktop-workbench/renderer/src/components/auth/login-screen.tsx`):
-//   1. Primary 1-click button: "Sign in to Agents Anywhere Cloud" (uses built-in official cloud URL)
-//   2. Secondary ghost disclosure button: "Connect to your own Agents Anywhere server"
+// Afield v2 Desktop server choice interaction (mirrors `desktop-workbench/renderer/src/components/auth/login-screen.tsx`):
+//   1. Primary 1-click button: "Sign in to Afield Cloud" (uses built-in official cloud URL)
+//   2. Secondary ghost disclosure button: "Connect to your own Afield server"
 //      -> expands "OR" divider + labeled Server URL input (auto-prepending `https://`) + "Connect to server".
 import { useState } from "react"
 import { CloudIcon, ServerIcon } from "lucide-react"

@@ -8,10 +8,10 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from aa_control.app import create_app
-from aa_control.core.models import PresenceReport, PresignedHttpTarget
-from aa_control.core.utc import utc_now_iso
-from aa_control.infra.object_store import StoredObjectMeta
+from afield_control.app import create_app
+from afield_control.core.models import PresenceReport, PresignedHttpTarget
+from afield_control.core.utc import utc_now_iso
+from afield_control.infra.object_store import StoredObjectMeta
 
 
 class FakeObjectStore:
@@ -113,7 +113,7 @@ async def test_drive_transfer_ledger_lifecycle_auth_and_privacy(
         dev_body = reg_dev.json()
         dev_id = dev_body["device"]["id"]
         dev_secret = dev_body["device_secret"]
-        dev_hdr = {"X-AA-Device-Id": dev_id, "X-AA-Device-Secret": dev_secret}
+        dev_hdr = {"X-AFIELD-Device-Id": dev_id, "X-AFIELD-Device-Secret": dev_secret}
 
         # 1. Plaintext upload seeds ledger, supports 1s progress updates (via user JWT & device credentials),
         # clamps bytes, completes to "done", and ignores post-terminal progress reports.
@@ -441,7 +441,7 @@ async def test_mcp_save_to_drive_tracks_transfer_passes_file_id_and_marks_failur
         pushed_payloads: list[dict] = []
 
         def _ok_handler(svc, method, payload, meta):
-            if svc == "aa.v3.Device" and method == "fs_stat":
+            if svc == "afield.v1.Device" and method == "fs_stat":
                 return {
                     "is_file": True,
                     "path": payload["file_path"],
@@ -449,7 +449,7 @@ async def test_mcp_save_to_drive_tracks_transfer_passes_file_id_and_marks_failur
                     "size_bytes": len(content),
                     "sha256": sha,
                 }
-            if svc == "aa.v3.Device" and method == "push_drive_file":
+            if svc == "afield.v1.Device" and method == "push_drive_file":
                 pushed_payloads.append(dict(payload))
                 url = payload["upload_url"]
                 fake_store.objects[fake_store.url_to_key[url]] = content
@@ -492,7 +492,7 @@ async def test_mcp_save_to_drive_tracks_transfer_passes_file_id_and_marks_failur
 
         # Case 2: Failed push_drive_file marks transfer as failed with error message.
         def _fail_handler(svc, method, payload, meta):
-            if svc == "aa.v3.Device" and method == "fs_stat":
+            if svc == "afield.v1.Device" and method == "fs_stat":
                 return {
                     "is_file": True,
                     "path": payload["file_path"],
@@ -500,7 +500,7 @@ async def test_mcp_save_to_drive_tracks_transfer_passes_file_id_and_marks_failur
                     "size_bytes": len(content),
                     "sha256": sha,
                 }
-            if svc == "aa.v3.Device" and method == "push_drive_file":
+            if svc == "afield.v1.Device" and method == "push_drive_file":
                 raise RuntimeError("S3 upload connection reset")
             raise AssertionError(f"unexpected rpc {svc}/{method}")
 

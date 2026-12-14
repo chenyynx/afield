@@ -1,10 +1,10 @@
-// Web-to-Desktop Deep Link Login helpers (`dev.agentsanywhere.desktop.v3://auth/desktop-login`).
+// Web-to-Desktop Deep Link Login helpers (`dev.afield.desktop.v3://auth/desktop-login`).
 //
 // Security invariant: the Deep Link carries ONLY the single-use `aaml_` login token (never access or
 // refresh tokens). The local Desktop app claims it via `POST /auth/mobile-login/request` and waits
 // until the signed-in Web browser tab explicitly clicks "Approve Sign-In".
 
-export const DESKTOP_DEEP_LINK_SCHEME = "dev.agentsanywhere.desktop.v3"
+export const DESKTOP_DEEP_LINK_SCHEME = "dev.afield.desktop.v3"
 
 export interface DesktopLoginHandoffParams {
   serverUrl: string

@@ -7,7 +7,7 @@
 > 状态：提案（2026-10-12）。本文档描述设计，不代表已实现；实现前需与 `contracts/` 和源码核对。
 > 讨论范围：发送消息队列（含"打断并发送"，取代原生 steer）、goal 的表达与呈现、plan 模式与计划审阅的表达与呈现。
 >
-> Plan 专项更新（2026-10-30）：实际功能见[统一 Plan 使用与 API](planning.md)；[AA 统一原生 Plan 完整实施计划](../runtime-protocol/unified-plan-implementation-plan.md)接续本文第 2 节，补全三家原生输入输出、领域分层、流式卡片、持久阅读和执行确认。第 2 节及本文其他位置涉及 Plan 的旧假设仅作历史参考；队列和 Goal 设计范围不因该专项计划改变。
+> Plan 专项更新（2026-10-30）：实际功能见[统一 Plan 使用与 API](planning.md)；[Afield 统一原生 Plan 完整实施计划](../runtime-protocol/unified-plan-implementation-plan.md)接续本文第 2 节，补全三家原生输入输出、领域分层、流式卡片、持久阅读和执行确认。第 2 节及本文其他位置涉及 Plan 的旧假设仅作历史参考；队列和 Goal 设计范围不因该专项计划改变。
 
 ## 0. 为什么参考 ACP，借什么
 
@@ -110,7 +110,7 @@
 
 #### 与 Runtime 原生队列的关系
 
-Codex 桌面 / IDE 有自己的 queued follow-ups（IPC 里的 `thread-queued-followups-changed`），Claude Code 也会把运行中输入排队。本提案**不**把它们接进来：Server 队列对 Runtime 透明，Runtime 原生队列对 Server 透明，两者互不可见。后续如果要在 AA 里看到用户在 Codex 窗口里排的消息，另立能力 `session.queue.native`，只读展示。
+Codex 桌面 / IDE 有自己的 queued follow-ups（IPC 里的 `thread-queued-followups-changed`），Claude Code 也会把运行中输入排队。本提案**不**把它们接进来：Server 队列对 Runtime 透明，Runtime 原生队列对 Server 透明，两者互不可见。后续如果要在 Afield 里看到用户在 Codex 窗口里排的消息，另立能力 `session.queue.native`，只读展示。
 
 ### 1.3 "打断并发送"取代原生 steer
 
@@ -235,7 +235,7 @@ Runtime 映射：
 
 ### 3.1 原则：只呈现 Agent 自己的 goal，不提供设置指令
 
-goal 不是 AA 的功能，是 Runtime 的功能：Runtime 有原生 goal 就接进来，没有就不显示，Server 不做任何续跑或评估。**AA 不提供 `/goal` 指令或"设置目标"按钮**：goal 由模型自己决定何时建立（Codex 的模型可以自行发起 goal），或由用户在原生客户端里设置；用户在 AA 里想要一个长期目标，用自然语言说即可，要不要建 goal 是模型的事。AA 负责的是把已经存在的 goal 显示出来，并提供 Runtime 允许的控制（暂停 / 恢复 / 清除）。三个 Runtime 都有原生 goal，形态不同；AA 做统一的数据模型、统一的进度行，按能力显示不同的按钮。
+goal 不是 Afield 的功能，是 Runtime 的功能：Runtime 有原生 goal 就接进来，没有就不显示，Server 不做任何续跑或评估。**Afield 不提供 `/goal` 指令或"设置目标"按钮**：goal 由模型自己决定何时建立（Codex 的模型可以自行发起 goal），或由用户在原生客户端里设置；用户在 Afield 里想要一个长期目标，用自然语言说即可，要不要建 goal 是模型的事。Afield 负责的是把已经存在的 goal 显示出来，并提供 Runtime 允许的控制（暂停 / 恢复 / 清除）。三个 Runtime 都有原生 goal，形态不同；Afield 做统一的数据模型、统一的进度行，按能力显示不同的按钮。
 
 ### 3.2 三个 Runtime 的原生 goal
 
@@ -294,9 +294,9 @@ provider 映射也是现成的：Codex 的 `usageLimited / budgetLimited` 归一
 }
 ```
 
-| AA 接口 | Connector RPC | ACP 对应 | Codex | Claude | DSH |
+| Afield 接口 | Connector RPC | ACP 对应 | Codex | Claude | DSH |
 | --- | --- | --- | --- | --- | --- |
-| 能力 `session.goal`，`metadata = {version, actions}`；AA 的 `actions` 只会出现 `pause / resume / clear`（以及 `_` 前缀的扩展动作，如 DSH 的 `_complete`），**不含 `set`** | 能力声明 | `initialize._meta.goal` | `pause, resume, clear` | `clear` | `pause, resume, clear, _complete` |
+| 能力 `session.goal`，`metadata = {version, actions}`；Afield 的 `actions` 只会出现 `pause / resume / clear`（以及 `_` 前缀的扩展动作，如 DSH 的 `_complete`），**不含 `set`** | 能力声明 | `initialize._meta.goal` | `pause, resume, clear` | `clear` | `pause, resume, clear, _complete` |
 | `POST /sessions/{id}/runtime/goal {action}` | `session.goal.control {action}` | `_session/goal`（去掉 `set`） | `thread/goal/set {status}`、`thread/goal/clear` | 发 prompt `/goal clear` | `goals.pause\|resume\|complete\|clear` |
 | 快照 `goal` / 事件 `runtime.goal.updated { goal \| null }` | `session.goal.upsert`（Runtime → Server） | `session_info_update._meta…goal` | `thread/goal/updated\|cleared`；IPC 跟随时投影 `threadGoal` | 转录里的 `active_goal` 消息 + 发命令时先发最小快照 | 会话事件 `goal/change` |
 
@@ -304,7 +304,7 @@ provider 映射也是现成的：Codex 的 `usageLimited / budgetLimited` 归一
 
 **一个接口，一个控制方法，一个快照**。四端只认 `actions` 决定显示哪些按钮；以后 ACP 把它收进核心协议，我们只改 Connector 的映射。`set` 在 ACP 扩展里存在，我们有意不暴露：契约里把它标为保留动作，Connector 不实现，客户端不显示。
 
-**goal 是 Runtime 配置里的可选功能。** 和 Codex 的 `ipcEnabled` 一样，每个支持 goal 的 Runtime 配置 schema 加一个布尔项 `goalEnabled`（默认开，i18n key `dashboard.device.runtimeConfigFields.goalEnabled.*`）。关掉后 Connector 不声明 `session.goal`、不拉取也不订阅 goal 状态、不转发任何控制；AA 里完全看不到 goal 相关 UI，Runtime 自己的 goal 行为不受影响（这是显示层开关，不是 Runtime 开关）。这样想完全不碰 goal 的用户、以及 Runtime 版本探测不稳定的环境都有退路。
+**goal 是 Runtime 配置里的可选功能。** 和 Codex 的 `ipcEnabled` 一样，每个支持 goal 的 Runtime 配置 schema 加一个布尔项 `goalEnabled`（默认开，i18n key `dashboard.device.runtimeConfigFields.goalEnabled.*`）。关掉后 Connector 不声明 `session.goal`、不拉取也不订阅 goal 状态、不转发任何控制；Afield 里完全看不到 goal 相关 UI，Runtime 自己的 goal 行为不受影响（这是显示层开关，不是 Runtime 开关）。这样想完全不碰 goal 的用户、以及 Runtime 版本探测不稳定的环境都有退路。
 
 **Codex 通过 IPC 跟随桌面持有的线程时**：快照通过 `conversationState.threadGoal / completedThreadGoal / threadGoalResumeConfirmation` 实时可读；但当前桌面 App（155.0.8059.40）和 VS Code 插件（26.1007）的 17 个 `thread-follower-*` 方法里没有 goal 控制，桌面自己的 goal 操作也先 `assertThreadFollowerOwner`。这种情况能力声明 `actions: []`，进度行只读，按钮换成"在 Codex App 中操作"（`codex://threads/<id>` deeplink）。Codex 以后加了 follower 方法，只需把 `actions` 填上。
 
@@ -318,16 +318,16 @@ provider 映射也是现成的：Codex 的 `usageLimited / budgetLimited` 归一
 - **没有设置入口**：命令菜单里没有 `/goal`，进度行没有"新建"或"编辑"。没有 goal 时没有进度行，不占位。
 - **历史**：设置、暂停、恢复、完成、清除各写一条 `marker` 条目 `content.kind: "goal"`，和 plan 的 marker 同款。
 
-### 3.6 不变量：只要有 goal，AA 就必须能看到并能操作
+### 3.6 不变量：只要有 goal，Afield 就必须能看到并能操作
 
-goal 可以从很多地方冒出来：Codex 的模型自己发起 goal；用户在 Codex App / CLI / VS Code、DSH Desktop 里设置；Claude 用户在终端敲 `/goal`；DSH 的 goal round 把状态改成 blocked；用户在 AA 里敲了 `/goal …` 并被 Runtime 当成指令执行了。不管来源是谁，都不允许出现"goal 已经存在，但 AA 这边既看不见也动不了"。为此定四条规则：
+goal 可以从很多地方冒出来：Codex 的模型自己发起 goal；用户在 Codex App / CLI / VS Code、DSH Desktop 里设置；Claude 用户在终端敲 `/goal`；DSH 的 goal round 把状态改成 blocked；用户在 Afield 里敲了 `/goal …` 并被 Runtime 当成指令执行了。不管来源是谁，都不允许出现"goal 已经存在，但 Afield 这边既看不见也动不了"。为此定四条规则：
 
 1. **显示跟着数据走，按钮跟着能力走。** 只要快照（`goal != null`）到了，进度行就显示，不看 `session.goal` 能力有没有声明、`actions` 是不是空；能力只决定哪些按钮可点。能力探测失败（比如 Codex 版本判断错了）最多少几个按钮，不会少显示。
 2. **状态来源是 Runtime 的真相，不是我们自己的调用记录。** 每种 Runtime 都要有"加载时拉一次 + 之后订阅变化"两条路：Codex 加载时 `thread/goal/get`，之后 `thread/goal/updated | cleared`，IPC 跟随时投影 `conversationState.threadGoal`；DSH 加载时 `goals.get`，之后会话事件 `goal/change`；Claude 订阅 `active_goal` 消息（某些版本不发第一条，所以用户消息里出现 `/goal <condition>` 时 Connector 先发一份最小快照，`claude-agent-acp` 也是这么做的）。Connector 重启、Server 重连、客户端重新打开会话时，快照都走同一条"拉一次"的路恢复。
-3. **AA 不拦截、不改写用户的文本。** 用户在 AA 里敲 `/goal …` 就是一条普通消息：Claude 的 SDK 会把它当内置命令执行，Codex 的模型会看到这段文字并自行决定要不要调 goal 工具，DSH 同理。无论 Runtime 怎么处理，只要结果是出现了一个 goal，规则 2 保证它会被拉到 AA 里显示。AA 自己不提供任何建立 goal 的指令或按钮。
+3. **Afield 不拦截、不改写用户的文本。** 用户在 Afield 里敲 `/goal …` 就是一条普通消息：Claude 的 SDK 会把它当内置命令执行，Codex 的模型会看到这段文字并自行决定要不要调 goal 工具，DSH 同理。无论 Runtime 怎么处理，只要结果是出现了一个 goal，规则 2 保证它会被拉到 Afield 里显示。Afield 自己不提供任何建立 goal 的指令或按钮。
 4. **没有控制权时给出路，不给死路。** 按钮不可用的每一种情况都要有对应的替代动作或说明：IPC 跟随桌面线程 → "在 Codex App 中操作"走 deeplink；Claude 没有 pause / resume → 只显示编辑和清除，并提示"Claude 的目标会在出错或限额时自动暂停，发一条消息即可继续"；Runtime 暂时不可达 → 按钮灰掉并显示原因，状态照常显示。
 
-这四条也是验收标准：每个 Runtime 至少要有一条"在原生客户端里设置 goal，AA 实时出现进度行并能执行该 Runtime 支持的全部动作"的真机验证记录，再算接完。
+这四条也是验收标准：每个 Runtime 至少要有一条"在原生客户端里设置 goal，Afield 实时出现进度行并能执行该 Runtime 支持的全部动作"的真机验证记录，再算接完。
 
 ## 4. 契约、能力与版本
 
@@ -357,6 +357,6 @@ goal 可以从很多地方冒出来：Codex 的模型自己发起 goal；用户�
 - `approve_auto` 在 Claude 上是切到 `auto` 权限模式还是 `acceptEdits`，要和 Claude 的实际 mode 列表对一次。
 - Codex 原生 goal 需要 Codex ≥ 0.128 且 `features.goals = true`；Connector 要在能力声明里按实际 app-server 版本决定 `session.goal` 是否可用，探测方式（`thread/goal/get` 报 method not found？）要实测。
 - Claude：SDK 会话里 `/goal`（含 `/goal clear`）是否出现在 `slash_commands`，运行中状态能从消息流里拿到多少（3.4）。
-- DSH：模型能否自行建立 goal；若只能由用户在 DSH UI 建立，AA 里的 DSH 会话只有在那边设置过时才会出现进度行。
+- DSH：模型能否自行建立 goal；若只能由用户在 DSH UI 建立，Afield 里的 DSH 会话只有在那边设置过时才会出现进度行。
 - DSH：goal 服务的 cordis 键名与事件接入点（3.4）。
 - 计划 markdown 在手机端的渲染库（Android 现无 markdown 组件？需确认）。

@@ -37,11 +37,11 @@ export function sanitizeNotificationRoute(raw: unknown): string | undefined {
   if (rawPath.split("/").some((seg) => seg === "." || seg === "..")) return undefined;
   let parsed: URL;
   try {
-    parsed = new URL(trimmed, "https://aa.local");
+    parsed = new URL(trimmed, "https://afield.local");
   } catch {
     return undefined;
   }
-  if (parsed.origin !== "https://aa.local") return undefined;
+  if (parsed.origin !== "https://afield.local") return undefined;
   const segments = parsed.pathname.split("/").filter(Boolean);
   if (segments.some((s) => s === "." || s === "..")) return undefined;
   if (!ALLOWED_NOTIFICATION_ROUTES.some((re) => re.test(parsed.pathname))) return undefined;

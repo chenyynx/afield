@@ -22,7 +22,7 @@ import { matchRouteParams } from "@/lib/platform/route-params"
 import { buildTrustRecord } from "@/lib/mesh/pairing"
 import { vault } from "@/lib/storage/idb"
 
-/** Install a fake `window.aaDesktop` whose keychain is an in-memory map. */
+/** Install a fake `window.afieldDesktop` whose keychain is an in-memory map. */
 function installDesktopBridge(available = true): Map<string, string> {
   const keychain = new Map<string, string>()
   const bridge = {
@@ -35,7 +35,7 @@ function installDesktopBridge(available = true): Map<string, string> {
       delete: async (key: string) => void keychain.delete(key),
     },
   } as unknown as DesktopBridge
-  ;(globalThis as { window?: unknown }).window = { aaDesktop: bridge }
+  ;(globalThis as { window?: unknown }).window = { afieldDesktop: bridge }
   return keychain
 }
 
@@ -49,7 +49,7 @@ describe("desktop platform bridge", () => {
   it("is inert in the browser", async () => {
     expect(clientPlatform()).toBe("web")
     expect(clientTrustTier()).toBe("web_browser")
-    expect(controlFetchUrl("https://aa.example.com/auth/login")).toBe("https://aa.example.com/auth/login")
+    expect(controlFetchUrl("https://afield.example.com/auth/login")).toBe("https://afield.example.com/auth/login")
     expect(await sealSecret("k", "v")).toBe("v")
     expect(await openSecret("k", "v")).toBe("v")
   })
@@ -83,12 +83,12 @@ describe("desktop platform bridge", () => {
     const keychain = installDesktopBridge()
     const first = await vault.getOrCreateClientIdentity()
     await vault.saveDeviceTrust("acct_1", buildTrustRecord({ deviceId: "dev_keep", devicePub: "B".repeat(43) }))
-    ;(globalThis as { window: { aaDesktop: DesktopBridge } }).window.aaDesktop.secureStore.get = async () => {
+    ;(globalThis as { window: { afieldDesktop: DesktopBridge } }).window.afieldDesktop.secureStore.get = async () => {
       throw new Error("keychain_decrypt_failed: Keychain locked")
     }
     await expect(vault.getOrCreateClientIdentity()).rejects.toThrow("keychain_decrypt_failed")
     // Restore keychain and confirm both identity and paired device trust survived intact.
-    ;(globalThis as { window: { aaDesktop: DesktopBridge } }).window.aaDesktop.secureStore.get = async (k: string) =>
+    ;(globalThis as { window: { afieldDesktop: DesktopBridge } }).window.afieldDesktop.secureStore.get = async (k: string) =>
       keychain.get(k) ?? null
     expect((await vault.getOrCreateClientIdentity()).clientId).toBe(first.clientId)
     expect(await vault.getDeviceTrust("acct_1", "dev_keep")).not.toBeNull()
@@ -154,20 +154,20 @@ describe("desktop static export routes", () => {
 
 describe("custom self-hosted server URL normalization", () => {
   it("normalizes bare domains and explicit HTTP/HTTPS addresses", () => {
-    expect(normalizeCustomServerUrl("aa.example.com")).toBe("https://aa.example.com")
-    expect(normalizeCustomServerUrl("https://aa.example.com/")).toBe("https://aa.example.com")
+    expect(normalizeCustomServerUrl("afield.example.com")).toBe("https://afield.example.com")
+    expect(normalizeCustomServerUrl("https://afield.example.com/")).toBe("https://afield.example.com")
     expect(normalizeCustomServerUrl("http://127.0.0.1:8790/")).toBe("http://127.0.0.1:8790")
-    expect(normalizeCustomServerUrl("https://aa.example.com/api/control/")).toBe("https://aa.example.com/api/control")
+    expect(normalizeCustomServerUrl("https://afield.example.com/api/control/")).toBe("https://afield.example.com/api/control")
   })
 
   it("rejects empty, non-HTTP, credentialed, or parameterized addresses", () => {
     for (const bad of [
       "",
       "   ",
-      "ftp://aa.example.com",
-      "https://user:pass@aa.example.com",
-      "https://aa.example.com?x=1",
-      "https://aa.example.com#frag",
+      "ftp://afield.example.com",
+      "https://user:pass@afield.example.com",
+      "https://afield.example.com?x=1",
+      "https://afield.example.com#frag",
     ]) {
       expect(() => normalizeCustomServerUrl(bad), bad).toThrow()
     }
@@ -190,7 +190,7 @@ describe("Desktop factory reset confirmation & backup sanitization", () => {
         orchesEnabled: true,
         orchesAssistantEnabled: false,
         assistantPrimary: false,
-        defaultServerUrl: "https://aa.example.com",
+        defaultServerUrl: "https://afield.example.com",
         assistantApprovalMode: "ask",
         assistantModel: {
           source: "byok",

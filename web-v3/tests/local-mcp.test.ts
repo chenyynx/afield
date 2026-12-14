@@ -95,7 +95,7 @@ describe("local MCP availability & Orches auto-enablement", () => {
         {
           assistantLocalMcpEnabled: true,
           assistantMcpServers: [
-            { id: "aa-1", name: "AA /mcp", url: "https://aa.test/mcp", enabled: true, isBuiltInAA: true },
+            { id: "afield-1", name: "Afield /mcp", url: "https://afield.test/mcp", enabled: true, isBuiltInAfield: true },
           ],
         },
         normalOn
@@ -116,32 +116,32 @@ describe("local MCP availability & Orches auto-enablement", () => {
       mode: null,
       url: "http://127.0.0.1:18940/mcp",
       token: "aamcp_local_secret",
-      data_dir: "/Users/test/.agents-anywhere/connector-v3",
-      stdio_command: "/Applications/Agents Anywhere.app/Contents/MacOS/Agents Anywhere",
+      data_dir: "/Users/test/.afield/connector-v3",
+      stdio_command: "/Applications/Afield.app/Contents/MacOS/Afield",
       stdio_args: ["/app/desktop-entry.mjs", "mcp", "serve"],
       stdio_env: { ELECTRON_RUN_AS_NODE: "1" },
     }
     const { stdioJson, httpJson } = buildExternalMcpJsonSnippets(cfg)
     const stdio = JSON.parse(stdioJson) as {
-      mcpServers: { "agents-anywhere": { command: string; args: string[]; env?: Record<string, string> } }
+      mcpServers: { "afield": { command: string; args: string[]; env?: Record<string, string> } }
     }
     const http = JSON.parse(httpJson) as {
-      mcpServers: { "agents-anywhere": { url: string; headers: { Authorization: string } } }
+      mcpServers: { "afield": { url: string; headers: { Authorization: string } } }
     }
-    expect(stdio.mcpServers["agents-anywhere"].command).toBe(cfg.stdio_command)
-    expect(stdio.mcpServers["agents-anywhere"].args).toEqual(cfg.stdio_args)
-    expect(stdio.mcpServers["agents-anywhere"].env).toEqual({ ELECTRON_RUN_AS_NODE: "1" })
-    expect(http.mcpServers["agents-anywhere"].url).toBe("http://127.0.0.1:18940/mcp")
-    expect(http.mcpServers["agents-anywhere"].headers.Authorization).toBe("Bearer aamcp_local_secret")
+    expect(stdio.mcpServers["afield"].command).toBe(cfg.stdio_command)
+    expect(stdio.mcpServers["afield"].args).toEqual(cfg.stdio_args)
+    expect(stdio.mcpServers["afield"].env).toEqual({ ELECTRON_RUN_AS_NODE: "1" })
+    expect(http.mcpServers["afield"].url).toBe("http://127.0.0.1:18940/mcp")
+    expect(http.mcpServers["afield"].headers.Authorization).toBe("Bearer aamcp_local_secret")
 
     // Omits env block when empty
     const noEnv = JSON.parse(buildExternalMcpJsonSnippets({ ...cfg, stdio_env: {} }).stdioJson) as {
-      mcpServers: { "agents-anywhere": { env?: Record<string, string> } }
+      mcpServers: { "afield": { env?: Record<string, string> } }
     }
-    expect("env" in noEnv.mcpServers["agents-anywhere"]).toBe(false)
+    expect("env" in noEnv.mcpServers["afield"]).toBe(false)
   })
 
-  it("treats list_agents as read-only for AA MCP while keeping write tools gated", () => {
+  it("treats list_agents as read-only for Afield MCP while keeping write tools gated", () => {
     expect(requiresToolConfirmation({ name: "list_agents", source: "aa" })).toBe(false)
     expect(requiresToolConfirmation({ name: "list_devices", source: "aa" })).toBe(false)
     expect(requiresToolConfirmation({ name: "create_session", source: "aa" })).toBe(true)

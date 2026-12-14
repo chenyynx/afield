@@ -444,7 +444,7 @@ export class PreviewsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<PreviewListResponse> {
     return this.rpc.unary<PreviewsServiceListRequest, PreviewListResponse>(
-      "aa.v3.Previews",
+      "afield.v1.Previews",
       "list",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: PreviewListResponseSchema },
@@ -460,7 +460,7 @@ export class PreviewsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<ListeningPortsResponse> {
     return this.rpc.unary<PreviewsServiceListPortsRequest, ListeningPortsResponse>(
-      "aa.v3.Previews",
+      "afield.v1.Previews",
       "list_ports",
       {
         min_port: min_port,
@@ -482,7 +482,7 @@ export class PreviewsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<PreviewInfo> {
     return this.rpc.unary<PreviewsServiceOpenRequest, PreviewInfo>(
-      "aa.v3.Previews",
+      "afield.v1.Previews",
       "open",
       {
         local_port: local_port,
@@ -505,7 +505,7 @@ export class PreviewsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<PreviewInfo> {
     return this.rpc.unary<PreviewsServiceUpdateRequest, PreviewInfo>(
-      "aa.v3.Previews",
+      "afield.v1.Previews",
       "update",
       {
         preview_id: preview_id,
@@ -524,7 +524,7 @@ export class PreviewsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<PreviewCloseResponse> {
     return this.rpc.unary<PreviewsServiceCloseRequest, PreviewCloseResponse>(
-      "aa.v3.Previews",
+      "afield.v1.Previews",
       "close",
       {
         preview_id: preview_id,
@@ -540,7 +540,7 @@ export class PreviewsClient {
     options?: Omit<CallOptions, "instance">,
   ): RpcStream<PreviewEvent> {
     return this.rpc.serverStream<PreviewsServiceWatchRequest, PreviewEvent>(
-      "aa.v3.Previews",
+      "afield.v1.Previews",
       "watch",
       {},
       { idempotent: true, ...options, instance: this.#instance, itemSchema: PreviewEventSchema },

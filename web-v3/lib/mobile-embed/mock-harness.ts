@@ -1,4 +1,4 @@
-// Self-contained `aa.native/3` mock native host for browser verification & local debugging.
+// Self-contained `afield.native/3` mock native host for browser verification & local debugging.
 // Activates ONLY when `?mock=...` is passed in a standalone browser (never inside real iOS/Android WebViews).
 // Simulates native 16ms batching, AAP v0.1 snapshot/streaming/older frames, whitelisted RPC unary/streams,
 // relative-path Control HTTP (`/drive/*`), terminal attach duplex, and native `ui.*` overlays.
@@ -20,7 +20,7 @@ import {
 
 const MOCK_DEVICE_ID = "dev_mock_mac"
 const MOCK_SESSION_ID = "claude:ses_mock_1"
-const MOCK_CWD = "/Users/dev/agents-anywhere"
+const MOCK_CWD = "/Users/dev/afield"
 
 export function buildMockAapSnapshot(): AapSnapshot {
   const now = "2026-12-11T00:05:00Z"
@@ -55,7 +55,7 @@ export function buildMockAapSnapshot(): AapSnapshot {
       selections: [],
       commands: [],
       actions: [],
-      ext: { "aa/pinned": true },
+      ext: { "afield/pinned": true },
     },
     load: { state: "ready" },
     epoch: "ep_mock_1",
@@ -89,7 +89,7 @@ export function buildMockAapSnapshot(): AapSnapshot {
             parts: [
               {
                 type: "text",
-                text: "请用纯 Next.js 静态导出实现 `aa.native/3` 移动端嵌入式包，并复用最新的对话流、侧栏、设备页和云盘组件。",
+                text: "请用纯 Next.js 静态导出实现 `afield.native/3` 移动端嵌入式包，并复用最新的对话流、侧栏、设备页和云盘组件。",
               },
             ],
           },
@@ -107,7 +107,7 @@ export function buildMockAapSnapshot(): AapSnapshot {
             title: "Edit web-v3/next.config.ts",
             status: "completed",
             input: { path: "web-v3/next.config.ts" },
-            output: "Added AA_MOBILE_EMBED=1 static export configuration.",
+            output: "Added AFIELD_MOBILE_EMBED=1 static export configuration.",
             locations: [{ path: `${MOCK_CWD}/web-v3/next.config.ts`, start_line: 12 }],
           },
           {
@@ -127,14 +127,14 @@ export function buildMockAapSnapshot(): AapSnapshot {
               {
                 type: "text",
                 text: [
-                  "已完成 **`aa.native/3`** 移动端嵌入式前端包实现：",
+                  "已完成 **`afield.native/3`** 移动端嵌入式前端包实现：",
                   "",
-                  "- **零 Vite 构建**：复用 `web-v3` 的 Next.js 16 `output: \"export\"`（`AA_MOBILE_EMBED=1`），仅输出 `/embed` 与引用块至 `web-v3/out-mobile/`。",
+                  "- **零 Vite 构建**：复用 `web-v3` 的 Next.js 16 `output: \"export\"`（`AFIELD_MOBILE_EMBED=1`），仅输出 `/embed` 与引用块至 `web-v3/out-mobile/`。",
                   "- **单状态主脑**：通过轻量移动端 Provider 裁剪桌面工作台状态、Orches 沙箱与网页浮层。",
                   "- **四视图无缝切换**：支持 `chat`、`panel`、`device`、`drive` 零白屏 SPA 切换。",
                   "",
                   "```ts",
-                  "window.aa.receive({",
+                  "window.afield.receive({",
                   "  v: 3,",
                   "  type: \"chrome.route\",",
                   "  kind: \"chat\",",
@@ -347,7 +347,7 @@ export function attachMockNativeHarness(
     scheme: initialScheme,
     locale: "zh-CN",
     route: routeForKind(initialKind),
-    chromeTitle: "Agents Anywhere",
+    chromeTitle: "Afield",
     chromeActions: [],
     lastToast: null,
     events: [],
@@ -419,7 +419,7 @@ export function attachMockNativeHarness(
 
     const key = `${msg.service}/${msg.method}`
     switch (key) {
-      case "aa.v3.Device/info":
+      case "afield.v1.Device/info":
         ok({
           device_id: MOCK_DEVICE_ID,
           device_name: "MacBook Pro (Mock)",
@@ -434,7 +434,7 @@ export function attachMockNativeHarness(
           connector_version: "3.0.0-beta.3",
           mode: "encrypted",
           allow_mcp: true,
-          scratch_root: "/tmp/aa-scratch",
+          scratch_root: "/tmp/afield-scratch",
           settings: {
             idle_sleep_seconds: 1800,
             sort_mode: "recent",
@@ -444,7 +444,7 @@ export function attachMockNativeHarness(
           },
         })
         return
-      case "aa.v3.Device/update_settings":
+      case "afield.v1.Device/update_settings":
         ok({
           idle_sleep_seconds: 1800,
           sort_mode: msg.payload.sort_mode === "manual" ? "manual" : "recent",
@@ -453,13 +453,13 @@ export function attachMockNativeHarness(
           device_color: typeof msg.payload.device_color === "string" ? msg.payload.device_color : "blue",
         })
         return
-      case "aa.v3.Device/list_projects":
+      case "afield.v1.Device/list_projects":
         ok({
           projects: [
             {
               id: "proj_1",
               cwd: MOCK_CWD,
-              name: "agents-anywhere",
+              name: "afield",
               pinned: true,
               sort_key: "a0",
               archived: false,
@@ -470,7 +470,7 @@ export function attachMockNativeHarness(
           ],
         })
         return
-      case "aa.v3.Device/fs_list": {
+      case "afield.v1.Device/fs_list": {
         const dirPath = String(msg.payload.dir_path || MOCK_CWD)
         ok({
           path: dirPath,
@@ -517,7 +517,7 @@ export function attachMockNativeHarness(
         })
         return
       }
-      case "aa.v3.Device/fs_stat":
+      case "afield.v1.Device/fs_stat":
         ok({
           path: String(msg.payload.file_path || `${MOCK_CWD}/README.md`),
           kind: "file",
@@ -526,16 +526,16 @@ export function attachMockNativeHarness(
           mime: "text/plain",
         })
         return
-      case "aa.v3.Device/fs_read":
+      case "afield.v1.Device/fs_read":
         ok({
           path: String(msg.payload.file_path || `${MOCK_CWD}/README.md`),
-          content: `# Agents Anywhere v3\n\nMobile embed preview rendered via \`aa.native/3\` RPC proxy.\n`,
+          content: `# Afield v3\n\nMobile embed preview rendered via \`afield.native/3\` RPC proxy.\n`,
           encoding: "utf8",
           size_bytes: 88,
           truncated: false,
         })
         return
-      case "aa.v3.Device/git_status":
+      case "afield.v1.Device/git_status":
         ok({
           is_repo: true,
           branch: "feat/fe/mobile-embed-next",
@@ -570,14 +570,14 @@ export function attachMockNativeHarness(
           conflicted: [],
         })
         return
-      case "aa.v3.Device/git_diff": {
+      case "afield.v1.Device/git_diff": {
         const diff = [
           "diff --git a/web-v3/next.config.ts b/web-v3/next.config.ts",
           "--- a/web-v3/next.config.ts",
           "+++ b/web-v3/next.config.ts",
           "@@ -6,3 +6,5 @@",
-          " const desktopExport = process.env.AA_DESKTOP_EXPORT === \"1\"",
-          "+const mobileEmbed = process.env.AA_MOBILE_EMBED === \"1\"",
+          " const desktopExport = process.env.AFIELD_DESKTOP_EXPORT === \"1\"",
+          "+const mobileEmbed = process.env.AFIELD_MOBILE_EMBED === \"1\"",
           "+// Pure Next.js static export for iOS & Android",
         ].join("\n")
         ok({
@@ -588,10 +588,10 @@ export function attachMockNativeHarness(
         })
         return
       }
-      case "aa.v3.Device/list_paired_clients":
+      case "afield.v1.Device/list_paired_clients":
         ok({ clients: [] })
         return
-      case "aa.v3.Agents/list":
+      case "afield.v1.Agents/list":
         ok({
           agents: [
             {
@@ -639,10 +639,10 @@ export function attachMockNativeHarness(
           ],
         })
         return
-      case "aa.v3.Agents/refresh_scan":
+      case "afield.v1.Agents/refresh_scan":
         ok({ agents: [] })
         return
-      case "aa.v3.Logs/list":
+      case "afield.v1.Logs/list":
         ok({
           entries: [
             {
@@ -665,7 +665,7 @@ export function attachMockNativeHarness(
           has_more: false,
         })
         return
-      case "aa.v3.Previews/list_ports":
+      case "afield.v1.Previews/list_ports":
         ok({
           ports: [
             { port: 3001, host: "127.0.0.1", pid: 4102, process: "next-server" },
@@ -673,7 +673,7 @@ export function attachMockNativeHarness(
           ],
         })
         return
-      case "aa.v3.Previews/list":
+      case "afield.v1.Previews/list":
         ok({
           previews: [
             {
@@ -691,12 +691,12 @@ export function attachMockNativeHarness(
           ],
         })
         return
-      case "aa.v3.Terminals/list":
+      case "afield.v1.Terminals/list":
         ok({
           terminals: [
             {
               id: "term_1",
-              title: "zsh — agents-anywhere",
+              title: "zsh — afield",
               cwd: MOCK_CWD,
               shell: "/bin/zsh",
               cols: 80,
@@ -911,7 +911,7 @@ export function attachMockNativeHarness(
           v: BRIDGE_PROTOCOL_VERSION,
           type: "term.snapshot",
           terminal_id: msg.terminal_id,
-          data: utf8ToBase64("\x1b[32mdev@macbook-pro\x1b[0m ~/agents-anywhere $ yarn mobile:build\r\nReady (aa.native/3)\r\n"),
+          data: utf8ToBase64("\x1b[32mdev@macbook-pro\x1b[0m ~/afield $ yarn mobile:build\r\nReady (afield.native/3)\r\n"),
           seq: 1,
           cols: 80,
           rows: 24,

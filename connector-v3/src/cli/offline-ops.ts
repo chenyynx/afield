@@ -1,5 +1,5 @@
 /**
- * Offline data-dir operations for `aa-connector` CLI when no `serve` process is running (spec §1.8).
+ * Offline data-dir operations for `afield-connector` CLI when no `serve` process is running (spec §1.8).
  *
  * Every mutating helper first verifies `connector.lock` is not held by a wedged Connector process
  * (throwing `ConnectorLockError` with `EXIT_LOCK_UNRESPONSIVE = 5` if so), and always closes its
@@ -268,11 +268,11 @@ export async function offlineLoginStart(
         ? input.serverUrl
         : (activeProfileOf(db)?.serverUrl ||
             ctx.defaultServerUrl ||
-            env.AA_SERVER_URL?.trim() ||
+            env.AFIELD_SERVER_URL?.trim() ||
             DEFAULT_CLOUD_SERVER_URL);
     let serverUrl = normalizeCliServerUrl(rawServer);
     if (serverUrl === "") {
-      throw new InvalidArgumentError("server_url is required (pass --server or set AA_SERVER_URL)", {
+      throw new InvalidArgumentError("server_url is required (pass --server or set AFIELD_SERVER_URL)", {
         details: { field: "server_url", reason: "server_url_required" },
       });
     }
@@ -470,7 +470,7 @@ export async function offlineMode(
       };
     }
     if (!profile?.binding) {
-      throw failedPrecondition("not_enrolled", "Profile has no enrollment yet; enroll via 'aa-connector online --mode <encrypted|normal>'");
+      throw failedPrecondition("not_enrolled", "Profile has no enrollment yet; enroll via 'afield-connector online --mode <encrypted|normal>'");
     }
     const binding = profile.binding;
     const allowLocalMcp =

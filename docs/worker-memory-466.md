@@ -1,6 +1,6 @@
 # Server worker 内存增长排查（#466）
 
-关联 [#466](https://github.com/anywhere-labs/Agents-Anywhere/issues/466)、[通知泵旧版本积压 #613](https://github.com/anywhere-labs/Agents-Anywhere/issues/613)、[缓解开关 #586](https://github.com/anywhere-labs/Agents-Anywhere/pull/586)。本文记录本地证据和生产只读观察方法，不代表线上根因已确认。
+关联 [#466](https://github.com/chenyynx/afield/issues/466)、[通知泵旧版本积压 #613](https://github.com/chenyynx/afield/issues/613)、[缓解开关 #586](https://github.com/chenyynx/afield/pull/586)。本文记录本地证据和生产只读观察方法，不代表线上根因已确认。
 
 ## 已确认的本地路径
 
@@ -41,7 +41,7 @@ PYTHONPATH=. .venv/bin/python scripts/bench_notification_memory.py --distinct-it
 
 ## 一台生产 worker 的只读观察
 
-按内部 `aa-ops/docs/cluster-a.md` 及发布记录确认正确入口。先排除容器重建、进程重启、镜像变化，保持现有配置；不重启、不向进程发信号、不 attach profiler、不读进程内存或环境变量。
+按内部 `afield-ops/docs/cluster-a.md` 及发布记录确认正确入口。先排除容器重建、进程重启、镜像变化，保持现有配置；不重启、不向进程发信号、不 attach profiler、不读进程内存或环境变量。
 
 在已授权主机上记录容器身份及非敏感配置（将 `CONTAINER` 替换为实际名称）：
 
@@ -75,7 +75,7 @@ python3 /tmp/sample_worker_memory.py 1234 1235 --interval 600 --samples 36 > /tm
 ## 仍待验证和决定
 
 - 取得同一容器、同一 PID 的生产基线及分类斜率，核对 11-05 重建来源。
-- 应用层 `/connector/ingest` 没有请求体字节上限；入口限制以 `aa-ops` 配置为准。#548、#589 减少了历史会话内联图片及大批量上传，不能据此排除大请求造成的高水位。
+- 应用层 `/connector/ingest` 没有请求体字节上限；入口限制以 `afield-ops` 配置为准。#548、#589 减少了历史会话内联图片及大批量上传，不能据此排除大请求造成的高水位。
 - #586 默认关闭。发版、单节点设 `AGENT_SERVER_MALLOC_TRIM_INTERVAL_SECONDS=300` 均需另行决定；不能为了观察擅自更改生产配置。每次调用默认写 debug 日志，只有耗时至少 100 ms 才升到 info，因此没有 info 日志不代表没运行。
 - 开关上线后还需观察单次耗时及前后内存斜率；不要为了调用 trim 向生产进程注入代码。
 - 独立消息无限积压、消息字节限额及超载时的处理策略仍未解决；增加限额可能影响交付，需要单独评估。按请求数回收 worker 也可能中断 WebSocket，不作为本次修复的默认行为。

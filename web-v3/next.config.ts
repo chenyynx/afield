@@ -1,16 +1,16 @@
 import type { NextConfig } from "next"
 
-const controlUrl = (process.env.AA_CONTROL_SERVER_URL ?? "").replace(/\/+$/, "")
+const controlUrl = (process.env.AFIELD_CONTROL_SERVER_URL ?? "").replace(/\/+$/, "")
 
-// `AA_DESKTOP_EXPORT=1` builds the static bundle that `desktop-v3/` ships inside the app and serves from its
+// `AFIELD_DESKTOP_EXPORT=1` builds the static bundle that `desktop-v3/` ships inside the app and serves from its
 // `app://` protocol (see `lib/platform/desktop.ts`). The desktop shell answers `/api/control/*` itself, so
 // rewrites and response headers (server-only features) are left out of that build.
-const desktopExport = process.env.AA_DESKTOP_EXPORT === "1"
+const desktopExport = process.env.AFIELD_DESKTOP_EXPORT === "1"
 
-// `AA_MOBILE_EMBED=1` builds the pure Next.js static export consumed by `ios-v3` (`aa-app://app/`) and
+// `AFIELD_MOBILE_EMBED=1` builds the pure Next.js static export consumed by `ios-v3` (`afield-app://app/`) and
 // `android-v3` (`WebViewAssetLoader`). `scripts/export-mobile-embed.mjs` then extracts only `/embed` and
 // its referenced `_next/static/` assets into `out-mobile/`.
-const mobileEmbed = process.env.AA_MOBILE_EMBED === "1"
+const mobileEmbed = process.env.AFIELD_MOBILE_EMBED === "1"
 
 const nextConfig: NextConfig = mobileEmbed
   ? {
@@ -20,7 +20,7 @@ const nextConfig: NextConfig = mobileEmbed
       poweredByHeader: false,
       transpilePackages: ["meshcall"],
       images: { unoptimized: true },
-      env: { NEXT_PUBLIC_AA_MOBILE_EMBED: "1" },
+      env: { NEXT_PUBLIC_AFIELD_MOBILE_EMBED: "1" },
       // Guarantee compile-time elimination of desktop/Orches providers, IDB vault, Ajv/WebSocket meshcall, and unused web fonts.
       turbopack: {
         resolveAlias: {
@@ -41,7 +41,7 @@ const nextConfig: NextConfig = mobileEmbed
         poweredByHeader: false,
         transpilePackages: ["meshcall"],
         images: { unoptimized: true },
-        env: { NEXT_PUBLIC_AA_DESKTOP_EXPORT: "1" },
+        env: { NEXT_PUBLIC_AFIELD_DESKTOP_EXPORT: "1" },
       }
     : {
         output: "standalone",

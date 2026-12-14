@@ -22,7 +22,7 @@ import {
 } from "../src/main/file-open.js";
 
 test("validateExistingLocalPath rejects relative, URL, NUL, and missing paths", async (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-file-open-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-file-open-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "sample.md");
   writeFileSync(file, "# hello\n", "utf8");
@@ -146,7 +146,7 @@ test("discoverLinuxOpenWithApps returns editors and excludes non-folder editors 
 });
 
 test("openLocalPath, showLocalPathInFolder, and openLocalPathWithApp honor validation and cancelation", async (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-file-act-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-file-act-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "notes.txt");
   writeFileSync(file, "hi", "utf8");
@@ -200,7 +200,7 @@ test("openLocalPath, showLocalPathInFolder, and openLocalPathWithApp honor valid
 test("listLocalOpenWithApps returns real macOS apps when running on darwin and caches results", async (t) => {
   if (process.platform !== "darwin") return;
   clearOpenWithCache();
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-mac-ow-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-mac-ow-"));
   t.after(() => {
     clearOpenWithCache();
     rmSync(dir, { recursive: true, force: true });
@@ -228,7 +228,7 @@ test("sanitizeTempPreviewFileName and openTempPreviewBytes restrict temp files s
   assert.equal(sanitizeTempPreviewFileName("script.sh"), null);
   assert.equal(sanitizeTempPreviewFileName(""), null);
 
-  const tempBase = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-temp-prev-"));
+  const tempBase = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-temp-prev-"));
   t.after(() => rmSync(tempBase, { recursive: true, force: true }));
 
   const opened: string[] = [];

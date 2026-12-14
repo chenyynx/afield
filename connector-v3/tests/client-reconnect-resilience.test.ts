@@ -40,7 +40,7 @@ function makeEntry(routerUrl: string, token: string, expiresAtMs: number): Route
 }
 
 test("ConnectorHost credentials.token consumes prefetched token once, always fetches fresh token on reconnect, and tracks real link drops", { timeout: 30_000 }, async (t) => {
-  const dir = tmpDir("aa-v3-reconnect-");
+  const dir = tmpDir("afield-v1-reconnect-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const cloudRouter = await LocalRouter.start({ port: 0 });
@@ -129,7 +129,7 @@ test("ConnectorHost credentials.token consumes prefetched token once, always fet
 });
 
 test("ConnectorHost destroys local credentials, goes offline, and bumps remote_logout_seq when reconnect token refresh gets 401 revoked", { timeout: 30_000 }, async (t) => {
-  const dir = tmpDir("aa-v3-revoked-");
+  const dir = tmpDir("afield-v1-revoked-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const cloudRouter = await LocalRouter.start({ port: 0 });
@@ -214,7 +214,7 @@ test("ConnectorHost destroys local credentials, goes offline, and bumps remote_l
 });
 
 test("DeviceAdmin/force_logout returns ok, destroys local credentials, goes offline, and bumps remote_logout_seq", { timeout: 30_000 }, async (t) => {
-  const dir = tmpDir("aa-v3-force-logout-");
+  const dir = tmpDir("afield-v1-force-logout-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const cloudRouter = await LocalRouter.start({ port: 0 });
@@ -275,7 +275,7 @@ test("DeviceAdmin/force_logout returns ok, destroys local credentials, goes offl
 
   await using controlMesh = await Mesh.connect(new Router(cloudRouter.url), { retry: false });
   const res = await controlMesh.unary<{ reason: string }, { ok: boolean }>(
-    "aa.v3.DeviceAdmin",
+    "afield.v1.DeviceAdmin",
     "force_logout",
     { reason: "remote_logout" },
     { instance: "dev_force_logout_1" },

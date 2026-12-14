@@ -19,7 +19,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AAv3Android"
+rootProject.name = "AfieldV3Android"
 include(":core", ":app")
 
 // MeshCall JVM SDK (io.github.t4wefan:meshcall:0.5.1), built from a sibling checkout as an included build.
@@ -30,7 +30,7 @@ val localProperties = java.util.Properties().apply {
 }
 val meshcallDir = file(
     System.getenv("MESHCALL_JVM_DIR")?.takeIf { it.isNotBlank() }
-        ?: providers.gradleProperty("aa.meshcallJvmDir").orNull?.takeIf { it.isNotBlank() }
+        ?: providers.gradleProperty("afield.meshcallJvmDir").orNull?.takeIf { it.isNotBlank() }
         ?: providers.gradleProperty("meshcallJvmDir").orNull?.takeIf { it.isNotBlank() }
         ?: localProperties.getProperty("meshcall.jvm.dir")
         ?: "../../meshcall/meshcall-jvm",

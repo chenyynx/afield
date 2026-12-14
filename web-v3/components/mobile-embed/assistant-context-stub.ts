@@ -1,6 +1,6 @@
 "use client"
 
-// Compile-time alias target for `@/lib/state/assistant-context` under `AA_MOBILE_EMBED=1`.
+// Compile-time alias target for `@/lib/state/assistant-context` under `AFIELD_MOBILE_EMBED=1`.
 //   - Outside `<MobileProvidersScope>` (e.g. `AgentModels` on device pages), `useOptionalAssistant()` returns `null`.
 //   - Inside `<MobileProvidersScope>` (`chrome.route.kind === "providers"`), provides cloud-synced Model Gateway v2
 //     profiles (`/providers` + `/assistant/tokens` overrides) and account KEK/DEK passphrase encryption

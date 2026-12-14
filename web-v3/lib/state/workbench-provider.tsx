@@ -180,7 +180,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     setEncryptedMeshStates(copy)
   }, [])
 
-  // Subscribe to Desktop Electron bridge (`window.aaDesktop`) when present.
+  // Subscribe to Desktop Electron bridge (`window.afieldDesktop`) when present.
   const refreshDesktopState = useCallback(async () => {
     const bridge = getDesktopBridge()
     if (!bridge) return
@@ -484,7 +484,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     if (typeof BroadcastChannel === "undefined") return
     let channel: BroadcastChannel | null = null
     try {
-      channel = new BroadcastChannel("aa-v3-auth")
+      channel = new BroadcastChannel("afield-v1-auth")
     } catch {
       return
     }
@@ -613,7 +613,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     const inflight = refreshInFlightRef.current.get(current.accountId)
     if (inflight) return inflight
 
-    const task = withCrossTabLock(`aa-v3-token-refresh:${current.accountId}`, async () => {
+    const task = withCrossTabLock(`afield-v1-token-refresh:${current.accountId}`, async () => {
       const stored =
         (await vault.listAccounts()).find((a) => a.accountId === current.accountId) ?? current
       let next: StoredAccountSession
@@ -710,7 +710,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
           if (acct.authMode === "desktop_sso") {
             setDesktopSsoUser({ accountId: acct.accountId, user: freshUser })
           } else {
-            await withCrossTabLock(`aa-v3-token-refresh:${acct.accountId}`, async () => {
+            await withCrossTabLock(`afield-v1-token-refresh:${acct.accountId}`, async () => {
               const latest = (await vault.listAccounts()).find((a) => a.accountId === acct.accountId)
               if (latest) await vault.saveAccountSession({ ...latest, user: freshUser })
             })
@@ -1482,7 +1482,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
         }
       })()
 
-      // Live device settings, project mutations, and paired-client stream (`aa.v3.Device/watch`).
+      // Live device settings, project mutations, and paired-client stream (`afield.v1.Device/watch`).
       void (async () => {
         const HEALTHY_DEVICE_WATCH_RESET_MS = 10_000
         let attempt = 0
@@ -1557,7 +1557,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
         }
       })()
 
-      // Live agent runtime & scratch_dirs stream (`aa.v3.Agents/watch`) so sidebar, /new, and device views stay in sync.
+      // Live agent runtime & scratch_dirs stream (`afield.v1.Agents/watch`) so sidebar, /new, and device views stay in sync.
       void (async () => {
         const HEALTHY_AGENTS_WATCH_RESET_MS = 10_000
         let attempt = 0
@@ -2103,7 +2103,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       const label =
         clientLabel?.trim() ||
         (isDesktopApp()
-          ? desktopState?.status?.device_name || "Agents Anywhere Desktop"
+          ? desktopState?.status?.device_name || "Afield Desktop"
           : typeof navigator !== "undefined"
             ? formatClientLabel(navigator.userAgent)
             : "Web Browser")

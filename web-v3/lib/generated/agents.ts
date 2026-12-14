@@ -2855,7 +2855,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<AgentsListResponse> {
     return this.rpc.unary<AgentsServiceListRequest, AgentsListResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "list",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: AgentsListResponseSchema },
@@ -2869,7 +2869,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): RpcStream<AgentsEvent> {
     return this.rpc.serverStream<AgentsServiceWatchRequest, AgentsEvent>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "watch",
       {},
       { idempotent: true, ...options, instance: this.#instance, itemSchema: AgentsEventSchema },
@@ -2883,7 +2883,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<AgentsListResponse> {
     return this.rpc.unary<AgentsServiceRefreshScanRequest, AgentsListResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "refresh_scan",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: AgentsListResponseSchema },
@@ -2898,7 +2898,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<RefreshSessionsResponse> {
     return this.rpc.unary<AgentsServiceRefreshSessionsRequest, RefreshSessionsResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "refresh_sessions",
       {
         agent_id: agent_id,
@@ -2915,7 +2915,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<AgentSettings> {
     return this.rpc.unary<AgentsServiceGetSettingsRequest, AgentSettings>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "get_settings",
       {
         agent_id: agent_id,
@@ -2942,7 +2942,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<AgentSettingsResult> {
     return this.rpc.unary<AgentsServiceUpdateSettingsRequest, AgentSettingsResult>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "update_settings",
       {
         agent_id: agent_id,
@@ -2976,7 +2976,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<AgentInfo> {
     return this.rpc.unary<AgentsServiceAddCustomRequest, AgentInfo>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "add_custom",
       {
         agent_id: agent_id,
@@ -3000,7 +3000,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<RemoveCustomAgentResponse> {
     return this.rpc.unary<AgentsServiceRemoveCustomRequest, RemoveCustomAgentResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "remove_custom",
       {
         agent_id: agent_id,
@@ -3017,7 +3017,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<AgentInfo> {
     return this.rpc.unary<AgentsServiceEnableRequest, AgentInfo>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "enable",
       {
         agent_id: agent_id,
@@ -3034,7 +3034,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<AgentInfo> {
     return this.rpc.unary<AgentsServiceDisableRequest, AgentInfo>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "disable",
       {
         agent_id: agent_id,
@@ -3051,7 +3051,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<AgentInfo> {
     return this.rpc.unary<AgentsServiceRestartRequest, AgentInfo>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "restart",
       {
         agent_id: agent_id,
@@ -3069,7 +3069,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<InstallAgentResponse> {
     return this.rpc.unary<AgentsServiceInstallRequest, InstallAgentResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "install",
       {
         agent_id: agent_id,
@@ -3088,7 +3088,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<CheckAgentUpdatesResponse> {
     return this.rpc.unary<AgentsServiceCheckUpdatesRequest, CheckAgentUpdatesResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "check_updates",
       {
         agent_id: agent_id,
@@ -3106,7 +3106,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<UpdateAgentResponse> {
     return this.rpc.unary<AgentsServiceUpdateRequest, UpdateAgentResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "update",
       {
         agent_id: agent_id,
@@ -3116,7 +3116,7 @@ export class AgentsClient {
   }
 
   /**
-   * Sign in to an agent. With a method id of the agent (from aap.v1.Agents/get_agents) it authenticates through the agent; with 'aa:program' (or when the agent offers none and the catalog knows its login command) it returns the terminal command to run on the device.
+   * Sign in to an agent. With a method id of the agent (from aap.v1.Agents/get_agents) it authenticates through the agent; with 'afield:program' (or when the agent offers none and the catalog knows its login command) it returns the terminal command to run on the device.
    */
   public sign_in(
     agent_id: string,
@@ -3125,7 +3125,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<SignInResult> {
     return this.rpc.unary<AgentsServiceSignInRequest, SignInResult>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "sign_in",
       {
         agent_id: agent_id,
@@ -3144,7 +3144,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<CancelSignInResponse> {
     return this.rpc.unary<AgentsServiceCancelSignInRequest, CancelSignInResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "cancel_sign_in",
       {
         agent_id: agent_id,
@@ -3161,7 +3161,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<AgentAuthStatus> {
     return this.rpc.unary<AgentsServiceAuthStatusRequest, AgentAuthStatus>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "auth_status",
       {
         agent_id: agent_id,
@@ -3178,7 +3178,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<SignOutResult> {
     return this.rpc.unary<AgentsServiceSignOutRequest, SignOutResult>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "sign_out",
       {
         agent_id: agent_id,
@@ -3195,7 +3195,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<ListProvidersResponse> {
     return this.rpc.unary<AgentsServiceListProvidersRequest, ListProvidersResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "list_providers",
       {
         agent_id: agent_id,
@@ -3211,7 +3211,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<ListProviderBindingsResponse> {
     return this.rpc.unary<AgentsServiceListProviderBindingsRequest, ListProviderBindingsResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "list_provider_bindings",
       {},
       { idempotent: true, ...options, instance: this.#instance, responseSchema: ListProviderBindingsResponseSchema },
@@ -3228,7 +3228,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<SwitchProviderResponse> {
     return this.rpc.unary<AgentsServiceSwitchProviderRequest, SwitchProviderResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "switch_provider",
       {
         agent_id: agent_id,
@@ -3259,7 +3259,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<CcSwitchProviderInfo> {
     return this.rpc.unary<AgentsServiceSaveProviderRequest, CcSwitchProviderInfo>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "save_provider",
       {
         agent_id: agent_id,
@@ -3289,7 +3289,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<RemoveProviderResponse> {
     return this.rpc.unary<AgentsServiceRemoveProviderRequest, RemoveProviderResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "remove_provider",
       {
         agent_id: agent_id,
@@ -3308,7 +3308,7 @@ export class AgentsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<SubscriptionUsageResponse> {
     return this.rpc.unary<AgentsServiceSubscriptionUsageRequest, SubscriptionUsageResponse>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "subscription_usage",
       {
         agent_id: agent_id,

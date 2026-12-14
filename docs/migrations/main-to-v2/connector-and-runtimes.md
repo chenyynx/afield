@@ -73,11 +73,11 @@ Runtime 集成应该返回明确的 unsupported result 或 error。不能静默 
 
 ## 本地数据迁移
 
-默认数据位置从 `~/.agent-server` 改为 `~/.agents-anywhere`。
+默认数据位置从 `~/.agent-server` 改为 `~/.afield`。
 
 | `main` | v2 |
 | --- | --- |
-| `~/.agent-server/connector.json` | `~/.agents-anywhere/connector.json` |
+| `~/.agent-server/connector.json` | `~/.afield/connector.json` |
 | `stateDbPath` | `statePath` |
 | `AGENT_CONNECTOR_STATE_DB` | `AGENT_CONNECTOR_STATE_FILE` |
 | `connector-state.sqlite3*` | `connector-state.json` |
@@ -90,7 +90,7 @@ Runtime 集成应该返回明确的 unsupported result 或 error。不能静默 
 1. 停止所有使用 legacy directory 的 Connector 进程。
 2. 备份完整的 `~/.agent-server` 目录。
 3. 记录任何显式的 `AGENT_CONNECTOR_CONFIG` 或 `stateDbPath` override。
-4. 先启动一个 v2 Connector，并检查 `~/.agents-anywhere`，再扩大部署。
+4. 先启动一个 v2 Connector，并检查 `~/.afield`，再扩大部署。
 5. 在支持 POSIX mode 的平台上，确认 config 文件仍然是 `0600`，data directory 仍然是 `0700`。
 
 旧的 SQLite sync cursor 故意不导入。v2 Connector 可以从 runtime 和 Server state 重新同步 session metadata/timeline。

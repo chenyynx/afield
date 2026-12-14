@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Generate or verify the portable MeshCall contract JSON and typed TypeScript clients
- * for the 7 `aa.v3.*` Connector services (spec §8: code as contract).
+ * for the 7 `afield.*` Connector services (spec §8: code as contract).
  *
  * Usage:
  *   node scripts/contracts.mjs generate
@@ -35,13 +35,13 @@ const meshcallBin = path.join(
 );
 
 const SERVICES = [
-  { exportName: "LocalAdminService", service: "aa.v3.LocalAdmin", className: "LocalAdminClient", file: "local-admin.ts" },
-  { exportName: "DeviceAdminService", service: "aa.v3.DeviceAdmin", className: "DeviceAdminClient", file: "device-admin.ts" },
-  { exportName: "AgentsService", service: "aa.v3.Agents", className: "AgentsClient", file: "agents.ts" },
-  { exportName: "TerminalsService", service: "aa.v3.Terminals", className: "TerminalsClient", file: "terminals.ts" },
-  { exportName: "DeviceService", service: "aa.v3.Device", className: "DeviceClient", file: "device.ts" },
-  { exportName: "LogsService", service: "aa.v3.Logs", className: "LogsClient", file: "logs.ts" },
-  { exportName: "PreviewsService", service: "aa.v3.Previews", className: "PreviewsClient", file: "previews.ts" },
+  { exportName: "LocalAdminService", service: "afield.v1.LocalAdmin", className: "LocalAdminClient", file: "local-admin.ts" },
+  { exportName: "DeviceAdminService", service: "afield.v1.DeviceAdmin", className: "DeviceAdminClient", file: "device-admin.ts" },
+  { exportName: "AgentsService", service: "afield.v1.Agents", className: "AgentsClient", file: "agents.ts" },
+  { exportName: "TerminalsService", service: "afield.v1.Terminals", className: "TerminalsClient", file: "terminals.ts" },
+  { exportName: "DeviceService", service: "afield.v1.Device", className: "DeviceClient", file: "device.ts" },
+  { exportName: "LogsService", service: "afield.v1.Logs", className: "LogsClient", file: "logs.ts" },
+  { exportName: "PreviewsService", service: "afield.v1.Previews", className: "PreviewsClient", file: "previews.ts" },
 ];
 
 async function emitInto(targetDir) {
@@ -60,7 +60,7 @@ async function emitInto(targetDir) {
   const clientsDir = path.join(targetDir, "clients");
   mkdirSync(clientsDir, { recursive: true });
 
-  const contractPath = path.join(targetDir, "aa-v3-connector.meshcall.json");
+  const contractPath = path.join(targetDir, "afield-v1-connector.meshcall.json");
   const rendered = renderContract(serviceClasses);
   const formatted = rendered.endsWith("\n") ? rendered : `${rendered}\n`;
   writeFileSync(contractPath, formatted, "utf8");
@@ -131,7 +131,7 @@ async function main() {
     return;
   }
 
-  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "aa-v3-contracts-check-"));
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "afield-v1-contracts-check-"));
   try {
     await emitInto(tmpDir);
     const expectedFiles = listRelativeFiles(tmpDir);

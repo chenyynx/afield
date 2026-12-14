@@ -7,4 +7,4 @@ export class SessionExpiredError extends Error {
 }
 
 /** sessionStorage key the sign-in page reads to say why the user is back there (value: the account's email). */
-export const SESSION_EXPIRED_FLAG = "aa-v3-session-expired"
+export const SESSION_EXPIRED_FLAG = "afield-v1-session-expired"

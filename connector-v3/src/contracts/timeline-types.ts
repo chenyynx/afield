@@ -1,6 +1,6 @@
 import { z } from "meshcall";
 
-export * from "@anywhere-labs/aap";
+export * from "@afield/aap";
 export {
   AAP_MESHCALL_AGENTS_SERVICE,
   AAP_MESHCALL_SESSIONS_SERVICE,
@@ -8,7 +8,7 @@ export {
   AapSessionsMeshService,
   connectMeshCall,
   createAapMeshServices,
-} from "@anywhere-labs/aap/meshcall";
+} from "@afield/aap/meshcall";
 
 export const SortModeSchema = z.enum(["recent", "manual"]);
 export type SortMode = z.infer<typeof SortModeSchema>;
@@ -98,7 +98,7 @@ const SINGLETON_LAYOUT_KINDS: ReadonlySet<SessionLayoutTab["kind"]> = new Set(["
 
 const SESSION_LAYOUT_MAX_TABS = 32;
 const MAX_BROWSER_URL_CHARS = 4096;
-const EPHEMERAL_PREVIEW_AUTH_PARAMS = ["aa_preview_code", "aa_preview_token", "_aa_auth"] as const;
+const EPHEMERAL_PREVIEW_AUTH_PARAMS = ["afield_preview_code", "afield_preview_token", "_afield_auth"] as const;
 
 /** Normalize a synced `file` tab path for cross-platform duplicate detection. */
 function canonicalLayoutFileKey(rawPath: string): string {
@@ -408,9 +408,9 @@ export function applyReorderSessionTabs(
 }
 
 /**
- * AA workbench-level session metadata persisted in `state.db` (`sessions_meta`).
+ * Afield workbench-level session metadata persisted in `state.db` (`sessions_meta`).
  * Overlays UI-specific fields (`pinned`, `sort_key`, `unread`, `layout`) onto first-party
- * AAP `Session` objects via `Session.ext["aa/*"]` without modifying AAP core schemas.
+ * AAP `Session` objects via `Session.ext["afield/*"]` without modifying AAP core schemas.
  */
 export const WorkbenchSessionMetaSchema = z
   .object({

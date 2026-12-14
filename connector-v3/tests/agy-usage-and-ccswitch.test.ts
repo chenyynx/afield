@@ -82,7 +82,7 @@ test("usageAgentOf and readAgyUsage: parses real agy usage --json output and ski
 });
 
 test("CcSwitchStore.switch (Claude): patches settings.json preserving user keys, drops prev exclusive keys, syncs DB + settings.json", (t) => {
-  const root = makeTempDir(t, "aa-ccswitch-claude-");
+  const root = makeTempDir(t, "afield-ccswitch-claude-");
   const ccDir = path.join(root, ".cc-switch");
   const claudeDir = path.join(root, ".claude");
   mkdirSync(ccDir, { recursive: true });
@@ -169,7 +169,7 @@ test("CcSwitchStore.switch (Claude): patches settings.json preserving user keys,
 });
 
 test("CcSwitchStore.switch (Codex): writes [model_providers.custom] with bearer token & preserves user sections + OAuth auth.json", (t) => {
-  const root = makeTempDir(t, "aa-ccswitch-codex-");
+  const root = makeTempDir(t, "afield-ccswitch-codex-");
   const ccDir = path.join(root, ".cc-switch");
   const codexHome = path.join(root, ".codex");
   mkdirSync(ccDir, { recursive: true });
@@ -238,7 +238,7 @@ test("CcSwitchStore.switch (Codex): writes [model_providers.custom] with bearer 
 
 test("CcSwitchStore.switch (Antigravity/agy) + proxy takeover guard", (t) => {
   assert.equal(ccSwitchAppOf("antigravity"), "agy");
-  const root = makeTempDir(t, "aa-ccswitch-agy-");
+  const root = makeTempDir(t, "afield-ccswitch-agy-");
   const ccDir = path.join(root, ".cc-switch");
   const agyConfigPath = path.join(root, ".gemini", "config", "config.json");
   mkdirSync(ccDir, { recursive: true });

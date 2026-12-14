@@ -3,7 +3,7 @@
 // Embedded `panel` view (`chrome.route.kind === "panel"`):
 // Directly reuses `SidePanel` (file tree, code/Markdown/HTML/image preview, Git Status & Diff,
 // xterm.js terminal, and Subagent/Plan/Checklist slots) inside the native panel Sheet, with
-// 1:1 Web v3 multi-device tab synchronization (`aa/layout` + `openSessionTab` / `updateSessionTab` /
+// 1:1 Web v3 multi-device tab synchronization (`afield/layout` + `openSessionTab` / `updateSessionTab` /
 // `closeSessionTabs` / `reorderSessionTabs`). Active tab focus stays strictly client-local.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -44,7 +44,7 @@ function extractLayout(rawSession: unknown): SessionLayout | null {
     extensions?: Record<string, unknown>
     layout?: unknown
   }
-  const extVal = rec.ext?.["aa/layout"] ?? rec.extensions?.["aa/layout"]
+  const extVal = rec.ext?.["afield/layout"] ?? rec.extensions?.["afield/layout"]
   const candidate = extVal ?? rec.layout
   if (!candidate || typeof candidate !== "object") return null
   const layout = candidate as SessionLayout
@@ -549,7 +549,7 @@ function EmbedPanelContent({ route }: { route: BridgeRoute }) {
     applyRouteIntentRef.current = applyRouteIntent
   }, [applyRouteIntent, routeIntentKey])
 
-  // Hydrate authoritative session `aa/layout`, `cwd`, and live `slots`, and watch `aap.v1.Sessions/watch`
+  // Hydrate authoritative session `afield/layout`, `cwd`, and live `slots`, and watch `aap.v1.Sessions/watch`
   // so tabs opened/closed/reordered on Web or Desktop appear here in real time (without stealing local focus).
   useEffect(() => {
     if (!tunnelManager || !tunnelDevice || !sessionId) return
@@ -603,7 +603,7 @@ function EmbedPanelContent({ route }: { route: BridgeRoute }) {
       }
     })()
 
-    // Live watch stream for multi-device tab updates (`session_upsert` / `snapshot` carrying `ext["aa/layout"]`).
+    // Live watch stream for multi-device tab updates (`session_upsert` / `snapshot` carrying `ext["afield/layout"]`).
     const stream = bridge.rpcServerStream<{
       type?: string
       session?: { cwd?: string; ext?: Record<string, unknown>; extensions?: Record<string, unknown> }
@@ -718,7 +718,7 @@ function EmbedPanelContent({ route }: { route: BridgeRoute }) {
     <main
       data-embed-view="panel"
       data-active-tab={activeTabKind}
-      className="aa-mobile-embed-sheet bg-background text-foreground flex h-dvh w-full flex-col"
+      className="afield-mobile-embed-sheet bg-background text-foreground flex h-dvh w-full flex-col"
     >
       <SidePanel
         tunnelManager={tunnelManager}

@@ -38,7 +38,7 @@ async def test_previews_policy_frps_plugin_and_host_only_gateway_auth(http_clien
     pub_denied = await http_client.post(
         "/previews",
         json={"local_port": 3000, "local_host": "127.0.0.1", "visibility": "public"},
-        headers={**dev_hdr, "X-AA-Device-Id": device["id"]},
+        headers={**dev_hdr, "X-AFIELD-Device-Id": device["id"]},
     )
     assert pub_denied.status_code == 403
     assert pub_denied.json()["code"] == "preview_public_forbidden"
@@ -46,17 +46,17 @@ async def test_previews_policy_frps_plugin_and_host_only_gateway_auth(http_clien
     priv_res = await http_client.post(
         "/previews",
         json={"local_port": 3000, "local_host": "127.0.0.1", "visibility": "private", "title": "Next.js"},
-        headers={**dev_hdr, "X-AA-Device-Id": device["id"]},
+        headers={**dev_hdr, "X-AFIELD-Device-Id": device["id"]},
     )
     assert priv_res.status_code == 201, priv_res.text
     grant = priv_res.json()
     assert grant["subdomain"].startswith("p-")
-    assert grant["url"] == f"https://{grant['subdomain']}.aa-preview.test"
-    assert grant["frp_server_addr"] == "frp.aa-preview.test:7000"
+    assert grant["url"] == f"https://{grant['subdomain']}.afield-preview.test"
+    assert grant["frp_server_addr"] == "frp.afield-preview.test:7000"
     assert grant["preview_ticket"].startswith("aaprv_")
 
-    # 2. frps HTTP plugin verification (requires X-AA-Frps-Secret).
-    frps_hdr = {"X-AA-Frps-Secret": "frps-test-secret"}
+    # 2. frps HTTP plugin verification (requires X-AFIELD-Frps-Secret).
+    frps_hdr = {"X-AFIELD-Frps-Secret": "frps-test-secret"}
     no_secret = await http_client.post("/internal/frps/handler", json={"op": "Login", "content": {}})
     assert no_secret.status_code == 403
 
@@ -137,8 +137,8 @@ async def test_previews_policy_frps_plugin_and_host_only_gateway_auth(http_clien
     )
     assert good_proxy.json() == {"reject": False, "unchange": True}
 
-    # 3. Private preview `__Host-aa_preview` gateway auth exchange.
-    host_header = f"{grant['subdomain']}.aa-preview.test"
+    # 3. Private preview `__Host-afield_preview` gateway auth exchange.
+    host_header = f"{grant['subdomain']}.afield-preview.test"
     unauth_check = await http_client.get(
         "/internal/previews/check",
         headers={**frps_hdr, "X-Forwarded-Host": host_header},
@@ -162,7 +162,7 @@ async def test_previews_policy_frps_plugin_and_host_only_gateway_auth(http_clien
     )
     assert exchanged.status_code == 200
     cookie_val = exchanged.json()["cookie_value"]
-    assert exchanged.json()["cookie_name"] == "__Host-aa_preview"
+    assert exchanged.json()["cookie_name"] == "__Host-afield_preview"
 
     # Reusing the same 60s code MUST fail!
     replay = await http_client.post(
@@ -178,13 +178,13 @@ async def test_previews_policy_frps_plugin_and_host_only_gateway_auth(http_clien
         headers={
             **frps_hdr,
             "X-Forwarded-Host": host_header,
-            "Cookie": f"__Host-aa_preview={cookie_val}",
+            "Cookie": f"__Host-afield_preview={cookie_val}",
         },
     )
     assert ok_check.status_code == 200
-    assert ok_check.headers["X-AA-Preview-Id"] == grant["preview_id"]
+    assert ok_check.headers["X-AFIELD-Preview-Id"] == grant["preview_id"]
 
-    # 3b. Caddy gateway `/__aa/auth` callback exchanges code, sets `__Host-aa_preview` cookie, and 302 redirects.
+    # 3b. Caddy gateway `/__afield/auth` callback exchanges code, sets `__Host-afield_preview` cookie, and 302 redirects.
     cb_code_res = await http_client.post(
         f"/previews/{grant['preview_id']}/auth-code",
         json={"next_path": "/app/settings"},
@@ -193,14 +193,14 @@ async def test_previews_policy_frps_plugin_and_host_only_gateway_auth(http_clien
     assert cb_code_res.status_code == 200
     cb_code = cb_code_res.json()["code"]
     cb_res = await http_client.get(
-        f"/__aa/auth?code={cb_code}",
+        f"/__afield/auth?code={cb_code}",
         headers={**frps_hdr, "X-Forwarded-Host": host_header},
         follow_redirects=False,
     )
     assert cb_res.status_code == 302
     assert cb_res.headers["location"] == "/app/settings"
     set_cookie = cb_res.headers.get("set-cookie", "")
-    assert "__Host-aa_preview=" in set_cookie
+    assert "__Host-afield_preview=" in set_cookie
     assert "HttpOnly" in set_cookie
     assert "Secure" in set_cookie
     assert "samesite=none" in set_cookie.lower()
@@ -210,9 +210,9 @@ async def test_previews_policy_frps_plugin_and_host_only_gateway_auth(http_clien
     # 3c. Caddy on-demand TLS ask endpoint allows active preview hosts and rejects unknown hosts.
     tls_ok = await http_client.get(f"/internal/previews/tls-ask?domain={host_header}")
     assert tls_ok.status_code == 200
-    tls_bad = await http_client.get("/internal/previews/tls-ask?domain=unknown.aa-preview.test")
+    tls_bad = await http_client.get("/internal/previews/tls-ask?domain=unknown.afield-preview.test")
     assert tls_bad.status_code == 404
-    tls_root = await http_client.get("/internal/previews/tls-ask?domain=aa-preview.test")
+    tls_root = await http_client.get("/internal/previews/tls-ask?domain=afield-preview.test")
     assert tls_root.status_code == 404
 
     # 4. Admin grants member `allow_public = True`, member switches preview to public -> gateway adds X-Robots-Tag!
@@ -273,7 +273,7 @@ async def test_gateway_check_caches_active_preview_and_invalidates_immediately(
 
     admin = await _register(http_client, "cache-admin@example.test")
     admin_hdr = {"Authorization": f"Bearer {admin['access_token']}"}
-    frps_hdr = {"X-AA-Frps-Secret": "frps-test-secret"}
+    frps_hdr = {"X-AFIELD-Frps-Secret": "frps-test-secret"}
 
     device = (
         await http_client.post(
@@ -292,11 +292,11 @@ async def test_gateway_check_caches_active_preview_and_invalidates_immediately(
     created = await http_client.post(
         "/previews",
         json={"local_port": 5173, "visibility": "public", "ttl_minutes": 30},
-        headers={**admin_hdr, "X-AA-Device-Id": device["id"]},
+        headers={**admin_hdr, "X-AFIELD-Device-Id": device["id"]},
     )
     assert created.status_code == 201
     grant = created.json()
-    host_header = f"{grant['subdomain']}.aa-preview.test"
+    host_header = f"{grant['subdomain']}.afield-preview.test"
 
     preview_svc = app.state.preview_service
     repo = preview_svc._repo

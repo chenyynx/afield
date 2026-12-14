@@ -39,7 +39,7 @@ describe("Panel command logs, Git failure disclosure, and floating status capsul
     expect(src).toContain('t("panel.gitFailedTitle")')
     expect(src).toContain('t("panel.gitUnavailableTitle")')
     expect(src).toContain('t("panel.gitFailureReason")')
-    expect(src).toContain('className="aa-disclosure')
+    expect(src).toContain('className="afield-disclosure')
     expect(src).toContain('t("panel.copyReason")')
   })
 

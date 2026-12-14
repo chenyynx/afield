@@ -9,8 +9,8 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from aa_control.infra.db.engine import normalize_async_database_url
-from aa_control.infra.db.schema import metadata
+from afield_control.infra.db.engine import normalize_async_database_url
+from afield_control.infra.db.schema import metadata
 
 config = context.config
 if config.config_file_name is not None:
@@ -20,7 +20,7 @@ target_metadata = metadata
 
 
 def _database_url() -> str:
-    env_url = os.environ.get("AA_CONTROL_DB_URL") or os.environ.get("AGENT_SERVER_DB_URL")
+    env_url = os.environ.get("AFIELD_CONTROL_DB_URL") or os.environ.get("AGENT_SERVER_DB_URL")
     raw = env_url or config.get_main_option("sqlalchemy.url")
     return normalize_async_database_url(raw)
 

@@ -3,13 +3,13 @@ from __future__ import annotations
 import base64
 import hashlib
 
-from aa_control.core.models import (
+from afield_control.core.models import (
     PresenceReport,
     PushNotificationRequest,
     RegisterClientPushRequest,
 )
-from aa_control.core.push import ENCRYPTED_PUSH_TITLE, GENERIC_ENCRYPTED_ALERTS
-from aa_control.core.utc import utc_now_iso
+from afield_control.core.push import ENCRYPTED_PUSH_TITLE, GENERIC_ENCRYPTED_ALERTS
+from afield_control.core.utc import utc_now_iso
 
 
 def _pkce_pair() -> tuple[str, str]:
@@ -68,12 +68,12 @@ async def test_mcp_oauth_uses_aap_v1_sessions_with_mcp_caller_metadata(app, http
     reg = (
         await http_client.post(
             "/oauth/register",
-            json={"client_name": "Orches", "redirect_uris": ["https://agents-anywhere.local/cb"]},
+            json={"client_name": "Orches", "redirect_uris": ["https://afield.local/cb"]},
         )
     ).json()
     preview = (
         await http_client.get(
-            f"/oauth/authorize?client_id={reg['client_id']}&redirect_uri=https://agents-anywhere.local/cb&scope=devices:read+sessions:read+approvals:answer",
+            f"/oauth/authorize?client_id={reg['client_id']}&redirect_uri=https://afield.local/cb&scope=devices:read+sessions:read+approvals:answer",
             headers=hdr,
         )
     ).json()
@@ -87,7 +87,7 @@ async def test_mcp_oauth_uses_aap_v1_sessions_with_mcp_caller_metadata(app, http
         "/oauth/authorize",
         json={
             "client_id": reg["client_id"],
-            "redirect_uri": "https://agents-anywhere.local/cb",
+            "redirect_uri": "https://afield.local/cb",
             "code_challenge": challenge,
             "code_challenge_method": "S256",
             "scopes": ["devices:read", "sessions:read"],
@@ -103,7 +103,7 @@ async def test_mcp_oauth_uses_aap_v1_sessions_with_mcp_caller_metadata(app, http
             "/oauth/authorize",
             json={
                 "client_id": reg["client_id"],
-                "redirect_uri": "https://agents-anywhere.local/cb",
+                "redirect_uri": "https://afield.local/cb",
                 "code_challenge": challenge,
                 "code_challenge_method": "S256",
                 "scopes": ["devices:read", "sessions:read", "sessions:write"],
@@ -119,14 +119,14 @@ async def test_mcp_oauth_uses_aap_v1_sessions_with_mcp_caller_metadata(app, http
                 "grant_type": "authorization_code",
                 "client_id": reg["client_id"],
                 "code": approved["code"],
-                "redirect_uri": "https://agents-anywhere.local/cb",
+                "redirect_uri": "https://afield.local/cb",
                 "code_verifier": verifier,
             },
         )
     ).json()
     mcp_hdr = {"Authorization": f"Bearer {tok['access_token']}"}
 
-    # Call MCP `read_session` -> verifies it calls `aap.v1.Sessions/get_snapshot` with `aa-caller: mcp`!
+    # Call MCP `read_session` -> verifies it calls `aap.v1.Sessions/get_snapshot` with `afield-caller: mcp`!
     res = await http_client.post(
         "/mcp",
         json={
@@ -141,8 +141,8 @@ async def test_mcp_oauth_uses_aap_v1_sessions_with_mcp_caller_metadata(app, http
     assert res.json()["result"]["isError"] is False
     aap_calls = [c for c in router_pool.calls if c.service == "aap.v1.Sessions" and c.method == "get_snapshot"]
     assert len(aap_calls) == 1
-    assert aap_calls[0].metadata["aa-caller"] == "mcp"
-    assert aap_calls[0].metadata["aa-via"] == "mcp"
+    assert aap_calls[0].metadata["afield-caller"] == "mcp"
+    assert aap_calls[0].metadata["afield-via"] == "mcp"
     assert aap_calls[0].payload["max_turns"] == 6
 
     # Verify list_sessions filtering & pagination, plus read_session context-budget truncation & before_turn_seq pagination.
@@ -293,15 +293,15 @@ async def test_mcp_oauth_uses_aap_v1_sessions_with_mcp_caller_metadata(app, http
                     }
                 ]
             }
-        if svc == "aa.v3.Device" and method == "list_projects":
+        if svc == "afield.v1.Device" and method == "list_projects":
             return {
                 "projects": [
-                    {"id": "p1", "name": "Agents-Anywhere", "cwd": "/repo/Agents-Anywhere", "pinned": True, "archived": False},
+                    {"id": "p1", "name": "Afield", "cwd": "/repo/Afield", "pinned": True, "archived": False},
                     {"id": "p2", "name": "Archived", "cwd": "/repo/old", "pinned": False, "archived": True},
                 ]
             }
-        if svc == "aa.v3.Device" and method == "info":
-            return {"settings": {"default_cwd": "/repo/Agents-Anywhere"}}
+        if svc == "afield.v1.Device" and method == "info":
+            return {"settings": {"default_cwd": "/repo/Afield"}}
         if svc == "aap.v1.Sessions" and method == "create":
             assert payload["initial_send"]["parts"][0]["text"] == "Run tests"
             assert payload["selections"] == {"model": "gpt-5"}
@@ -406,8 +406,8 @@ async def test_mcp_oauth_uses_aap_v1_sessions_with_mcp_caller_metadata(app, http
             headers=mcp_hdr,
         )
     ).json()["result"]["structuredContent"]
-    assert proj_res["default_cwd"] == "/repo/Agents-Anywhere"
-    assert [p["name"] for p in proj_res["projects"]] == ["Agents-Anywhere"]
+    assert proj_res["default_cwd"] == "/repo/Afield"
+    assert [p["name"] for p in proj_res["projects"]] == ["Afield"]
 
     create_res = (
         await http_client.post(
@@ -583,8 +583,8 @@ async def test_assistant_sync_tokens_no_store_and_encrypted_push_redline(app, ht
 async def test_s3_ensure_bucket_creates_missing_bucket() -> None:
     import httpx
 
-    from aa_control.core.config import S3ObjectStoreConfig
-    from aa_control.infra.object_store import S3ObjectStore
+    from afield_control.core.config import S3ObjectStoreConfig
+    from afield_control.infra.object_store import S3ObjectStore
 
     seen: list[tuple[str, str, str]] = []
     bucket_exists = False
@@ -603,7 +603,7 @@ async def test_s3_ensure_bucket_creates_missing_bucket() -> None:
     store = S3ObjectStore(
         S3ObjectStoreConfig(
             endpoint="http://s3:9000",
-            bucket="aa-drive",
+            bucket="afield-drive",
             access_key_id="ak-test",
             secret_access_key="sk-test",
             path_style=True,
@@ -613,8 +613,8 @@ async def test_s3_ensure_bucket_creates_missing_bucket() -> None:
     try:
         assert await store.ensure_bucket() is True
         assert [m for m, _, _ in seen] == ["HEAD", "PUT"]
-        assert seen[0][1] == "/aa-drive"
-        assert seen[1][1] == "/aa-drive"
+        assert seen[0][1] == "/afield-drive"
+        assert seen[1][1] == "/afield-drive"
         assert seen[0][2].startswith("AWS4-HMAC-SHA256 ")
         assert seen[1][2].startswith("AWS4-HMAC-SHA256 ")
 
@@ -632,9 +632,9 @@ async def test_mcp_files_drive_shell_and_terminals(settings, db_engine, redis_cl
 
     import httpx
 
-    from aa_control.app import create_app
-    from aa_control.core.models import PresignedHttpTarget
-    from aa_control.infra.object_store import StoredObjectMeta
+    from afield_control.app import create_app
+    from afield_control.core.models import PresignedHttpTarget
+    from afield_control.infra.object_store import StoredObjectMeta
 
     class FakeObjectStore:
         def __init__(self) -> None:
@@ -751,20 +751,20 @@ async def test_mcp_files_drive_shell_and_terminals(settings, db_engine, redis_cl
         push_should_fail = {"fail": False}
 
         def _rpc_handler(svc, method, payload, meta):
-            if svc == "aa.v3.Device" and method == "fs_list":
+            if svc == "afield.v1.Device" and method == "fs_list":
                 return {"path": "/repo", "parent": "/", "entries": [{"name": "report.txt", "path": "/repo/report.txt", "kind": "file", "is_dir": False, "is_symlink": False, "size_bytes": len(file_bytes), "mtime": "2026-12-07T00:00:00Z"}], "truncated": False}
-            if svc == "aa.v3.Device" and method == "fs_search":
+            if svc == "afield.v1.Device" and method == "fs_search":
                 return {"root": "/repo", "entries": [{"name": "report.txt", "path": "/repo/report.txt", "kind": "file", "is_dir": False, "is_symlink": False, "size_bytes": len(file_bytes), "mtime": "2026-12-07T00:00:00Z"}], "truncated": False}
-            if svc == "aa.v3.Device" and method == "fs_read":
+            if svc == "afield.v1.Device" and method == "fs_read":
                 if payload["file_path"] == "/repo/bin.dat":
                     return {"path": "/repo/bin.dat", "encoding": "base64", "content": base64.b64encode(b"\x00\x01\xff").decode(), "size_bytes": 3, "offset_bytes": 0, "bytes_read": 3, "truncated": False, "eof": True, "mtime": "2026-12-07T00:00:00Z"}
                 if payload.get("offset_bytes", 0) > 0:
                     tail = file_bytes[payload["offset_bytes"] :]
                     return {"path": "/repo/report.txt", "encoding": "base64", "content": base64.b64encode(tail).decode(), "size_bytes": len(file_bytes), "offset_bytes": payload["offset_bytes"], "bytes_read": len(tail), "truncated": False, "eof": True, "mtime": "2026-12-07T00:00:00Z"}
                 return {"path": "/repo/report.txt", "encoding": "utf8", "content": file_bytes.decode(), "size_bytes": len(file_bytes), "offset_bytes": 0, "bytes_read": len(file_bytes), "truncated": False, "eof": True, "mtime": "2026-12-07T00:00:00Z"}
-            if svc == "aa.v3.Device" and method == "fs_write":
+            if svc == "afield.v1.Device" and method == "fs_write":
                 return {"path": payload["file_path"], "size_bytes": len(payload["content"].encode()), "mtime": "2026-12-07T00:00:00Z", "sha256": hashlib.sha256(payload["content"].encode()).hexdigest()}
-            if svc == "aa.v3.Device" and method == "fs_stat":
+            if svc == "afield.v1.Device" and method == "fs_stat":
                 assert payload.get("include_sha256") is True
                 return {
                     "path": "/repo/report.txt",
@@ -776,23 +776,23 @@ async def test_mcp_files_drive_shell_and_terminals(settings, db_engine, redis_cl
                     "mtime": "2026-12-07T00:00:00Z",
                     "sha256": hashlib.sha256(file_bytes).hexdigest(),
                 }
-            if svc == "aa.v3.Device" and method == "push_drive_file":
+            if svc == "afield.v1.Device" and method == "push_drive_file":
                 if push_should_fail["fail"]:
                     raise RuntimeError("simulated upload error")
                 key = fake_store.url_to_key[payload["upload_url"]]
                 fake_store.objects[key] = file_bytes
                 return {"path": payload["file_path"], "size_bytes": len(file_bytes), "sha256": hashlib.sha256(file_bytes).hexdigest(), "etag": "etag-test"}
-            if svc == "aa.v3.Terminals" and method == "exec_command":
+            if svc == "afield.v1.Terminals" and method == "exec_command":
                 return {"command": payload["command"], "cwd": "/repo", "exit_code": 0, "signal": None, "timed_out": False, "stdout": "ok\n", "stderr": "", "truncated": False, "duration_ms": 12}
-            if svc == "aa.v3.Terminals" and method == "create":
+            if svc == "afield.v1.Terminals" and method == "create":
                 return {"id": "term_1", "title": payload.get("title", "bash"), "cwd": "/repo", "shell": "/bin/bash", "cols": 120, "rows": 36, "created_at": "2026-12-07T00:00:00Z", "running": True, "exit_code": None, "signal": None, "exited_at": None, "pid": 1234, "mode": "pty", "owner": "user", "controller_id": None, "controller_label": None, "controller_connected": False, "generation": 0, "viewers": 0}
-            if svc == "aa.v3.Terminals" and method == "list":
+            if svc == "afield.v1.Terminals" and method == "list":
                 return {"terminals": [{"id": "term_1", "title": "Dev", "cwd": "/repo", "running": True}]}
-            if svc == "aa.v3.Terminals" and method == "write_input":
+            if svc == "afield.v1.Terminals" and method == "write_input":
                 return {"terminal_id": payload["terminal_id"], "written_bytes": len(payload["data"]), "running": True, "exit_code": None, "signal": None, "text": "$ ls\nreport.txt", "delta_text": "report.txt\n", "next_seq": 5, "truncated": False}
-            if svc == "aa.v3.Terminals" and method == "read_output":
+            if svc == "afield.v1.Terminals" and method == "read_output":
                 return {"terminal_id": payload["terminal_id"], "running": True, "exit_code": None, "signal": None, "mode": payload.get("mode", "screen"), "resumed": True, "text": "$ ls\nreport.txt", "next_seq": 5, "truncated": False, "cols": 120, "rows": 36, "cursor": {"x": 0, "y": 1}, "alt_screen": False}
-            if svc == "aa.v3.Terminals" and method == "close":
+            if svc == "afield.v1.Terminals" and method == "close":
                 return {"terminal_id": payload["terminal_id"], "closed": True}
             return {}
 
@@ -857,9 +857,9 @@ async def test_assistant_tokens_multisite_and_revoke_target(
 
     import httpx
 
-    from aa_control.app import create_app
-    from aa_control.core.config import TokensAnywhereConfig
-    from aa_control.infra.tokens_client import TokensRefreshResult
+    from afield_control.app import create_app
+    from afield_control.core.config import TokensAnywhereConfig
+    from afield_control.infra.tokens_client import TokensRefreshResult
 
     calls: list[tuple[str, str | None]] = []
 
@@ -884,7 +884,7 @@ async def test_assistant_tokens_multisite_and_revoke_target(
             tokens=TokensAnywhereConfig(
                 base_url="https://tokens-anywhere.com",
                 allowed_urls=("https://tokens-anywhere.com", "https://tokens-anywhere.cn"),
-                client_id="aa-web",
+                client_id="afield-web",
             ),
         ),
     )
@@ -912,7 +912,7 @@ async def test_assistant_tokens_multisite_and_revoke_target(
 
         initial = (await client.get("/assistant/tokens", headers=hdr)).json()
         assert initial["connected"] is False
-        assert initial["client_id"] == "aa-web"
+        assert initial["client_id"] == "afield-web"
         assert initial["tokens_url"] == "https://tokens-anywhere.com"
         assert initial["available_sites"] == [
             "https://tokens-anywhere.com",
@@ -956,7 +956,7 @@ async def test_assistant_tokens_multisite_and_revoke_target(
 
 
 def test_drive_policy_default_2g_and_max_file_follows_user_quota() -> None:
-    from aa_control.core.drive import (
+    from afield_control.core.drive import (
         MIB,
         DrivePolicyDefaults,
         DrivePolicyOverride,
@@ -990,7 +990,7 @@ def test_drive_policy_default_2g_and_max_file_follows_user_quota() -> None:
 
 
 def test_fanout_normalizes_aap_agent_ref_dict() -> None:
-    from aa_control.services.fanout_service import _normalize_aap_sessions
+    from afield_control.services.fanout_service import _normalize_aap_sessions
 
     payload = _normalize_aap_sessions(
         device_id="dev_1",

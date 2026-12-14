@@ -1,9 +1,9 @@
 "use client"
 
-// An agent's settings on one device (`aa.v3.Agents`):
+// An agent's settings on one device (`afield.v1.Agents`):
 // - General: enable/disable, live process status + Restart + restart_required banner, sign-in, scratch dirs, remove (custom)
 // - Models: CC Switch providers + subscription usage (for supported built-in agents)
-// - Launch: hydrated from `aa.v3.Agents/get_settings`, separating read-only detected executable from optional command override, args, and write-only env vars
+// - Launch: hydrated from `afield.v1.Agents/get_settings`, separating read-only detected executable from optional command override, args, and write-only env vars
 import { useEffect, useState } from "react"
 import {
   AlertTriangleIcon,
@@ -198,7 +198,7 @@ function AgentSettingsBody({
   const [signIn, setSignIn] = useState<SignInTarget | null>(null)
   const [section, setSection] = useState<AgentSection | null>(null)
 
-  // Hydrate persisted overrides (command, args, env_keys, supports_args, base_args) from `aa.v3.Agents/get_settings`.
+  // Hydrate persisted overrides (command, args, env_keys, supports_args, base_args) from `afield.v1.Agents/get_settings`.
   useEffect(() => {
     if (!targetSettingsKey || !tunnelManager || !device) return
     let alive = true
@@ -228,7 +228,7 @@ function AgentSettingsBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent.id, device, targetSettingsKey, tunnelManager])
 
-  // On-demand read-only sign-in status check (`aa.v3.Agents/auth_status`).
+  // On-demand read-only sign-in status check (`afield.v1.Agents/auth_status`).
   useEffect(() => {
     if (!targetAuthKey || !tunnelManager || !device) return
     let alive = true

@@ -254,7 +254,7 @@ describe("OIDC PKCE localStorage persistence & TTL", () => {
     Object.defineProperty(globalThis, "sessionStorage", { value: wrap(session), configurable: true, writable: true })
     Object.defineProperty(globalThis, "window", {
       value: {
-        location: { origin: "https://v3.agents-anywhere.com" },
+        location: { origin: "https://afield.pipicore.cn" },
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
         dispatchEvent: () => true,
@@ -268,34 +268,34 @@ describe("OIDC PKCE localStorage persistence & TTL", () => {
   it("survives sessionStorage reset (Desktop reload) and expires after 15 minutes", async () => {
     const { local, session } = installMemoryStorages()
     const authUrl = await startOidcLogin({
-      serverUrl: "https://v3.agents-anywhere.com",
+      serverUrl: "https://afield.pipicore.cn",
       oidc: {
-        issuer: "https://account.agents-anywhere.com",
-        client_id: "aa-web",
-        authorization_endpoint: "https://account.agents-anywhere.com/oauth/authorize",
-        token_endpoint: "https://account.agents-anywhere.com/oauth/token",
-        userinfo_endpoint: "https://account.agents-anywhere.com/oauth/userinfo",
-        jwks_uri: "https://account.agents-anywhere.com/.well-known/jwks.json",
-        end_session_endpoint: "https://account.agents-anywhere.com/oauth/logout",
+        issuer: "https://account.afield.pipicore.cn",
+        client_id: "afield-web",
+        authorization_endpoint: "https://account.afield.pipicore.cn/oauth/authorize",
+        token_endpoint: "https://account.afield.pipicore.cn/oauth/token",
+        userinfo_endpoint: "https://account.afield.pipicore.cn/oauth/userinfo",
+        jwks_uri: "https://account.afield.pipicore.cn/.well-known/jwks.json",
+        end_session_endpoint: "https://account.afield.pipicore.cn/oauth/logout",
         scopes: "openid profile email offline_access entitlements",
       },
       returnTo: "/settings",
     })
     const state = new URL(authUrl).searchParams.get("state")!
     expect(state).toBeTruthy()
-    expect(local.has("aa.v3.oidc.pending")).toBe(true)
+    expect(local.has("afield.oidc.pending")).toBe(true)
 
     // Simulate reload clearing sessionStorage.
     session.clear()
 
     // Expire the stored attempt by shifting createdAt > 15 minutes into the past.
-    const stored = JSON.parse(local.get("aa.v3.oidc.pending")!) as Record<string, unknown>
-    local.set("aa.v3.oidc.pending", JSON.stringify({ ...stored, createdAt: Date.now() - 16 * 60_000 }))
+    const stored = JSON.parse(local.get("afield.oidc.pending")!) as Record<string, unknown>
+    local.set("afield.oidc.pending", JSON.stringify({ ...stored, createdAt: Date.now() - 16 * 60_000 }))
     await expect(completeOidcCallback({ code: "code_1", state })).rejects.toThrow(/expired/i)
-    expect(local.has("aa.v3.oidc.pending")).toBe(false)
+    expect(local.has("afield.oidc.pending")).toBe(false)
 
     // Fresh attempt succeeds even with empty sessionStorage.
-    local.set("aa.v3.oidc.pending", JSON.stringify({ ...stored, createdAt: Date.now() }))
+    local.set("afield.oidc.pending", JSON.stringify({ ...stored, createdAt: Date.now() }))
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.includes("/oauth/token")) {
@@ -313,7 +313,7 @@ describe("OIDC PKCE localStorage persistence & TTL", () => {
     const res = await completeOidcCallback({ code: "code_2", state })
     expect(res.returnTo).toBe("/settings")
     expect(res.session.accessToken).toBe("at_oidc")
-    expect(local.has("aa.v3.oidc.pending")).toBe(false)
+    expect(local.has("afield.oidc.pending")).toBe(false)
   })
 })
 

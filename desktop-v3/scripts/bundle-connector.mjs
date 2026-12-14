@@ -19,7 +19,7 @@ import { isExcludedConnectorPackage } from "./mac-release-utils.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const src = path.resolve(process.env.AA_DESKTOP_CONNECTOR_SRC ?? path.join(root, "..", "connector-v3"));
+const src = path.resolve(process.env.AFIELD_DESKTOP_CONNECTOR_SRC ?? path.join(root, "..", "connector-v3"));
 const target = path.join(root, "build", "connector");
 
 function run(cmd, args, options = {}) {
@@ -136,7 +136,7 @@ await esbuild({
   legalComments: "none",
   logLevel: "warning",
   banner: {
-    js: 'import { createRequire as __aaBundleCreateRequire } from "node:module";\nconst require = __aaBundleCreateRequire(import.meta.url);',
+    js: 'import { createRequire as __afieldBundleCreateRequire } from "node:module";\nconst require = __afieldBundleCreateRequire(import.meta.url);',
   },
   external: [
     "@lydell/node-pty",
@@ -168,7 +168,7 @@ for (const dir of [...externalPackages].sort()) {
 // On macOS Universal builds (arm64 + x64), ensure both Darwin architecture sibling packages
 // (meshcall-router-darwin-*, @lydell/node-pty-darwin-*) are staged into build/connector/node_modules
 // so Intel Macs run natively without missing binaries.
-const universalMac = process.platform === "darwin" && process.env.AA_DESKTOP_MAC_UNIVERSAL === "1";
+const universalMac = process.platform === "darwin" && process.env.AFIELD_DESKTOP_MAC_UNIVERSAL === "1";
 const registry = (
   process.env.npm_config_registry ||
   process.env.YARN_NPM_REGISTRY_SERVER ||
@@ -218,7 +218,7 @@ if (universalMac) {
 // Stage prebuilt `frpc` binary package(s) (`@corsair-dev/frpc-<platform>-<arch>`) for Desktop port previews.
 // Note: upstream npm tarballs ship Unix `frpc` with mode 0644, so we explicitly chmod 0755 after staging.
 const desktopManifest = readJson(path.join(root, "package.json"));
-const targetArch = (process.env.AA_DESKTOP_TARGET_ARCH || process.arch).trim();
+const targetArch = (process.env.AFIELD_DESKTOP_TARGET_ARCH || process.arch).trim();
 const requiredFrpcPackages = universalMac
   ? ["@corsair-dev/frpc-darwin-arm64", "@corsair-dev/frpc-darwin-x64"]
   : ["darwin", "linux", "win32"].includes(process.platform) && ["arm64", "x64"].includes(targetArch)
@@ -257,7 +257,7 @@ for (const pkgName of requiredFrpcPackages) {
 }
 
 // Build & stage the native Go `orches` CLI binary into `build/connector/bin/orches-<platform>-<arch>[.exe]`.
-const orchesSrc = path.resolve(process.env.AA_ORCHES_SRC ?? path.join(root, "..", "orches-cli"));
+const orchesSrc = path.resolve(process.env.AFIELD_ORCHES_SRC ?? path.join(root, "..", "orches-cli"));
 const orchesTargets = universalMac
   ? [
       { platform: "darwin", arch: "arm64" },
@@ -268,7 +268,7 @@ const orchesTargets = universalMac
     : [];
 
 const stagedOrchesBins = [];
-const prebuiltOrches = process.env.AA_ORCHES_BIN?.trim();
+const prebuiltOrches = process.env.AFIELD_ORCHES_BIN?.trim();
 if (prebuiltOrches && orchesTargets.length === 1 && existsSync(prebuiltOrches)) {
   const { platform, arch } = orchesTargets[0];
   const ext = platform === "win32" ? ".exe" : "";
@@ -283,7 +283,7 @@ if (prebuiltOrches && orchesTargets.length === 1 && existsSync(prebuiltOrches)) 
   if (goCheck.status === 0) {
     const binDir = path.join(target, "bin");
     mkdirSync(binDir, { recursive: true });
-    const ldflags = `-s -w -X github.com/anywhere-labs/agents-anywhere/orches-cli/internal/version.Version=${desktopManifest.version}`;
+    const ldflags = `-s -w -X github.com/chenyynx/afield/orches-cli/internal/version.Version=${desktopManifest.version}`;
     for (const { platform, arch } of orchesTargets) {
       const goos = platform === "win32" ? "windows" : platform;
       const goarch = arch === "x64" ? "amd64" : arch;
@@ -296,8 +296,8 @@ if (prebuiltOrches && orchesTargets.length === 1 && existsSync(prebuiltOrches)) 
       if (platform !== "win32") chmodSync(outBin, 0o755);
       stagedOrchesBins.push(path.basename(outBin));
     }
-  } else if (process.env.AA_REQUIRE_ORCHES_BIN === "1") {
-    console.error("AA_REQUIRE_ORCHES_BIN=1 is set, but `go` toolchain was not found on PATH");
+  } else if (process.env.AFIELD_REQUIRE_ORCHES_BIN === "1") {
+    console.error("AFIELD_REQUIRE_ORCHES_BIN=1 is set, but `go` toolchain was not found on PATH");
     process.exit(1);
   } else {
     console.warn("warning: `go` toolchain not found; skipping native orches CLI binary (Electron shim fallback active)");
@@ -323,19 +323,19 @@ const meshcallVersionLine = meshcallManifest?.version
   ? `if (!process.env.MESHCALL_ROUTER_VERSION) process.env.MESHCALL_ROUTER_VERSION = ${JSON.stringify(meshcallManifest.version)};\n`
   : "";
 
-const frpcResolveSnippet = `import { existsSync as __aaExistsSync } from "node:fs";
-import * as __aaPath from "node:path";
-import { fileURLToPath as __aaFileURLToPath } from "node:url";
+const frpcResolveSnippet = `import { existsSync as __afieldExistsSync } from "node:fs";
+import * as __afieldPath from "node:path";
+import { fileURLToPath as __afieldFileURLToPath } from "node:url";
 
-if (!process.env.AA_FRPC_BIN?.trim()) {
-  const __aaFrpcBin = __aaPath.join(
-    __aaPath.dirname(__aaFileURLToPath(import.meta.url)),
+if (!process.env.AFIELD_FRPC_BIN?.trim()) {
+  const __afieldFrpcBin = __afieldPath.join(
+    __afieldPath.dirname(__afieldFileURLToPath(import.meta.url)),
     "node_modules",
     "@corsair-dev",
     \`frpc-\${process.platform}-\${process.arch}\`,
     process.platform === "win32" ? "frpc.exe" : "frpc",
   );
-  if (__aaExistsSync(__aaFrpcBin)) process.env.AA_FRPC_BIN = __aaFrpcBin;
+  if (__afieldExistsSync(__afieldFrpcBin)) process.env.AFIELD_FRPC_BIN = __afieldFrpcBin;
 }
 `;
 
@@ -365,7 +365,7 @@ process.exit(code);
 
 writeFileSync(
   path.join(target, "cli-entry.mjs"),
-  `// Standalone CLI entry for PATH-installed 'aa-connector' & 'orches', executed via Electron (ELECTRON_RUN_AS_NODE=1).
+  `// Standalone CLI entry for PATH-installed 'afield-connector' & 'orches', executed via Electron (ELECTRON_RUN_AS_NODE=1).
 // Strip ELECTRON_RUN_AS_NODE immediately so spawned ACP/AAP agent CLIs never inherit it.
 ${frpcResolveSnippet}delete process.env.ELECTRON_RUN_AS_NODE;
 ${meshcallVersionLine}

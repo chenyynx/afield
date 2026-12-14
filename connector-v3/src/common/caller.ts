@@ -30,8 +30,8 @@ export type ClientAuthorPlatform =
 
 export type CallerRole = "owner" | "collaborator";
 
-export const CLIENT_PLATFORM_METADATA_KEY = "aa-client-platform";
-export const CLIENT_USER_NAME_METADATA_KEY = "aa-client-user-name";
+export const CLIENT_PLATFORM_METADATA_KEY = "afield-client-platform";
+export const CLIENT_USER_NAME_METADATA_KEY = "afield-client-user-name";
 
 const ALLOWED_CLIENT_PLATFORMS: ReadonlySet<string> = new Set([
   "desktop",

@@ -315,8 +315,8 @@
       "en": "No local pi was found. Specify the CLI path or choose the managed environment."
     },
     "pi_continue_required": {
-      "zh-CN": "这是本机原生会话，退出 CLI 后点击「继续任务」即可在 AA 中继续。",
-      "en": "This is a local native session. Exit the CLI, then choose Continue to resume it in AA."
+      "zh-CN": "这是本机原生会话，退出 CLI 后点击「继续任务」即可在 Afield 中继续。",
+      "en": "This is a local native session. Exit the CLI, then choose Continue to resume it in Afield."
     },
     "pi_dependency_resolution_failed": {
       "zh-CN": "无法校验本机 Pi 的完整依赖来源。",
@@ -399,28 +399,28 @@
       "en": "Scanning the native history failed."
     },
     "pi_sdk_incompatible": {
-      "zh-CN": "此 Pi 版本不受支持：需要 1.2.0 及之后的 1.x npm 安装，且能加载 AA 需要的 SDK 接口；不会使用其他 SDK 替代。",
-      "en": "This Pi version is not supported. A Pi 1.x npm installation from 1.2.0 on whose SDK provides the interfaces AA needs is required; no other SDK is used instead."
+      "zh-CN": "此 Pi 版本不受支持：需要 1.2.0 及之后的 1.x npm 安装，且能加载 Afield 需要的 SDK 接口；不会使用其他 SDK 替代。",
+      "en": "This Pi version is not supported. A Pi 1.x npm installation from 1.2.0 on whose SDK provides the interfaces Afield needs is required; no other SDK is used instead."
     },
     "pi_session_already_running": {
-      "zh-CN": "此会话已在 AA 执行。",
-      "en": "This session is already running in AA."
+      "zh-CN": "此会话已在 Afield 执行。",
+      "en": "This session is already running in Afield."
     },
     "pi_source_ambiguous": {
       "zh-CN": "多个历史文件具有相同会话身份，请先确认来源。",
       "en": "Several history files share the same session identity. Confirm the source first."
     },
     "pi_source_busy": {
-      "zh-CN": "另一 AA 执行实例正在使用此原生会话。",
-      "en": "Another AA instance is using this native session."
+      "zh-CN": "另一 Afield 执行实例正在使用此原生会话。",
+      "en": "Another Afield instance is using this native session."
     },
     "pi_source_changed": {
       "zh-CN": "原生历史已变化，请查看最新内容后重新继续。",
       "en": "The native history has changed. Review the latest content and continue again."
     },
     "pi_source_conflict": {
-      "zh-CN": "原生历史已被外部修改，已停止 AA 执行；请退出并发 CLI 后重新校准。",
-      "en": "The native history was modified elsewhere, so AA stopped. Exit the concurrent CLI and recheck."
+      "zh-CN": "原生历史已被外部修改，已停止 Afield 执行；请退出并发 CLI 后重新校准。",
+      "en": "The native history was modified elsewhere, so Afield stopped. Exit the concurrent CLI and recheck."
     },
     "pi_source_identity_changed": {
       "zh-CN": "原生历史身份或位置已变化，旧历史仍保留，但不能继续原绑定。",

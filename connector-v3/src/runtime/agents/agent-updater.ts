@@ -775,7 +775,7 @@ export async function runAgentUpdatePlan(
 
   const { targetPath, binaryName, buildCommand } = plan.stagedBinary;
   const parentDir = path.dirname(targetPath);
-  const stagingDir = path.join(parentDir, `.aa-update-${randomBytes(6).toString("hex")}`);
+  const stagingDir = path.join(parentDir, `.afield-update-${randomBytes(6).toString("hex")}`);
   mkdirSync(stagingDir, { recursive: true, mode: 0o700 });
 
   try {

@@ -2,7 +2,7 @@
 
 Status: authoritative proposal for capability semantics in the next breaking API cleanup.
 
-Agents Anywhere exposes effective capabilities to Web clients. Raw runtime
+Afield exposes effective capabilities to Web clients. Raw runtime
 capabilities, runtime state, connector presence, user authorization, takeover,
 and Server policy are internal inputs. Web should not run its own state machine
 to decide whether an action is possible.

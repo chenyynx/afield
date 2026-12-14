@@ -15,11 +15,11 @@ import pytest
 from meshcall import LocalRouter, Mesh, MeshCallError, Router, mutates, query, service
 from pydantic import BaseModel
 
-from aa_control.app import create_app
-from aa_control.core.auth import create_access_token
-from aa_control.core.config import ControlSettings, RouterEndpoint
-from aa_control.core.errors import ForbiddenError, RateLimitError
-from aa_control.core.models import (
+from afield_control.app import create_app
+from afield_control.core.auth import create_access_token
+from afield_control.core.config import ControlSettings, RouterEndpoint
+from afield_control.core.errors import ForbiddenError, RateLimitError
+from afield_control.core.models import (
     EmptyRequest,
     ListSessionsRequest,
     NormalDeviceSummary,
@@ -34,9 +34,9 @@ from aa_control.core.models import (
     PresenceSessionDigest,
     UpdateDeviceRequest,
 )
-from aa_control.core.sharing import COLLABORATOR_TUNNEL_SERVICE_METHODS
-from aa_control.core.utc import utc_now_iso
-from aa_control.infra.router_pool import MeshCallRouterPool
+from afield_control.core.sharing import COLLABORATOR_TUNNEL_SERVICE_METHODS
+from afield_control.core.utc import utc_now_iso
+from afield_control.infra.router_pool import MeshCallRouterPool
 
 VALID_E2E_KEY = "E" * 43
 
@@ -49,7 +49,7 @@ class _AclProjectsOut(BaseModel):
     projects: list[dict]
 
 
-@service("aa.v3.Device", targeted=True)
+@service("afield.v1.Device", targeted=True)
 class _FakeAclDev:
     """Fake device service for collaborator router ACL tests."""
 
@@ -99,7 +99,7 @@ class _FakeAclSessions:
         return _AclOkOut(ok=True)
 
 
-@service("aa.v3.Logs", targeted=True)
+@service("afield.v1.Logs", targeted=True)
 class _FakeAclLogs:
     """Fake logs service for collaborator router ACL tests."""
 
@@ -373,14 +373,14 @@ async def test_shared_device_visibility_watch_fanout_and_restricted_tunnels(
     owner_open_rec = router_pool.opened_tunnels[1]
     assert guest_open_rec["principal"] == f"share:{share_id}/user:{guest_id}/client:web_guest"
     assert guest_open_rec["service_methods"] == COLLABORATOR_TUNNEL_SERVICE_METHODS
-    assert "aa.v3.Logs" not in guest_open_rec["service_methods"]
+    assert "afield.v1.Logs" not in guest_open_rec["service_methods"]
     sessions_methods = guest_open_rec["service_methods"]["aap.v1.Sessions"]
     for required in ("watch", "create", "rename", "fork", "rewind", "run_action", "set_selections"):
         assert required in sessions_methods
     for stale in ("watch_session", "create_session", "rename_session", "archive_session", "fork_session", "rewind_session", "run_session_action", "delete"):
         assert stale not in sessions_methods
     assert "authenticate" not in guest_open_rec["service_methods"]["aap.v1.Agents"]
-    assert "update_settings" not in guest_open_rec["service_methods"]["aa.v3.Device"]
+    assert "update_settings" not in guest_open_rec["service_methods"]["afield.v1.Device"]
     assert owner_open_rec["service_methods"] is None
 
     # Guest CANNOT revoke owner's tunnel.
@@ -395,7 +395,7 @@ async def test_shared_device_visibility_watch_fanout_and_restricted_tunnels(
     # Normal-mode fanout: client fanout includes shared device; cloud MCP fanout EXCLUDES shared device!
     router_pool.rpc_handlers[dev_id] = lambda svc, method, payload, meta: (
         {"projects": [{"cwd": "/repo/app"}]}
-        if svc == "aa.v3.Device"
+        if svc == "afield.v1.Device"
         else {
             "sessions": [
                 {
@@ -464,7 +464,7 @@ async def test_shared_device_visibility_watch_fanout_and_restricted_tunnels(
     assert r_data["device_notified"] is True
     assert guest_tunnel.tunnel_id in router_pool.revoked_tunnels
 
-    admin_methods = [(c.method, c.payload) for c in router_pool.calls if c.service == "aa.v3.DeviceAdmin"]
+    admin_methods = [(c.method, c.payload) for c in router_pool.calls if c.service == "afield.v1.DeviceAdmin"]
     assert any(
         m == "revoke_collaborator_clients" and p["share_id"] == share_id and p["user_id"] == guest_id
         for m, p in admin_methods
@@ -663,7 +663,7 @@ async def test_shared_device_private_preview_access_and_instant_cookie_revocatio
     guest = await _register_user(http_client, "prevguest@example.test", "Prev Guest")
     owner_hdr = {"Authorization": f"Bearer {owner['access_token']}"}
     guest_hdr = {"Authorization": f"Bearer {guest['access_token']}"}
-    internal_hdr = {"X-AA-Frps-Secret": app.state.settings.previews.frp_plugin_secret}
+    internal_hdr = {"X-AFIELD-Frps-Secret": app.state.settings.previews.frp_plugin_secret}
 
     reg = await _register_device(http_client, owner["access_token"], name="Preview Box")
     dev_id = reg["device"]["id"]
@@ -678,7 +678,7 @@ async def test_shared_device_private_preview_access_and_instant_cookie_revocatio
         await http_client.post(
             "/previews",
             json={"local_host": "127.0.0.1", "local_port": 3000, "visibility": "private"},
-            headers={**owner_hdr, "X-AA-Device-Id": dev_id},
+            headers={**owner_hdr, "X-AFIELD-Device-Id": dev_id},
         )
     ).json()
     preview_id = slot["preview_id"]
@@ -892,7 +892,7 @@ async def test_real_meshcall_router_enforces_collaborator_method_allowlist(
                     async with Mesh(Router(router_url), token=dev_token) as p_mesh:
                         p_task = asyncio.create_task(
                             p_mesh.call_client_stream(
-                                "aa.v3.Control", "presence", EmptyRequest(), _reports(), PresenceReport, PresenceAck
+                                "afield.v1.Control", "presence", EmptyRequest(), _reports(), PresenceReport, PresenceAck
                             )
                         )
                         try:
@@ -906,7 +906,7 @@ async def test_real_meshcall_router_enforces_collaborator_method_allowlist(
 
                             async with Mesh(Router(router_url), token=guest_token) as guest_ctrl:
                                 opened = await guest_ctrl.call_unary(
-                                    "aa.v3.Control",
+                                    "afield.v1.Control",
                                     "open_tunnel",
                                     _OpenReq(device_id=dev_id),
                                     OpenTunnelResponse,
@@ -915,7 +915,7 @@ async def test_real_meshcall_router_enforces_collaborator_method_allowlist(
                             async with Mesh(Router(router_url), tunnel=opened.credential) as tun_mesh:
                                 # Allowed methods succeed.
                                 projs = await tun_mesh.call_unary(
-                                    "aa.v3.Device", "list_projects", EmptyRequest(), _AclProjectsOut, instance=dev_id
+                                    "afield.v1.Device", "list_projects", EmptyRequest(), _AclProjectsOut, instance=dev_id
                                 )
                                 assert len(projs.projects) == 1
                                 sess = await tun_mesh.call_unary(
@@ -931,7 +931,7 @@ async def test_real_meshcall_router_enforces_collaborator_method_allowlist(
                                 # Denied methods & denied services MUST be rejected by MeshCall Router!
                                 with pytest.raises(MeshCallError):
                                     await tun_mesh.call_unary(
-                                        "aa.v3.Device", "update_settings", EmptyRequest(), _AclOkOut, instance=dev_id
+                                        "afield.v1.Device", "update_settings", EmptyRequest(), _AclOkOut, instance=dev_id
                                     )
                                 with pytest.raises(MeshCallError):
                                     await tun_mesh.call_unary(
@@ -939,7 +939,7 @@ async def test_real_meshcall_router_enforces_collaborator_method_allowlist(
                                     )
                                 with pytest.raises(MeshCallError):
                                     await tun_mesh.call_unary(
-                                        "aa.v3.Logs", "list", EmptyRequest(), _AclOkOut, instance=dev_id
+                                        "afield.v1.Logs", "list", EmptyRequest(), _AclOkOut, instance=dev_id
                                     )
                         finally:
                             stop.set()

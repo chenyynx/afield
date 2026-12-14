@@ -23,7 +23,7 @@ function query(overrides: Record<string, string | null> = {}): URLSearchParams {
     state: "s t&a=te",
     code_challenge: CHALLENGE,
     code_challenge_method: "S256",
-    resource: "https://aa.example.test/mcp",
+    resource: "https://afield.example.test/mcp",
     ...overrides,
   }
   const params = new URLSearchParams()

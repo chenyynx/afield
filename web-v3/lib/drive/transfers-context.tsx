@@ -97,7 +97,7 @@ type TransferJob =
       folder: string
     }
 
-const IS_MOBILE_EMBED = process.env.NEXT_PUBLIC_AA_MOBILE_EMBED === "1"
+const IS_MOBILE_EMBED = process.env.NEXT_PUBLIC_AFIELD_MOBILE_EMBED === "1"
 
 const LEGACY_DEVICE_SLICE_BYTES = 4 * 1024 * 1024
 /** Fallback cap only used when an older Connector lacks `Device/push_drive_file` direct streaming. */

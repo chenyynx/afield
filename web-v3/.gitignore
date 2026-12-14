@@ -7,9 +7,6 @@ out-mobile/
 build/
 dist/
 .turbo/
-yarn.lock
-package-lock.json
-pnpm-lock.yaml
 .yarn/
 !.yarnrc.yml
 .env

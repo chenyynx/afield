@@ -16,11 +16,11 @@ import path from "node:path";
 const IS_POSIX = process.platform !== "win32";
 
 export function resolveDataDir(explicitDir?: string, env: NodeJS.ProcessEnv = process.env): string {
-  const candidate = explicitDir?.trim() || env.AA_CONNECTOR_DATA_DIR?.trim();
+  const candidate = explicitDir?.trim() || env.AFIELD_CONNECTOR_DATA_DIR?.trim();
   if (candidate) {
     return path.resolve(candidate);
   }
-  return path.join(os.homedir(), ".agents-anywhere", "connector-v3");
+  return path.join(os.homedir(), ".afield", "connector-v3");
 }
 
 export function ensureSecureDirSync(dirPath: string): void {
@@ -126,9 +126,9 @@ export function canonicalizePath(targetPath: string): string {
 }
 
 /**
- * Root directory for Agents Anywhere's own temporary (no-project) conversation workspaces:
- * - Default production `dataDir` (`~/.agents-anywhere/connector-v3`) -> `~/.agents-anywhere/workspaces`
- * - Custom / isolated `dataDir` (e.g. `/tmp/aa-e2e-...`) -> `<dataDir>/workspaces`
+ * Root directory for Afield's own temporary (no-project) conversation workspaces:
+ * - Default production `dataDir` (`~/.afield/connector-v3`) -> `~/.afield/workspaces`
+ * - Custom / isolated `dataDir` (e.g. `/tmp/afield-e2e-...`) -> `<dataDir>/workspaces`
  */
 export function resolveScratchWorkspacesDir(dataDir: string): string {
   const canonical = canonicalizePath(dataDir);
@@ -252,9 +252,9 @@ export function resolveCanonicalProjectCwd(
   return canonicalizePath(project);
 }
 
-export const DEFAULT_CLOUD_SERVER_URL = "https://v3.agents-anywhere.com/api/control";
+export const DEFAULT_CLOUD_SERVER_URL = "https://afield.pipicore.cn/api/control";
 
-const OFFICIAL_CLOUD_HOSTS = new Set(["v3.agents-anywhere.com", "agents-anywhere.com"]);
+const OFFICIAL_CLOUD_HOSTS = new Set(["afield.pipicore.cn", "afield.pipicore.cn"]);
 
 export function canonicalizeServerUrl(serverUrl: string): string {
   const trimmed = serverUrl.trim();
@@ -269,9 +269,9 @@ export function canonicalizeServerUrl(serverUrl: string): string {
 
 /**
  * Normalizes a human-supplied `--server` URL:
- * - Bare hostnames (`v3.agents-anywhere.com`, `aa.company.com`) get `https://` (`http://` for loopback).
+ * - Bare hostnames (`afield.pipicore.cn`, `afield.company.com`) get `https://` (`http://` for loopback).
  * - Official cloud hosts without a path automatically resolve to `/api/control`.
- * - Explicit paths (e.g. `https://my.host/api/control`, `https://aa.example.test`) are preserved verbatim.
+ * - Explicit paths (e.g. `https://my.host/api/control`, `https://afield.example.test`) are preserved verbatim.
  */
 export function normalizeCliServerUrl(raw: string): string {
   const trimmed = raw.trim();

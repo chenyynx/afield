@@ -1,6 +1,6 @@
 /**
- * Typed IPC contract between the Electron main process, sandboxed preload (`window.aaDesktop`),
- * and the bundled `web-v3` workbench (`app://aa/`).
+ * Typed IPC contract between the Electron main process, sandboxed preload (`window.afieldDesktop`),
+ * and the bundled `web-v3` workbench (`app://afield/`).
  *
  * Preload (`src/preload/preload.cts`) repeats the IPC channel names verbatim because a sandboxed
  * preload cannot require sibling files; `tests/core-stores-and-bridge.test.ts` enforces exact parity.
@@ -130,7 +130,7 @@ export const IPC = {
   factoryResetExecute: "aa:factory-reset:execute",
   factoryResetProgressEvent: "aa:factory-reset:progress-event",
 
-  // One-click CLI PATH installer (`orches` & `aa-connector`) & bundled Agent Skill installer
+  // One-click CLI PATH installer (`orches` & `afield-connector`) & bundled Agent Skill installer
   cliGetStatus: "aa:cli:get-status",
   cliInstall: "aa:cli:install",
   cliUninstall: "aa:cli:uninstall",
@@ -213,7 +213,7 @@ export interface DesktopSettings {
   localOnlyProfiles?: string[];
   updateAutoDownload?: boolean;
   updateAllowPrerelease?: boolean;
-  /** Launch Agents Anywhere automatically when signing in to the OS. */
+  /** Launch Afield automatically when signing in to the OS. */
   openAtLogin?: boolean;
   /** Start silently in the system tray at OS login without popping up the window. */
   silentLaunch?: boolean;
@@ -227,7 +227,7 @@ export interface DesktopSettings {
   sidebarTranslucencyLevel?: DesktopSidebarTranslucencyLevel;
   /** Windows 11 only: native DWM backdrop material (`mica` default; `acrylic` optional). */
   sidebarTranslucencyMaterial?: DesktopSidebarTranslucencyMaterial;
-  /** Outbound proxy mode for Agents Anywhere services (login, tunnel, drive, updates — never Agents). Default `system`. */
+  /** Outbound proxy mode for Afield services (login, tunnel, drive, updates — never Agents). Default `system`. */
   serviceProxyMode?: DesktopProxyMode;
   /** Custom proxy URL when `serviceProxyMode === "custom"` (e.g. `http://127.0.0.1:7890` or `socks5://127.0.0.1:1080`). */
   serviceProxyUrl?: string | null;
@@ -399,7 +399,7 @@ export interface FactoryResetResult {
 }
 
 export interface DesktopCliCommandStatus {
-  command: "orches" | "aa-connector";
+  command: "orches" | "afield-connector";
   path: string;
   installed: boolean;
   managed: boolean;

@@ -1,6 +1,6 @@
 {
  "name": "conversation-antigravity",
- "description": "Real aa.v3.Sessions/watch events of a antigravity session (two turns: reading files, then an edit), recorded 2026-11-22 from the local v3 stack.",
+ "description": "Real afield.v1.Sessions/watch events of a antigravity session (two turns: reading files, then an edit), recorded 2026-11-22 from the local v3 stack.",
  "steps": [
   {
    "at": 0,

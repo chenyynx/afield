@@ -107,7 +107,7 @@ export function DriveBrowser({
   /** The file of the folder whose page is open (by id), e.g. one a reply linked to. */
   file?: string | null
   tab?: DriveTab
-  /** True inside `aa.native/3` mobile embed: top bar & actions belong to native Liquid Glass chrome. */
+  /** True inside `afield.native/3` mobile embed: top bar & actions belong to native Liquid Glass chrome. */
   embedMode?: boolean
   onTabChange?: (next: DriveTab) => void
   onNavigate: (path: string) => void

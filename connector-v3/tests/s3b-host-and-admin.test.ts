@@ -6,7 +6,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 
-import { AcpAgentAdapter, AcpJsonRpcConnection } from "@anywhere-labs/aap-adapter-acp";
+import { AcpAgentAdapter, AcpJsonRpcConnection } from "@afield/aap-adapter-acp";
 import {
   LocalRouter,
   Mesh,
@@ -24,9 +24,9 @@ import type { ProbeBinary } from "../src/runtime/agents/agent-catalog.js";
 import type { AgentHandlerFactory } from "../src/runtime/agents/agent-process.js";
 import { ConnectorLockError } from "../src/storage/lock.js";
 
-const LOCAL_ADMIN = "aa.v3.LocalAdmin";
-const DEVICE_ADMIN = "aa.v3.DeviceAdmin";
-const SERVER = "https://aa.example.test";
+const LOCAL_ADMIN = "afield.v1.LocalAdmin";
+const DEVICE_ADMIN = "afield.v1.DeviceAdmin";
+const SERVER = "https://afield.example.test";
 const AGENT_REPLY = "HOST-AGENT-REPLY";
 
 function makeTempDir(t: test.TestContext, prefix: string): string {
@@ -121,7 +121,7 @@ function modeBits(file: string): number {
 
 test("ConnectorHost offline-first boot: ready payload, 0600 files, single instance, LocalAdmin vs local tunnel / token boundary, clean stop", { timeout: 60_000 }, async (t) => {
   enableStrictMode(t);
-  const dataDir = makeTempDir(t, "aa-s3b-host-");
+  const dataDir = makeTempDir(t, "afield-s3b-host-");
   const host = new ConnectorHost({
     dataDir,
     mode: "rpc",
@@ -170,19 +170,19 @@ test("ConnectorHost offline-first boot: ready payload, 0600 files, single instan
   assert.equal(status.instance_nonce, host.instanceNonce);
 
   const tunnel = await admin.unary<{ scopes: string[]; principal: string }, { credential: string; device_id: string }>(LOCAL_ADMIN, "open_local_tunnel", {
-    scopes: ["aa.v3.Device", "aap.v1.Sessions"],
+    scopes: ["afield.v1.Device", "aap.v1.Sessions"],
     principal: "cli",
   } as never);
   assert.match(tunnel.credential, /^mtun_/);
   const issued = await admin.unary<{ scopes: string[] }, { token: string; principal: string }>(LOCAL_ADMIN, "issue_local_token", {
-    scopes: ["aa.v3.Device", "aa.v3.Agents", "aap.v1.Agents", "aap.v1.Sessions", "aa.v3.Logs", "aa.v3.Terminals"],
+    scopes: ["afield.v1.Device", "afield.v1.Agents", "aap.v1.Agents", "aap.v1.Sessions", "afield.v1.Logs", "afield.v1.Terminals"],
   } as never);
   assert.equal(issued.principal, "local_client");
 
   // Local tunnel: business services without pairing, never LocalAdmin.
   {
     await using viaTunnel = await Mesh.connect(new Router(ready.router_url), { tunnel: ready.local_tunnel.credential, retry: false });
-    const info = await viaTunnel.unary<Record<string, never>, { device_id: string; mode: string | null }>("aa.v3.Device", "info", {}, { instance: ready.local_tunnel.device_id });
+    const info = await viaTunnel.unary<Record<string, never>, { device_id: string; mode: string | null }>("afield.v1.Device", "info", {}, { instance: ready.local_tunnel.device_id });
     assert.equal(info.mode, null);
     await assert.rejects(() => viaTunnel.unary(LOCAL_ADMIN, "status", {}, { instance: ready.local_tunnel.device_id }), (err: unknown) => err instanceof PermissionDeniedError);
   }
@@ -193,9 +193,9 @@ test("ConnectorHost offline-first boot: ready payload, 0600 files, single instan
     const instance = ready.local_tunnel.device_id;
     const agents = await connectMeshCall(viaToken, { instance }).getAgents();
     assert.ok(Array.isArray(agents.agents));
-    const logs = await viaToken.unary<Record<string, unknown>, { entries: unknown[] }>("aa.v3.Logs", "list", {}, { instance });
+    const logs = await viaToken.unary<Record<string, unknown>, { entries: unknown[] }>("afield.v1.Logs", "list", {}, { instance });
     assert.ok(logs.entries.length >= 1);
-    const aaAgents = await viaToken.unary<Record<string, never>, { agents: Array<{ agent_id: string }> }>("aa.v3.Agents", "list", {}, { instance });
+    const aaAgents = await viaToken.unary<Record<string, never>, { agents: Array<{ agent_id: string }> }>("afield.v1.Agents", "list", {}, { instance });
     assert.ok(aaAgents.agents.some((a) => a.agent_id === "claude"));
     await assert.rejects(() => viaToken.unary(LOCAL_ADMIN, "status", {}), (err: unknown) => err instanceof PermissionDeniedError || err instanceof MeshCallError);
     // DeviceAdmin is not mounted on LocalMesh at all.
@@ -215,8 +215,8 @@ test("ConnectorHost offline-first boot: ready payload, 0600 files, single instan
 
 test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS pairing, AAP, revoke) → mode switch → logout / unbind", { timeout: 120_000 }, async (t) => {
   enableStrictMode(t);
-  const dataDir = makeTempDir(t, "aa-s3b-host2-");
-  const workDir = makeTempDir(t, "aa-s3b-work-");
+  const dataDir = makeTempDir(t, "afield-s3b-host2-");
+  const workDir = makeTempDir(t, "afield-s3b-work-");
   await using cloudRouter = await LocalRouter.start({ port: 0 });
 
   // Mock control plane (HTTP only; the Router is a real one).
@@ -308,7 +308,7 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
   const devicePub = profile.binding!.e2ePublicKey;
 
   // LocalMesh follows the device id (local tunnel instance = device id).
-  const tunnel = await la<{ device_id: string; credential: string }>("open_local_tunnel", { scopes: ["aa.v3.Device"] });
+  const tunnel = await la<{ device_id: string; credential: string }>("open_local_tunnel", { scopes: ["afield.v1.Device"] });
   assert.equal(tunnel.device_id, deviceId);
 
   // 3b. High-trust encrypted devices may opt in to loopback Local MCP (`127.0.0.1`) while Cloud MCP remains strictly blocked.
@@ -356,7 +356,7 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
     (err: unknown) => err instanceof PermissionDeniedError,
   );
   await assert.rejects(
-    () => control.unary("aap.v1.Sessions", "get_sessions", {}, { instance: deviceId, metadata: { "aa-caller": "mcp" } }),
+    () => control.unary("aap.v1.Sessions", "get_sessions", {}, { instance: deviceId, metadata: { "afield-caller": "mcp" } }),
     (err: unknown) => err instanceof PermissionDeniedError,
   );
   await assert.rejects(
@@ -411,7 +411,7 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
   await host.hub.enableAgent("claude");
   const opened = await control.tunnels.open({
     instance: deviceId,
-    scopes: ["aap.v1.Agents", "aap.v1.Sessions", "aa.v3.Device"],
+    scopes: ["aap.v1.Agents", "aap.v1.Sessions", "afield.v1.Device"],
     principal: "user-1",
     e2eKey: devicePub,
   });
@@ -432,9 +432,9 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
     return done ? snap : null;
   }, "completed turn");
   const userItem = snapshot.turns[0]!.items.find((i) => i.type === "user");
-  assert.equal(userItem?.ext?.["aa/author_device_id"], `e2e:${clientKeys.publicKey}`);
-  assert.equal(userItem?.ext?.["aa/author_label"], "Test Phone");
-  const info = await clientMesh.unary<Record<string, never>, { device_id: string }>("aa.v3.Device", "info", {}, { instance: deviceId });
+  assert.equal(userItem?.ext?.["afield/author_device_id"], `e2e:${clientKeys.publicKey}`);
+  assert.equal(userItem?.ext?.["afield/author_label"], "Test Phone");
+  const info = await clientMesh.unary<Record<string, never>, { device_id: string }>("afield.v1.Device", "info", {}, { instance: deviceId });
   assert.equal(info.device_id, deviceId);
 
   // Unpaired client keys are rejected at the handshake.
@@ -447,7 +447,7 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
       retry: false,
     });
     try {
-      await stranger.unary("aa.v3.Device", "info", {}, { instance: deviceId });
+      await stranger.unary("afield.v1.Device", "info", {}, { instance: deviceId });
     } finally {
       await stranger.close().catch(() => undefined);
     }
@@ -456,7 +456,7 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
   // 7. Revoking the client cuts its live access immediately.
   await la("revoke_client", { client_pub_key: clientKeys.publicKey });
   await assert.rejects(
-    () => clientMesh.unary("aa.v3.Device", "info", {}, { instance: deviceId }),
+    () => clientMesh.unary("afield.v1.Device", "info", {}, { instance: deviceId }),
     (err: unknown) => err instanceof UnauthenticatedError,
   );
   const afterRevoke = await la<{ clients: unknown[] }>("list_clients");
@@ -469,12 +469,12 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
   assert.equal(status.allow_mcp, true, "switching encrypted -> normal defaults allow_mcp to true");
   assert.equal(status.online, true);
   assert.ok(requests.some((r) => r.method === "PATCH" && r.body?.mode_hint === "normal"));
-  const plain = await control.tunnels.open({ instance: deviceId, scopes: ["aa.v3.Device"], principal: "web-user" });
+  const plain = await control.tunnels.open({ instance: deviceId, scopes: ["afield.v1.Device"], principal: "web-user" });
   await using plainClient = await Mesh.connect(cloudRouter, { tunnel: plain.credential, retry: false });
   const plainInfo = await plainClient.unary<
     Record<string, never>,
     { device_id: string; mode: string; allow_mcp: boolean; allow_local_mcp: boolean; allow_cloud_mcp: boolean }
-  >("aa.v3.Device", "info", {}, { instance: deviceId });
+  >("afield.v1.Device", "info", {}, { instance: deviceId });
   assert.equal(plainInfo.mode, "normal");
   assert.equal(plainInfo.allow_mcp, true);
   assert.equal(plainInfo.allow_local_mcp, true);
@@ -492,10 +492,10 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
   assert.equal(localOffCloudOn.allow_mcp, true);
   assert.equal(localOffCloudOn.mcp_url, null);
   const cloudMcpAllowed = await control.unary<Record<string, never>, { device_id: string }>(
-    "aa.v3.Device",
+    "afield.v1.Device",
     "info",
     {},
-    { instance: deviceId, metadata: { "aa-caller": "mcp" } },
+    { instance: deviceId, metadata: { "afield-caller": "mcp" } },
   );
   assert.equal(cloudMcpAllowed.device_id, deviceId);
 
@@ -512,7 +512,7 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
   assert.ok(localOnCloudOff.mcp_url?.startsWith("http://127.0.0.1:"));
   await assert.rejects(
     () =>
-      control.unary("aa.v3.Device", "info", {}, { instance: deviceId, metadata: { "aa-caller": "mcp" } }),
+      control.unary("afield.v1.Device", "info", {}, { instance: deviceId, metadata: { "afield-caller": "mcp" } }),
     (err: unknown) => err instanceof PermissionDeniedError && err.reason === "mcp_disabled",
   );
 
@@ -553,13 +553,13 @@ test("ConnectorHost login → explicit enrollment → remote encrypted E2E (SAS 
   assert.ok(requests.some((r) => r.method === "DELETE" && r.path === `/devices/${deviceId}`));
   status = await la("status");
   assert.equal(status.device_id, null);
-  const afterTunnel = await la<{ device_id: string }>("open_local_tunnel", { scopes: ["aa.v3.Device"] });
+  const afterTunnel = await la<{ device_id: string }>("open_local_tunnel", { scopes: ["afield.v1.Device"] });
   assert.equal(afterTunnel.device_id, machineId, "local instance falls back to the machine id");
 });
 
 test("ConnectorHost goOnline, switchMode, goOffline, logout, and stop complete promptly with active watch streams", { timeout: 15_000 }, async (t) => {
   enableStrictMode(t);
-  const dataDir = makeTempDir(t, "aa-v3-fast-enroll-");
+  const dataDir = makeTempDir(t, "afield-v1-fast-enroll-");
   await using cloudRouter = await LocalRouter.start({ port: 0, host: "127.0.0.1" });
   const probe: ProbeBinary = async () => ({ path: undefined, version: null });
 
@@ -647,7 +647,7 @@ test("ConnectorHost goOnline, switchMode, goOffline, logout, and stop complete p
   // Hold an active LocalBusiness watch_sessions stream on the pre-enrollment machineId tunnel
   // (just like Desktop Renderer does before the user clicks "Enable remote access").
   const preTunnel = await la<{ router_url: string; credential: string; device_id: string }>("open_local_tunnel", {
-    scopes: ["aap.v1.Sessions", "aap.v1.Agents", "aa.v3.Device"],
+    scopes: ["aap.v1.Sessions", "aap.v1.Agents", "afield.v1.Device"],
   });
   await using localClient = await Mesh.connect(new Router(preTunnel.router_url), {
     tunnel: preTunnel.credential,
@@ -717,7 +717,7 @@ test("ConnectorHost goOnline, switchMode, goOffline, logout, and stop complete p
 
 test("ConnectorHost recovers from revoked/deleted server device binding on auto-connect and goOnline", { timeout: 20_000 }, async (t) => {
   enableStrictMode(t);
-  const dataDir = makeTempDir(t, "aa-revoked-recovery-");
+  const dataDir = makeTempDir(t, "afield-revoked-recovery-");
   await using cloudRouter = await LocalRouter.start({ port: 0, host: "127.0.0.1" });
   const probe: ProbeBinary = async () => ({ path: undefined, version: null });
 

@@ -1,8 +1,8 @@
 "use client"
 
-// Unified Add Device Dialog (Codex / AA v2 UX):
+// Unified Add Device Dialog (Codex / Afield v2 UX):
 //   - Step 1: Choose how to connect a work machine:
-//       1) Agents Anywhere Desktop (recommended — sign in on the machine, appears automatically)
+//       1) Afield Desktop (recommended — sign in on the machine, appears automatically)
 //       2) Connector CLI (servers / SSH — copy login command & enter the 8-char code inline without leaving workbench)
 //   - Collapsible headless/scripted registration (`POST /devices/register`) tucked at the bottom of the CLI step.
 
@@ -66,7 +66,7 @@ import type {
 } from "@/lib/types/v3"
 import { cn } from "@/lib/utils"
 
-export const DESKTOP_DOWNLOAD_URL = "https://github.com/anywhere-labs/Agents-Anywhere/releases/latest"
+export const DESKTOP_DOWNLOAD_URL = "https://github.com/chenyynx/afield/releases/latest"
 const HANDOFF_POLL_INTERVAL_MS = 1500
 
 export type RegisterDeviceMethod = "choose" | "desktop" | "cli"
@@ -274,7 +274,7 @@ export function RegisterDeviceDialog({
   const [submitting, setSubmitting] = useState(false)
   const [created, setCreated] = useState<RegisterDeviceResponse | null>(null)
 
-  const loginCommand = formatCliLoginCommand("aa-connector", activeAccount?.serverUrl)
+  const loginCommand = formatCliLoginCommand("afield-connector", activeAccount?.serverUrl)
 
   const normalized = normalizeCrockfordCode8(codeInput)
   const formatted = normalized ? `${normalized.slice(0, 4)}-${normalized.slice(4)}` : null

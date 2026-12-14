@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-// The dev harness: plays recorded fixtures into the render bundle through the browser channel of `aa.render/2`
+// The dev harness: plays recorded fixtures into the render bundle through the browser channel of `afield.render/2`
 // (native → web: iframe.contentWindow.postMessage; web → native: window.parent.postMessage), acting as the native app:
 // it waits for `ready`, batches per frame, answers `load_older` and `file.read`, and sends theme / scroll / term.key.
 //

@@ -19,8 +19,8 @@ export const ProxySettingsInputSchema = z
   .meta({ id: "ProxySettingsInput" });
 
 /**
- * Distinct schema IDs for `aa.v3.Device` so single-module Swift/Kotlin codegen
- * does not emit duplicate `ProxySettings` / `ProxySettingsInput` structs alongside `aa.v3.Agents`.
+ * Distinct schema IDs for `afield.v1.Device` so single-module Swift/Kotlin codegen
+ * does not emit duplicate `ProxySettings` / `ProxySettingsInput` structs alongside `afield.v1.Agents`.
  */
 export const TerminalProxySettingsSchema = z
   .object({

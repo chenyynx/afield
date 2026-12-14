@@ -8,7 +8,7 @@
 
 ## 一、与修复前外部报告的对照
 
-参考材料为用户提供的《Agents Anywhere 压测 CPU 100% 故障定位与系统级优化测试方案（修订版）》。其中的生产数据量、15 秒采样百分比、291 次查询及延迟数字属于外部记录；本轮没有取得对应的原始采样文件、完整慢查询记录和生产配置，不把这些数字当作当前版本实测。
+参考材料为用户提供的《Afield 压测 CPU 100% 故障定位与系统级优化测试方案（修订版）》。其中的生产数据量、15 秒采样百分比、291 次查询及延迟数字属于外部记录；本轮没有取得对应的原始采样文件、完整慢查询记录和生产配置，不把这些数字当作当前版本实测。
 
 | 外部报告提出的问题或方案 | 当前代码与配置的核对结果 | 状态 |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ HTTP 批次在临时网络故障、408、429、5xx 或发送任务取消时保�
 从仓库根目录、安装开发依赖后，可以在测试库上快速重放：
 
 ```sh
-AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://agents_anywhere:agents_anywhere_dev_password@127.0.0.1:55432/agents_anywhere_test \
+AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://afield:afield_dev_password@127.0.0.1:55432/afield_test \
   uv run --project server python server/scripts/benchmark_connector_lifecycle.py --output /tmp/connector-lifecycle.json
 ```
 
@@ -134,24 +134,24 @@ PostgreSQL 专项 21 个用例通过，覆盖凭证撤销、清理失败重试�
 
 行锁用例通过 `pg_stat_activity` 确认快速 UPDATE 正在等待锁，再由另一个事务分别提交状态变化或删除。等待结束后，快速路径返回未匹配，不覆盖新状态，也不重建已删除的行。
 
-复现使用两个可丢弃数据库：回归用例由测试套件在用例间清空测试表；性能脚本要求 `--replay-db-url` 指向的应用表为空，且只接受回环地址和 `aa_session_*` 库名。
+复现使用两个可丢弃数据库：回归用例由测试套件在用例间清空测试表；性能脚本要求 `--replay-db-url` 指向的应用表为空，且只接受回环地址和 `afield_session_*` 库名。
 
 ```sh
-docker run -d --rm --name aa-session-check-pg -p 127.0.0.1:55439:5432 \
+docker run -d --rm --name afield-session-check-pg -p 127.0.0.1:55439:5432 \
   --tmpfs /var/lib/postgresql/data:rw \
-  -e POSTGRES_USER=aa_test -e POSTGRES_PASSWORD=aa_disposable_test \
-  -e POSTGRES_DB=aa_session_perf postgres:17-alpine
-docker exec aa-session-check-pg pg_isready -U aa_test -d aa_session_perf
-docker exec aa-session-check-pg createdb -U aa_test aa_lifecycle_test
-AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://aa_test:aa_disposable_test@127.0.0.1:55439/aa_lifecycle_test \
+  -e POSTGRES_USER=afield_test -e POSTGRES_PASSWORD=afield_disposable_test \
+  -e POSTGRES_DB=afield_session_perf postgres:17-alpine
+docker exec afield-session-check-pg pg_isready -U afield_test -d afield_session_perf
+docker exec afield-session-check-pg createdb -U afield_test afield_lifecycle_test
+AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://afield_test:afield_disposable_test@127.0.0.1:55439/afield_lifecycle_test \
   uv run --project server python server/scripts/benchmark_connector_lifecycle.py \
-  --replay-db-url postgresql+asyncpg://aa_test:aa_disposable_test@127.0.0.1:55439/aa_session_perf \
+  --replay-db-url postgresql+asyncpg://afield_test:afield_disposable_test@127.0.0.1:55439/afield_session_perf \
   --output /tmp/connector-lifecycle-replay.json
-AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://aa_test:aa_disposable_test@127.0.0.1:55439/aa_lifecycle_test \
+AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://afield_test:afield_disposable_test@127.0.0.1:55439/afield_lifecycle_test \
   uv run --project server pytest server/tests/test_connector_lifecycle.py server/tests/test_announcements.py \
   server/tests/test_shared_setup_tokens.py server/tests/test_connector_deletion.py \
   server/tests/test_session_inventory.py server/tests/test_session_source_row_locks.py
-docker stop aa-session-check-pg
+docker stop afield-session-check-pg
 ```
 
 等待 `pg_isready` 报告可接收连接后再创建第二个数据库。测试套件使用 `NullPool` 适配同步测试工具的多个事件循环；`--replay-db-url` 回放使用正常连接池。本轮临时容器已回收，结果保留在仓库。

@@ -1,8 +1,8 @@
 "use client"
 
 // Owner-only remote Desktop update control card mounted in Device Settings › General.
-// Subscribes live to `deviceInfoCache` (fed by `aa.v3.Device/watch` `update_updated` events)
-// and hydrates on open via `aa.v3.Device/get_update_state`. Hidden on standalone CLI devices
+// Subscribes live to `deviceInfoCache` (fed by `afield.v1.Device/watch` `update_updated` events)
+// and hydrates on open via `afield.v1.Device/get_update_state`. Hidden on standalone CLI devices
 // (`supported === false`) and older Connectors without the remote-update RPCs.
 
 import { useEffect, useState, useSyncExternalStore } from "react"

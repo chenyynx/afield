@@ -18,9 +18,9 @@ import type { DriveQuotaView, UserView } from "@/lib/types/v3"
 export function isPreviewServiceEnabled(user: UserView | null | undefined): boolean {
   if (!user) return false
   const ent = user.entitlements ?? {}
-  const allowPrivate = ent["aa.preview_allow_private"]
-  const allowPublic = ent["aa.preview_allow_public"]
-  const maxActive = ent["aa.preview_max_active"]
+  const allowPrivate = ent["afield.preview_allow_private"]
+  const allowPublic = ent["afield.preview_allow_public"]
+  const maxActive = ent["afield.preview_max_active"]
   if (allowPrivate === false && allowPublic === false) return false
   if (typeof maxActive === "number" && maxActive <= 0) return false
   return true
@@ -52,11 +52,11 @@ export function SettingsCloudServices({
   const { t, locale } = useI18n()
 
   const ent = user?.entitlements ?? {}
-  const allowPrivate = ent["aa.preview_allow_private"] !== false
-  const allowPublic = ent["aa.preview_allow_public"] === true
-  const maxActive = typeof ent["aa.preview_max_active"] === "number" ? ent["aa.preview_max_active"] : null
+  const allowPrivate = ent["afield.preview_allow_private"] !== false
+  const allowPublic = ent["afield.preview_allow_public"] === true
+  const maxActive = typeof ent["afield.preview_max_active"] === "number" ? ent["afield.preview_max_active"] : null
   const maxTtlMinutes =
-    typeof ent["aa.preview_max_ttl_minutes"] === "number" ? ent["aa.preview_max_ttl_minutes"] : null
+    typeof ent["afield.preview_max_ttl_minutes"] === "number" ? ent["afield.preview_max_ttl_minutes"] : null
 
   const previewDetails: DetailItem[] = []
   if (previews !== null) {

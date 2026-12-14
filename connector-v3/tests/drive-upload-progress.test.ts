@@ -13,7 +13,7 @@ import { StateDb } from "../src/storage/state-db.js";
 
 test("pushDriveFile reports only consumed bytes once per second and flushes the last chunk", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setInterval"] });
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aa-v3-drive-progress-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "afield-v1-drive-progress-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
 
   const payload = randomBytes(2 * 1024 * 1024);
@@ -69,7 +69,7 @@ test("pushDriveFile reports only consumed bytes once per second and flushes the 
 
 test("pushDriveFile never reports completion on a failed or truncated PUT", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setInterval"] });
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aa-v3-drive-failure-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "afield-v1-drive-failure-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const filePath = path.join(dir, "payload.bin");
   const payload = randomBytes(256 * 1024);
@@ -103,7 +103,7 @@ test("pushDriveFile never reports completion on a failed or truncated PUT", asyn
 });
 
 test("DeviceService.push_drive_file forwards file_id progress events to onDriveUploadProgress", async (t) => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aa-v3-dev-push-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "afield-v1-dev-push-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
 
   const dataDir = path.join(dir, "state");
@@ -187,8 +187,8 @@ test("CloudClient.reportDriveUploadProgress posts device-authenticated progress 
   assert.equal(seen.length, 1);
   assert.equal(seen[0]!.method, "POST");
   assert.equal(seen[0]!.url, "https://api.example.test/drive/uploads/drv_abc/progress");
-  assert.equal(seen[0]!.headers.get("X-AA-Device-Id"), "dev-1");
-  assert.equal(seen[0]!.headers.get("X-AA-Device-Secret"), "sec-xyz");
+  assert.equal(seen[0]!.headers.get("X-AFIELD-Device-Id"), "dev-1");
+  assert.equal(seen[0]!.headers.get("X-AFIELD-Device-Secret"), "sec-xyz");
   assert.deepEqual(seen[0]!.body, {
     phase: "uploading",
     transferred_bytes: 123456,

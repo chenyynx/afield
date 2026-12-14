@@ -82,7 +82,7 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   --radius-card: min(var(--radius-4xl), var(--radius-card-max));
-  /* Public page type scale (AA-landingpage): hero titles and section titles. */
+  /* Public page type scale (Afield-landingpage): hero titles and section titles. */
   --text-display: clamp(2.75rem, 6.25vw, 6rem);
   --text-display--line-height: 1.08;
   --text-display--letter-spacing: -0.05em;
@@ -95,7 +95,7 @@
   color-scheme: light;
   /* 15px on desktop & Android; iOS WebKit bumps to 16px below so body and composer match without triggering Safari focus zoom. */
   --reading-size: 0.9375rem;
-  /* Agents Anywhere type stack: CJK-only HarmonyOS Sans SC first (its
+  /* Afield type stack: CJK-only HarmonyOS Sans SC first (its
      unicode-range omits ASCII/Latin, so English falls straight through to
      SF Pro on Apple / Segoe UI on Windows while Chinese uses HarmonyOS Sans
      even on macOS instead of being intercepted by -apple-system's PingFang). */
@@ -106,10 +106,10 @@
     "HarmonyOS Sans SC", "SF Pro Display", -apple-system, BlinkMacSystemFont,
     "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   /* The brand wordmark's handwriting for custom brand names (self-hosted
-     via @fontsource/caveat); "Agents Anywhere" is a pre-shaped SVG path. */
+     via @fontsource/caveat); "Afield" is a pre-shaped SVG path. */
   --font-script: "Caveat", "Segoe Script", cursive;
   /* The public frame, shared by the header and the page content so their
-       edges line up (AA --dsh-page-width/--dsh-page-gutter). The gutter
+       edges line up (Afield --dsh-page-width/--dsh-page-gutter). The gutter
        grows with a quarter of the viewport, so the measured header never
        loses width as the window widens. */
   --header-width: 1140px;
@@ -212,7 +212,7 @@
 }
 
 /*
- * Dark is the brand theme. Values follow the AA-landingpage tokens.css palette
+ * Dark is the brand theme. Values follow the Afield-landingpage tokens.css palette
  * (see ANYWHERE_API_NOTES.md Part 4 §3.1): pure black canvas, #101010 surfaces,
  * hairline white borders, and white pill buttons with black text.
  */
@@ -276,10 +276,10 @@
   --surface-raised: #191919;
   --surface-hover: #252525;
   --border-strong: #303030;
-  /* The header while its menu is open (AA .site-header[data-menu-open]). */
+  /* The header while its menu is open (Afield .site-header[data-menu-open]). */
   --header-menu: #090909;
   --foreground-secondary: #b5b5b5;
-  /* The metallic second line of hero titles (AA-landingpage .secondary-line). */
+  /* The metallic second line of hero titles (Afield-landingpage .secondary-line). */
   --silver: linear-gradient(
     110deg,
     #686872 0%,
@@ -296,7 +296,7 @@
     #c9c2dc 55%,
     #d6c5d0 100%
   );
-  /* AA-landingpage's enterprise gold (enterprise-page.module.css .gold). */
+  /* Afield-landingpage's enterprise gold (enterprise-page.module.css .gold). */
   --gold: linear-gradient(
     110deg,
     #d8d3c9 0%,
@@ -363,7 +363,7 @@
   }
 }
 
-/* Text in the --gold gradient, flowing slowly as on AA's enterprise page. */
+/* Text in the --gold gradient, flowing slowly as on Afield's enterprise page. */
 @utility text-gold {
   color: var(--muted-foreground);
   background-image: var(--gold);
@@ -511,36 +511,36 @@ html[data-language-pending] body {
  * the utility classes Streamdown puts on its elements (`text-2xl` on an h2 and so on). Headings stay one step above
  * the text instead of jumping to page-title sizes. See web-v3/AGENTS.md › 字号与层级.
  */
-.aa-md {
+.afield-md {
   font-size: var(--text-reading);
   line-height: var(--text-reading--line-height);
 }
-.aa-md-compact {
+.afield-md-compact {
   font-size: 0.875rem;
   line-height: 1.65;
 }
-.aa-md [data-streamdown="heading-1"] {
+.afield-md [data-streamdown="heading-1"] {
   font-size: 1.25em;
   line-height: 1.5;
   margin-top: 1.5em;
   margin-bottom: 0.5em;
 }
-.aa-md [data-streamdown="heading-2"] {
+.afield-md [data-streamdown="heading-2"] {
   font-size: 1.125em;
   line-height: 1.5;
   margin-top: 1.5em;
   margin-bottom: 0.5em;
 }
-.aa-md :is([data-streamdown="heading-3"], [data-streamdown="heading-4"], [data-streamdown="heading-5"], [data-streamdown="heading-6"]) {
+.afield-md :is([data-streamdown="heading-3"], [data-streamdown="heading-4"], [data-streamdown="heading-5"], [data-streamdown="heading-6"]) {
   font-size: 1em;
   line-height: 1.7;
   margin-top: 1.25em;
   margin-bottom: 0.25em;
 }
-.aa-md > :first-child {
+.afield-md > :first-child {
   margin-top: 0;
 }
-.aa-md :is([data-streamdown="table-cell"], [data-streamdown="table-header-cell"]) {
+.afield-md :is([data-streamdown="table-cell"], [data-streamdown="table-header-cell"]) {
   font-size: 0.875em;
   line-height: 1.6;
 }
@@ -937,7 +937,7 @@ html:has([data-workbench-shell]) body {
 }
 
 /* Mobile Web & PWA: lock the root document and pin `[data-workbench-shell]` to the
-   live visual viewport (`--aa-vvh` / `--aa-vvt`) so iOS Safari / mobile browsers
+   live visual viewport (`--afield-vvh` / `--afield-vvt`) so iOS Safari / mobile browsers
    cannot rubber-band the whole page on under-1-page chats or push headers off-screen
    when the software keyboard opens. Desktop Electron never sets `data-mobile-shell`. */
 html:has([data-workbench-shell][data-mobile-shell="true"]),
@@ -953,8 +953,8 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 [data-workbench-shell][data-mobile-shell="true"] {
   position: fixed;
   inset-inline: 0;
-  top: var(--aa-vvt, 0px);
-  height: var(--aa-vvh, 100dvh);
+  top: var(--afield-vvt, 0px);
+  height: var(--afield-vvh, 100dvh);
   min-height: 0;
 }
 
@@ -1050,7 +1050,7 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 
 /* Compact scrollable list inside translucent popovers (e.g. model picker):
    standard thin scrollbar with accessible thumb contrast + WebKit fallback + scroll-driven edge fade. */
-.aa-picker-scroll {
+.afield-picker-scroll {
   --scrollbar-thumb: color-mix(in oklab, var(--foreground) 28%, transparent);
   --scrollbar-track: transparent;
   scrollbar-width: thin;
@@ -1058,31 +1058,31 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
   scroll-padding-block: 16px;
 }
 
-.dark .aa-picker-scroll {
+.dark .afield-picker-scroll {
   --scrollbar-thumb: color-mix(in oklab, var(--foreground) 34%, transparent);
 }
 
 @supports not (scrollbar-color: auto) {
-  .aa-picker-scroll {
+  .afield-picker-scroll {
     scrollbar-width: auto;
   }
 
-  .aa-picker-scroll::-webkit-scrollbar {
+  .afield-picker-scroll::-webkit-scrollbar {
     width: 6px;
   }
 
-  .aa-picker-scroll::-webkit-scrollbar-thumb {
+  .afield-picker-scroll::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 9999px;
   }
 
-  .aa-picker-scroll::-webkit-scrollbar-track {
+  .afield-picker-scroll::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
   }
 }
 
 @supports (animation-timeline: scroll()) {
-  .aa-picker-scroll {
+  .afield-picker-scroll {
     -webkit-mask-image: linear-gradient(
       to bottom,
       transparent 0px,
@@ -1109,7 +1109,7 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 
 /* Smooth compositor-only entry motion for the attached queue tray and approval takeover sheet
    (Modern Web Guidance: @starting-style with prefers-reduced-motion respect). */
-.aa-dock-entry {
+.afield-dock-entry {
   opacity: 1;
   translate: 0 0;
   transition:
@@ -1118,20 +1118,20 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 }
 
 @starting-style {
-  .aa-dock-entry {
+  .afield-dock-entry {
     opacity: 0;
     translate: 0 6px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aa-dock-entry {
+  .afield-dock-entry {
     translate: none;
     transition: opacity 100ms ease-out;
   }
 
   @starting-style {
-    .aa-dock-entry {
+    .afield-dock-entry {
       translate: none;
     }
   }
@@ -1139,7 +1139,7 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 
 /* Smooth compositor-only entry motion for the secondary Composer action button when typing mid-turn
    (Modern Web Guidance: @starting-style with prefers-reduced-motion respect). */
-.aa-composer-action-in {
+.afield-composer-action-in {
   opacity: 1;
   scale: 1;
   transition:
@@ -1148,20 +1148,20 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 }
 
 @starting-style {
-  .aa-composer-action-in {
+  .afield-composer-action-in {
     opacity: 0;
     scale: 0.88;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aa-composer-action-in {
+  .afield-composer-action-in {
     scale: none;
     transition: opacity 100ms ease-out;
   }
 
   @starting-style {
-    .aa-composer-action-in {
+    .afield-composer-action-in {
       scale: none;
     }
   }
@@ -1205,22 +1205,22 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 
 /* Native <details> disclosure slide animation (Modern Web Guidance: ::details-content + interpolate-size,
    progressive enhancement in browsers without interpolate-size/transition-behavior). */
-.aa-disclosure > summary {
+.afield-disclosure > summary {
   list-style: none;
 }
-.aa-disclosure > summary::-webkit-details-marker {
+.afield-disclosure > summary::-webkit-details-marker {
   display: none;
 }
-.aa-disclosure::details-content {
+.afield-disclosure::details-content {
   interpolate-size: allow-keywords;
   overflow: clip;
   contain: layout;
 }
-.aa-disclosure:not([open])::details-content {
+.afield-disclosure:not([open])::details-content {
   block-size: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .aa-disclosure::details-content {
+  .afield-disclosure::details-content {
     transition: block-size, content-visibility, display;
     transition-duration: 200ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
@@ -1229,7 +1229,7 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 }
 
 /* Floating top status capsule entry motion (Modern Web Guidance: @starting-style + prefers-reduced-motion). */
-.aa-status-capsule {
+.afield-status-capsule {
   opacity: 1;
   translate: 0 0;
   scale: 1;
@@ -1239,20 +1239,20 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
     scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @starting-style {
-  .aa-status-capsule {
+  .afield-status-capsule {
     opacity: 0;
     translate: 0 -8px;
     scale: 0.96;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .aa-status-capsule {
+  .afield-status-capsule {
     translate: none;
     scale: none;
     transition: opacity 100ms ease-out;
   }
   @starting-style {
-    .aa-status-capsule {
+    .afield-status-capsule {
       translate: none;
       scale: none;
     }
@@ -1260,7 +1260,7 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 }
 
 /* Floating upward checklist card opening from the bottom todo pill (Modern Web Guidance: @starting-style + reduced motion). */
-.aa-todo-card {
+.afield-todo-card {
   opacity: 1;
   translate: 0 0;
   scale: 1;
@@ -1271,20 +1271,20 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
     scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @starting-style {
-  .aa-todo-card {
+  .afield-todo-card {
     opacity: 0;
     translate: 0 8px;
     scale: 0.96;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .aa-todo-card {
+  .afield-todo-card {
     translate: none;
     scale: none;
     transition: opacity 100ms ease-out;
   }
   @starting-style {
-    .aa-todo-card {
+    .afield-todo-card {
       translate: none;
       scale: none;
     }
@@ -1292,31 +1292,31 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
 }
 
 /* Native <details> progressive height reveal for Settings › Changelog (Modern Web Guidance). */
-.aa-changelog-details::details-content {
+.afield-changelog-details::details-content {
   interpolate-size: allow-keywords;
   overflow: clip;
   contain: layout;
 }
-.aa-changelog-details:not([open])::details-content {
+.afield-changelog-details:not([open])::details-content {
   block-size: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .aa-changelog-details::details-content {
+  .afield-changelog-details::details-content {
     transition: block-size 220ms cubic-bezier(0.22, 1, 0.36, 1), content-visibility 220ms ease;
     transition-behavior: allow-discrete;
   }
 }
 
 /* Mobile model/config picker drill-down directional crossfade + zero-jitter bottom anchor while morphing. */
-[data-aa-morph-anchor="top"] {
+[data-afield-morph-anchor="top"] {
   position: fixed !important;
   top: auto !important;
   right: auto !important;
-  left: var(--aa-morph-left) !important;
-  bottom: var(--aa-morph-bottom) !important;
+  left: var(--afield-morph-left) !important;
+  bottom: var(--afield-morph-bottom) !important;
   transform: none !important;
 }
-@keyframes aa-picker-slide-forward {
+@keyframes afield-picker-slide-forward {
   from {
     opacity: 0;
     translate: 10px 0;
@@ -1326,7 +1326,7 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
     translate: 0 0;
   }
 }
-@keyframes aa-picker-slide-back {
+@keyframes afield-picker-slide-back {
   from {
     opacity: 0;
     translate: -10px 0;
@@ -1336,33 +1336,33 @@ html:has([data-workbench-shell][data-mobile-shell="true"]) body {
     translate: 0 0;
   }
 }
-.aa-picker-view-forward {
-  animation: aa-picker-slide-forward 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.afield-picker-view-forward {
+  animation: afield-picker-slide-forward 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.aa-picker-view-back {
-  animation: aa-picker-slide-back 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.afield-picker-view-back {
+  animation: afield-picker-slide-back 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .aa-picker-view-forward,
-  .aa-picker-view-back {
+  .afield-picker-view-forward,
+  .afield-picker-view-back {
     animation: none;
   }
 }
 
-/* ── Mobile Native WebView Embed (`AA_MOBILE_EMBED=1` / `/embed` / `aa.native/3`) ───────────────────────────────
+/* ── Mobile Native WebView Embed (`AFIELD_MOBILE_EMBED=1` / `/embed` / `afield.native/3`) ───────────────────────────────
    Eliminates all web-wrapper tells:
    - Single document-level scroller (never lock html/body with overflow-hidden or h-dvh).
    - Transparent canvas so native `systemBackground` + Liquid Glass bars blend with zero seam.
    - Native OS font stack (iOS SF Pro / PingFang SC, Android Roboto / Noto Sans CJK SC).
-   - Safe-area scroll padding (`--aa-inset-top/bottom/left/right`) so focused elements clear native chrome.
+   - Safe-area scroll padding (`--afield-inset-top/bottom/left/right`) so focused elements clear native chrome.
    - No tap highlights, no long-press callouts, no accidental chrome text selection, no sticky touch hover. */
 html[data-mobile-embed="true"] {
-  --aa-inset-top: 0px;
-  --aa-inset-bottom: 0px;
-  --aa-inset-left: 0px;
-  --aa-inset-right: 0px;
-  --aa-font-scale: 1;
-  font-size: calc(16px * var(--aa-font-scale, 1));
+  --afield-inset-top: 0px;
+  --afield-inset-bottom: 0px;
+  --afield-inset-left: 0px;
+  --afield-inset-right: 0px;
+  --afield-font-scale: 1;
+  font-size: calc(16px * var(--afield-font-scale, 1));
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", Roboto,
     "Noto Sans CJK SC", sans-serif;
@@ -1374,8 +1374,8 @@ html[data-mobile-embed="true"] {
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   overflow-anchor: none;
-  scroll-padding-top: calc(var(--aa-inset-top, 0px) + 1rem);
-  scroll-padding-bottom: calc(var(--aa-inset-bottom, 0px) + 1rem);
+  scroll-padding-top: calc(var(--afield-inset-top, 0px) + 1rem);
+  scroll-padding-bottom: calc(var(--afield-inset-bottom, 0px) + 1rem);
   background: transparent;
 }
 
@@ -1400,7 +1400,7 @@ html[data-mobile-embed="true"] label {
   -webkit-touch-callout: none;
 }
 
-html[data-mobile-embed="true"] .aa-md,
+html[data-mobile-embed="true"] .afield-md,
 html[data-mobile-embed="true"] pre,
 html[data-mobile-embed="true"] code,
 html[data-mobile-embed="true"] [data-mobile-selectable="true"] {
@@ -1446,10 +1446,10 @@ html[data-mobile-embed="true"][data-high-contrast="true"] {
 
 /* Mobile embed safe-area containers live inside `@layer components` so Tailwind v4
    `@layer utilities` (like `sm:*`, `px-*`, `py-*`) are never overridden by unlayered CSS.
-   - `.aa-mobile-embed-page` (chat, device, drive): 20px (1.25rem) horizontal gutters on phones
+   - `.afield-mobile-embed-page` (chat, device, drive): 20px (1.25rem) horizontal gutters on phones
      aligning with native Liquid Glass bar margins (24px / 1.5rem on tablets), plus generous
      top (+0.75rem) and bottom (+1rem) breathing room past native floating chrome.
-   - `.aa-mobile-embed-sheet` (panel): flush to native Sheet insets (grabber only, no custom
+   - `.afield-mobile-embed-sheet` (panel): flush to native Sheet insets (grabber only, no custom
      native bar buttons) so SidePanel manages its own internal chrome cleanly. */
 html[data-mobile-embed="true"],
 html[data-mobile-embed="true"] body {
@@ -1473,11 +1473,11 @@ html[data-mobile-embed="true"] [data-slot="tabs"] [data-slot="scroll-area-viewpo
    settings on iPhone / Duo / iPad split-view) which intentionally pin to `top: 0` with `translate-y-0`. */
 html[data-mobile-embed="true"] [data-slot="dialog-content"]:not([data-phone-fullscreen="true"]):not([data-top-anchored="true"]) {
   max-height: calc(
-    100dvh - var(--aa-safe-top, env(safe-area-inset-top, 59px)) - env(safe-area-inset-bottom, 24px) - 24px
+    100dvh - var(--afield-safe-top, env(safe-area-inset-top, 59px)) - env(safe-area-inset-bottom, 24px) - 24px
   ) !important;
   top: calc(
-    var(--aa-safe-top, env(safe-area-inset-top, 59px)) +
-      (100dvh - var(--aa-safe-top, env(safe-area-inset-top, 59px)) - env(safe-area-inset-bottom, 24px)) / 2
+    var(--afield-safe-top, env(safe-area-inset-top, 59px)) +
+      (100dvh - var(--afield-safe-top, env(safe-area-inset-top, 59px)) - env(safe-area-inset-bottom, 24px)) / 2
   ) !important;
 }
 
@@ -1491,9 +1491,9 @@ html[data-mobile-embed="true"] [data-slot="bubble"][data-align="end"] [data-slot
    in WebKit and forces 60-120Hz full-TileGrid CPU repaints, `Document::updateEventRegions()`, GPU
    glyph re-rasterization, and per-frame IOSurface commits behind native Liquid Glass bars.
    Instead, render the running label in crisp `--foreground` and glide an isolated `::after` veil
-   tinted with `--aa-shimmer-surface` + a transparent 110deg highlight slot purely via CoreAnimation
+   tinted with `--afield-shimmer-surface` + a transparent 110deg highlight slot purely via CoreAnimation
    GPU-composited `transform: translate3d(...)` (~0% WebContent CPU, visually matching desktop shimmer). */
-@keyframes aa-embed-shimmer-sweep {
+@keyframes afield-embed-shimmer-sweep {
   from {
     transform: translate3d(-66.6667%, 0, 0);
   }
@@ -1503,12 +1503,12 @@ html[data-mobile-embed="true"] [data-slot="bubble"][data-align="end"] [data-slot
 }
 
 html[data-mobile-embed="true"] {
-  --aa-shimmer-surface: var(--background);
-  --aa-shimmer-veil: color-mix(in srgb, var(--aa-shimmer-surface) 42%, transparent);
+  --afield-shimmer-surface: var(--background);
+  --afield-shimmer-veil: color-mix(in srgb, var(--afield-shimmer-surface) 42%, transparent);
 }
 
 html[data-mobile-embed="true"].dark {
-  --aa-shimmer-veil: color-mix(in srgb, var(--aa-shimmer-surface) 46%, transparent);
+  --afield-shimmer-veil: color-mix(in srgb, var(--afield-shimmer-surface) 46%, transparent);
 }
 
 html[data-mobile-embed="true"] .shimmer,
@@ -1535,7 +1535,7 @@ html[data-mobile-embed="true"] .group\/attachment[data-state="uploading"] .group
 
   html[data-mobile-embed="true"]:not([data-reduce-motion="true"]) .group\/attachment[data-state="processing"] .group-data-\[state\=processing\]\/attachment\:shimmer,
   html[data-mobile-embed="true"]:not([data-reduce-motion="true"]) .group\/attachment[data-state="uploading"] .group-data-\[state\=uploading\]\/attachment\:shimmer {
-    --aa-shimmer-surface: var(--muted);
+    --afield-shimmer-surface: var(--muted);
   }
 
   html[data-mobile-embed="true"]:not([data-reduce-motion="true"]) .shimmer::after,
@@ -1549,14 +1549,14 @@ html[data-mobile-embed="true"] .group\/attachment[data-state="uploading"] .group
     pointer-events: none;
     background: linear-gradient(
       110deg,
-      var(--aa-shimmer-veil) 0%,
-      var(--aa-shimmer-veil) 41%,
+      var(--afield-shimmer-veil) 0%,
+      var(--afield-shimmer-veil) 41%,
       transparent 50%,
-      var(--aa-shimmer-veil) 59%,
-      var(--aa-shimmer-veil) 100%
+      var(--afield-shimmer-veil) 59%,
+      var(--afield-shimmer-veil) 100%
     );
     will-change: transform;
-    animation: aa-embed-shimmer-sweep var(--shimmer-duration, 2s) linear infinite;
+    animation: afield-embed-shimmer-sweep var(--shimmer-duration, 2s) linear infinite;
   }
 
   html[data-mobile-embed="true"]:not([data-reduce-motion="true"]) .shimmer:where([dir="rtl"], [dir="rtl"] *)::after,
@@ -1571,25 +1571,25 @@ html[data-mobile-embed="true"] .animate-spin {
 }
 
 @layer components {
-  .aa-mobile-embed-page {
+  .afield-mobile-embed-page {
     min-height: 100%;
     max-width: 100%;
     overflow-x: clip;
     overflow-anchor: none;
-    padding-top: calc(var(--aa-inset-top, 0px) + 12px);
-    padding-bottom: calc(var(--aa-inset-bottom, 0px) + 16px);
-    padding-left: calc(var(--aa-inset-left, 0px) + 20px);
-    padding-right: calc(var(--aa-inset-right, 0px) + 20px);
+    padding-top: calc(var(--afield-inset-top, 0px) + 12px);
+    padding-bottom: calc(var(--afield-inset-bottom, 0px) + 16px);
+    padding-left: calc(var(--afield-inset-left, 0px) + 20px);
+    padding-right: calc(var(--afield-inset-right, 0px) + 20px);
   }
 
   @media (min-width: 640px) {
-    .aa-mobile-embed-page {
-      padding-left: calc(var(--aa-inset-left, 0px) + 24px);
-      padding-right: calc(var(--aa-inset-right, 0px) + 24px);
+    .afield-mobile-embed-page {
+      padding-left: calc(var(--afield-inset-left, 0px) + 24px);
+      padding-right: calc(var(--afield-inset-right, 0px) + 24px);
     }
   }
 
-  .aa-mobile-embed-settings {
+  .afield-mobile-embed-settings {
     min-height: 100%;
     width: 100%;
     max-width: 100%;
@@ -1598,7 +1598,7 @@ html[data-mobile-embed="true"] .animate-spin {
     color: var(--foreground);
   }
 
-  .aa-mobile-embed-sheet {
+  .afield-mobile-embed-sheet {
     height: 100dvh;
     max-height: 100dvh;
     max-width: 100%;
@@ -1606,17 +1606,17 @@ html[data-mobile-embed="true"] .animate-spin {
     overscroll-behavior: none;
     background-color: var(--background);
     color: var(--foreground);
-    padding-top: var(--aa-inset-top, 0px);
+    padding-top: var(--afield-inset-top, 0px);
     padding-bottom: 0;
-    padding-left: var(--aa-inset-left, 0px);
-    padding-right: var(--aa-inset-right, 0px);
+    padding-left: var(--afield-inset-left, 0px);
+    padding-right: var(--afield-inset-right, 0px);
   }
 
-  .aa-mobile-embed-sheet[data-active-tab="terminal"] {
-    padding-bottom: var(--aa-inset-bottom, 0px);
+  .afield-mobile-embed-sheet[data-active-tab="terminal"] {
+    padding-bottom: var(--afield-inset-bottom, 0px);
   }
 
-  .aa-mobile-embed-sheet[data-embed-view="panel"]:not([data-active-tab="terminal"]):not([data-active-tab="browser"])
+  .afield-mobile-embed-sheet[data-embed-view="panel"]:not([data-active-tab="terminal"]):not([data-active-tab="browser"])
     [data-slot="panel-body"]::before {
     content: "";
     position: absolute;
@@ -1632,28 +1632,28 @@ html[data-mobile-embed="true"] .animate-spin {
     );
   }
 
-  .aa-mobile-embed-sheet [data-slot="panel-tabbar"] {
+  .afield-mobile-embed-sheet [data-slot="panel-tabbar"] {
     touch-action: pan-x;
   }
 
-  .aa-mobile-embed-sheet * {
+  .afield-mobile-embed-sheet * {
     overscroll-behavior-y: contain;
   }
 
-  .aa-mobile-embed-root {
+  .afield-mobile-embed-root {
     min-height: 100%;
-    padding-top: var(--aa-inset-top, 0px);
-    padding-bottom: var(--aa-inset-bottom, 0px);
-    padding-left: var(--aa-inset-left, 0px);
-    padding-right: var(--aa-inset-right, 0px);
+    padding-top: var(--afield-inset-top, 0px);
+    padding-bottom: var(--afield-inset-bottom, 0px);
+    padding-left: var(--afield-inset-left, 0px);
+    padding-right: var(--afield-inset-right, 0px);
   }
 }
 
 /* Ensure inner panel scrollers clear the iOS home indicator while bleeding visually to the bottom edge. */
-.aa-mobile-embed-sheet[data-embed-view="panel"]:not([data-active-tab="terminal"]):not([data-active-tab="browser"])
+.afield-mobile-embed-sheet[data-embed-view="panel"]:not([data-active-tab="terminal"]):not([data-active-tab="browser"])
   [data-slot="panel-body"] .flex-1.overflow-y-auto,
-.aa-mobile-embed-sheet[data-embed-view="panel"]:not([data-active-tab="terminal"]):not([data-active-tab="browser"])
+.afield-mobile-embed-sheet[data-embed-view="panel"]:not([data-active-tab="terminal"]):not([data-active-tab="browser"])
   [data-slot="panel-body"] .flex-1.overflow-auto {
   padding-top: 0.75rem;
-  padding-bottom: calc(var(--aa-inset-bottom, 0px) + 1.5rem);
+  padding-bottom: calc(var(--afield-inset-bottom, 0px) + 1.5rem);
 }

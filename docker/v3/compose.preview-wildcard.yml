@@ -1,7 +1,7 @@
 # Docker Compose overlay: standalone wildcard certificate renewal service for Port Previews.
 #
 # Runs an isolated `preview-cert-renewer` container (`neilpang/acme.sh`) that issues and auto-renews
-# `*.${AA_PREVIEW_DOMAIN}` via DNS-01 (default: Volcengine DNS `dns_volcengine`) into the shared
+# `*.${AFIELD_PREVIEW_DOMAIN}` via DNS-01 (default: Volcengine DNS `dns_volcengine`) into the shared
 # `preview-certs` volume. Caddy mounts `preview-certs` read-only and hot-reloads whenever the cert
 # files change—no Docker socket mount and no custom Caddy image required.
 #
@@ -9,8 +9,8 @@
 #   docker compose -f compose.yml -f compose.preview-wildcard.yml --profile previews up -d
 #
 # Required .env variables (Volcengine DNS default):
-#   AA_PREVIEW_DOMAIN=preview.v3.agents-anywhere.com
-#   AA_PREVIEW_ACME_EMAIL=ops@example.com
+#   AFIELD_PREVIEW_DOMAIN=preview.afield.pipicore.cn
+#   AFIELD_PREVIEW_ACME_EMAIL=ops@example.com
 #   Volcengine_ACCESS_KEY_ID=...
 #   Volcengine_SECRET_ACCESS_KEY=...
 
@@ -21,12 +21,12 @@ services:
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/usr/local/bin/preview-cert-renewer.sh"]
     environment:
-      AA_PREVIEW_DOMAIN: ${AA_PREVIEW_DOMAIN:?set AA_PREVIEW_DOMAIN in .env}
-      AA_PREVIEW_ACME_EMAIL: ${AA_PREVIEW_ACME_EMAIL:?set AA_PREVIEW_ACME_EMAIL in .env}
-      AA_PREVIEW_ACME_DNS: ${AA_PREVIEW_ACME_DNS:-dns_volcengine}
-      AA_PREVIEW_ACME_SERVER: ${AA_PREVIEW_ACME_SERVER:-letsencrypt}
-      AA_PREVIEW_ACME_DNSSLEEP: ${AA_PREVIEW_ACME_DNSSLEEP:-30}
-      AA_PREVIEW_CERT_RENEW_INTERVAL: ${AA_PREVIEW_CERT_RENEW_INTERVAL:-43200}
+      AFIELD_PREVIEW_DOMAIN: ${AFIELD_PREVIEW_DOMAIN:?set AFIELD_PREVIEW_DOMAIN in .env}
+      AFIELD_PREVIEW_ACME_EMAIL: ${AFIELD_PREVIEW_ACME_EMAIL:?set AFIELD_PREVIEW_ACME_EMAIL in .env}
+      AFIELD_PREVIEW_ACME_DNS: ${AFIELD_PREVIEW_ACME_DNS:-dns_volcengine}
+      AFIELD_PREVIEW_ACME_SERVER: ${AFIELD_PREVIEW_ACME_SERVER:-letsencrypt}
+      AFIELD_PREVIEW_ACME_DNSSLEEP: ${AFIELD_PREVIEW_ACME_DNSSLEEP:-30}
+      AFIELD_PREVIEW_CERT_RENEW_INTERVAL: ${AFIELD_PREVIEW_CERT_RENEW_INTERVAL:-43200}
       # Volcengine (火山引擎) DNS API credentials (minimal IAM policy: DNS record read/write for the zone)
       Volcengine_ACCESS_KEY_ID: ${Volcengine_ACCESS_KEY_ID:-}
       Volcengine_SECRET_ACCESS_KEY: ${Volcengine_SECRET_ACCESS_KEY:-}

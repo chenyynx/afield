@@ -1,13 +1,13 @@
-# Agents Anywhere v3 reverse proxy (Caddy 2) — Wildcard TLS edition for Port Previews
+# Afield v3 reverse proxy (Caddy 2) — Wildcard TLS edition for Port Previews
 #
 # Use together with `compose.preview-wildcard.yml` so a standalone `preview-cert-renewer` container
-# (`acme.sh` + DNS-01, e.g. Volcengine `dns_volcengine`) issues and renews `*.{$AA_PREVIEW_DOMAIN}`
+# (`acme.sh` + DNS-01, e.g. Volcengine `dns_volcengine`) issues and renews `*.{$AFIELD_PREVIEW_DOMAIN}`
 # into the shared `preview-certs` volume mounted read-only at `/etc/caddy/certs`.
 #
 # Eliminates the 3–15s first-open latency of `on_demand_tls` and avoids Let's Encrypt's 50 certs/week
 # per-registered-domain rate limit.
 
-{$AA_DOMAIN} {
+{$AFIELD_DOMAIN} {
 	# Never expose internal control-plane endpoints (frps plugin, preview check, tls-ask) publicly.
 	handle /api/control/internal/* {
 		respond 404
@@ -59,7 +59,7 @@
 	}
 
 	# Bundled Cloud Drive S3 (RustFS, path-style) under /<bucket>/* — preserves URI & Host for SigV4.
-	handle /{$AA_S3_BUCKET:aa-drive}/* {
+	handle /{$AFIELD_S3_BUCKET:afield-drive}/* {
 		@s3_preflight method OPTIONS
 		handle @s3_preflight {
 			header Access-Control-Allow-Origin "*"
@@ -86,13 +86,13 @@
 }
 
 # Authenticated Port Previews gateway using a pre-issued wildcard certificate shared from `preview-cert-renewer`.
-*.{$AA_PREVIEW_DOMAIN:preview.localhost} {
+*.{$AFIELD_PREVIEW_DOMAIN:preview.localhost} {
 	tls /etc/caddy/certs/preview.crt /etc/caddy/certs/preview.key
 
-	# One-time auth code exchange -> sets host-only __Host-aa_preview cookie & 302 redirects.
-	handle /__aa/auth {
+	# One-time auth code exchange -> sets host-only __Host-afield_preview cookie & 302 redirects.
+	handle /__afield/auth {
 		reverse_proxy control:8080 {
-			header_up X-AA-Frps-Secret {$AA_PREVIEW_FRP_PLUGIN_SECRET}
+			header_up X-AFIELD-Frps-Secret {$AFIELD_PREVIEW_FRP_PLUGIN_SECRET}
 		}
 	}
 
@@ -101,7 +101,7 @@
 	handle {
 		forward_auth control:8080 {
 			uri /internal/previews/check
-			header_up X-AA-Frps-Secret {$AA_PREVIEW_FRP_PLUGIN_SECRET}
+			header_up X-AFIELD-Frps-Secret {$AFIELD_PREVIEW_FRP_PLUGIN_SECRET}
 			header_up -Upgrade
 			header_up -Connection
 			copy_headers X-Robots-Tag

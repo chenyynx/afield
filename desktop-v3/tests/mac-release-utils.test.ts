@@ -44,11 +44,11 @@ test("isExcludedConnectorPackage excludes platform Claude SDK binaries while kee
 });
 
 test("syncMacUpdateManifest updates post-staple zip & dmg hashes/sizes and verifyMacUpdateManifest enforces exact match", async (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-mac-manifest-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-mac-manifest-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
-  const zipName = "AgentsAnywhere-3.0.0-beta.6-mac-universal.zip";
-  const dmgName = "AgentsAnywhere-3.0.0-beta.6-mac-universal.dmg";
+  const zipName = "Afield-3.0.0-beta.6-mac-universal.zip";
+  const dmgName = "Afield-3.0.0-beta.6-mac-universal.dmg";
   const zipBytes = Buffer.from("post-staple-zip-bytes-with-ticket");
   const dmgBytes = Buffer.from("post-staple-dmg-bytes-with-ticket-attached");
   writeFileSync(path.join(dir, zipName), zipBytes);

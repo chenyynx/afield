@@ -22,7 +22,7 @@ _orches() {
     'term:Manage persistent interactive PTY terminals'
     'tools:List MCP tools or inspect one tool schema'
     'call:Invoke any MCP tool directly'
-    'skill:Inspect, print, or install the agents-anywhere agent Skill'
+    'skill:Inspect, print, or install the afield agent Skill'
     'completion:Print shell completion script (zsh|bash|fish)'
   )
   if (( CURRENT == 2 )); then

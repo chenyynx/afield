@@ -61,19 +61,19 @@ function detectNativeEmbedPlatform(): ClientAuthorPlatform {
 }
 
 interface NativeScrollWindow extends Window {
-  __aaExtraBottomInset?: number
-  __aaSuppressScrollIntentUntil?: number
+  __afieldExtraBottomInset?: number
+  __afieldSuppressScrollIntentUntil?: number
 }
 
 function extraBottomInset(): number {
   if (typeof window === "undefined") return 0
-  const raw = (window as NativeScrollWindow).__aaExtraBottomInset
+  const raw = (window as NativeScrollWindow).__afieldExtraBottomInset
   return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : 0
 }
 
 function isNativeScrollTransitionActive(): boolean {
   if (typeof window === "undefined") return false
-  const until = (window as NativeScrollWindow).__aaSuppressScrollIntentUntil
+  const until = (window as NativeScrollWindow).__afieldSuppressScrollIntentUntil
   return typeof until === "number" && performance.now() < until
 }
 
@@ -172,12 +172,12 @@ export default function EmbedChatView({ route }: { route: BridgeRoute }) {
           if (bridge.transport === "ios") {
             const query = new URLSearchParams({ path })
             if (mime) query.set("mime", mime)
-            return `aa-app://device-file/${encodeURIComponent(deviceId)}?${query.toString()}`
+            return `afield-app://device-file/${encodeURIComponent(deviceId)}?${query.toString()}`
           }
           if (bridge.transport === "android-webmsg" || bridge.transport === "android-jsi") {
             const query = new URLSearchParams({ path })
             if (mime) query.set("mime", mime)
-            return `https://appassets.androidplatform.net/__aa/device-file/${encodeURIComponent(deviceId)}?${query.toString()}`
+            return `https://appassets.androidplatform.net/__afield/device-file/${encodeURIComponent(deviceId)}?${query.toString()}`
           }
         }
         return imageCacheRef.current.get(path) ?? ""
@@ -187,12 +187,12 @@ export default function EmbedChatView({ route }: { route: BridgeRoute }) {
           if (bridge.transport === "ios") {
             const query = new URLSearchParams({ path })
             if (mime) query.set("mime", mime)
-            return `aa-app://device-file/${encodeURIComponent(deviceId)}?${query.toString()}`
+            return `afield-app://device-file/${encodeURIComponent(deviceId)}?${query.toString()}`
           }
           if (bridge.transport === "android-webmsg" || bridge.transport === "android-jsi") {
             const query = new URLSearchParams({ path })
             if (mime) query.set("mime", mime)
-            return `https://appassets.androidplatform.net/__aa/device-file/${encodeURIComponent(deviceId)}?${query.toString()}`
+            return `https://appassets.androidplatform.net/__afield/device-file/${encodeURIComponent(deviceId)}?${query.toString()}`
           }
         }
         const cached = imageCacheRef.current.get(path)
@@ -302,7 +302,7 @@ export default function EmbedChatView({ route }: { route: BridgeRoute }) {
       <ScrollRootContext.Provider value={documentRoot}>
         <main
           data-embed-view="chat"
-          className="aa-mobile-embed-page mx-auto w-full max-w-3xl min-w-0"
+          className="afield-mobile-embed-page mx-auto w-full max-w-3xl min-w-0"
         >
           <div ref={contentRef} className="flex min-w-0 flex-col gap-6 pt-4 pb-8" data-embed-thread="">
             {(state.loadingOlder || (state.has_more && !meta.stale && state.messages.length > 0)) && (

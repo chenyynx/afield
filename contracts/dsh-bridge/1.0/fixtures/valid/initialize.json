@@ -6,6 +6,6 @@
     "protocolVersion": "1.0",
     "runtime": "dsh",
     "connectorId": "connector_123",
-    "clientInfo": { "name": "agents-anywhere-connector", "version": "0.1.7.2" }
+    "clientInfo": { "name": "afield-connector", "version": "0.1.7.2" }
   }
 }

@@ -274,7 +274,7 @@ describe("Model Gateway domain logic: multi-protocol drift isolation, apply in-p
         kept: null,
         hint: null,
         tokens_url: "https://tokens-anywhere.cn",
-        client_id: "aa-web",
+        client_id: "afield-web",
       },
       source: "server",
       catalog,

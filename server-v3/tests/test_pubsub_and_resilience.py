@@ -6,15 +6,15 @@ from typing import Any
 import fakeredis.aioredis
 import pytest
 
-from aa_control.core.errors import DeviceOfflineError, UpstreamUnavailableError
-from aa_control.core.models import AssistantStreamEvent, PresenceReport
-from aa_control.infra.db.engine import create_engine
-from aa_control.infra.db.repositories import ControlRepository
-from aa_control.infra.db.schema import metadata
-from aa_control.infra.push.worker import PushRetryWorker
-from aa_control.infra.redis_store import RedisControlStore
-from aa_control.rpc.control_service import _translate_error
-from aa_control.services.device_service import DeviceService
+from afield_control.core.errors import DeviceOfflineError, UpstreamUnavailableError
+from afield_control.core.models import AssistantStreamEvent, PresenceReport
+from afield_control.infra.db.engine import create_engine
+from afield_control.infra.db.repositories import ControlRepository
+from afield_control.infra.db.schema import metadata
+from afield_control.infra.push.worker import PushRetryWorker
+from afield_control.infra.redis_store import RedisControlStore
+from afield_control.rpc.control_service import _translate_error
+from afield_control.services.device_service import DeviceService
 from tests.conftest import FakeRouterPool
 
 

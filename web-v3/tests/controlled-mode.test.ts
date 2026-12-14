@@ -109,7 +109,7 @@ describe("controlled mode availability", () => {
 })
 
 describe("controlled mode controller", () => {
-  it("registers, serves aa.v3.Sessions first, then reports presence; stop goes offline", async () => {
+  it("registers, serves afield.v1.Sessions first, then reports presence; stop goes offline", async () => {
     const { deps, events, reports } = makeDeps()
     const controller = new ControlledModeController(deps)
     await controller.start()
@@ -119,7 +119,7 @@ describe("controlled mode controller", () => {
       "register:linux:normal",
       "store:dev_1",
       "token:dev_1",
-      "serve:dev_1:aa.v3.Sessions",
+      "serve:dev_1:afield.v1.Sessions",
       "presence:open",
     ])
     expect(reports[0]).toMatchObject({ device_id: "dev_1", mode_hint: "normal", platform: "linux" })
@@ -175,7 +175,7 @@ describe("controlled mode controller", () => {
   })
 })
 
-describe("aa.v3.Sessions adapter", () => {
+describe("afield.v1.Sessions adapter", () => {
   it("maps local conversations to a session list, newest first", () => {
     const list = conversationsToSessionList([conv("a", 1_000), conv("b", 2_000, "")], "dev_1", 5)
     expect(list.projects).toEqual(["/workspace"])

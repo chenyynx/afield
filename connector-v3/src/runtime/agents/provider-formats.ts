@@ -1,10 +1,10 @@
 /**
  * Canonical provider metadata, format mappings, and structure-preserving native live-config
- * patchers for all 11 AA-managed model-provider agents:
+ * patchers for all 11 Afield-managed model-provider agents:
  *   claude, codex, antigravity (agy), pi, opencode, minimax, kilo, kimi, qwen, goose, copilot.
  *
- * Every patcher preserves unrelated user settings, sections, and comments, tags AA-managed
- * entries under a deterministic `aa-active` key, and uses a stashed snapshot so switching
+ * Every patcher preserves unrelated user settings, sections, and comments, tags Afield-managed
+ * entries under a deterministic `afield-active` key, and uses a stashed snapshot so switching
  * back to native/official sign-in restores the user's original default provider/model cleanly.
  */
 
@@ -35,7 +35,7 @@ export interface ProviderModelSpec {
   reasoning?: ReasoningEffort | null;
 }
 
-/** All built-in agents whose model providers AA can manage, mapped to SQLite `app_type`. */
+/** All built-in agents whose model providers Afield can manage, mapped to SQLite `app_type`. */
 export const CC_SWITCH_APPS = {
   claude: "claude",
   codex: "codex",
@@ -239,9 +239,9 @@ export function normalizeProviderModelSpecs(
   };
 }
 
-export const AA_MANAGED_PROVIDER_KEY = "aa-active";
-export const AA_QWEN_API_KEY_ENV = "AA_QWEN_API_KEY";
-export const AA_GOOSE_API_KEY_ENV = "AA_GOOSE_API_KEY";
+export const AFIELD_MANAGED_PROVIDER_KEY = "afield-active";
+export const AFIELD_QWEN_API_KEY_ENV = "AFIELD_QWEN_API_KEY";
+export const AFIELD_GOOSE_API_KEY_ENV = "AFIELD_GOOSE_API_KEY";
 
 export interface ActiveProviderPayload {
   name: string;
@@ -296,13 +296,13 @@ export function patchPiLive(
   const nextModels: Record<string, unknown> = { ...modelsDoc };
   const providers: Record<string, unknown> =
     isRecord(nextModels.providers) ? { ...nextModels.providers } : {};
-  delete providers[AA_MANAGED_PROVIDER_KEY];
+  delete providers[AFIELD_MANAGED_PROVIDER_KEY];
 
   const nextSettings: Record<string, unknown> = { ...settingsDoc };
   let nextStash = prevStash;
 
   if (target) {
-    const wasManaged = nextSettings.defaultProvider === AA_MANAGED_PROVIDER_KEY;
+    const wasManaged = nextSettings.defaultProvider === AFIELD_MANAGED_PROVIDER_KEY;
     if (!wasManaged) {
       nextStash = {
         ...(typeof nextSettings.defaultProvider === "string" ? { defaultProvider: nextSettings.defaultProvider } : {}),
@@ -337,7 +337,7 @@ export function patchPiLive(
         : { id, name: displayName, ...reasoningPatch };
     });
 
-    providers[AA_MANAGED_PROVIDER_KEY] = {
+    providers[AFIELD_MANAGED_PROVIDER_KEY] = {
       name: target.name,
       baseUrl: target.baseUrl,
       api: target.apiFormat,
@@ -346,7 +346,7 @@ export function patchPiLive(
     };
     nextModels.providers = providers;
 
-    nextSettings.defaultProvider = AA_MANAGED_PROVIDER_KEY;
+    nextSettings.defaultProvider = AFIELD_MANAGED_PROVIDER_KEY;
     if (modelIds[0]) {
       nextSettings.defaultModel = modelIds[0];
     } else {
@@ -361,7 +361,7 @@ export function patchPiLive(
     }
   } else {
     nextModels.providers = providers;
-    if (nextSettings.defaultProvider === AA_MANAGED_PROVIDER_KEY) {
+    if (nextSettings.defaultProvider === AFIELD_MANAGED_PROVIDER_KEY) {
       if (prevStash?.defaultProvider) nextSettings.defaultProvider = prevStash.defaultProvider;
       else delete nextSettings.defaultProvider;
       if (prevStash?.defaultModel) nextSettings.defaultModel = prevStash.defaultModel;
@@ -417,10 +417,10 @@ export function patchOpenCodeFamilyLive(
   }
 
   const providers: Record<string, unknown> = isRecord(next.provider) ? { ...next.provider } : {};
-  delete providers[AA_MANAGED_PROVIDER_KEY];
+  delete providers[AFIELD_MANAGED_PROVIDER_KEY];
 
   let nextStash = prevStash;
-  const managedPrefix = `${AA_MANAGED_PROVIDER_KEY}/`;
+  const managedPrefix = `${AFIELD_MANAGED_PROVIDER_KEY}/`;
 
   if (target) {
     if (typeof next.model === "string" && !next.model.startsWith(managedPrefix)) {
@@ -446,7 +446,7 @@ export function patchOpenCodeFamilyLive(
       }
       modelsMap[id] = entry;
     }
-    providers[AA_MANAGED_PROVIDER_KEY] = {
+    providers[AFIELD_MANAGED_PROVIDER_KEY] = {
       npm: aiSdkNpmForFormat(target.apiFormat),
       name: target.name,
       options: {
@@ -457,7 +457,7 @@ export function patchOpenCodeFamilyLive(
     };
     next.provider = providers;
     if (modelIds[0]) {
-      next.model = `${AA_MANAGED_PROVIDER_KEY}/${modelIds[0]}`;
+      next.model = `${AFIELD_MANAGED_PROVIDER_KEY}/${modelIds[0]}`;
     }
   } else {
     if (Object.keys(providers).length > 0) next.provider = providers;
@@ -479,7 +479,7 @@ export interface MinimaxStash {
   defaultModel?: string;
 }
 
-const MINIMAX_MANAGED_PREFIX = `custom_provider:${AA_MANAGED_PROVIDER_KEY}/`;
+const MINIMAX_MANAGED_PREFIX = `custom_provider:${AFIELD_MANAGED_PROVIDER_KEY}/`;
 
 function yamlScalar(value: string): string {
   // Always double-quote strings that contain YAML syntax chars, leading/trailing spaces, or look like booleans/numbers.
@@ -558,7 +558,7 @@ function buildMinimaxCustomProviderSubBlock(target: ActiveProviderPayload): stri
     if (spec.id.trim()) specById.set(spec.id.trim(), spec);
   }
   const lines = [
-    `  ${AA_MANAGED_PROVIDER_KEY}:`,
+    `  ${AFIELD_MANAGED_PROVIDER_KEY}:`,
     `    name: ${yamlScalar(target.name)}`,
     "    kind: custom",
     "    enabled: true",
@@ -648,7 +648,7 @@ export function patchMinimaxConfigYaml(
     const childLines = buildMinimaxCustomProviderSubBlock(target);
     const cpIdx = blocks.findIndex((b) => b.key === "custom_provider");
     if (cpIdx >= 0) {
-      const patched = patchYamlChildMapBlock(blocks[cpIdx]!.lines, AA_MANAGED_PROVIDER_KEY, childLines);
+      const patched = patchYamlChildMapBlock(blocks[cpIdx]!.lines, AFIELD_MANAGED_PROVIDER_KEY, childLines);
       if (patched) blocks[cpIdx] = { key: "custom_provider", lines: patched };
     } else {
       blocks.push({ key: "custom_provider", lines: ["custom_provider:", ...childLines] });
@@ -656,7 +656,7 @@ export function patchMinimaxConfigYaml(
   } else {
     const cpIdx = blocks.findIndex((b) => b.key === "custom_provider");
     if (cpIdx >= 0) {
-      const patched = patchYamlChildMapBlock(blocks[cpIdx]!.lines, AA_MANAGED_PROVIDER_KEY, undefined);
+      const patched = patchYamlChildMapBlock(blocks[cpIdx]!.lines, AFIELD_MANAGED_PROVIDER_KEY, undefined);
       if (patched) blocks[cpIdx] = { key: "custom_provider", lines: patched };
       else blocks.splice(cpIdx, 1);
     }
@@ -697,14 +697,14 @@ export function kimiTypeForFormat(format: ProviderApiFormat): string {
 
 const KIMI_HEADER = /^\s*\[\s*([^\]]+?)\s*\]\s*(?:#.*)?$/u;
 const KIMI_ASSIGN = /^\s*([A-Za-z0-9_\-."]+?)\s*=\s*(.*?)\s*$/u;
-const KIMI_MANAGED_PREFIX = `${AA_MANAGED_PROVIDER_KEY}/`;
+const KIMI_MANAGED_PREFIX = `${AFIELD_MANAGED_PROVIDER_KEY}/`;
 
 function unquoteTomlKeyPart(part: string): string {
   return part.trim().replace(/^"(.*)"$/u, "$1").replace(/^'(.*)'$/u, "$1");
 }
 
 function parseKimiTableName(raw: string): string {
-  // Respect quoted segments containing dots/slashes: `[models."aa-active/gpt-4o"]`.
+  // Respect quoted segments containing dots/slashes: `[models."afield-active/gpt-4o"]`.
   const parts: string[] = [];
   let buf = "";
   let inDouble = false;
@@ -774,7 +774,7 @@ export function patchKimiConfigToml(
   }
 
   const keptSections = sections.filter(
-    (sec) => sec.name !== `providers.${AA_MANAGED_PROVIDER_KEY}` && !sec.name.startsWith(`models.${KIMI_MANAGED_PREFIX}`),
+    (sec) => sec.name !== `providers.${AFIELD_MANAGED_PROVIDER_KEY}` && !sec.name.startsWith(`models.${KIMI_MANAGED_PREFIX}`),
   );
 
   let nextStash = prevStash;
@@ -794,8 +794,8 @@ export function patchKimiConfigToml(
     }
 
     keptSections.push({
-      name: `providers.${AA_MANAGED_PROVIDER_KEY}`,
-      headerLine: `[providers.${AA_MANAGED_PROVIDER_KEY}]`,
+      name: `providers.${AFIELD_MANAGED_PROVIDER_KEY}`,
+      headerLine: `[providers.${AFIELD_MANAGED_PROVIDER_KEY}]`,
       bodyLines: [
         `type = ${JSON.stringify(kimiTypeForFormat(target.apiFormat))}`,
         `base_url = ${JSON.stringify(target.baseUrl)}`,
@@ -809,7 +809,7 @@ export function patchKimiConfigToml(
         name: `models.${alias}`,
         headerLine: `[models.${JSON.stringify(alias)}]`,
         bodyLines: [
-          `provider = ${JSON.stringify(AA_MANAGED_PROVIDER_KEY)}`,
+          `provider = ${JSON.stringify(AFIELD_MANAGED_PROVIDER_KEY)}`,
           `model = ${JSON.stringify(modelId)}`,
           "max_context_size = 128000",
         ],
@@ -889,7 +889,7 @@ export function patchQwenLive(
   for (const [protoKey, rawList] of Object.entries(providers)) {
     if (!Array.isArray(rawList)) continue;
     const kept = rawList.filter((item) => {
-      if (isRecord(item) && item.envKey === AA_QWEN_API_KEY_ENV) {
+      if (isRecord(item) && item.envKey === AFIELD_QWEN_API_KEY_ENV) {
         if (typeof item.id === "string") removedIds.add(item.id);
         return false;
       }
@@ -929,7 +929,7 @@ export function patchQwenLive(
         id,
         name: spec?.name?.trim() || `${target.name} · ${id}`,
         baseUrl: target.baseUrl,
-        envKey: AA_QWEN_API_KEY_ENV,
+        envKey: AFIELD_QWEN_API_KEY_ENV,
       });
     }
     providers[proto] = existingList;
@@ -944,7 +944,7 @@ export function patchQwenLive(
       next.model = modelBlock;
     }
     nextStash = { ...(nextStash ?? {}), managedModels: modelIds };
-    nextEnvText = patchDotEnv(envText, AA_QWEN_API_KEY_ENV, target.apiKey);
+    nextEnvText = patchDotEnv(envText, AFIELD_QWEN_API_KEY_ENV, target.apiKey);
   } else {
     if (Object.keys(providers).length > 0) next.modelProviders = providers;
     else delete next.modelProviders;
@@ -963,13 +963,13 @@ export function patchQwenLive(
       else delete next.security;
     }
     nextStash = undefined;
-    nextEnvText = patchDotEnv(envText, AA_QWEN_API_KEY_ENV, undefined);
+    nextEnvText = patchDotEnv(envText, AFIELD_QWEN_API_KEY_ENV, undefined);
   }
 
   return { settingsDoc: next, envText: nextEnvText, nextStash };
 }
 
-// ── 6. Goose (`~/.config/goose/custom_providers/aa-active.json` + `~/.config/goose/config.yaml`) ─────────────────
+// ── 6. Goose (`~/.config/goose/custom_providers/afield-active.json` + `~/.config/goose/config.yaml`) ─────────────────
 
 export interface GooseStash {
   provider?: string;
@@ -980,11 +980,11 @@ export function buildGooseCustomProviderJson(target: ActiveProviderPayload): Rec
   const modelIds = target.models.length > 0 ? target.models : target.model ? [target.model] : [];
   const engine = target.apiFormat === "anthropic-messages" ? "anthropic" : "openai";
   return {
-    name: AA_MANAGED_PROVIDER_KEY,
+    name: AFIELD_MANAGED_PROVIDER_KEY,
     engine,
     display_name: target.name,
-    description: `Managed by Agents Anywhere (${target.name})`,
-    api_key_env: AA_GOOSE_API_KEY_ENV,
+    description: `Managed by Afield (${target.name})`,
+    api_key_env: AFIELD_GOOSE_API_KEY_ENV,
     base_url: target.baseUrl,
     models: modelIds.map((name) => ({ name, context_limit: 128000 })),
     supports_streaming: true,
@@ -1019,17 +1019,17 @@ export function patchGooseConfigYaml(
   let nextStash = prevStash;
 
   if (target) {
-    if (curProvider !== AA_MANAGED_PROVIDER_KEY) {
+    if (curProvider !== AFIELD_MANAGED_PROVIDER_KEY) {
       nextStash = {
         ...(curProvider ? { provider: curProvider } : {}),
         ...(curModel ? { model: curModel } : {}),
       };
     }
     const modelIds = target.models.length > 0 ? target.models : target.model ? [target.model] : [];
-    setTop("GOOSE_PROVIDER", AA_MANAGED_PROVIDER_KEY);
+    setTop("GOOSE_PROVIDER", AFIELD_MANAGED_PROVIDER_KEY);
     setTop("GOOSE_MODEL", modelIds[0]);
   } else {
-    if (curProvider === AA_MANAGED_PROVIDER_KEY) {
+    if (curProvider === AFIELD_MANAGED_PROVIDER_KEY) {
       setTop("GOOSE_PROVIDER", prevStash?.provider);
       setTop("GOOSE_MODEL", prevStash?.model);
     }
@@ -1056,13 +1056,13 @@ export function activeLaunchEnvForApp(
   }
   if (app === "qwen") {
     return {
-      [AA_QWEN_API_KEY_ENV]: target.apiKey,
+      [AFIELD_QWEN_API_KEY_ENV]: target.apiKey,
     };
   }
   if (app === "goose") {
     return {
-      [AA_GOOSE_API_KEY_ENV]: target.apiKey,
-      GOOSE_PROVIDER: AA_MANAGED_PROVIDER_KEY,
+      [AFIELD_GOOSE_API_KEY_ENV]: target.apiKey,
+      GOOSE_PROVIDER: AFIELD_MANAGED_PROVIDER_KEY,
       ...(target.model ? { GOOSE_MODEL: target.model } : {}),
     };
   }

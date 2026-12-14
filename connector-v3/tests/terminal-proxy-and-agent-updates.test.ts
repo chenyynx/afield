@@ -94,7 +94,7 @@ test("applyTerminalProxyEnv respects system, custom, and direct (do-not-inject) 
 });
 
 test("DeviceService updates terminal_proxy and TerminalsService applies it to exec_command", async () => {
-  const dir = makeTempDir("aa-term-proxy-");
+  const dir = makeTempDir("afield-term-proxy-");
   const stateDb = new StateDb(dir);
   const terminals = new TerminalManager({ loadPty: async () => undefined });
   const device = new DeviceService({ stateDb, dataDir: dir });
@@ -229,7 +229,7 @@ test("agent-updater semver parsing, GitHub atom filtering, origin detection, and
 
   // Antigravity staged swap test
   const agy = findCatalogAgent(AGENT_CATALOG, "antigravity")!;
-  const tmpBinDir = makeTempDir("aa-agy-swap-");
+  const tmpBinDir = makeTempDir("afield-agy-swap-");
   const targetAgy = path.join(tmpBinDir, "agy");
   fs.writeFileSync(targetAgy, "old-binary-1.5.30");
   try {
@@ -298,7 +298,7 @@ test("checkAgentUpdate fetches latest versions and handles unsupported agents ho
 });
 
 test("AgentsService uses serviceProxy for install/update, caches check_updates for 6h, and restarts running agents on update", async () => {
-  const dir = makeTempDir("aa-agents-upd-");
+  const dir = makeTempDir("afield-agents-upd-");
   const stateDb = new StateDb(dir);
   const cacheDb = new CacheDb(dir);
 
@@ -512,7 +512,7 @@ test("Windows agent install/update safely quotes scoped npm packages, uses .cmd 
   assert.equal(detectCodexExternalManagerFromOutput("Codex is managed by npm: run npm install -g @openai/codex"), "npm");
 
   // 3. End-to-end Windows AgentsService update: drops runtime, stops Codex daemon, quotes @openai/codex@latest, retries once on EBUSY, restarts agent
-  const dir = makeTempDir("aa-win-codex-upd-");
+  const dir = makeTempDir("afield-win-codex-upd-");
   const stateDb = new StateDb(dir);
   const cacheDb = new CacheDb(dir);
   let version = "codex-cli 0.177.3";

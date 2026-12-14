@@ -5,21 +5,21 @@
 #   1. Vendor/meshcall-swift dependency link
 #   2. Built web-v3/out-mobile embed bundle (and warns if web-v3 sources are newer)
 #   3. plutil -lint on all PrivacyInfo.xcprivacy, Info.plist, and .entitlements files
-#   4. Version consistency across AgentsAnywhere, NotificationServiceExtension, and LiveActivityExtension
-#   5. AAClientCore Swift 6 unit tests
+#   4. Version consistency across Afield, NotificationServiceExtension, and LiveActivityExtension
+#   5. AfieldClientCore Swift 6 unit tests
 #   6. Generated Swift MeshCall contract drift (when meshcall CLI is available)
 #   7. LocalSigning.xcconfig / DEVELOPMENT_TEAM readiness
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
 repo_root="$(cd "$here/.." && pwd)"
-pbxproj="$here/AgentsAnywhere.xcodeproj/project.pbxproj"
+pbxproj="$here/Afield.xcodeproj/project.pbxproj"
 
 pass() { echo "[OK]   $1"; }
 warn() { echo "[WARN] $1"; }
 fail() { echo "[FAIL] $1" >&2; exit 1; }
 
-echo "=== Agents Anywhere iOS v3 Release Pre-flight ==="
+echo "=== Afield iOS v3 Release Pre-flight ==="
 
 # 1. MeshCall Swift SDK
 if [[ -f "$here/Vendor/meshcall-swift/Package.swift" ]]; then
@@ -29,15 +29,15 @@ else
 fi
 
 # 2. web-v3 mobile-embed bundle
-web_bundle="${AA_WEB_BUNDLE_DIR:-$repo_root/web-v3/out-mobile}"
+web_bundle="${AFIELD_WEB_BUNDLE_DIR:-$repo_root/web-v3/out-mobile}"
 if [[ -f "$web_bundle/index.html" && -d "$web_bundle/_next" ]]; then
   pass "web-v3 mobile embed bundle found ($web_bundle)"
   newer_count="$(find "$repo_root/web-v3/app" "$repo_root/web-v3/components" -type f -newer "$web_bundle/index.html" 2>/dev/null | wc -l | tr -d ' ')"
   if [[ "$newer_count" != "0" ]]; then
-    warn "$newer_count source file(s) in web-v3 are newer than out-mobile/index.html — rebuild with 'cd web-v3 && AA_MOBILE_EMBED=1 corepack yarn mobile:build'"
+    warn "$newer_count source file(s) in web-v3 are newer than out-mobile/index.html — rebuild with 'cd web-v3 && AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build'"
   fi
 else
-  fail "Missing web-v3 mobile embed bundle at $web_bundle — run 'cd web-v3 && AA_MOBILE_EMBED=1 corepack yarn mobile:build'"
+  fail "Missing web-v3 mobile embed bundle at $web_bundle — run 'cd web-v3 && AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build'"
 fi
 
 # 3. Validate all PrivacyInfo.xcprivacy, Info.plist, and .entitlements
@@ -45,13 +45,13 @@ plist_files=(
   "$here/Info.plist"
   "$here/NotificationServiceExtension/Info.plist"
   "$here/LiveActivityExtension/Info.plist"
-  "$here/AgentsAnywhere.entitlements"
-  "$here/NotificationServiceExtension/AgentsAnywhereNotificationService.entitlements"
-  "$here/LiveActivityExtension/AgentsAnywhereLiveActivity.entitlements"
-  "$here/AgentsAnywhere/PrivacyInfo.xcprivacy"
+  "$here/Afield.entitlements"
+  "$here/NotificationServiceExtension/AfieldNotificationService.entitlements"
+  "$here/LiveActivityExtension/AfieldLiveActivity.entitlements"
+  "$here/Afield/PrivacyInfo.xcprivacy"
   "$here/NotificationServiceExtension/PrivacyInfo.xcprivacy"
   "$here/LiveActivityExtension/PrivacyInfo.xcprivacy"
-  "$here/Packages/AAClientCore/Sources/AAClientCore/PrivacyInfo.xcprivacy"
+  "$here/Packages/AfieldClientCore/Sources/AfieldClientCore/PrivacyInfo.xcprivacy"
 )
 for f in "${plist_files[@]}"; do
   [[ -f "$f" ]] || fail "Missing required plist/manifest: ${f#"$repo_root/"}"
@@ -72,10 +72,10 @@ if [[ "$(echo "$build_numbers" | wc -l | tr -d ' ')" != "1" ]]; then
 fi
 pass "Versions aligned across all 3 targets: MARKETING_VERSION=$marketing_versions, CURRENT_PROJECT_VERSION=$build_numbers, AADisplayVersion=$display_version"
 
-# 5. AAClientCore unit tests
-echo "--- Running AAClientCore swift test ---"
-(cd "$here/Packages/AAClientCore" && swift test)
-pass "AAClientCore swift test passed"
+# 5. AfieldClientCore unit tests
+echo "--- Running AfieldClientCore swift test ---"
+(cd "$here/Packages/AfieldClientCore" && swift test)
+pass "AfieldClientCore swift test passed"
 
 # 6. Contract drift check (best-effort when meshcall CLI is available)
 if "$here/scripts/sync-contracts.sh" --check >/dev/null 2>&1; then
@@ -100,4 +100,4 @@ fi
 
 echo ""
 echo "Pre-flight complete. Next step to create a TestFlight/App Store archive:"
-echo "  xcodebuild -project ios-v3/AgentsAnywhere.xcodeproj -scheme AgentsAnywhere -configuration Release -destination 'generic/platform=iOS' -archivePath build/AgentsAnywhere.xcarchive -allowProvisioningUpdates archive"
+echo "  xcodebuild -project ios-v3/Afield.xcodeproj -scheme Afield -configuration Release -destination 'generic/platform=iOS' -archivePath build/Afield.xcarchive -allowProvisioningUpdates archive"

@@ -69,19 +69,19 @@ const services = await createAgentSessionServices({
   resourceLoaderReloadOptions: { resolveProjectTrust: async () => false },
   resourceLoaderOptions: {
     noExtensions: true, noSkills: true, noContextFiles: true,
-    extensionFactories: [(pi) => pi.registerProvider("aa-probe", {
+    extensionFactories: [(pi) => pi.registerProvider("afield-probe", {
       api: "openai-completions", baseUrl: "http://127.0.0.1:1", apiKey: "probe-no-network",
       models: [{ id: "probe-custom", name: "Probe", reasoning: false, input: ["text"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 1024, maxTokens: 64 }],
     })],
   },
 });
-const customModel = services.modelRuntime.getModel("aa-probe", "probe-custom");
+const customModel = services.modelRuntime.getModel("afield-probe", "probe-custom");
 assert.ok(customModel);
 assert.equal(services.diagnostics.filter(x => x.type === "error").length, 0);
 const fromServices = await createAgentSessionFromServices({ services,
   model: customModel, thinkingLevel: "off", sessionManager: SessionManager.inMemory(cwd) });
-assert.equal(fromServices.session.model.provider, "aa-probe");
+assert.equal(fromServices.session.model.provider, "afield-probe");
 assert.equal(fromServices.modelFallbackMessage, undefined);
 fromServices.session.dispose();
 
@@ -193,7 +193,7 @@ const uiResources = new DefaultResourceLoader({
   cwd, agentDir, noExtensions: true, noSkills: true, noContextFiles: true,
   settingsManager: SettingsManager.create(cwd, agentDir, { projectTrusted: false }),
   extensionFactories: [(pi) => {
-    pi.registerCommand("aa-ui-probe", { handler: async (args, ctx) => {
+    pi.registerCommand("afield-ui-probe", { handler: async (args, ctx) => {
       uiObserved.push(await ctx.ui.input("raw input"));
       uiObserved.push(await ctx.ui.editor("raw editor", "prefill\n"));
       uiObserved.push(await ctx.ui.select("choice", ["first", "second"]));
@@ -211,7 +211,7 @@ await uiResult.session.bindExtensions({
   },
 });
 let disposition;
-await uiResult.session.prompt("/aa-ui-probe", { preflightResult: (value) => { disposition = value; } });
+await uiResult.session.prompt("/afield-ui-probe", { preflightResult: (value) => { disposition = value; } });
 assert.equal(disposition, "handled");
 assert.deepEqual(uiObserved, ["", " \n raw \n ", "second", false]);
 uiResult.session.dispose();

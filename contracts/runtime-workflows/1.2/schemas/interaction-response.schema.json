@@ -1,5 +1,5 @@
 {
-  "$id": "urn:agents-anywhere:runtime-workflows:1.2:interaction-response",
+  "$id": "urn:afield:runtime-workflows:1.2:interaction-response",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {

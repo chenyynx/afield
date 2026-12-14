@@ -1,16 +1,16 @@
 #!/bin/sh
-# Standalone wildcard TLS issuer & renewer for Agents Anywhere Port Previews (`*.${AA_PREVIEW_DOMAIN}`).
+# Standalone wildcard TLS issuer & renewer for Afield Port Previews (`*.${AFIELD_PREVIEW_DOMAIN}`).
 # Runs inside `neilpang/acme.sh` and atomically publishes `preview.crt` + `preview.key` into `/certs`
 # (shared read-only with Caddy). Never requires Docker socket access.
 set -eu
 
-DOMAIN="${AA_PREVIEW_DOMAIN:-}"
-EMAIL="${AA_PREVIEW_ACME_EMAIL:-}"
-DNS_HOOK="${AA_PREVIEW_ACME_DNS:-dns_volcengine}"
-CA_SERVER="${AA_PREVIEW_ACME_SERVER:-letsencrypt}"
-KEYLENGTH="${AA_PREVIEW_ACME_KEYLENGTH:-ec-384}"
-DNSSLEEP="${AA_PREVIEW_ACME_DNSSLEEP:-30}"
-RENEW_INTERVAL="${AA_PREVIEW_CERT_RENEW_INTERVAL:-43200}"
+DOMAIN="${AFIELD_PREVIEW_DOMAIN:-}"
+EMAIL="${AFIELD_PREVIEW_ACME_EMAIL:-}"
+DNS_HOOK="${AFIELD_PREVIEW_ACME_DNS:-dns_volcengine}"
+CA_SERVER="${AFIELD_PREVIEW_ACME_SERVER:-letsencrypt}"
+KEYLENGTH="${AFIELD_PREVIEW_ACME_KEYLENGTH:-ec-384}"
+DNSSLEEP="${AFIELD_PREVIEW_ACME_DNSSLEEP:-30}"
+RENEW_INTERVAL="${AFIELD_PREVIEW_CERT_RENEW_INTERVAL:-43200}"
 ACME_CONFIG_HOME="${LE_CONFIG_HOME:-/acme.sh}"
 CERT_DIR="/certs"
 KEY_FILE="${CERT_DIR}/preview.key"
@@ -18,11 +18,11 @@ CERT_FILE="${CERT_DIR}/preview.crt"
 WILDCARD="*.${DOMAIN}"
 
 if [ -z "${DOMAIN}" ]; then
-  echo "[preview-cert-renewer] ERROR: AA_PREVIEW_DOMAIN is required" >&2
+  echo "[preview-cert-renewer] ERROR: AFIELD_PREVIEW_DOMAIN is required" >&2
   exit 1
 fi
 if [ -z "${EMAIL}" ]; then
-  echo "[preview-cert-renewer] ERROR: AA_PREVIEW_ACME_EMAIL is required" >&2
+  echo "[preview-cert-renewer] ERROR: AFIELD_PREVIEW_ACME_EMAIL is required" >&2
   exit 1
 fi
 

@@ -28,7 +28,7 @@ export interface LogsServiceOptions {
   resolveCaller?: (ctx: RpcContext) => CallerIdentity;
 }
 
-@service("aa.v3.Logs", {
+@service("afield.v1.Logs", {
   targeted: true,
   description:
     "Persistent rotating NDJSON diagnostic logs for this Connector device (read-only list and live watch stream).",
@@ -50,7 +50,7 @@ export class LogsService {
   private assertAllowed(ctx: RpcContext): CallerIdentity {
     const caller = this.resolveCaller(ctx);
     if (caller.kind === "mcp" || caller.kind === "control_plane") {
-      throw mcpForbiddenError("aa.v3.Logs");
+      throw mcpForbiddenError("afield.v1.Logs");
     }
     return caller;
   }

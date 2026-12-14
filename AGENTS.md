@@ -1,10 +1,10 @@
-# Agents Anywhere — Agent 工作指南
+# Afield — Agent 工作指南
 
 本文件写给在本仓库中工作的编码 Agent（Codex、Claude Code 等）。面向人的说明见 [docs/README.md](docs/README.md)；本文件只保留 Agent 做出正确修改所需的内容。
 
 ## 项目是什么
 
-Agents Anywhere 是一个跨设备的 Agent 工作台。工作设备上的 **Connector** 连接并运行 Codex、Claude Code、DSH 等 Runtime；**Server** 负责账号、会话、Timeline 和转发；**Desktop / Web / Android / iOS** 客户端通过 Server 查看会话、回复审批、管理文件与终端。当前产品版本为 2.x，API namespace 为 `/api/v2`。
+Afield 是一个跨设备的 Agent 工作台。工作设备上的 **Connector** 连接并运行 Codex、Claude Code、DSH 等 Runtime；**Server** 负责账号、会话、Timeline 和转发；**Desktop / Web / Android / iOS** 客户端通过 Server 查看会话、回复审批、管理文件与终端。当前产品版本为 2.x，API namespace 为 `/api/v2`。
 
 ## 目录地图
 
@@ -21,10 +21,10 @@ Agents Anywhere 是一个跨设备的 Agent 工作台。工作设备上的 **Con
 | `server-v3/` | v3 控制面服务端：账号/OIDC、设备路由发票、云盘、APNs/JPush 推送与灵动岛更新；契约在 `server-v3/generated/` | Python 3.12、FastAPI、PostgreSQL、Redis、Alembic、uv |
 | `web-v3/` | v3 Web 客户端，同时是 Desktop v3 与移动端 `out-mobile` 的静态导出源 | Next.js、TypeScript、Yarn |
 | `desktop-v3/` | v3 桌面客户端，托管或接入本机 `connector-v3` | Electron、TypeScript、Yarn |
-| `ios-v3/` | v3 原生 iOS / iPadOS / 折叠屏客户端（Liquid Glass 壳层、`AAClientCore`、灵动岛与推送扩展）；见 [ios-v3/README.md](ios-v3/README.md) | Swift 6、SwiftUI / UIKit、Xcode |
+| `ios-v3/` | v3 原生 iOS / iPadOS / 折叠屏客户端（Liquid Glass 壳层、`AfieldClientCore`、灵动岛与推送扩展）；见 [ios-v3/README.md](ios-v3/README.md) | Swift 6、SwiftUI / UIKit、Xcode |
 | `android-v3/` | v3 原生 Android 手机 / 平板 / 折叠屏客户端（Jetpack Compose + Liquid Glass 壳层、`:core`、实时通知与按需后台保活）；见 [android-v3/README.md](android-v3/README.md) | Kotlin、Jetpack Compose、Gradle、JDK 17 |
 | `orches-cli/` | 原生 Go 编写的 `orches` CLI（零外部依赖、默认自然语言输出、本机回环直连快路径，并随 Desktop v3 打包分发） | Go ≥ 1.24（纯标准库） |
-| `vendor/aap/` | 打包好的 `@anywhere-labs/aap` 与 `aap-adapter-acp`（只含编译产物；源码在 `anywhere-labs/anywhere-agent-protocol`），来源与校验见 [vendor/aap/README.md](vendor/aap/README.md) | tarball |
+| `vendor/aap/` | 打包好的 `@afield/aap` 与 `aap-adapter-acp`（只含编译产物；源码在 `chenyynx/afield-agent-protocol`），来源与校验见 [vendor/aap/README.md](vendor/aap/README.md) | tarball |
 | `contracts/` | 跨端契约与 fixtures，按 `<name>/<version>/` 组织 | JSON Schema / 文档 |
 | `docker/` | 自托管部署与本地数据库 compose | Docker Compose |
 | `docs/` | 使用、开发、API、Runtime 协议、发布说明 | — |
@@ -33,7 +33,7 @@ Agents Anywhere 是一个跨设备的 Agent 工作台。工作设备上的 **Con
 
 - `desktop-next/`、`dsh-bridge/`：已分别被 `desktop-workbench/`、`dsh-bridge-next/` 取代，除非任务明确要求，否则不要修改。
 - `_deprecated/`、`_reference/`，以及各子项目内同名目录：历史代码或参考实现，不参与构建，不要从中导入。
-- 旧 v3 实现（`_deprecated/` 下的 `connector-v3/`、`server-v3/`、`web-v3/`、`desktop-v3/`、`contracts/aa-v3/1.0/`、`docker/v3/` 与 `scripts/v3-*`）：2026-11-26 起停用，v3 按 [docs/v3/next-architecture-proposal.md](docs/v3/next-architecture-proposal.md) 干净重写。新实现已回到根目录的 `connector-v3/`、`server-v3/`、`web-v3/`、`desktop-v3/`、`ios-v3/`、`android-v3/`。要复用 `_deprecated/` 里的某个模块时，把它移回新项目并按新架构改写，不要从 `_deprecated/` 导入或在原处修改。
+- 旧 v3 实现（`_deprecated/` 下的 `connector-v3/`、`server-v3/`、`web-v3/`、`desktop-v3/`、`contracts/afield-v1/1.0/`、`docker/v3/` 与 `scripts/v3-*`）：2026-11-26 起停用，v3 按 [docs/v3/next-architecture-proposal.md](docs/v3/next-architecture-proposal.md) 干净重写。新实现已回到根目录的 `connector-v3/`、`server-v3/`、`web-v3/`、`desktop-v3/`、`ios-v3/`、`android-v3/`。要复用 `_deprecated/` 里的某个模块时，把它移回新项目并按新架构改写，不要从 `_deprecated/` 导入或在原处修改。
 - `docs/` 中名字带 proposal、plan、target、gap 的文档，以及 `docs/migrations/`：描述设计或某个时间点的状态，使用前要和源码、契约核对。
 
 ## 开发与验证
@@ -48,17 +48,17 @@ Agents Anywhere 是一个跨设备的 Agent 工作台。工作设备上的 **Con
   - Web：`cd web-next && yarn test && yarn typecheck && yarn protocol:check`
   - Desktop：`cd desktop-workbench && yarn test:main && yarn renderer:typecheck`
   - Connector v3：`cd connector-v3 && corepack yarn check`（类型检查、测试，并核对生成的契约；`yarn contracts:generate` 重新生成）
-  - Server v3：`cd server-v3 && uv run ruff check aa_control tests && uv run pytest -q`（需要 `AA_CONTROL_TEST_DB_URL` 与 `AA_CONTROL_TEST_REDIS_URL`）
-  - Web v3：`cd web-v3 && corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check`（`yarn contracts:sync` 从 Connector 的契约同步客户端；打包移动端嵌入包用 `AA_MOBILE_EMBED=1 corepack yarn mobile:build`）
+  - Server v3：`cd server-v3 && uv run ruff check afield_control tests && uv run pytest -q`（需要 `AFIELD_CONTROL_TEST_DB_URL` 与 `AFIELD_CONTROL_TEST_REDIS_URL`）
+  - Web v3：`cd web-v3 && corepack yarn test && corepack yarn typecheck && corepack yarn contracts:check`（`yarn contracts:sync` 从 Connector 的契约同步客户端；打包移动端嵌入包用 `AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build`）
   - Desktop v3：`cd desktop-v3 && corepack yarn check`（测试会启动真实的 Connector，先在 `connector-v3` 里 `yarn install && yarn build`）
-  - iOS v3：`./ios-v3/scripts/preflight-release.sh` 或 `cd ios-v3/Packages/AAClientCore && swift test`（首次运行先执行 `./ios-v3/scripts/bootstrap.sh --clone`；本地签名 Team ID 写在被 `.gitignore` 忽略的 `ios-v3/Config/LocalSigning.xcconfig`，勿提交进 `project.pbxproj`）
+  - iOS v3：`./ios-v3/scripts/preflight-release.sh` 或 `cd ios-v3/Packages/AfieldClientCore && swift test`（首次运行先执行 `./ios-v3/scripts/bootstrap.sh --clone`；本地签名 Team ID 写在被 `.gitignore` 忽略的 `ios-v3/Config/LocalSigning.xcconfig`，勿提交进 `project.pbxproj`）
   - Android v3：`./android-v3/scripts/preflight-release.sh` 或 `cd android-v3 && ./gradlew :core:test :app:assembleDebug`（同步移动端嵌入包用 `./android-v3/scripts/sync-web-embed.sh --build`，同步 Kotlin 契约用 `./android-v3/scripts/sync-contracts.sh`；`local.properties`、`keystore.properties`、`*.jks`/`*.keystore` 与 `web-embed/` 均被忽略，勿提交）
   - Orches CLI：`cd orches-cli && go vet ./... && go test -race ./... && CGO_ENABLED=0 go build ./cmd/orches`（同步 Skill 文档用 `cd connector-v3 && node scripts/sync-orches-skill.mjs generate`）
   - DSH 插件：`cd dsh-bridge-next && corepack yarn check`（集成测试会在进程内拉起 Connector 探针和 Server，同样需要 `AGENT_SERVER_TEST_DB_URL`）
 - 本地联调用 `./local-up.sh`（Server + Web，可加 `--with-connector`）或 `./desktop-local-up.sh`。**不要**使用 `--reset-data`，除非用户明确要求，因为它会删除本地数据库。
 - Server 测试需要 PostgreSQL：通过 `AGENT_SERVER_TEST_DB_URL` 指向一个名字含 `test` 的一次性数据库（本地用 `docker/docker-compose.local.yml` 的 postgres，建库和环境变量见[开发指南](docs/development.md)）；测试会清空该库的所有表，绝不能指向开发库或生产库，也不要把生产 URL 带进测试进程。
 - Headless 检查通过，不等于真实安装、OAuth 回调或远程 Runtime 会话已经验证。汇报时要说明哪些验证没有做。
-- v3 的 CI 包含独立任务：`connector-v3/` 或 `vendor/aap/` 的改动会触发 Connector/Web/Desktop v3（修改 `connector-v3/generated/` 或 `server-v3/generated/` 也会触发 `ios-v3` 契约与 `AAClientCore` 校验）；改了 `vendor/aap/` 要先跑 `scripts/verify-vendor-aap.sh <anywhere-agent-protocol 检出路径>`。生成的契约和客户端（`connector-v3/generated/`、`server-v3/generated/`、`web-v3/lib/generated/`、`ios-v3/Packages/AAClientCore/Sources/AAClientCore/Generated/`、`android-v3/core/src/main/kotlin/dev/agentsanywhere/v3/core/generated/`）一起提交，改了服务签名就要重新生成。
+- v3 的 CI 包含独立任务：`connector-v3/` 或 `vendor/aap/` 的改动会触发 Connector/Web/Desktop v3（修改 `connector-v3/generated/` 或 `server-v3/generated/` 也会触发 `ios-v3` 契约与 `AfieldClientCore` 校验）；改了 `vendor/aap/` 要先跑 `scripts/verify-vendor-aap.sh <afield-agent-protocol 检出路径>`。生成的契约和客户端（`connector-v3/generated/`、`server-v3/generated/`、`web-v3/lib/generated/`、`ios-v3/Packages/AfieldClientCore/Sources/AfieldClientCore/Generated/`、`android-v3/core/src/main/kotlin/dev/afield/v3/core/generated/`）一起提交，改了服务签名就要重新生成。
 - CI（`.github/workflows/ci.yml`）按改动路径运行 Connector、Server、Web、Desktop 的 headless 检查和 DSH 插件检查：`connector/` 的改动会连带触发 Server 与插件，`server/` 的改动会连带触发插件，`contracts/`、主 CI 与未知工作流触发全部；`setup-yarn` 仅触发 Web、Desktop 和插件，独立工作流按各自范围验证。ACP/Pi 验证脚本仅触发对应验证，Connector 通用代码仍触发三平台 ACP。CI 不跑 ruff（仓库里还有历史 lint 问题），也不覆盖 Android / iOS，这些要靠本地检查。
 
 ## 跨端修改的规则
@@ -95,7 +95,7 @@ Agents Anywhere 是一个跨设备的 Agent 工作台。工作设备上的 **Con
 - 每项一句话，用中文写用户看到的结果或修好的现象，不写实现方式。修 bug 写「修复……」或「……不再……」，新功能写用户现在能做什么。
 - 主语是功能或用户。不出现函数名、文件路径、内部类型或协议字段；用户能直接用到的命令、设置项、界面文字和环境变量可以写，用反引号括起来，界面文字用「」。
 - 同一功能的多个 PR 合成一条。要点实在多时用子列表，PR 链接单独放在子列表后面一行。
-- 每项末尾用全角括号附 PR 链接，例如 `（[#452](https://github.com/anywhere-labs/Agents-Anywhere/pull/452)）`，多个 PR 用「、」分隔；没有 PR 的直接提交，用 8 位提交哈希链接代替。
+- 每项末尾用全角括号附 PR 链接，例如 `（[#452](https://github.com/chenyynx/afield/pull/452)）`，多个 PR 用「、」分隔；没有 PR 的直接提交，用 8 位提交哈希链接代替。
 - 示例：
   - 好：「依赖下载失败时，可以在启动弹窗里切换 PyPI 镜像或清空缓存重试。」
   - 不好：「`acquireOwnership` 失败时附加 `OwnershipRecovery`，renderer 渲染 MirrorChoices。」（写的是实现）

@@ -44,7 +44,7 @@ def main() -> int:
     args = ap.parse_args()
 
     conn = IpcConn(ipc_socket_path())
-    resp = conn.request("initialize", {"clientType": "agents-anywhere"})
+    resp = conn.request("initialize", {"clientType": "afield"})
     conn.client_id = resp["result"]["clientId"]
     print("our clientId:", conn.client_id)
 

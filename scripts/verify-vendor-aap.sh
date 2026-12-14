@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Check that vendor/aap/*.tgz hold the compiled output of a checkout of anywhere-labs/anywhere-agent-protocol.
-# Usage: scripts/verify-vendor-aap.sh <path to the anywhere-agent-protocol checkout>
+# Check that vendor/aap/*.tgz hold the compiled output of a checkout of chenyynx/afield-agent-protocol.
+# Usage: scripts/verify-vendor-aap.sh <path to the afield-agent-protocol checkout>
 set -euo pipefail
 
-src="${1:?usage: scripts/verify-vendor-aap.sh <anywhere-agent-protocol checkout>}"
+src="${1:?usage: scripts/verify-vendor-aap.sh <afield-agent-protocol checkout>}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-(cd "$src" && yarn --silent build >"$work/build.log" 2>&1) || { cat "$work/build.log" >&2; echo "build of $src failed" >&2; exit 1; }
+(cd "$src" && npm run build --silent >"$work/build.log" 2>&1) || { cat "$work/build.log" >&2; echo "build of $src failed" >&2; exit 1; }
 
 check() { # <tarball> <dist dir in the checkout>
   mkdir -p "$work/$1"
@@ -20,9 +20,9 @@ check() { # <tarball> <dist dir in the checkout>
   fi
 }
 
-check anywhere-labs-aap-0.1.0.tgz packages/aap-ts
-check anywhere-labs-aap-adapter-acp-0.1.0.tgz adapters/acp
-check anywhere-labs-aap-adapter-agy-0.1.0.tgz adapters/agy
-check anywhere-labs-aap-adapter-claude-0.1.0.tgz adapters/claude
-check anywhere-labs-aap-adapter-codex-0.1.0.tgz adapters/codex
+check afield-aap-0.1.0.tgz packages/aap-ts
+check afield-aap-adapter-acp-0.1.0.tgz adapters/acp
+check afield-aap-adapter-agy-0.1.0.tgz adapters/agy
+check afield-aap-adapter-claude-0.1.0.tgz adapters/claude
+check afield-aap-adapter-codex-0.1.0.tgz adapters/codex
 echo "vendor/aap matches $(git -C "$src" rev-parse --short HEAD) of $src"

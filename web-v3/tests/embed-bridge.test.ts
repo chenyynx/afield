@@ -1,4 +1,4 @@
-// aa.render/2 bridge (web-v3/embed): channels, the ready handshake, batch unpacking and routing, and the round trips
+// afield.render/2 bridge (web-v3/embed): channels, the ready handshake, batch unpacking and routing, and the round trips
 // the conversation and terminal views make (answer, load_older, file.read, term.*), without a DOM.
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -58,14 +58,14 @@ afterEach(() => {
 describe("channels", () => {
   it("detects iOS, Android and the browser", () => {
     expect(detectChannel(iosHost().host)).toBe("ios")
-    expect(detectChannel({ AndroidAA: { postMessage() {} } })).toBe("android")
+    expect(detectChannel({ AndroidAfield: { postMessage() {} } })).toBe("android")
     expect(detectChannel({ addEventListener() {}, parent: {} })).toBe("browser")
     expect(detectChannel({})).toBe("none")
   })
 
   it("posts JSON strings on Android and objects to window.parent in the browser", () => {
     const strings: string[] = []
-    const android = new Bridge({ host: { AndroidAA: { postMessage: (s) => strings.push(s) } }, version: "1", capabilities: [] })
+    const android = new Bridge({ host: { AndroidAfield: { postMessage: (s) => strings.push(s) } }, version: "1", capabilities: [] })
     android.post({ type: "copy", text: "hi" })
     expect(JSON.parse(strings[0])).toEqual({ v: 2, type: "copy", text: "hi" })
 
@@ -90,12 +90,12 @@ describe("channels", () => {
 })
 
 describe("handshake and batches", () => {
-  it("installs window.aa.receive and posts ready once, with version, protocol and capabilities", () => {
+  it("installs window.afield.receive and posts ready once, with version, protocol and capabilities", () => {
     const { host, bridge, sent } = setup()
     expect(typeof host.aa?.receive).toBe("function")
     bridge.ready()
     bridge.ready()
-    expect(sent).toEqual([{ v: 2, type: "ready", version: "test", protocol: "aa.render/2", capabilities: [...CAPABILITIES] }])
+    expect(sent).toEqual([{ v: 2, type: "ready", version: "test", protocol: "afield.render/2", capabilities: [...CAPABILITIES] }])
   })
 
   it("unpacks batches in order (nested too), accepts JSON strings and drops other versions", () => {
@@ -224,7 +224,7 @@ describe("round trips", () => {
     const [r1, r2] = out("file.read")
     expect(r1).toMatchObject({ path: "/w/a.png", max_bytes: 1024 })
     expect(r1.request_id).not.toBe(r2.request_id)
-    receive({ v: 2, type: "file.data", request_id: "nope", ok: true, base64: "AA==" })
+    receive({ v: 2, type: "file.data", request_id: "nope", ok: true, base64: "Afield==" })
     receive({ v: 2, type: "file.data", request_id: r1.request_id, ok: true, base64: btoa("PNG!"), mime: "image/png" })
     receive({ v: 2, type: "file.data", request_id: r2.request_id, ok: false, error: "not_found" })
     const got = await ok
@@ -350,7 +350,7 @@ describe("terminal over the bridge", () => {
     const seen = vi.fn()
     channel.listen(seen)
     receive(viewConversation)
-    receive({ v: 2, type: "term.output", terminal_id: "t1", data: "AA==", seq: 1 })
+    receive({ v: 2, type: "term.output", terminal_id: "t1", data: "Afield==", seq: 1 })
     expect(seen).not.toHaveBeenCalled()
     expect(controller.terminalChannel()).toBeNull()
   })

@@ -1,12 +1,12 @@
 /**
- * One-click PATH installer & bundled Agent Skill installer for `orches` and `aa-connector` CLIs
- * shipped inside Agents Anywhere Desktop.
+ * One-click PATH installer & bundled Agent Skill installer for `orches` and `afield-connector` CLIs
+ * shipped inside Afield Desktop.
  *
  * Strategy:
- * - macOS / Linux: installs tiny `0755` POSIX wrapper scripts (`orches`, `aa-connector`) into the
+ * - macOS / Linux: installs tiny `0755` POSIX wrapper scripts (`orches`, `afield-connector`) into the
  *   best writable directory already on `$PATH` (`/usr/local/bin`, `/opt/homebrew/bin`) or falls
  *   back to `~/.local/bin` (idempotently adding `~/.local/bin` to `~/.zshrc` / `~/.bashrc` if needed).
- * - Windows: installs `orches.cmd` and `aa-connector.cmd` into `%LOCALAPPDATA%\AgentsAnywhere\bin`
+ * - Windows: installs `orches.cmd` and `afield-connector.cmd` into `%LOCALAPPDATA%\Afield\bin`
  *   and adds that directory to the per-user `Path` environment variable (no UAC/admin required).
  * - Every shim is tagged with a marker comment so update/uninstall NEVER touches unrelated user binaries.
  */
@@ -36,10 +36,10 @@ import type {
 
 const execFileAsync = promisify(execFile);
 
-export const POSIX_SHIM_MARKER = "# Managed by Agents Anywhere Desktop";
-export const WIN_SHIM_MARKER = "REM Managed by Agents Anywhere Desktop";
-const PROFILE_BLOCK_START = "# >>> Agents Anywhere CLI >>>";
-const PROFILE_BLOCK_END = "# <<< Agents Anywhere CLI <<<";
+export const POSIX_SHIM_MARKER = "# Managed by Afield Desktop";
+export const WIN_SHIM_MARKER = "REM Managed by Afield Desktop";
+const PROFILE_BLOCK_START = "# >>> Afield CLI >>>";
+const PROFILE_BLOCK_END = "# <<< Afield CLI <<<";
 const CLI_EXEC_TIMEOUT_MS = 15_000;
 
 export interface CliInstallerOptions {
@@ -65,7 +65,7 @@ function escapeWinCmdDoubleQuoted(value: string): string {
 }
 
 export function renderPosixShim(
-  command: "orches" | "aa-connector",
+  command: "orches" | "afield-connector",
   execPath: string,
   cliEntry: string,
   orchesBin?: string | null,
@@ -91,7 +91,7 @@ export function renderPosixShim(
 }
 
 export function renderWindowsShim(
-  command: "orches" | "aa-connector",
+  command: "orches" | "afield-connector",
   execPath: string,
   cliEntry: string,
   orchesBin?: string | null,
@@ -115,7 +115,7 @@ export function renderWindowsShim(
   ].join("\r\n");
 }
 
-function shimFilename(command: "orches" | "aa-connector", platform: NodeJS.Platform): string {
+function shimFilename(command: "orches" | "afield-connector", platform: NodeJS.Platform): string {
   return platform === "win32" ? `${command}.cmd` : command;
 }
 
@@ -195,7 +195,7 @@ export function resolveInstallBinDir(opts: CliInstallerOptions): string {
 
   if (platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim() || path.join(homeDir, "AppData", "Local");
-    return path.join(localAppData, "AgentsAnywhere", "bin");
+    return path.join(localAppData, "Afield", "bin");
   }
 
   const candidates = posixCandidateDirs(homeDir, env);
@@ -203,7 +203,7 @@ export function resolveInstallBinDir(opts: CliInstallerOptions): string {
 }
 
 function inspectCommand(
-  command: "orches" | "aa-connector",
+  command: "orches" | "afield-connector",
   binDir: string,
   opts: CliInstallerOptions,
 ): DesktopCliCommandStatus {
@@ -335,7 +335,7 @@ export async function getDesktopCliStatus(
   const binDir = resolveInstallBinDir(opts);
 
   const orches = inspectCommand("orches", binDir, opts);
-  const aaConnector = inspectCommand("aa-connector", binDir, opts);
+  const aaConnector = inspectCommand("afield-connector", binDir, opts);
   const inPath = isDirInPath(binDir, env, platform);
 
   const normalizedHome = path.resolve(homeDir);
@@ -380,7 +380,7 @@ export async function installDesktopCli(opts: CliInstallerOptions): Promise<Desk
 
   // Guard against overwriting non-managed existing binaries.
   const preOrches = inspectCommand("orches", binDir, opts);
-  const preConn = inspectCommand("aa-connector", binDir, opts);
+  const preConn = inspectCommand("afield-connector", binDir, opts);
   const conflicts = [preOrches, preConn].filter((c) => c.conflict);
   if (conflicts.length > 0) {
     const status = await getDesktopCliStatus(opts);
@@ -392,7 +392,7 @@ export async function installDesktopCli(opts: CliInstallerOptions): Promise<Desk
   }
 
   mkdirSync(binDir, { recursive: true });
-  for (const command of ["orches", "aa-connector"] as const) {
+  for (const command of ["orches", "afield-connector"] as const) {
     const dest = path.join(binDir, shimFilename(command, platform));
     const content =
       platform === "win32"
@@ -440,7 +440,7 @@ export async function uninstallDesktopCli(opts: CliInstallerOptions): Promise<De
   const platform = opts.platform ?? process.platform;
   const binDir = resolveInstallBinDir(opts);
 
-  for (const command of ["orches", "aa-connector"] as const) {
+  for (const command of ["orches", "afield-connector"] as const) {
     const info = inspectCommand(command, binDir, opts);
     if (info.installed && info.managed) {
       try {

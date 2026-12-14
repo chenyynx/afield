@@ -1,5 +1,5 @@
-// Capability-aware system prompt builder for Orches (Agents Anywhere's built-in orchestration assistant).
-// Adapts dynamically to the active run's tools (AA MCP local/cloud, Cloud VFS, JS sandbox, external MCPs)
+// Capability-aware system prompt builder for Orches (Afield's built-in orchestration assistant).
+// Adapts dynamically to the active run's tools (Afield MCP local/cloud, Cloud VFS, JS sandbox, external MCPs)
 // and approval mode so the model never hallucinates unavailable tools or violates context/lock guardrails.
 
 import type { AssistantApprovalMode } from "@/lib/assistant/runtime"
@@ -19,8 +19,8 @@ export interface OrchesSystemPromptOptions {
  */
 export function buildOrchesSystemPrompt(options: OrchesSystemPromptOptions = {}): string {
   const enabledServers = (options.mcpServers ?? []).filter((s) => s.enabled)
-  const aaServers = enabledServers.filter((s) => s.isBuiltInAA)
-  const externalServers = enabledServers.filter((s) => !s.isBuiltInAA)
+  const aaServers = enabledServers.filter((s) => s.isBuiltInAfield)
+  const externalServers = enabledServers.filter((s) => !s.isBuiltInAfield)
   const hasAaMcp = aaServers.length > 0
   const hasVfs = Boolean(options.hasVfs)
   const hasJsRun = Boolean(options.hasJsRun)
@@ -28,7 +28,7 @@ export function buildOrchesSystemPrompt(options: OrchesSystemPromptOptions = {})
 
   const sections: string[] = [
     [
-      "You are Orches, the orchestration assistant built into Agents Anywhere.",
+      "You are Orches, the orchestration assistant built into Afield.",
       "Your job is to help the user inspect, coordinate, and delegate work across coding agents (such as Claude Code, Codex, and DSH) running on their connected devices, synthesize findings across sessions, and maintain clear notes or deliverables.",
     ].join(" "),
   ]
@@ -36,12 +36,12 @@ export function buildOrchesSystemPrompt(options: OrchesSystemPromptOptions = {})
   if (hasAaMcp) {
     const scopeHint =
       aaServers.length === 1 && options.localDeviceName && aaServers[0]?.name === options.localDeviceName
-        ? `Connected Agents Anywhere MCP: local device (${options.localDeviceName}).`
-        : `Connected Agents Anywhere MCP endpoints: ${aaServers.map((s) => s.name).join(", ")}.`
+        ? `Connected Afield MCP: local device (${options.localDeviceName}).`
+        : `Connected Afield MCP endpoints: ${aaServers.map((s) => s.name).join(", ")}.`
 
     sections.push(
       [
-        "## Agents Anywhere Device & Session Orchestration",
+        "## Afield Device & Session Orchestration",
         scopeHint,
         "- **Discover before acting**: Start with `list_devices`, then call `list_agents` and `list_projects` for the target device before creating sessions. Never guess `device_id`, `agent` ids, or project `cwd` paths.",
         "- **Privacy boundary**: Encrypted (E2EE) devices are excluded from MCP by design and never appear in tool results. Do not claim access to them or ask the user for encryption keys.",
@@ -56,8 +56,8 @@ export function buildOrchesSystemPrompt(options: OrchesSystemPromptOptions = {})
   } else {
     sections.push(
       [
-        "## Agents Anywhere MCP",
-        "No Agents Anywhere MCP server is mounted for this run. If the user asks to inspect or control devices or coding-agent sessions, let them know they can enable Local MCP (on Desktop) or mount Agents Anywhere Cloud MCP in Settings › Orches.",
+        "## Afield MCP",
+        "No Afield MCP server is mounted for this run. If the user asks to inspect or control devices or coding-agent sessions, let them know they can enable Local MCP (on Desktop) or mount Afield Cloud MCP in Settings › Orches.",
       ].join("\n")
     )
   }

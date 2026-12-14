@@ -1,5 +1,5 @@
 /**
- * Connector → `server-v3` control plane client (HTTP + `aa.v3.Control/presence`), spec §1.7 / §3 / §5.
+ * Connector → `server-v3` control plane client (HTTP + `afield.v1.Control/presence`), spec §1.7 / §3 / §5.
  *
  * Everything here is transport only: no persistence, no policy. `fetch` is injectable for tests.
  * Secrets (access / refresh tokens, device secrets) are never put into error messages or logs.
@@ -18,7 +18,7 @@ import {
   type UpdatePreviewSlotInput,
 } from "../runtime/preview/preview-manager.js";
 
-export const CONTROL_SERVICE = "aa.v3.Control";
+export const CONTROL_SERVICE = "afield.v1.Control";
 const DEFAULT_HTTP_TIMEOUT_MS = 15_000;
 
 export type CloudAccessLevel = "device" | "full";
@@ -632,7 +632,7 @@ export class CloudClient {
 
   // ── drive ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-  /** `GET /drive/files/:id/download-url` as this device (`X-AA-Device-Id` / `X-AA-Device-Secret`). */
+  /** `GET /drive/files/:id/download-url` as this device (`X-AFIELD-Device-Id` / `X-AFIELD-Device-Secret`). */
   async fetchDriveDownloadUrl(
     serverUrl: string,
     input: { deviceId: string; deviceSecret: string; fileId: string },
@@ -641,7 +641,7 @@ export class CloudClient {
       "GET",
       `${baseUrl(serverUrl)}/drive/files/${encodeURIComponent(input.fileId)}/download-url`,
       {
-        headers: { "X-AA-Device-Id": input.deviceId, "X-AA-Device-Secret": input.deviceSecret },
+        headers: { "X-AFIELD-Device-Id": input.deviceId, "X-AFIELD-Device-Secret": input.deviceSecret },
       },
     );
     const rec = asRecord(body);
@@ -651,7 +651,7 @@ export class CloudClient {
     return rec as unknown as DriveDownload;
   }
 
-  /** `POST /drive/uploads/:fileId/progress` as this device (`X-AA-Device-Id` / `X-AA-Device-Secret`). */
+  /** `POST /drive/uploads/:fileId/progress` as this device (`X-AFIELD-Device-Id` / `X-AFIELD-Device-Secret`). */
   async reportDriveUploadProgress(
     serverUrl: string,
     input: {
@@ -684,8 +684,8 @@ export class CloudClient {
       `${baseUrl(serverUrl)}/drive/uploads/${encodeURIComponent(input.fileId)}/progress`,
       {
         headers: {
-          "X-AA-Device-Id": input.deviceId,
-          "X-AA-Device-Secret": input.deviceSecret,
+          "X-AFIELD-Device-Id": input.deviceId,
+          "X-AFIELD-Device-Secret": input.deviceSecret,
         },
         body: payload,
       },
@@ -709,7 +709,7 @@ export class CloudClient {
         base: baseUrl(credentials.serverUrl),
         headers: {
           ...this.#bearer(credentials.accessToken),
-          ...(credentials.deviceId !== undefined ? { "X-AA-Device-Id": credentials.deviceId } : {}),
+          ...(credentials.deviceId !== undefined ? { "X-AFIELD-Device-Id": credentials.deviceId } : {}),
         },
       };
     };
@@ -757,7 +757,7 @@ export function createPreviewControlApi(
   return new CloudClient(options).createPreviewControlApi(getCredentials);
 }
 
-// ── Presence (aa.v3.Control/presence client stream) ──────────────────────────────────────────────────────────────
+// ── Presence (afield.v1.Control/presence client stream) ──────────────────────────────────────────────────────────────
 
 export interface PresenceSummary {
   runtimes: string[];
@@ -876,7 +876,7 @@ export function backoffDelay(
 }
 
 /**
- * Keeps one `aa.v3.Control/presence` client stream open on one edge Router at a time, failing over and
+ * Keeps one `afield.v1.Control/presence` client stream open on one edge Router at a time, failing over and
  * refreshing tokens on 401. Encrypted devices send only identity + public-key hint, never summary / projects /
  * sessions (stripped here, before anything leaves the device).
  */

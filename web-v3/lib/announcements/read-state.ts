@@ -1,11 +1,11 @@
-// Per-server read state for service announcements (aligned with AA v2 `features/announcements/read-state.ts`).
+// Per-server read state for service announcements (aligned with Afield v2 `features/announcements/read-state.ts`).
 // Keyed by normalized server URL so Desktop/Web multi-server users track each control plane independently.
 
 import type { PublicAnnouncement } from "@/lib/api/control-http"
 import { normalizeServerUrl } from "@/lib/api/control-http"
 
-export const ANNOUNCEMENT_READ_KEY_PREFIX = "aa.v3.announcement.read:"
-export const ANNOUNCEMENT_READ_EVENT = "aa-v3-announcement-read"
+export const ANNOUNCEMENT_READ_KEY_PREFIX = "afield.announcement.read:"
+export const ANNOUNCEMENT_READ_EVENT = "afield-v1-announcement-read"
 
 const memoryReadAt = new Map<string, string>()
 

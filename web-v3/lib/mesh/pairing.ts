@@ -1,5 +1,5 @@
 // Cross-device Commit-Reveal + 8-character Crockford Base32 SAS pairing protocol
-// Aligned with `docs/v3/next-architecture-proposal.md` §1.9 and `contracts/aa-v3/sas-vectors.json`.
+// Aligned with `docs/v3/next-architecture-proposal.md` §1.9 and `contracts/afield-v1/sas-vectors.json`.
 
 import type {
   ClientDeviceTrustRecord,
@@ -10,8 +10,8 @@ import type {
 import { sha256Bytes } from "@/lib/crypto/webcrypto"
 import { clientTrustTier } from "@/lib/platform/desktop"
 
-export const SAS_COMMIT_DOMAIN = "aa-v3/sas/commit"
-export const SAS_CODE_DOMAIN = "aa-v3/sas/code"
+export const SAS_COMMIT_DOMAIN = "afield-v1/sas/commit"
+export const SAS_CODE_DOMAIN = "afield-v1/sas/code"
 export const CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 export const BASE64URL_32_RE = /^[A-Za-z0-9_-]{43}$/
 
@@ -74,7 +74,7 @@ function toRaw32(input: Uint8Array | string, label: string): Uint8Array {
 }
 
 /**
- * Step 1 commitment: `SHA-256("aa-v3/sas/commit" || device_id || pairing_id || client_pub || nonce_c)`.
+ * Step 1 commitment: `SHA-256("afield-v1/sas/commit" || device_id || pairing_id || client_pub || nonce_c)`.
  * All UTF-8 strings use `uint32be(byte_len) || utf8_bytes`; keys and nonces are raw 32 bytes.
  * Returns unpadded base64url digest.
  */
@@ -124,7 +124,7 @@ export function encodeSasFromDigest(digest: Uint8Array): string {
 
 /**
  * Step 4 verification code:
- * `SHA-256("aa-v3/sas/code" || device_id || pairing_id || client_pub || device_pub || nonce_c || nonce_d)`
+ * `SHA-256("afield-v1/sas/code" || device_id || pairing_id || client_pub || device_pub || nonce_c || nonce_d)`
  * formatted as `XXXX-XXXX` in Crockford Base32.
  */
 export async function computeSasCode(params: {

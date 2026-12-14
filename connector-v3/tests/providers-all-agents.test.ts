@@ -60,7 +60,7 @@ test("provider capabilities cover all 11 open/BYOK agents and reject unsupported
     assert.equal(providerCapabilitiesForAgent(unsupported), undefined);
   }
 
-  const root = makeTempDir(t, "aa-providers-validate-");
+  const root = makeTempDir(t, "afield-providers-validate-");
   const store = new CcSwitchStore(path.join(root, ".cc-switch"), { homeDir: root, tombstoneMs: 0 });
 
   // Claude only accepts anthropic-messages
@@ -100,7 +100,7 @@ test("provider capabilities cover all 11 open/BYOK agents and reject unsupported
 });
 
 test("Codex & Antigravity enhancements: Codex wire_api switching and AGY OpenAI multi-model switching", (t) => {
-  const root = makeTempDir(t, "aa-providers-codex-agy-");
+  const root = makeTempDir(t, "afield-providers-codex-agy-");
   const ccDir = path.join(root, ".cc-switch");
   const codexHome = path.join(root, ".codex");
   const agyConfigPath = path.join(root, ".gemini", "config", "config.json");
@@ -175,7 +175,7 @@ test("Codex & Antigravity enhancements: Codex wire_api switching and AGY OpenAI 
 });
 
 test("Pi: preserves existing user providers/settings, rich CC Switch Pi metadata, and restores default on revert", (t) => {
-  const root = makeTempDir(t, "aa-providers-pi-");
+  const root = makeTempDir(t, "afield-providers-pi-");
   const ccDir = path.join(root, ".cc-switch");
   const piAgentDir = path.join(root, ".pi", "agent");
   mkdirSync(piAgentDir, { recursive: true });
@@ -239,28 +239,28 @@ test("Pi: preserves existing user providers/settings, rich CC Switch Pi metadata
   const models1 = JSON.parse(readFileSync(path.join(piAgentDir, "models.json"), "utf8"));
   const settings1 = JSON.parse(readFileSync(path.join(piAgentDir, "settings.json"), "utf8"));
   assert.ok(models1.providers["user-local"], "unrelated provider preserved");
-  assert.equal(models1.providers["aa-active"].baseUrl, "https://ta.example.com/v1");
-  assert.equal(models1.providers["aa-active"].api, "openai-responses");
-  assert.equal(models1.providers["aa-active"].apiKey, "sk-pi-1");
+  assert.equal(models1.providers["afield-active"].baseUrl, "https://ta.example.com/v1");
+  assert.equal(models1.providers["afield-active"].api, "openai-responses");
+  assert.equal(models1.providers["afield-active"].apiKey, "sk-pi-1");
   assert.deepEqual(
-    models1.providers["aa-active"].models.map((m: { id: string }) => m.id),
+    models1.providers["afield-active"].models.map((m: { id: string }) => m.id),
     ["gpt-5.4", "claude-sonnet-4-5"],
   );
   assert.equal(settings1.theme, "dark");
-  assert.equal(settings1.defaultProvider, "aa-active");
+  assert.equal(settings1.defaultProvider, "afield-active");
   assert.equal(settings1.defaultModel, "gpt-5.4");
 
   // Switch to rich CC Switch row -> preserves contextWindow & reasoning
   store.switch("pi", "cc-rich-pi");
   const modelsRich = JSON.parse(readFileSync(path.join(piAgentDir, "models.json"), "utf8"));
-  assert.equal(modelsRich.providers["aa-active"].models[0].contextWindow, 200000);
-  assert.equal(modelsRich.providers["aa-active"].models[0].reasoning, true);
+  assert.equal(modelsRich.providers["afield-active"].models[0].contextWindow, 200000);
+  assert.equal(modelsRich.providers["afield-active"].models[0].reasoning, true);
 
-  // Revert to official/native -> removes aa-active and restores user-local defaults
+  // Revert to official/native -> removes afield-active and restores user-local defaults
   store.switch("pi", null);
   const models2 = JSON.parse(readFileSync(path.join(piAgentDir, "models.json"), "utf8"));
   const settings2 = JSON.parse(readFileSync(path.join(piAgentDir, "settings.json"), "utf8"));
-  assert.equal("aa-active" in models2.providers, false);
+  assert.equal("afield-active" in models2.providers, false);
   assert.ok(models2.providers["user-local"]);
   assert.equal(settings2.theme, "dark");
   assert.equal(settings2.defaultProvider, "user-local");
@@ -268,7 +268,7 @@ test("Pi: preserves existing user providers/settings, rich CC Switch Pi metadata
 });
 
 test("OpenCode & Kilo: patches opencode.json / kilo.json preserving user config and restoring defaults", (t) => {
-  const root = makeTempDir(t, "aa-providers-oc-kilo-");
+  const root = makeTempDir(t, "afield-providers-oc-kilo-");
   const ccDir = path.join(root, ".cc-switch");
   const opencodeConfigPath = path.join(root, ".config", "opencode", "opencode.json");
   const kiloConfigPath = path.join(root, ".config", "kilo", "kilo.json");
@@ -307,15 +307,15 @@ test("OpenCode & Kilo: patches opencode.json / kilo.json preserving user config 
   const ocLive = JSON.parse(readFileSync(opencodeConfigPath, "utf8"));
   assert.equal(ocLive.theme, "catppuccin");
   assert.ok(ocLive.provider.local);
-  assert.equal(ocLive.model, "aa-active/claude-sonnet-4-5");
-  assert.equal(ocLive.provider["aa-active"].npm, "@ai-sdk/anthropic");
-  assert.equal(ocLive.provider["aa-active"].options.baseURL, "https://anth.example.com");
-  assert.equal(ocLive.provider["aa-active"].options.apiKey, "sk-oc-1");
-  assert.deepEqual(Object.keys(ocLive.provider["aa-active"].models), ["claude-sonnet-4-5", "claude-opus-4-5"]);
+  assert.equal(ocLive.model, "afield-active/claude-sonnet-4-5");
+  assert.equal(ocLive.provider["afield-active"].npm, "@ai-sdk/anthropic");
+  assert.equal(ocLive.provider["afield-active"].options.baseURL, "https://anth.example.com");
+  assert.equal(ocLive.provider["afield-active"].options.apiKey, "sk-oc-1");
+  assert.deepEqual(Object.keys(ocLive.provider["afield-active"].models), ["claude-sonnet-4-5", "claude-opus-4-5"]);
 
   store.switch("opencode", null);
   const ocRestored = JSON.parse(readFileSync(opencodeConfigPath, "utf8"));
-  assert.equal("aa-active" in ocRestored.provider, false);
+  assert.equal("afield-active" in ocRestored.provider, false);
   assert.ok(ocRestored.provider.local);
   assert.equal(ocRestored.model, "anthropic/claude-sonnet-4-5");
 
@@ -330,8 +330,8 @@ test("OpenCode & Kilo: patches opencode.json / kilo.json preserving user config 
   store.switch("kilo", kilo.id);
   const kiloLive = JSON.parse(readFileSync(kiloConfigPath, "utf8"));
   assert.equal(kiloLive.autoupdate, false);
-  assert.equal(kiloLive.model, "aa-active/gpt-5.4");
-  assert.equal(kiloLive.provider["aa-active"].npm, "@ai-sdk/openai");
+  assert.equal(kiloLive.model, "afield-active/gpt-5.4");
+  assert.equal(kiloLive.provider["afield-active"].npm, "@ai-sdk/openai");
 
   store.switch("kilo", null);
   const kiloRestored = JSON.parse(readFileSync(kiloConfigPath, "utf8"));
@@ -340,8 +340,8 @@ test("OpenCode & Kilo: patches opencode.json / kilo.json preserving user config 
   assert.equal("provider" in kiloRestored, false);
 });
 
-test("MiniMax Code: patches ~/.minimax/config.yaml with custom_provider.aa-active and custom_provider: defaultModel prefix", (t) => {
-  const root = makeTempDir(t, "aa-providers-minimax-");
+test("MiniMax Code: patches ~/.minimax/config.yaml with custom_provider.afield-active and custom_provider: defaultModel prefix", (t) => {
+  const root = makeTempDir(t, "afield-providers-minimax-");
   const ccDir = path.join(root, ".cc-switch");
   const minimaxConfigPath = path.join(root, ".minimax", "config.yaml");
   mkdirSync(path.dirname(minimaxConfigPath), { recursive: true });
@@ -376,10 +376,10 @@ test("MiniMax Code: patches ~/.minimax/config.yaml with custom_provider.aa-activ
 
   store.switch("minimax", mm.id);
   const yaml1 = readFileSync(minimaxConfigPath, "utf8");
-  assert.match(yaml1, /^defaultModel: "?custom_provider:aa-active\/claude-sonnet-4-5"?$/m);
+  assert.match(yaml1, /^defaultModel: "?custom_provider:afield-active\/claude-sonnet-4-5"?$/m);
   assert.match(yaml1, /user_box:/);
   assert.match(yaml1, /mcpServers:\n\s+demo:/);
-  assert.match(yaml1, /aa-active:/);
+  assert.match(yaml1, /afield-active:/);
   assert.match(yaml1, /kind: custom/);
   assert.match(yaml1, /api: anthropic-messages/);
   assert.match(yaml1, /apiKey: sk-mm-1/);
@@ -399,21 +399,21 @@ test("MiniMax Code: patches ~/.minimax/config.yaml with custom_provider.aa-activ
     mm.id,
   );
   const yamlEdited = readFileSync(minimaxConfigPath, "utf8");
-  assert.match(yamlEdited, /^defaultModel: "?custom_provider:aa-active\/gpt-4o"?$/m);
+  assert.match(yamlEdited, /^defaultModel: "?custom_provider:afield-active\/gpt-4o"?$/m);
   assert.match(yamlEdited, /api: openai-completions/);
   assert.match(yamlEdited, /apiKey: sk-mm-1/, "existing key retained");
 
-  // Revert -> removes aa-active, restores original defaultModel, preserves user_box & mcpServers
+  // Revert -> removes afield-active, restores original defaultModel, preserves user_box & mcpServers
   store.switch("minimax", null);
   const yamlRestored = readFileSync(minimaxConfigPath, "utf8");
   assert.match(yamlRestored, /^defaultModel: "?minimax\/MiniMax-M2\.7"?$/m);
-  assert.doesNotMatch(yamlRestored, /aa-active:/);
+  assert.doesNotMatch(yamlRestored, /afield-active:/);
   assert.match(yamlRestored, /user_box:/);
   assert.match(yamlRestored, /mcpServers:\n\s+demo:/);
 });
 
 test("Kimi Code: patches ~/.kimi-code/config.toml preserving user providers/sections and restores default_model", (t) => {
-  const root = makeTempDir(t, "aa-providers-kimi-");
+  const root = makeTempDir(t, "afield-providers-kimi-");
   const ccDir = path.join(root, ".cc-switch");
   const kimiConfigPath = path.join(root, ".kimi-code", "config.toml");
   mkdirSync(path.dirname(kimiConfigPath), { recursive: true });
@@ -445,26 +445,26 @@ test("Kimi Code: patches ~/.kimi-code/config.toml preserving user providers/sect
 
   store.switch("kimi", km.id);
   const toml1 = readFileSync(kimiConfigPath, "utf8");
-  assert.match(toml1, /^default_model = "aa-active\/gpt-5\.4"$/m);
+  assert.match(toml1, /^default_model = "afield-active\/gpt-5\.4"$/m);
   assert.match(toml1, /\[providers\.kimi-code\]/);
   assert.match(toml1, /\[mcp\.client\]\ntool_call_timeout_ms = 60000/);
-  assert.match(toml1, /\[providers\.aa-active\]/);
+  assert.match(toml1, /\[providers\.afield-active\]/);
   assert.match(toml1, /type = "openai_responses"/);
   assert.match(toml1, /api_key = "sk-kimi-1"/);
-  assert.match(toml1, /\[models\."aa-active\/gpt-5\.4"\]/);
-  assert.match(toml1, /\[models\."aa-active\/o3"\]/);
+  assert.match(toml1, /\[models\."afield-active\/gpt-5\.4"\]/);
+  assert.match(toml1, /\[models\."afield-active\/o3"\]/);
 
-  // Revert -> clears aa-active provider & models, restores original default_model
+  // Revert -> clears afield-active provider & models, restores original default_model
   store.switch("kimi", null);
   const toml2 = readFileSync(kimiConfigPath, "utf8");
   assert.match(toml2, /^default_model = "kimi-code\/kimi-for-coding"$/m);
-  assert.doesNotMatch(toml2, /aa-active/);
+  assert.doesNotMatch(toml2, /afield-active/);
   assert.match(toml2, /\[providers\.kimi-code\]/);
   assert.match(toml2, /\[mcp\.client\]/);
 });
 
 test("Qwen Code, Goose, and Copilot: config sync + activeLaunchEnv + resolveAgentLaunchSpec precedence", (t) => {
-  const root = makeTempDir(t, "aa-providers-env-");
+  const root = makeTempDir(t, "afield-providers-env-");
   const ccDir = path.join(root, ".cc-switch");
   const qwenDir = path.join(root, ".qwen");
   const gooseConfigDir = path.join(root, ".config", "goose");
@@ -506,11 +506,11 @@ test("Qwen Code, Goose, and Copilot: config sync + activeLaunchEnv + resolveAgen
   const qwenSettings = JSON.parse(readFileSync(path.join(qwenDir, "settings.json"), "utf8"));
   assert.equal(qwenSettings.security.auth.selectedType, "openai");
   assert.equal(qwenSettings.model.name, "qwen-max");
-  assert.equal(qwenSettings.modelProviders.openai.length, 3, "keeps user-oai + adds 2 AA models");
+  assert.equal(qwenSettings.modelProviders.openai.length, 3, "keeps user-oai + adds 2 Afield models");
   assert.equal(qwenSettings.modelProviders.openai[0].id, "user-oai");
   assert.match(readFileSync(path.join(qwenDir, ".env"), "utf8"), /USER_KEY=keep-me/);
-  assert.match(readFileSync(path.join(qwenDir, ".env"), "utf8"), /AA_QWEN_API_KEY="sk-qwen-1"/);
-  assert.deepEqual(store.activeLaunchEnv("qwen"), { AA_QWEN_API_KEY: "sk-qwen-1" });
+  assert.match(readFileSync(path.join(qwenDir, ".env"), "utf8"), /AFIELD_QWEN_API_KEY="sk-qwen-1"/);
+  assert.deepEqual(store.activeLaunchEnv("qwen"), { AFIELD_QWEN_API_KEY: "sk-qwen-1" });
 
   store.switch("qwen", null);
   const qwenRestored = JSON.parse(readFileSync(path.join(qwenDir, "settings.json"), "utf8"));
@@ -520,7 +520,7 @@ test("Qwen Code, Goose, and Copilot: config sync + activeLaunchEnv + resolveAgen
     qwenRestored.modelProviders.openai.map((m: { id: string }) => m.id),
     ["user-oai"],
   );
-  assert.doesNotMatch(readFileSync(path.join(qwenDir, ".env"), "utf8"), /AA_QWEN_API_KEY/);
+  assert.doesNotMatch(readFileSync(path.join(qwenDir, ".env"), "utf8"), /AFIELD_QWEN_API_KEY/);
   assert.match(readFileSync(path.join(qwenDir, ".env"), "utf8"), /USER_KEY=keep-me/);
   assert.equal(store.activeLaunchEnv("qwen"), undefined);
 
@@ -534,19 +534,19 @@ test("Qwen Code, Goose, and Copilot: config sync + activeLaunchEnv + resolveAgen
     models: ["claude-sonnet-4-5", "claude-haiku-4-5"],
   });
   store.switch("goose", gs.id);
-  const gooseCustomPath = path.join(gooseConfigDir, "custom_providers", "aa-active.json");
+  const gooseCustomPath = path.join(gooseConfigDir, "custom_providers", "afield-active.json");
   assert.equal(existsSync(gooseCustomPath), true);
   const gooseCustom = JSON.parse(readFileSync(gooseCustomPath, "utf8"));
   assert.equal(gooseCustom.engine, "anthropic");
-  assert.equal(gooseCustom.api_key_env, "AA_GOOSE_API_KEY");
+  assert.equal(gooseCustom.api_key_env, "AFIELD_GOOSE_API_KEY");
   assert.equal(gooseCustom.models.length, 2);
   const gooseYaml1 = readFileSync(path.join(gooseConfigDir, "config.yaml"), "utf8");
-  assert.match(gooseYaml1, /^GOOSE_PROVIDER: aa-active$/m);
+  assert.match(gooseYaml1, /^GOOSE_PROVIDER: afield-active$/m);
   assert.match(gooseYaml1, /^GOOSE_MODEL: claude-sonnet-4-5$/m);
   assert.match(gooseYaml1, /extensions:\n\s+developer:/);
   assert.deepEqual(store.activeLaunchEnv("goose"), {
-    AA_GOOSE_API_KEY: "sk-goose-1",
-    GOOSE_PROVIDER: "aa-active",
+    AFIELD_GOOSE_API_KEY: "sk-goose-1",
+    GOOSE_PROVIDER: "afield-active",
     GOOSE_MODEL: "claude-sonnet-4-5",
   });
 
@@ -612,7 +612,7 @@ test("Qwen Code, Goose, and Copilot: config sync + activeLaunchEnv + resolveAgen
   assert.equal(store.activeLaunchEnv("copilot"), undefined);
 });
 
-test("Real CLI isolated verification: mcode, kimi, and opencode parse AA-generated configs natively", (t) => {
+test("Real CLI isolated verification: mcode, kimi, and opencode parse Afield-generated configs natively", (t) => {
   const mcodeBin = findBinaryOnPath("mcode");
   const kimiBin = findBinaryOnPath("kimi");
   const opencodeBin = findBinaryOnPath("opencode");
@@ -624,7 +624,7 @@ test("Real CLI isolated verification: mcode, kimi, and opencode parse AA-generat
 
   // 1. MiniMax Code (`mcode provider list --json`)
   if (mcodeBin) {
-    const tmpHome = makeTempDir(t, "aa-live-mcode-");
+    const tmpHome = makeTempDir(t, "afield-live-mcode-");
     const store = new CcSwitchStore(path.join(tmpHome, ".cc-switch"), {
       homeDir: tmpHome,
       minimaxConfigPath: path.join(tmpHome, ".minimax", "config.yaml"),
@@ -650,9 +650,9 @@ test("Real CLI isolated verification: mcode, kimi, and opencode parse AA-generat
         models?: Array<{ modelId?: string; selected?: boolean }>;
       }>;
     };
-    const found = parsedOn.providers?.find((p) => p.providerId === "custom_provider:aa-active");
-    assert.ok(found, `mcode should list custom_provider:aa-active, got: ${rawOn}`);
-    assert.equal(found.active, true, "mcode should mark aa-active as active");
+    const found = parsedOn.providers?.find((p) => p.providerId === "custom_provider:afield-active");
+    assert.ok(found, `mcode should list custom_provider:afield-active, got: ${rawOn}`);
+    assert.equal(found.active, true, "mcode should mark afield-active as active");
     assert.equal(
       found.models?.some((m) => m.modelId === "gpt-4o" && m.selected === true),
       true,
@@ -668,13 +668,13 @@ test("Real CLI isolated verification: mcode, kimi, and opencode parse AA-generat
     const parsedOff = JSON.parse(rawOff) as {
       providers?: Array<{ providerId?: string; active?: boolean }>;
     };
-    const stillPresent = parsedOff.providers?.find((p) => p.providerId === "custom_provider:aa-active");
-    assert.equal(stillPresent, undefined, "mcode should remove aa-active after switching back to official");
+    const stillPresent = parsedOff.providers?.find((p) => p.providerId === "custom_provider:afield-active");
+    assert.equal(stillPresent, undefined, "mcode should remove afield-active after switching back to official");
   }
 
   // 2. Kimi Code (`kimi provider list --json`)
   if (kimiBin) {
-    const tmpHome = makeTempDir(t, "aa-live-kimi-");
+    const tmpHome = makeTempDir(t, "afield-live-kimi-");
     const kimiHome = path.join(tmpHome, "kimi-home");
     const store = new CcSwitchStore(path.join(tmpHome, ".cc-switch"), {
       homeDir: tmpHome,
@@ -694,7 +694,7 @@ test("Real CLI isolated verification: mcode, kimi, and opencode parse AA-generat
       env: { ...process.env, HOME: tmpHome, KIMI_CODE_HOME: kimiHome },
       timeout: 15_000,
     });
-    assert.match(rawOn, /aa-active/, `kimi provider list should recognize aa-active, got: ${rawOn}`);
+    assert.match(rawOn, /afield-active/, `kimi provider list should recognize afield-active, got: ${rawOn}`);
     assert.match(rawOn, /gpt-4o/, `kimi provider list should include configured model, got: ${rawOn}`);
 
     store.switch("kimi", null);
@@ -703,12 +703,12 @@ test("Real CLI isolated verification: mcode, kimi, and opencode parse AA-generat
       env: { ...process.env, HOME: tmpHome, KIMI_CODE_HOME: kimiHome },
       timeout: 15_000,
     });
-    assert.doesNotMatch(rawOff, /aa-active/, "kimi should remove aa-active after switching back to official");
+    assert.doesNotMatch(rawOff, /afield-active/, "kimi should remove afield-active after switching back to official");
   }
 
-  // 3. OpenCode (`opencode models aa-active`)
+  // 3. OpenCode (`opencode models afield-active`)
   if (opencodeBin) {
-    const tmpHome = makeTempDir(t, "aa-live-opencode-");
+    const tmpHome = makeTempDir(t, "afield-live-opencode-");
     const xdgConfig = path.join(tmpHome, ".config");
     const store = new CcSwitchStore(path.join(tmpHome, ".cc-switch"), {
       homeDir: tmpHome,
@@ -724,18 +724,18 @@ test("Real CLI isolated verification: mcode, kimi, and opencode parse AA-generat
       models: ["deepseek-r1", "qwen3-coder"],
     });
     store.switch("opencode", oc.id);
-    const out = execFileSync(opencodeBin, ["models", "aa-active"], {
+    const out = execFileSync(opencodeBin, ["models", "afield-active"], {
       encoding: "utf8",
       env: { ...process.env, HOME: tmpHome, XDG_CONFIG_HOME: xdgConfig },
       timeout: 15_000,
     });
-    assert.match(out, /aa-active\/deepseek-r1/, `opencode should list aa-active/deepseek-r1, got: ${out}`);
-    assert.match(out, /aa-active\/qwen3-coder/, `opencode should list aa-active/qwen3-coder, got: ${out}`);
+    assert.match(out, /afield-active\/deepseek-r1/, `opencode should list afield-active/deepseek-r1, got: ${out}`);
+    assert.match(out, /afield-active\/qwen3-coder/, `opencode should list afield-active/qwen3-coder, got: ${out}`);
   }
 });
 
 test("Model Gateway: modelSpecs display names and reasoning effort write natively for all 7 capable agents", (t) => {
-  const tmpHome = makeTempDir(t, "aa-model-specs-");
+  const tmpHome = makeTempDir(t, "afield-model-specs-");
   const claudeDir = path.join(tmpHome, ".claude");
   const codexHome = path.join(tmpHome, ".codex");
   const piAgentDir = path.join(tmpHome, ".pi", "agent");
@@ -853,9 +853,9 @@ test("Model Gateway: modelSpecs display names and reasoning effort write nativel
   });
   store.switch("pi", piP.id);
   const piModelsLive = JSON.parse(readFileSync(path.join(piAgentDir, "models.json"), "utf8")) as {
-    providers: { "aa-active": { models: Array<{ id: string; name: string; reasoning?: boolean }> } };
+    providers: { "afield-active": { models: Array<{ id: string; name: string; reasoning?: boolean }> } };
   };
-  assert.deepEqual(piModelsLive.providers["aa-active"].models, [
+  assert.deepEqual(piModelsLive.providers["afield-active"].models, [
     { id: "m-reason", name: "Deep Thinker", reasoning: true },
     { id: "m-fast", name: "Fast Model", reasoning: false },
   ]);
@@ -884,14 +884,14 @@ test("Model Gateway: modelSpecs display names and reasoning effort write nativel
     });
     store.switch(app, p.id);
     const live = JSON.parse(readFileSync(cfgPath, "utf8")) as {
-      provider: { "aa-active": { models: Record<string, Record<string, unknown>> } };
+      provider: { "afield-active": { models: Record<string, Record<string, unknown>> } };
     };
-    assert.deepEqual(live.provider["aa-active"].models["o3-pro"], {
+    assert.deepEqual(live.provider["afield-active"].models["o3-pro"], {
       name: "O3 Pro",
       reasoning: true,
       options: { reasoningEffort: "medium" },
     });
-    assert.deepEqual(live.provider["aa-active"].models["gpt-4o-mini"], {
+    assert.deepEqual(live.provider["afield-active"].models["gpt-4o-mini"], {
       name: "4o Mini",
       reasoning: false,
     });

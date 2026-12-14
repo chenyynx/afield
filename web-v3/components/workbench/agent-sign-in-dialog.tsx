@@ -1,6 +1,6 @@
 "use client"
 
-// Signing in to an agent on a device (`aa.v3.Agents/sign_in` + `aap.v1.Agents/get_agents`):
+// Signing in to an agent on a device (`afield.v1.Agents/sign_in` + `aap.v1.Agents/get_agents`):
 // merges runtime AAP auth methods (oauth_url, device_code, api_key with FormField[], external_cli)
 // with catalog terminal login commands, handles `pending_external` instructions/codes/URLs with explicit
 // post-sign-in verification, and attaches `TerminalView` for `terminal` sign-ins.
@@ -193,7 +193,7 @@ function SignInBody({
         return
       }
       if (res.status === "terminal") {
-        if (method.id === "aa:program") {
+        if (method.id === "afield:program") {
           await openTerminal(method)
         } else if (res.terminal) {
           await openTerminalFromCommand(res.terminal.command, res.terminal.args)

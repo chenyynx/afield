@@ -1,4 +1,4 @@
-"""Initial clean AA v3 control plane schema.
+"""Initial clean Afield v3 control plane schema.
 
 Revision ID: v3_1
 Revises:
@@ -10,7 +10,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-from aa_control.infra.db.schema import metadata
+from afield_control.infra.db.schema import metadata
 
 revision = "v3_1"
 down_revision = None

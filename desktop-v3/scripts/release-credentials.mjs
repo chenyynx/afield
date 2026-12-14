@@ -1,7 +1,7 @@
 /**
  * Environment-driven signing and notarization selection for `dist:mac` / `dist:win` / `dist:linux`.
  *
- * Inherited from AA v2 (`desktop-workbench/scripts/release-credentials.mjs`) so existing Keychain
+ * Inherited from Afield v2 (`desktop-workbench/scripts/release-credentials.mjs`) so existing Keychain
  * identities, notarytool profiles, App Store Connect API keys, and CI secrets work verbatim:
  *
  * - A credential group is all-or-nothing, so a half-configured release fails before anything is packaged.

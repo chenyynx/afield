@@ -1,10 +1,10 @@
-# AA v3 终端：控制权、第一帧与滚动
+# Afield v3 终端：控制权、第一帧与滚动
 
-状态：已定稿（2026-11-22）。服务定义见 [_deprecated/contracts/aa-v3/1.0/terminals.schema.json](../../_deprecated/contracts/aa-v3/1.0/terminals.schema.json)（旧契约，重写时迁入新契约），总体架构见 [next-architecture-proposal.md](next-architecture-proposal.md)。
+状态：已定稿（2026-11-22）。服务定义见 [_deprecated/contracts/afield-v1/1.0/terminals.schema.json](../../_deprecated/contracts/afield-v1/1.0/terminals.schema.json)（旧契约，重写时迁入新契约），总体架构见 [next-architecture-proposal.md](next-architecture-proposal.md)。
 
 ## 1. 前提
 
-- 终端跑在工作设备上，由 Connector 的 `aa.v3.Terminals` 提供，客户端经隧道 `attach`。
+- 终端跑在工作设备上，由 Connector 的 `afield.v1.Terminals` 提供，客户端经隧道 `attach`。
 - 一个终端可以同时被多台设备查看，但**同一时间只有一台设备能输入和改尺寸**。
 - 四端用同一套 xterm.js 终端组件渲染：Web 直接用，Desktop 和移动端在 WebView 里加载同一份打包产物。移动端的原生层只负责连接、缓存和叠在 WebView 上的原生控件（扩展键栏），WebView 自己不联网。
 

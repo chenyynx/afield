@@ -1,4 +1,4 @@
-# Agents Anywhere v3 CI/CD 编译与发布指南
+# Afield v3 CI/CD 编译与发布指南
 
 v3 的自动编译、打包与发布由 [`.github/workflows/release-v3.yml`](../../.github/workflows/release-v3.yml) 统一编排，覆盖三类交付产物与 GitHub Release 聚合：
 
@@ -7,8 +7,8 @@ v3 的自动编译、打包与发布由 [`.github/workflows/release-v3.yml`](../
 | **Desktop v3（CI）** | Windows x64（NSIS `.exe` + `latest.yml`）、Linux x64 & arm64（`.AppImage` / `.deb` + `latest-linux*.yml`）；**macOS Universal 签名公证包改为本地编译上传** | GitHub Actions Artifact + GitHub Release（含 `SHA256SUMS.txt`） |
 | **Android v3（CI）** | 原生 Jetpack Compose + Liquid Glass 客户端（内嵌 `web-v3/out-mobile` 静态包与 `MiSans VF`），签名产出 `.apk` 与 `.aab` | GitHub Actions Artifact + GitHub Release（含 `SHA256SUMS.txt`） |
 | **iOS / iPadOS v3（本地）** | 原生 Swift 6 客户端 + 通知服务扩展 + 灵动岛扩展（内嵌 `web-v3/out-mobile` 静态包与 `PrivacyInfo.xcprivacy`） | TestFlight / App Store Connect（本地 Xcode Archive 上传） |
-| **Server v3 Docker** | `aa-control`（`server-v3`）、`aa-web`（`web-v3`）、`aa-router`（`meshcall-router`），原生双架构 `linux/amd64` + `linux/arm64` 合并 Manifest | `ghcr.io/anywhere-labs/aa-{control,web,router}` |
-| **Connector & Orches CLI** | `@agents-anywhere/connector`（提供 `aa-connector` 与 `orches` 命令，自动打包 vendored AAP 并执行独立 `npm install` + 真实 `serve --rpc` 冒烟测试） | npm Registry（`--provenance --access public`）+ GitHub Release `.tgz` 附件 |
+| **Server v3 Docker** | `afield-control`（`server-v3`）、`afield-web`（`web-v3`）、`afield-router`（`meshcall-router`），原生双架构 `linux/amd64` + `linux/arm64` 合并 Manifest | `ghcr.io/chenyynx/afield-{control,web,router}` |
+| **Connector & Orches CLI** | `@afield/connector`（提供 `afield-connector` 与 `orches` 命令，自动打包 vendored AAP 并执行独立 `npm install` + 真实 `serve --rpc` 冒烟测试） | npm Registry（`--provenance --access public`）+ GitHub Release `.tgz` 附件 |
 
 ---
 
@@ -22,7 +22,7 @@ v3 的自动编译、打包与发布由 [`.github/workflows/release-v3.yml`](../
 - `desktop-v3/package.json`
 - `web-v3/package.json`
 - `server-v3/pyproject.toml`（基础 `X.Y.Z` 需一致，预发布可写成 `3.0.0` 或 PEP 440 `3.0.0b5`）
-- `ios-v3/Info.plist`（`AADisplayVersion`，如 `3.0.0-beta.5`）与 `ios-v3/AgentsAnywhere.xcodeproj/project.pbxproj`（三个目标统一的 `MARKETING_VERSION` 如 `3.0.0` 与递增整数 `CURRENT_PROJECT_VERSION`）
+- `ios-v3/Info.plist`（`AADisplayVersion`，如 `3.0.0-beta.5`）与 `ios-v3/Afield.xcodeproj/project.pbxproj`（三个目标统一的 `MARKETING_VERSION` 如 `3.0.0` 与递增整数 `CURRENT_PROJECT_VERSION`）
 
 推送 `v3.*` Tag 后自动触发全量构建与发布：
 
@@ -69,9 +69,9 @@ cd desktop-v3 && corepack yarn dist:mac
 
 # 发版时上传 macOS 产物到已创建的 GitHub Release
 gh release upload v3.0.0-beta.x \
-  release/AgentsAnywhere-*-mac-universal.dmg \
-  release/AgentsAnywhere-*-mac-universal.zip \
-  release/AgentsAnywhere-*-mac-universal.zip.blockmap \
+  release/Afield-*-mac-universal.dmg \
+  release/Afield-*-mac-universal.zip \
+  release/Afield-*-mac-universal.zip.blockmap \
   release/*-mac.yml --clobber
 ```
 
@@ -88,19 +88,19 @@ gh release upload v3.0.0-beta.x \
 
 | Variable 名称 | 说明 |
 | --- | --- |
-| `AA_DESKTOP_UPDATE_FEED_URL` | 覆盖默认正式版 Generic 更新 Feed 地址 |
-| `AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL` | 覆盖预发布更新 Feed 地址 |
+| `AFIELD_DESKTOP_UPDATE_FEED_URL` | 覆盖默认正式版 Generic 更新 Feed 地址 |
+| `AFIELD_DESKTOP_UPDATE_PRERELEASE_FEED_URL` | 覆盖预发布更新 Feed 地址 |
 
 ### npm 发布（参考 `meshcall`，支持首次 Token + 后续 OIDC Trusted Publishing）
 
 在仓库 Settings → **Environments** 中配置名为 `npm` 的环境：
 
-1. **首次发布 `@agents-anywhere/connector`**（包尚未在 npmjs.com 上存在时）：
-   - 在 `npm` 环境下添加 Secret `NPM_TOKEN`（拥有 `@agents-anywhere` 发布权限的 Granular Access Token）。
+1. **首次发布 `@afield/connector`**（包尚未在 npmjs.com 上存在时）：
+   - 在 `npm` 环境下添加 Secret `NPM_TOKEN`（拥有 `@afield` 发布权限的 Granular Access Token）。
    - 推送 Tag（或手动勾选 `publish_npm`）完成首次带 `--provenance` 发布。
 2. **切换为无密钥 Trusted Publishing（OIDC，推荐）**：
    - 包创建后，在 npmjs.com 该包的 **Settings → Publishing access → Trusted Publisher** 中绑定：
-     - Repository：`anywhere-labs/Agents-Anywhere`
+     - Repository：`chenyynx/afield`
      - Workflow：`release-v3.yml`
      - Environment：`npm`
    - 删除 GitHub `npm` 环境中的 `NPM_TOKEN`；后续发布将直接通过 `id-token: write` OIDC 鉴权并自动附带 provenance，且对已发布版本天然幂等跳过。
@@ -110,7 +110,7 @@ gh release upload v3.0.0-beta.x \
 ## 本地调试命令
 
 ```bash
-# 本地验证 @agents-anywhere/connector 打包 + 独立 npm install + 真实 serve --rpc 冒烟
+# 本地验证 @afield/connector 打包 + 独立 npm install + 真实 serve --rpc 冒烟
 cd connector-v3 && corepack yarn pack:npm --smoke
 
 # 本地验证 Desktop 打包（按当前平台）
@@ -127,27 +127,27 @@ iOS v3 依赖 Xcode 26/27 SDK（原生 Liquid Glass），因此由具备 Apple D
    ```bash
    ./ios-v3/scripts/bootstrap.sh --clone
    cp ios-v3/Config/LocalSigning.xcconfig.example ios-v3/Config/LocalSigning.xcconfig
-   # 编辑 ios-v3/Config/LocalSigning.xcconfig，填入 DEVELOPMENT_TEAM（以及可选的正式 AA_BUNDLE_ID_PREFIX）
+   # 编辑 ios-v3/Config/LocalSigning.xcconfig，填入 DEVELOPMENT_TEAM（以及可选的正式 AFIELD_BUNDLE_ID_PREFIX）
    ```
 2. **构建最新 `web-v3` 移动端嵌入包并执行发布前自检**：
    ```bash
-   (cd web-v3 && AA_MOBILE_EMBED=1 corepack yarn mobile:build)
+   (cd web-v3 && AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build)
    ./ios-v3/scripts/preflight-release.sh
    ```
    > Release / Archive 构建已加硬校验：若缺少 `web-v3/out-mobile/index.html` 或 `_next/`，Xcode 构建阶段会直接失败，避免误发占位回退页。
 3. **归档并上传 TestFlight**：
    ```bash
-   xcodebuild -project ios-v3/AgentsAnywhere.xcodeproj \
-     -scheme AgentsAnywhere \
+   xcodebuild -project ios-v3/Afield.xcodeproj \
+     -scheme Afield \
      -configuration Release \
      -destination 'generic/platform=iOS' \
-     -archivePath ios-v3/build/AgentsAnywhere.xcarchive \
+     -archivePath ios-v3/build/Afield.xcarchive \
      -allowProvisioningUpdates \
      archive
    ```
    在 Xcode Organizer（或 `xcodebuild -exportArchive`）中以 **App Store Connect** 方式上传。分发签名时，Xcode 会根据 Distribution 配置文件自动将 `aps-environment` 设为 `production`。
 4. **App Store Connect 合规提示**：
-   - `AgentsAnywhere`、`AgentsAnywhereNotificationService`、`AgentsAnywhereLiveActivity` 与 `AAClientCore` 均已自带 `PrivacyInfo.xcprivacy`（`CA92.1` + `C617.1`，无广告追踪）。
+   - `Afield`、`AfieldNotificationService`、`AfieldLiveActivity` 与 `AfieldClientCore` 均已自带 `PrivacyInfo.xcprivacy`（`CA92.1` + `C617.1`，无广告追踪）。
    - 出口加密合规：应用实现 `Noise_IK` + `AES-GCM` 端到端加密，首次提交 TestFlight 时请按实际合规要求在 App Store Connect 填写申报。
 
 ### 生产环境 `server-v3` APNs 推送配置（启用离线通知与灵动岛后台更新）
@@ -156,9 +156,9 @@ iOS v3 依赖 Xcode 26/27 SDK（原生 Liquid Glass），因此由具备 Apple D
 
 | 环境变量 | 说明 |
 | --- | --- |
-| `AA_IOS_PUSH_PROVIDER` | 建议 `auto`（仅配 APNs 时自动走直连 APNs）或显式 `apns` |
-| `AA_APNS_KEY` | Apple Developer 签发的 `.p8` 私钥 PEM 原文（在 `.env` 单行里将换行写成 `\n`，服务端会自动还原；若改为容器内挂载 `.p8` 文件，也可改配容器环境变量 `AA_CONTROL_APNS_KEY_PATH` 指向文件路径，二者只配其一） |
-| `AA_APNS_KEY_ID` | 10 位 Key ID（下载 `AuthKey_<KEY_ID>.p8` 文件名里的 10 位字符） |
-| `AA_APNS_TEAM_ID` | 10 位 Apple Developer Team ID（Membership 页面里的 Team ID） |
-| `AA_APNS_BUNDLE_ID` | 主 App Bundle ID（默认 `dev.agentsanywhere.v3`，如改用正式 ID 须一致；服务端会自动向 `<bundle_id>.push-type.liveactivity` 发灵动岛推送） |
-| `AA_APNS_ENVIRONMENT` | TestFlight / App Store 正式包填 `production`；Xcode USB 调试包填 `sandbox` |
+| `AFIELD_IOS_PUSH_PROVIDER` | 建议 `auto`（仅配 APNs 时自动走直连 APNs）或显式 `apns` |
+| `AFIELD_APNS_KEY` | Apple Developer 签发的 `.p8` 私钥 PEM 原文（在 `.env` 单行里将换行写成 `\n`，服务端会自动还原；若改为容器内挂载 `.p8` 文件，也可改配容器环境变量 `AFIELD_CONTROL_APNS_KEY_PATH` 指向文件路径，二者只配其一） |
+| `AFIELD_APNS_KEY_ID` | 10 位 Key ID（下载 `AuthKey_<KEY_ID>.p8` 文件名里的 10 位字符） |
+| `AFIELD_APNS_TEAM_ID` | 10 位 Apple Developer Team ID（Membership 页面里的 Team ID） |
+| `AFIELD_APNS_BUNDLE_ID` | 主 App Bundle ID（默认 `dev.afield.v3`，如改用正式 ID 须一致；服务端会自动向 `<bundle_id>.push-type.liveactivity` 发灵动岛推送） |
+| `AFIELD_APNS_ENVIRONMENT` | TestFlight / App Store 正式包填 `production`；Xcode USB 调试包填 `sandbox` |

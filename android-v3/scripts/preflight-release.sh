@@ -39,8 +39,8 @@ if [ -x "$ANDROID_DIR/scripts/sync-contracts.sh" ]; then
   fi
   if [ -n "${MESHCALL_BIN:-}" ] || command -v meshcall >/dev/null 2>&1 || [ -x "$SIBLING_MESHCALL" ]; then
     "$ANDROID_DIR/scripts/sync-contracts.sh" --check
-  elif [ "${AA_REQUIRE_CONTRACTS_CHECK:-0}" = "1" ]; then
-    echo "ERROR: meshcall CLI not found and AA_REQUIRE_CONTRACTS_CHECK=1." >&2
+  elif [ "${AFIELD_REQUIRE_CONTRACTS_CHECK:-0}" = "1" ]; then
+    echo "ERROR: meshcall CLI not found and AFIELD_REQUIRE_CONTRACTS_CHECK=1." >&2
     exit 1
   else
     echo "    WARNING: meshcall CLI not found; skipped Kotlin contract drift check (install meshcall or set MESHCALL_BIN to enforce)."
@@ -52,7 +52,7 @@ echo "==> [4/6] Running :core JVM unit tests (SAS, SessionMerge, SidebarTree, Tu
 
 echo "==> [5/6] Checking mobile web-embed bundle availability"
 if [ -f "$ANDROID_DIR/app/src/main/assets/web-embed/index.html" ]; then
-  echo "    Found real Next.js AA_MOBILE_EMBED=1 bundle."
+  echo "    Found real Next.js AFIELD_MOBILE_EMBED=1 bundle."
 else
   echo "    WARNING: web-embed/index.html not synced yet (OK for debug; Release build requires ./scripts/sync-web-embed.sh)."
 fi

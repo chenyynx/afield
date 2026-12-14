@@ -14,7 +14,7 @@ import {
 } from "../src/common/paths.js";
 
 function makeTempDir(t: test.TestContext): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-connector-v3-storage-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-connector-v3-storage-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -91,15 +91,15 @@ test("StateDb merges legacy Windows drive spellings without dropping project pre
   const session = initial.upsertSessionMeta({ nativeSessionId: "ide", agentId: "agy", cwd: "/old", title: "IDE session" });
   initial.close();
 
-  const canonicalCwd = "D:\\anywhere-labs";
-  const legacyCwd = "d:/anywhere-labs/";
+  const canonicalCwd = "D:\\chenyynx";
+  const legacyCwd = "d:/chenyynx/";
   const raw = new DatabaseSync(initial.dbPath);
   try {
     raw.prepare("DELETE FROM kv WHERE key = ?").run("migration:windows_project_paths");
     const insert = raw.prepare(
       "INSERT INTO projects (id, cwd, name, pinned, sort_key, archived, manual, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
-    insert.run("canonical", canonicalCwd, "anywhere-labs", 0, "b", 0, 0, "2026-12-01", "2026-12-03");
+    insert.run("canonical", canonicalCwd, "chenyynx", 0, "b", 0, 0, "2026-12-01", "2026-12-03");
     insert.run("legacy", legacyCwd, "My workspace", 1, "a", 1, 1, "2026-12-02", "2026-12-02");
     raw.prepare("UPDATE sessions_meta SET cwd = ? WHERE id = ?").run(legacyCwd, session.id);
   } finally {
@@ -227,14 +227,14 @@ test("StateDb enforces zero-message-body sidecar guard and profile logout vs unb
   );
 
   // Profiles: normal logout preserves binding and paired_clients; unbind cascades deletion.
-  const pid = computeProfileId("https://aa.example.com", "user-42");
-  db.upsertProfileAuth(pid, "https://aa.example.com", "user-42", {
+  const pid = computeProfileId("https://afield.example.com", "user-42");
+  db.upsertProfileAuth(pid, "https://afield.example.com", "user-42", {
     accessToken: "at-1",
     refreshToken: "rt-1",
     accessLevel: "full",
     user: { id: "user-42", email: "u@example.com" },
   });
-  db.upsertProfileBinding(pid, "https://aa.example.com", "user-42", {
+  db.upsertProfileBinding(pid, "https://afield.example.com", "user-42", {
     enrollOnline: true,
     mode: "encrypted",
     deviceId: "dev-uuid-1",
@@ -386,12 +386,12 @@ test("StateDb persists scratchDirs, manual project flags, prunes auto scratch pr
   // Scratch path helpers: production connector-v3 sibling vs isolated dataDir
   const fakeHome = path.join(dir, "fake-home");
   assert.equal(
-    resolveScratchWorkspacesDir(path.join(fakeHome, ".agents-anywhere", "connector-v3")),
-    path.join(fakeHome, ".agents-anywhere", "workspaces").replace(/^\/var\//, "/private/var/").replace(/^\/tmp\//, "/private/tmp/").length > 0
-      ? resolveScratchWorkspacesDir(path.join(fakeHome, ".agents-anywhere", "connector-v3"))
+    resolveScratchWorkspacesDir(path.join(fakeHome, ".afield", "connector-v3")),
+    path.join(fakeHome, ".afield", "workspaces").replace(/^\/var\//, "/private/var/").replace(/^\/tmp\//, "/private/tmp/").length > 0
+      ? resolveScratchWorkspacesDir(path.join(fakeHome, ".afield", "connector-v3"))
       : "",
   );
-  assert.ok(resolveScratchWorkspacesDir(path.join(fakeHome, ".agents-anywhere", "connector-v3")).endsWith(`${path.sep}.agents-anywhere${path.sep}workspaces`));
+  assert.ok(resolveScratchWorkspacesDir(path.join(fakeHome, ".afield", "connector-v3")).endsWith(`${path.sep}.afield${path.sep}workspaces`));
   assert.ok(resolveScratchWorkspacesDir(dir).endsWith(`${path.sep}workspaces`));
 
   const allocated = allocateScratchWorkspaceSync(dir, () => Date.UTC(2026, 11, 4, 12, 0, 0));

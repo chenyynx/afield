@@ -8,10 +8,10 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
 repo_root="$(cd "$here/.." && pwd)"
-out_dir="$here/Packages/AAClientCore/Sources/AAClientCore/Generated"
+out_dir="$here/Packages/AfieldClientCore/Sources/AfieldClientCore/Generated"
 
-control_contract="$repo_root/server-v3/generated/aa-v3-control.meshcall.json"
-connector_contract="$repo_root/connector-v3/generated/aa-v3-connector.meshcall.json"
+control_contract="$repo_root/server-v3/generated/afield-v1-control.meshcall.json"
+connector_contract="$repo_root/connector-v3/generated/afield-v1-connector.meshcall.json"
 
 meshcall_bin="${MESHCALL_BIN:-}"
 if [[ -z "$meshcall_bin" ]]; then
@@ -35,12 +35,12 @@ fi
 generate_into() {
   local dest="$1"
   mkdir -p "$dest"
-  "$meshcall_bin" generate "$control_contract"   --language swift --service aa.v3.Control   --single-file --output "$dest/ControlClient.swift" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language swift --service aa.v3.Device    --single-file --output "$dest/DeviceClient.swift" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language swift --service aa.v3.Agents    --single-file --output "$dest/AgentsClient.swift" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language swift --service aa.v3.Terminals --single-file --output "$dest/TerminalsClient.swift" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language swift --service aa.v3.Logs      --single-file --output "$dest/LogsClient.swift" >/dev/null
-  "$meshcall_bin" generate "$connector_contract" --language swift --service aa.v3.Previews  --single-file --output "$dest/PreviewsClient.swift" >/dev/null
+  "$meshcall_bin" generate "$control_contract"   --language swift --service afield.v1.Control   --single-file --output "$dest/ControlClient.swift" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language swift --service afield.v1.Device    --single-file --output "$dest/DeviceClient.swift" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language swift --service afield.v1.Agents    --single-file --output "$dest/AgentsClient.swift" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language swift --service afield.v1.Terminals --single-file --output "$dest/TerminalsClient.swift" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language swift --service afield.v1.Logs      --single-file --output "$dest/LogsClient.swift" >/dev/null
+  "$meshcall_bin" generate "$connector_contract" --language swift --service afield.v1.Previews  --single-file --output "$dest/PreviewsClient.swift" >/dev/null
 }
 
 if [[ "${1:-}" == "--check" ]]; then

@@ -47,7 +47,7 @@ function makeMemoryCipher(opts: { available?: boolean; reEncrypt?: boolean } = {
 }
 
 test("SecureStore encrypts atomically with 0600 mode, re-encrypts on rotation, and refuses Linux basic_text", async (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-sec-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-sec-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "secure-store.json");
 
@@ -107,23 +107,23 @@ test("SecureStore encrypts atomically with 0600 mode, re-encrypts on rotation, a
 });
 
 test("SettingsStore normalizes URLs and allows clearing to empty string", (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-set-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-set-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const store = new SettingsStore(path.join(dir, "settings.json"), { controlUrl: "" });
   assert.deepEqual(store.get(), { controlUrl: "" });
-  assert.equal(normalizeControlUrl("https://aa.example.test///"), "https://aa.example.test");
+  assert.equal(normalizeControlUrl("https://afield.example.test///"), "https://afield.example.test");
   assert.equal(normalizeControlUrl("  "), "");
   assert.throws(() => normalizeControlUrl("ftp://bad.test"), /http\(s\)/);
 
   store.update({
-    controlUrl: "https://aa.example.test/",
+    controlUrl: "https://afield.example.test/",
     theme: "light",
     locale: "en",
     localOnlyProfiles: ["prof-1", "prof-1"],
     windowBounds: { x: 100, y: 80, width: 1280, height: 800, maximized: false },
   });
   const reloaded = new SettingsStore(path.join(dir, "settings.json"), { controlUrl: "" });
-  assert.equal(reloaded.get().controlUrl, "https://aa.example.test");
+  assert.equal(reloaded.get().controlUrl, "https://afield.example.test");
   assert.equal(reloaded.get().theme, "light");
   assert.equal(reloaded.get().locale, "en");
   assert.deepEqual(reloaded.get().localOnlyProfiles, ["prof-1"]);
@@ -132,30 +132,30 @@ test("SettingsStore normalizes URLs and allows clearing to empty string", (t) =>
 
 test("deepLinkRoute, parseEnvOutput, and version compatibility helpers", () => {
   assert.equal(
-    deepLinkRoute("dev.agentsanywhere.desktop.v3://oauth/tokens/callback?code=abc&state=1"),
+    deepLinkRoute("dev.afield.desktop.v3://oauth/tokens/callback?code=abc&state=1"),
     "/oauth/tokens/callback?code=abc&state=1",
   );
   assert.equal(
     deepLinkRoute(
-      "dev.agentsanywhere.desktop.v3://auth/desktop-login?server=https%3A%2F%2Fv3.example.test%2Fapi%2Fcontrol&user_id=u1&token=aaml_12345678901234567890",
+      "dev.afield.desktop.v3://auth/desktop-login?server=https%3A%2F%2Fv3.example.test%2Fapi%2Fcontrol&user_id=u1&token=aaml_12345678901234567890",
     ),
     "/auth/desktop-login?server=https%3A%2F%2Fv3.example.test%2Fapi%2Fcontrol&user_id=u1&token=aaml_12345678901234567890",
   );
-  assert.equal(deepLinkRoute("dev.agentsanywhere.desktop.v3://settings#encryption"), "/settings#encryption");
-  assert.equal(deepLinkRoute("dev.agentsanywhere.desktop.v3://claim?code=K7M2-9P4X"), "/claim?code=K7M2-9P4X");
-  assert.equal(deepLinkRoute("dev.agentsanywhere.desktop.v3://orches"), "/orches");
-  assert.equal(deepLinkRoute("dev.agentsanywhere.desktop.v3://orches/conv-1"), "/orches/conv-1");
-  assert.equal(deepLinkRoute("dev.agentsanywhere.desktop.v3://sessions/dev-1/ses-2"), "/sessions/dev-1/ses-2");
-  assert.equal(deepLinkRoute("dev.agentsanywhere.desktop.v3://devices/dev-1"), "/devices/dev-1");
+  assert.equal(deepLinkRoute("dev.afield.desktop.v3://settings#encryption"), "/settings#encryption");
+  assert.equal(deepLinkRoute("dev.afield.desktop.v3://claim?code=K7M2-9P4X"), "/claim?code=K7M2-9P4X");
+  assert.equal(deepLinkRoute("dev.afield.desktop.v3://orches"), "/orches");
+  assert.equal(deepLinkRoute("dev.afield.desktop.v3://orches/conv-1"), "/orches/conv-1");
+  assert.equal(deepLinkRoute("dev.afield.desktop.v3://sessions/dev-1/ses-2"), "/sessions/dev-1/ses-2");
+  assert.equal(deepLinkRoute("dev.afield.desktop.v3://devices/dev-1"), "/devices/dev-1");
   assert.equal(deepLinkRoute("https://evil.test/settings"), null);
-  assert.equal(deepLinkRoute("dev.agentsanywhere.desktop.v3://unknown/route"), null);
-  assert.equal(deepLinkRoute("dev.agentsanywhere.desktop.v3://devices/.."), null);
+  assert.equal(deepLinkRoute("dev.afield.desktop.v3://unknown/route"), null);
+  assert.equal(deepLinkRoute("dev.afield.desktop.v3://devices/.."), null);
   assert.equal(
-    deepLinkFromArgv(["electron", ".", "dev.agentsanywhere.desktop.v3://settings"]),
+    deepLinkFromArgv(["electron", ".", "dev.afield.desktop.v3://settings"]),
     "/settings",
   );
 
-  const env = parseEnvOutput("motd banner\n__AA_DESKTOP_ENV__PATH=/opt/bin:/usr/bin\0FOO=bar=baz\0");
+  const env = parseEnvOutput("motd banner\n__AFIELD_DESKTOP_ENV__PATH=/opt/bin:/usr/bin\0FOO=bar=baz\0");
   assert.equal(env.PATH, "/opt/bin:/usr/bin");
   assert.equal(env.FOO, "bar=baz");
 

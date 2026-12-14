@@ -182,7 +182,7 @@ Connector 从 offline 变为 online，或首次 online 时，watcher 会：
 
 此前唯一的写入点在 `handleCreate`：用户改了选项但没有马上发起创建时，选择不会进入 preference。这次把写入放到各个有效选择回调中；`handleCreate` 只保留最终兜底，因此“选择”和“创建请求是否成功”不再绑定。
 
-本地存储键仍是 `aa-new-session-preference-v1`。数据是浏览器 `localStorage`，不是 Server preference API。结构概念如下：
+本地存储键仍是 `afield-new-session-preference-v1`。数据是浏览器 `localStorage`，不是 Server preference API。结构概念如下：
 
 ```json
 {
@@ -239,7 +239,7 @@ catalog 变空，composer 会清空当前选择；但设备、Agent 和 selectio
 具体约束如下：
 
 - Connector 离线时可以清空临时选择并显示“无设备”，但这个状态不会写入
-  `aa-new-session-preference-v1`。
+  `afield-new-session-preference-v1`。
 - 同一 Connector 重新上线后，只要 preference 指定的设备和 Agent 再次出现在
   inventory 中，就优先恢复它们，而不是固定选择第一个可用项。
 - Model、Reasoning/Effort 和 Permission 沿用 composer 原来的 catalog fallback：
@@ -292,7 +292,7 @@ inventory/presence 和 preference 测试已补齐。当前行为：
 ### 本轮不需要新增的接口/功能
 
 - 不需要新增或修改 Desktop 与 Web 之间的 preference IPC。
-- `desktop-next` 主进程不需要保存或桥接 `aa-new-session-preference-v1`；Desktop
+- `desktop-next` 主进程不需要保存或桥接 `afield-new-session-preference-v1`；Desktop
   Workbench renderer 仍按 Web 的浏览器 `localStorage` 逻辑读写它。
 - `desktop-next` 不需要增加 runtime 创建 UI，也不需要在 Electron 主进程中创建默认 Codex/Claude runtime。
 - 不需要因为本轮 preference 改动修改 Connector 配置文件格式或公开 endpoint。
@@ -316,7 +316,7 @@ inventory/presence 和 preference 测试已补齐。当前行为：
 
 ## 前端组手测路径
 
-建议在干净的浏览器 profile 或清除旧的 `aa-new-session-preference-v1` 后执行：
+建议在干净的浏览器 profile 或清除旧的 `afield-new-session-preference-v1` 后执行：
 
 1. 打开 New Session，此时没有在线设备；确认 composer 不会永久卡在空选项。
 2. 启动或重新连接 Desktop Connector；等待 runtime discovery 完成，确认设备/Agent/Model/Permission 选项出现。
@@ -355,8 +355,8 @@ Desktop Workbench 后续同步时执行：
 cd desktop-workbench
 yarn test:main
 yarn renderer:typecheck
-yarn workspace agents-anywhere-desktop-renderer test
-yarn workspace agents-anywhere-desktop-renderer protocol:check
+yarn workspace afield-desktop-renderer test
+yarn workspace afield-desktop-renderer protocol:check
 ```
 
 ## 代码提交范围
@@ -571,7 +571,7 @@ Chrome/WebKit 通过 12 组中英文、深浅色、1440px/390px/320px 布局检�
   弹窗不丢失在线发现，完成后也不再由 Demo 提前关闭后续配置窗口。
 - 配对、预览、消息和服务配置的复制入口使用同一剪贴板回退，只在真实成功后
   提示成功。配对命令和手机登录二维码使用当前 Desktop 登录的 Server 地址，
-  OAuth 指引使用对应 Web origin，避免生成 `aa-workbench://web` 内部地址。
+  OAuth 指引使用对应 Web origin，避免生成 `afield-workbench://web` 内部地址。
 - 新会话、工作目录与项目创建完整同步 Web 行为：内容宽度下划线与相邻箭头，
   两种模式都默认家目录，有现成项目则直接显示/复用；按设备、路径、名称填写
   新项目，通过输入框末尾的按钮直接选择目录，名称自动去重且可修改，提交后
@@ -688,7 +688,7 @@ Web 16 项认证测试、Desktop 7 项密码派生测试及两端 TypeScript 检
 `feat/benson-0905` 已接通 DSH 官方模型、effort、权限和 Agent 模式目录，
 在新建时显式初始化，支持会话内切换及 PNG/JPEG/WebP/GIF 图片发送。
 Web 与 Desktop renderer 均已同步模型标签、配置选项名称/禁用原因、图片
-白名单和状态回显；继续使用现有 AA 新会话偏好机制，不从 DSH 默认值覆盖。
+白名单和状态回显；继续使用现有 Afield 新会话偏好机制，不从 DSH 默认值覆盖。
 这次没有重新替换 Desktop renderer，也没有改动其原生窗口和传输边界。
 
 基于 `5c99b42d`，Web 219 项、Desktop renderer 205 项、主进程 90 项测试
@@ -705,7 +705,7 @@ Web 与 Desktop renderer 均已同步模型标签、配置选项名称/禁用原
 
 Desktop 和插件通过 `-32009 / connector_already_running` 处理冲突、提供
 重试并保留私有绑定；两端不再自行检查 PID 或追加 ID。安装信息继续由
-Desktop 校验和发布，插件只读。共享状态升级为 `.agents-anywhere/connector-runtime.json`
+Desktop 校验和发布，插件只读。共享状态升级为 `.afield/connector-runtime.json`
 的 v2 格式，旧文件由 Python 迁移，详见 [v2 契约](../../../contracts/local-machine/2.0/README.md)。
 
 本地插件 102 项、Connector 84 项、Desktop 主进程 85 项通过。Linux 暴露的
@@ -715,30 +715,30 @@ Desktop 校验和发布，插件只读。共享状态升级为 `.agents-anywhere
 
 ### DSH 回退至图片功能之前（2026-09-08）
 
-用户实测反馈：AA → DSH 的 RPC 生效，但 DSH 会话自动同步和数据回传异常。
+用户实测反馈：Afield → DSH 的 RPC 生效，但 DSH 会话自动同步和数据回传异常。
 按要求在 `codex/dsh-before-images` 撤回 `742d09be` 中的 DSH 图片与配置扩展，
 恢复 `65ad5d9f` 的文本运行时，同时撤回 `8535885b` 提前加入同步模块的新
 配置读取依赖。Python Host 实时发布通道、启动互斥、ID 历史和 Desktop
-安装信息职责保留；Web/Desktop 的通用功能与 AA 新会话偏好没有回退。
+安装信息职责保留；Web/Desktop 的通用功能与 Afield 新会话偏好没有回退。
 
 插件 92 项、Connector 81 项、Server 相关 76 项本地通过；端到端探针确认
-原生 session 自动导入、AA 发起任务后的流式文本和最终结果、重连校准实际
-到达 AA 后端。此为临时环境的 headless 结果；用户仍需重启 DSH 与 CLI
-加载回退代码，并确认原环境恢复。图片与 AA 侧 DSH 模型/effort/权限切换
+原生 session 自动导入、Afield 发起任务后的流式文本和最终结果、重连校准实际
+到达 Afield 后端。此为临时环境的 headless 结果；用户仍需重启 DSH 与 CLI
+加载回退代码，并确认原环境恢复。图片与 Afield 侧 DSH 模型/effort/权限切换
 暂停提供，完整结果见 [验证记录](../../../dsh-bridge-next/VERIFICATION.md)。
 
 后续新增插件独立「桥接日志」页，固定读取本插件运行日志，支持自动刷新和
 暂停，CLI 占用或安装检测失败时也能打开。实机日志已定位到一个历史会话
 读取失败导致整个事件同步断开的路径；日志能力已验证，恢复结果另行验收。
 
-该读取失败现已按会话隔离，继续使用 `ctx.sessionQuery`，保留 AA 既有历史，
-支持后续刷新重试。包含坏历史的完整 Python/AA Server 测试验证新建会话与
+该读取失败现已按会话隔离，继续使用 `ctx.sessionQuery`，保留 Afield 既有历史，
+支持后续刷新重试。包含坏历史的完整 Python/Afield Server 测试验证新建会话与
 两轮消息的实时增量和最终结果；插件 95 项通过。实机新进程完成 51 个会话
 首次同步，检查时 207 个批次均收到 ACK；具体页面与真实模型回复仍待用户确认。
 
 ### 恢复图片与配置并保留隔离修复（2026-09-08）
 
-`codex/dsh-features-with-sync-fix` 已恢复 AA → DSH 图片发送、模型/effort/权限
+`codex/dsh-features-with-sync-fix` 已恢复 Afield → DSH 图片发送、模型/effort/权限
 和 Agent 模式配置，保留桥接日志与坏历史会话隔离。配置状态读取同样隔离
 单会话失败，首次校准复用已读取的快照。包含坏历史的图片完整链路与冷重启
 检查通过；本地插件 105 项、Connector 85 项、Server 175 项通过。远程 CI、
@@ -746,10 +746,10 @@ Desktop 校验和发布，插件只读。共享状态升级为 `.agents-anywhere
 请求和同步项的失败恢复边界，详见 [验证记录](../../../dsh-bridge-next/VERIFICATION.md)。
 
 后续 RPC 错误隔离已实现：请求失败、过大响应、取消和超时保留连接；同步的
-单会话读取/投影失败撤销该捕获，流级交付失败只重建订阅。AA Server 的发送、
+单会话读取/投影失败撤销该捕获，流级交付失败只重建订阅。Afield Server 的发送、
 配置与会话操作统一读取 Connector 实时能力，修复页面显示可发送而旧缓存
 拒绝下一条消息的不一致；能力读取失败明确返回错误，恢复后可以重试。
-需要 DSH、Connector 和 AA Server 同时加载当前源码，实机验收单独记录。
+需要 DSH、Connector 和 Afield Server 同时加载当前源码，实机验收单独记录。
 
 本轮本地插件 110 项、Connector 86 项通过，Server 186 项基础与迁移、42 项
 能力/操作回归通过，4 项既有通知测试跳过。用户重启后确认 DSH 已可用。

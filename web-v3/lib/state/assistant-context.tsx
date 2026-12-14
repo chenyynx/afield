@@ -1360,7 +1360,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     async (servers: AssistantMcpServerConfig[]): Promise<AssistantMcpServerConfig[]> => {
       if (!activeAccount) return servers
       const expectedUrl = `${normalizeServerUrl(activeAccount.serverUrl)}/mcp`
-      const existingAa = servers.find((s) => s.isBuiltInAA)
+      const existingAa = servers.find((s) => s.isBuiltInAfield)
       const urlMismatch = Boolean(
         existingAa && normalizeServerUrl(existingAa.url) !== normalizeServerUrl(expectedUrl)
       )
@@ -1386,15 +1386,15 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
             deviceIds: [],
           })
           const nextAa: AssistantMcpServerConfig = {
-            id: existingAa?.id ?? `aa-mcp-${Date.now()}`,
-            name: existingAa?.name || "Agents Anywhere /mcp",
+            id: existingAa?.id ?? `afield-mcp-${Date.now()}`,
+            name: existingAa?.name || "Afield /mcp",
             url: provisioned.mcpUrl,
             token: provisioned.accessToken,
             tokenExpiresAt: Date.now() + provisioned.expiresIn * 1000,
             enabled: existingAa ? existingAa.enabled : true,
-            isBuiltInAA: true,
+            isBuiltInAfield: true,
           }
-          const rest = servers.filter((s) => !s.isBuiltInAA)
+          const rest = servers.filter((s) => !s.isBuiltInAfield)
           const nextServers = [nextAa, ...rest]
           await updatePreferences({ assistantMcpServers: nextServers }).catch(() => undefined)
           resetMcpSessions()

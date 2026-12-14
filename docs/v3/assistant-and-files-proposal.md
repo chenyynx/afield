@@ -1,4 +1,4 @@
-# AA v3 扩展设计：Orches（编排）与限额大文件云盘
+# Afield v3 扩展设计：Orches（编排）与限额大文件云盘
 
 状态：方向已确认。2026-11-24 起 Orches 定位为编排子产品，是工作台的一级模块（第 1、2 节），界面按 2.5 分步实现；运行底座、同步、加密、云盘和实验性能力（第 3–7 节）不变。代码里仍沿用 `assistant` 这个名字（`lib/assistant/`、`assistant-context`、偏好字段 `assistantPrimary`），界面上一律叫 Orches。
 
@@ -11,9 +11,9 @@
 
 ## 1. 产品定位与核心原则
 
-Orches 是 AA v3 的编排子产品，和设备工作台并列。你在 Orches 里说要做什么，它把工作派给各台设备上的 Agent：新建设备对话，或者接着已有的对话。之后它替你查看进度、汇总结果，并把需要你审批的事集中提示。另外，AA v3 还提供一个**限额文件云盘**（第 6 节）。
+Orches 是 Afield v3 的编排子产品，和设备工作台并列。你在 Orches 里说要做什么，它把工作派给各台设备上的 Agent：新建设备对话，或者接着已有的对话。之后它替你查看进度、汇总结果，并把需要你审批的事集中提示。另外，Afield v3 还提供一个**限额文件云盘**（第 6 节）。
 
-- **编排是主角**：Orches 的核心是通过 AA 自己的 `/mcp`（第 3 节）调度各台设备上的 Agent。随手问答、外部 MCP、轻文件处理仍然可用，但不是重点：通用助手哪家都有，管多台设备才是 AA 独有的。
+- **编排是主角**：Orches 的核心是通过 Afield 自己的 `/mcp`（第 3 节）调度各台设备上的 Agent。随手问答、外部 MCP、轻文件处理仍然可用，但不是重点：通用助手哪家都有，管多台设备才是 Afield 独有的。
 - **用对话之间的连接来呈现**：不另建任务、子任务一类的模型。一个 Orches 对话「连接」若干设备对话，派出去的工作就是设备上的普通对话，在设备上照常查看、接着聊（2.3）。
 - **数据各归其位**：设备对话仍然只存在设备本机，服务端不存正文；Orches 对话加密后存云端，按第 4、5 节同步。Orches 只记录连接了哪些设备对话，不复制它们的内容。
 - **只在你使用时运行（产品取舍）**：Orches 跑在浏览器里（Desktop 加载的是同一套页面），页面打开时工作，关掉就停。没有常驻服务，不做后台编排或定时检查，服务端也不跑 Agent。派出去的设备对话在设备上自己往下跑（2.4）。
@@ -51,7 +51,7 @@ Orches 是 AA v3 的编排子产品，和设备工作台并列。你在 Orches �
 一条连接把一个 Orches 对话和一个设备对话（`device_id` + `session_id`）连在一起。
 
 - **自动建立**：下面两种情况会把设备对话连接到当前的 Orches 对话：
-  - Orches 用 AA 工具 `create_session` 新建对话；
+  - Orches 用 Afield 工具 `create_session` 新建对话；
   - Orches 对已有对话调用 `send_message`、`answer_approval` 或 `stop_session`。
 
   只读的 `list_sessions`、`read_session` 不建立连接。
@@ -88,7 +88,7 @@ Orches 是 AA v3 的编排子产品，和设备工作台并列。你在 Orches �
   - 沿用 Effi 已踩过的浏览器兼容约定：移除脚本层 `User-Agent` 头避免 Safari/Firefox CORS preflight 被拒；Anthropic Messages 固定使用显式 thinking budget，关闭 `adaptive` / `block_binding`。
 - **MCP 工具接入**：
   - 支持标准 Streamable HTTP MCP；
-  - 默认可一键挂载当前账号的 **AA `/mcp`**（遵守设备本机 `allow_mcp` 开关与普通模式限制，加密设备不可见），同时支持添加任意外部 HTTP MCP 服务；
+  - 默认可一键挂载当前账号的 **Afield `/mcp`**（遵守设备本机 `allow_mcp` 开关与普通模式限制，加密设备不可见），同时支持添加任意外部 HTTP MCP 服务；
   - 写操作 / 高风险工具调用前走统一确认弹窗（沿用 `beforeToolCall` 钩子）。
 
 ---
@@ -192,7 +192,7 @@ Orches 是 AA v3 的编排子产品，和设备工作台并列。你在 Orches �
 云盘里的文件和文件夹用 `drive:` 加绝对路径引用，例如 `drive:/报告/2026/q3.pdf`；文件夹是 `drive:/报告/2026`，根目录是 `drive:/`。
 
 - **规范形式**由服务端生成，就是文件和文件夹视图里的 `ref`，客户端「复制引用」直接用它。名称保持可读，中文等非 ASCII 字母原样保留；只有下面这些字符按 UTF-8 百分号编码：空白（含全角空格）、控制和格式字符（含双向文本控制符），`%`，保留给以后用的 `?` 和 `#`，以及在文字、Markdown 链接和表格里容易截断引用的 `(`、`)`、`[`、`]`、`<`、`>`、`"`、`'`、`|`、反引号和全角的 `。`、`，`、`、`、`；`、`：`、`！`、`？`（中文句读后面直接接着正文，读到这里就该结束引用）。全角括号和引号不编码，`报告（终版）.pdf` 的引用就是 `drive:/报告（终版）.pdf`。例如 `/Transfers/q3 (1).pdf` 的引用是 `drive:/Transfers/q3%20%281%29.pdf`。
-- **解析**（`aa_control/core/drive.py` 的 `parse_drive_ref`，`GET /drive/resolve?ref=…`）：`drive:` 不区分大小写；百分号编码会被解码，所以手写的 `drive:/报告/q3 final.pdf` 也能解析，不构成转义的单个 `%` 按字面处理；解码后的路径按 6.1 的规则规范化。`drive://…` 留给以后（例如跨账号引用），未编码的 `?`、`#` 留给以后的参数和片段，现在都返回 422 `drive_invalid_ref`。
+- **解析**（`afield_control/core/drive.py` 的 `parse_drive_ref`，`GET /drive/resolve?ref=…`）：`drive:` 不区分大小写；百分号编码会被解码，所以手写的 `drive:/报告/q3 final.pdf` 也能解析，不构成转义的单个 `%` 按字面处理；解码后的路径按 6.1 的规则规范化。`drive://…` 留给以后（例如跨账号引用），未编码的 `?`、`#` 留给以后的参数和片段，现在都返回 422 `drive_invalid_ref`。
 - **引用的是路径，不是文件 id**：文件改名或移动后，旧引用解析不到（404）；同一路径换成新文件后，引用指向新文件。
 - **从文字里提取**：引用在空白或上面那些需要编码的字符处结束（`%` 除外，它开始一个转义）；紧跟在末尾的 `.`、`,`、`;`、`:`、`!` 当作标点；全角右括号或右引号（`）`、`】`、`」`、`』`、`》`、`”`）在引用里没有对应的左半边时结束引用，所以 `（见 drive:/报告/q3.pdf）`、`“drive:/a.md”和……` 都能取出引用，`drive:/报告（终版）.pdf` 保持完整（`’` 不算，文件名里常把它当撇号）。名称以这些字符结尾的文件，可以用尖括号括起来写：`<drive:/报告/终版.>`（`<`、`>` 在引用内部总是编码的，所以不会混淆）。紧跟在字母、数字或 `/`、`:` 等路径字符后面的 `drive:/` 不算引用（例如 `https://host/drive:/x`），汉字后面的算。
 - **在回复里显示**（Web 已实现）：回复正文里的引用、以引用为目标的链接（`[季报](drive:/…)`、`<drive:/…>`）和整段就是一个引用的行内代码，都显示成链接，Orches 的回复也一样。点开后进入云盘页 `/drive?ref=…`：引用指向文件夹时打开这个文件夹，指向文件时打开它所在的文件夹并选中这个文件；解析不到时提示，回到根目录。原生 App 经桥接收到 `open_link`，`url` 就是这个引用，见 [mobile-bridge.md](mobile-bridge.md)。
@@ -202,10 +202,10 @@ Orches 是 AA v3 的编排子产品，和设备工作台并列。你在 Orches �
 
 ## 7. 实验性能力（默认关闭）
 
-- **实验性被控模式**：允许用户在浏览器或客户端设置中手动开启，将本机助手临时向 MeshCall Router 注册为一个在线实例（复用 `aa.v3.Sessions` 契约），供其他端查看或远程交互；关闭页面或手机切后台即离线。
+- **实验性被控模式**：允许用户在浏览器或客户端设置中手动开启，将本机助手临时向 MeshCall Router 注册为一个在线实例（复用 `afield.v1.Sessions` 契约），供其他端查看或远程交互；关闭页面或手机切后台即离线。
 - **实验性本地 JS 执行**：结合虚拟文件系统提供脚本工具以扩展助手能力（数据处理、格式转换、计算等）。**安全隔离红线**：绝不在与主应用同源的上下文（包括同源 Worker）中直接执行生成代码，必须隔离在 **QuickJS-WASM（Worker 内，零 DOM / 零 IndexedDB / 零直连网络，带内存与超时上限）** 或 **无 `allow-same-origin` 的 `<iframe sandbox="allow-scripts">`** 中，仅通过受控桥访问当前助手工作区 VFS，彻底隔绝存放在主域 IndexedDB 中的登录凭据与设备 E2EE 私钥。
 
 实现现状（T519）：
 
 - 本地 JS 执行已在 `web-v3/lib/assistant/js-sandbox/` 实现，采用 QuickJS-WASM 方案：每次运行新建一个专用 Worker，Worker 只承载解释器，生成代码以字符串交给 QuickJS 解释执行；加载完成后 Worker 还会移除自身的 `fetch`、`indexedDB`、`WebSocket`、`importScripts` 等入口作为纵深防御。路径与大小校验全部在页面侧的工作区桥完成。
-- 被控模式的控制面部分用现有接口即可完成（`POST /devices/register` → `POST /devices/router-token` 拿到可注册 `aa.v3.Sessions` 且绑定 `instance_id = device_id` 的 Router Token → `aa.v3.Control/presence`），但 `meshcall/web` 0.4 只有客户端角色（WebSocket `hello` 固定 `role: "client"`，没有 `mount` / `startServing`、隧道宿主和 Noise 应答方），浏览器无法在 Router 上提供服务。客户端实现放在 `BrowserServiceHost` 接口之后，开关暂时禁用。另外两个缺口：`DevicePlatform` 没有 `web`（暂以 `linux` 注册），也没有随在线状态自动回收的临时设备（每个浏览器会长期占用一个 `max_devices` 名额，直到在其他端删除）。
+- 被控模式的控制面部分用现有接口即可完成（`POST /devices/register` → `POST /devices/router-token` 拿到可注册 `afield.v1.Sessions` 且绑定 `instance_id = device_id` 的 Router Token → `afield.v1.Control/presence`），但 `meshcall/web` 0.4 只有客户端角色（WebSocket `hello` 固定 `role: "client"`，没有 `mount` / `startServing`、隧道宿主和 Noise 应答方），浏览器无法在 Router 上提供服务。客户端实现放在 `BrowserServiceHost` 接口之后，开关暂时禁用。另外两个缺口：`DevicePlatform` 没有 `web`（暂以 `linux` 注册），也没有随在线状态自动回收的临时设备（每个浏览器会长期占用一个 `max_devices` 名额，直到在其他端删除）。

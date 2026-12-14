@@ -99,7 +99,7 @@ describe("Desktop window zoom lock", () => {
   });
 
   it("persists allowDevTools in SettingsStore and wires tray/menu DevTools launch in main.ts", () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-devtools-setting-"));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-devtools-setting-"));
     try {
       const file = path.join(tmpDir, "settings.json");
       const store = new SettingsStore(file, { controlUrl: "", allowDevTools: false });

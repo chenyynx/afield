@@ -14,7 +14,7 @@ import {
   type SessionsWatchEvent,
   type Snapshot,
   type WatchEvent,
-} from "@anywhere-labs/aap";
+} from "@afield/aap";
 import { LocalRouter, Mesh, Router, mutates, service, z } from "meshcall";
 
 import { ConnectorHost } from "../src/host/connector-host.js";
@@ -24,8 +24,8 @@ import { MultiAgentAapHub, type SessionNotificationEvent } from "../src/runtime/
 import { CacheDb } from "../src/storage/cache-db.js";
 import { StateDb } from "../src/storage/state-db.js";
 
-const LOCAL_ADMIN = "aa.v3.LocalAdmin";
-const SERVER = "https://aa.example.test";
+const LOCAL_ADMIN = "afield.v1.LocalAdmin";
+const SERVER = "https://afield.example.test";
 
 function makeTempDir(t: test.TestContext, prefix: string): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -235,7 +235,7 @@ function createControllableAgent(cwd: string): ControllableAgent {
 }
 
 test("MultiAgentAapHub emits live approval/activity/error notifications, skips snapshot & user interrupts, and reports presence summary", async (t) => {
-  const dir = makeTempDir(t, "aa-hub-push-");
+  const dir = makeTempDir(t, "afield-hub-push-");
   const stateDb = new StateDb(dir);
   const cacheDb = new CacheDb(dir);
   t.after(() => {
@@ -328,11 +328,11 @@ test("MultiAgentAapHub emits live approval/activity/error notifications, skips s
   assert.equal(events[3]!.eventType, "activity");
 });
 
-test("ConnectorHost forwards live notifications to aa.v3.Control/notify_push (normal vs encrypted redline + cooldown)", async (t) => {
+test("ConnectorHost forwards live notifications to afield.v1.Control/notify_push (normal vs encrypted redline + cooldown)", async (t) => {
   await using cloudRouter = await LocalRouter.start({ port: 0 });
   const receivedPushes: Array<Record<string, unknown>> = [];
 
-  @service("aa.v3.Control", { description: "Mock control plane for push tests." })
+  @service("afield.v1.Control", { description: "Mock control plane for push tests." })
   class MockControlService {
     @mutates({
       description: "Receive a push notification request from a Connector device.",
@@ -428,7 +428,7 @@ test("ConnectorHost forwards live notifications to aa.v3.Control/notify_push (no
   };
 
   // --- Scenario A: Normal mode with cooldown ---
-  const dirNormal = makeTempDir(t, "aa-host-push-normal-");
+  const dirNormal = makeTempDir(t, "afield-host-push-normal-");
   {
     const seedDb = new StateDb(dirNormal);
     seedDb.upsertAgentConfig("claude", { enabled: true });
@@ -488,7 +488,7 @@ test("ConnectorHost forwards live notifications to aa.v3.Control/notify_push (no
 
   // --- Scenario B: Encrypted mode strips session_id / title / body before leaving device ---
   receivedPushes.length = 0;
-  const dirEnc = makeTempDir(t, "aa-host-push-enc-");
+  const dirEnc = makeTempDir(t, "afield-host-push-enc-");
   {
     const seedDb = new StateDb(dirEnc);
     seedDb.upsertAgentConfig("claude", { enabled: true });

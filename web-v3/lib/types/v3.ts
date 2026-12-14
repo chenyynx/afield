@@ -1,8 +1,8 @@
-// Agents Anywhere v3 unified TypeScript types:
-// - contracts/aa-v3/1.0/control.schema.json
-// - contracts/aa-v3/1.0/pairing.schema.json
+// Afield v3 unified TypeScript types:
+// - contracts/afield-v1/1.0/control.schema.json
+// - contracts/afield-v1/1.0/pairing.schema.json
 // - connector-v3/src/core/timeline.ts & rpc/*.ts
-// - server-v3/aa_control/core/models.py (auth, drive, assistant, mcp)
+// - server-v3/afield_control/core/models.py (auth, drive, assistant, mcp)
 
 import type { SessionLayout } from "@/lib/generated/device"
 
@@ -173,7 +173,7 @@ export interface DeviceRouterTokenResponse {
   tokens: RouterTokenEntry[]
 }
 
-/** `aa.v3.Control/presence` client-stream item (server-v3 `PresenceReport`). */
+/** `afield.v1.Control/presence` client-stream item (server-v3 `PresenceReport`). */
 export interface PresenceReport {
   device_id: string
   platform: DevicePlatform
@@ -185,7 +185,7 @@ export interface PresenceReport {
 }
 
 // ---------------------------------------------------------------------------
-// Control Plane RPC (aa.v3.Control)
+// Control Plane RPC (afield.v1.Control)
 // ---------------------------------------------------------------------------
 
 export interface DeviceError {
@@ -355,7 +355,7 @@ export interface DeviceSessionResult {
 }
 
 // ---------------------------------------------------------------------------
-// E2EE Pairing & Client Trust (contracts/aa-v3/1.0/pairing.schema.json)
+// E2EE Pairing & Client Trust (contracts/afield-v1/1.0/pairing.schema.json)
 // ---------------------------------------------------------------------------
 
 export type TrustTier = "verified_app" | "web_browser"
@@ -454,7 +454,7 @@ export interface MobileLoginStatusResponse {
 }
 
 export interface MobileLoginQrPayload {
-  type: "agents-anywhere.mobile-login"
+  type: "afield.mobile-login"
   version: 3
   serverUrl: string
   userId: string
@@ -494,7 +494,7 @@ export interface PairedClientEntry {
 }
 
 // ---------------------------------------------------------------------------
-// Device Timeline & Session RPC (aa.v3.Sessions / Device / Terminals)
+// Device Timeline & Session RPC (afield.v1.Sessions / Device / Terminals)
 // ---------------------------------------------------------------------------
 
 export type AgentKind = "codex" | "claude" | "dsh" | "workbuddy" | (string & {})
@@ -537,7 +537,7 @@ export interface SignInMethod {
 }
 
 /**
- * aa.v3.Device/agents: an agent on the device with its settings (connector-v3 README › Agent 管理). A disabled agent
+ * afield.v1.Device/agents: an agent on the device with its settings (connector-v3 README › Agent 管理). A disabled agent
  * is not offered for new conversations; settings apply to agent processes started afterwards. Environment values never
  * leave the device: only their names come back.
  */
@@ -557,7 +557,7 @@ export interface AgentEntry {
   /** Conversations of this agent with a turn running now. */
   busy: number
   /**
-   * Agents Anywhere's approvals turned on: only for agents that ask no one before they act and to which AA can add
+   * Afield's approvals turned on: only for agents that ask no one before they act and to which Afield can add
    * that (Pi). Absent for every other agent.
    */
   approvals?: boolean
@@ -585,7 +585,7 @@ export interface AgentEntry {
   usage?: boolean
   /** True when the agent supports non-interactive sign-out on this device. */
   can_sign_out?: boolean
-  /** v3 lifecycle state from `aa.v3.Agents/list`. */
+  /** v3 lifecycle state from `afield.v1.Agents/list`. */
   status?: "disabled" | "starting" | "running" | "error"
   sleeping?: boolean
   restart_required?: boolean
@@ -593,7 +593,7 @@ export interface AgentEntry {
   protocol?: "acp" | "aap"
   version?: string | null
   provider_id?: string | null
-  /** Explicit launch command override from `aa.v3.Agents/get_settings` (`null` = Connector default). */
+  /** Explicit launch command override from `afield.v1.Agents/get_settings` (`null` = Connector default). */
   command_override?: string | null
   /** Effective temporary conversation subdirectories configured for this agent on the device. */
   scratch_dirs?: string[]
@@ -878,7 +878,7 @@ export interface AgentInstallJob {
   output: string
 }
 
-/** aa.v3.Device/update_agent: `reset` first drops every override; `env` values of null remove a variable. */
+/** afield.v1.Device/update_agent: `reset` first drops every override; `env` values of null remove a variable. */
 export interface AgentUpdate {
   id: string
   enabled?: boolean
@@ -907,7 +907,7 @@ export interface AgentUpdate {
 }
 
 /**
- * aa.v3.Sessions/prepare: the agent started ahead of the conversation (as soon as the new-conversation page has an
+ * afield.v1.Sessions/prepare: the agent started ahead of the conversation (as soon as the new-conversation page has an
  * agent and a directory), so its options can be chosen before the first message; `create({ prepared_id })` takes it
  * over. Preparing again before `expires_at` returns the same id and pushes the expiry back.
  */
@@ -933,7 +933,7 @@ export interface Session {
   config: ConfigOption[]
   capabilities?: SessionCapabilitiesView
   commands?: CommandDescriptorView[]
-  /** Side panel layout saved with this conversation on the device (from `aa/layout`). */
+  /** Side panel layout saved with this conversation on the device (from `afield/layout`). */
   layout?: SessionLayout | null
   forked_from?: { session_id: ID; message_id: ID }
 }
@@ -1162,7 +1162,7 @@ export interface DeviceStatus {
   allow_mcp: boolean
   allow_local_mcp?: boolean
   allow_cloud_mcp?: boolean
-  /** Root directory under AA's user directory for no-project temporary conversations. */
+  /** Root directory under Afield's user directory for no-project temporary conversations. */
   scratch_root?: string
   /** Per-agent effective temporary conversation subdirectories on this device. */
   agent_scratch_dirs?: Record<string, string[]>
@@ -1231,7 +1231,7 @@ export interface TerminalInfo {
   viewers: number
 }
 
-// aa.v3.Terminals attach protocol (contracts/aa-v3/1.0/terminals.schema.json, docs/v3/terminal-proposal.md).
+// afield.v1.Terminals attach protocol (contracts/afield-v1/1.0/terminals.schema.json, docs/v3/terminal-proposal.md).
 // Terminal bytes travel as standard base64.
 
 export type TerminalMode = "pty" | "pipe" | "script"

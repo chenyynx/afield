@@ -539,8 +539,8 @@ function SettingsBody({
     if (!activeAccount) return []
     const ent = activeAccount.user.entitlements ?? {}
     const items: DetailItem[] = []
-    if (ent["aa.max_devices"] !== undefined) {
-      const val = Number(ent["aa.max_devices"])
+    if (ent["afield.max_devices"] !== undefined) {
+      const val = Number(ent["afield.max_devices"])
       items.push({ key: "maxDevices", label: t("settings.allowanceMaxDevices"), value: val <= 0 ? t("common.unlimited") : `${val}` })
     }
     if (driveQuota?.enabled) {

@@ -595,7 +595,7 @@ _orches() {
     'term:Manage persistent interactive terminals on a device'
     'tools:List MCP tools or inspect a tool schema'
     'call:Call any MCP tool directly with JSON or key=value args'
-    'skill:Inspect, print, or install the agents-anywhere agent skill'
+    'skill:Inspect, print, or install the afield agent skill'
     'completion:Generate shell completion script (zsh|bash|fish)'
   )
   sessions_cmds=(list ls read wait create send stop approve)

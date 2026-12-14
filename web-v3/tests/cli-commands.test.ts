@@ -4,22 +4,22 @@ import { formatCliLoginCommand } from "@/lib/cli-commands"
 
 describe("formatCliLoginCommand", () => {
   it("omits --server for official cloud and empty values, and strips /api/control for self-hosted", () => {
-    expect(formatCliLoginCommand("aa-connector", null)).toBe("aa-connector login")
-    expect(formatCliLoginCommand("aa-connector", "")).toBe("aa-connector login")
+    expect(formatCliLoginCommand("afield-connector", null)).toBe("afield-connector login")
+    expect(formatCliLoginCommand("afield-connector", "")).toBe("afield-connector login")
     expect(
-      formatCliLoginCommand("aa-connector", "https://v3.agents-anywhere.com/api/control")
-    ).toBe("aa-connector login")
-    expect(formatCliLoginCommand("orches", "https://v3.agents-anywhere.com/")).toBe(
+      formatCliLoginCommand("afield-connector", "https://afield.pipicore.cn/api/control")
+    ).toBe("afield-connector login")
+    expect(formatCliLoginCommand("orches", "https://afield.pipicore.cn/")).toBe(
       "orches login"
     )
     expect(
-      formatCliLoginCommand("aa-connector", "https://aa.company.local/api/control")
-    ).toBe("aa-connector login --server https://aa.company.local")
+      formatCliLoginCommand("afield-connector", "https://afield.company.local/api/control")
+    ).toBe("afield-connector login --server https://afield.company.local")
     expect(
-      formatCliLoginCommand("orches", "https://aa.company.local/api/control/")
-    ).toBe("orches login --server https://aa.company.local")
+      formatCliLoginCommand("orches", "https://afield.company.local/api/control/")
+    ).toBe("orches login --server https://afield.company.local")
     expect(
-      formatCliLoginCommand("aa-connector", "http://localhost:8000/custom/api/")
-    ).toBe("aa-connector login --server http://localhost:8000/custom/api")
+      formatCliLoginCommand("afield-connector", "http://localhost:8000/custom/api/")
+    ).toBe("afield-connector login --server http://localhost:8000/custom/api")
   })
 })

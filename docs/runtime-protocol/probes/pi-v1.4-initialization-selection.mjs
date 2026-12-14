@@ -23,15 +23,15 @@ const runtime = await ModelRuntime.create({
   authPath: join(agentDir, "auth.json"), modelsPath: null,
   modelsStorePath: join(agentDir, "models-store.json"), allowModelNetwork: false,
 });
-runtime.registerProvider("aa-selection-probe", {
+runtime.registerProvider("afield-selection-probe", {
   api: "openai-completions", baseUrl: "http://127.0.0.1:1", apiKey: "probe-no-network",
   models: ["probe-a", "probe-b"].map(id => ({
     id, name: id, reasoning: true, input: ["text"], contextWindow: 4096, maxTokens: 64,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   })),
 });
-const selected = runtime.getModel("aa-selection-probe", "probe-a");
-const other = runtime.getModel("aa-selection-probe", "probe-b");
+const selected = runtime.getModel("afield-selection-probe", "probe-a");
+const other = runtime.getModel("afield-selection-probe", "probe-b");
 assert.ok(selected && other);
 assert.equal(selected.api, "openai-completions");
 

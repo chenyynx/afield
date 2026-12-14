@@ -44,25 +44,25 @@ android/gradlew -p android testDebugUnitTest
 
 | 范围 | 文件 | 责任 |
 |---|---|---|
-| 工作台装配 | `android/app/src/main/java/com/agentsanywhere/app/app/AgentsAnywhereNavHost.kt` | 路由归一、唯一Home/详情调用、账号保存作用域、全窗账号覆盖层 |
-| 布局 | `android/app/src/main/java/com/agentsanywhere/app/app/SessionWorkspace.kt`（新建） | 实际宽度规则、左右有界布局、收起后展开入口、空态 |
-| 列表 | `android/app/src/main/java/com/agentsanywhere/app/ui/screens/home/HomeScreen.kt`、`HomeLists.kt`、`HomeProjectComponents.kt`、`HomeProjectSessionRow.kt`、`HomeSessionActions.kt` | 选择透传、紧凑排布、滚动保存、长按菜单安全 |
-| 会话 | `android/app/src/main/java/com/agentsanywhere/app/ui/screens/sessiondetail/SessionDetailHeader.kt` | 弹性标题，不改变按钮功能 |
-| 阅读回归 | `android/app/src/main/java/com/agentsanywhere/app/ui/screens/sessiondetail/SessionMessages.kt`、`TimelineReadingState.kt`、`SessionDetailScreen.kt` | 只在恢复测试证明缺口时作共享根因修正，不重写消息模型 |
+| 工作台装配 | `android/app/src/main/java/com/afield/app/app/AfieldNavHost.kt` | 路由归一、唯一Home/详情调用、账号保存作用域、全窗账号覆盖层 |
+| 布局 | `android/app/src/main/java/com/afield/app/app/SessionWorkspace.kt`（新建） | 实际宽度规则、左右有界布局、收起后展开入口、空态 |
+| 列表 | `android/app/src/main/java/com/afield/app/ui/screens/home/HomeScreen.kt`、`HomeLists.kt`、`HomeProjectComponents.kt`、`HomeProjectSessionRow.kt`、`HomeSessionActions.kt` | 选择透传、紧凑排布、滚动保存、长按菜单安全 |
+| 会话 | `android/app/src/main/java/com/afield/app/ui/screens/sessiondetail/SessionDetailHeader.kt` | 弹性标题，不改变按钮功能 |
+| 阅读回归 | `android/app/src/main/java/com/afield/app/ui/screens/sessiondetail/SessionMessages.kt`、`TimelineReadingState.kt`、`SessionDetailScreen.kt` | 只在恢复测试证明缺口时作共享根因修正，不重写消息模型 |
 | 文案 | `android/app/src/main/res/values/strings.xml`、`values-zh-rCN/strings.xml` | 收起/展开的英文及中文无障碍文案 |
-| 检查 | `android/app/src/test/java/com/agentsanywhere/app/app/SessionWorkspaceLayoutTest.kt`（新建）、`android/app/src/androidTest/java/com/agentsanywhere/app/app/SessionWorkspaceTest.kt`（新建）、既有消息滚动测试 | 阈值/公式、布局/恢复、消息阅读回归 |
+| 检查 | `android/app/src/test/java/com/afield/app/app/SessionWorkspaceLayoutTest.kt`（新建）、`android/app/src/androidTest/java/com/afield/app/app/SessionWorkspaceTest.kt`（新建）、既有消息滚动测试 | 阈值/公式、布局/恢复、消息阅读回归 |
 | 说明 | `CHANGELOG.md`、`android/README.md`、正式设计状态 | 用户可见变化、安装与范围、已批准状态 |
 
 Home 与工作台可以分工但不能同时修改 NavHost 或字符串。Home 先交接新参数和移出的账号参数清单；导航随后接线。主会话统一运行 Gradle、最终审查和打包。
 
 ### Task 1: 建立可检查的宽度规则（TDD）
 
-**Create:** `android/app/src/test/java/com/agentsanywhere/app/app/SessionWorkspaceLayoutTest.kt`。
+**Create:** `android/app/src/test/java/com/afield/app/app/SessionWorkspaceLayoutTest.kt`。
 
 - [ ] 写下失败检查：
 
 ```kotlin
-package com.agentsanywhere.app.app
+package com.afield.app.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -79,7 +79,7 @@ class SessionWorkspaceLayoutTest {
 }
 ```
 
-- [ ] 用上述环境前缀执行 `android/gradlew -p android testDebugUnitTest --tests com.agentsanywhere.app.app.SessionWorkspaceLayoutTest`；预期先因 helper 不存在失败。若构建环境先失败，不称为测试红灯。
+- [ ] 用上述环境前缀执行 `android/gradlew -p android testDebugUnitTest --tests com.afield.app.app.SessionWorkspaceLayoutTest`；预期先因 helper 不存在失败。若构建环境先失败，不称为测试红灯。
 - [ ] 在新建 `SessionWorkspace.kt` 同包内实现：
 
 ```kotlin
@@ -178,7 +178,7 @@ val activeSessionId = selectedSessionId.takeIf {
 
 ### Task 4: 会话阅读、草稿及尺寸恢复回归
 
-**Test:** 扩展 `android/app/src/androidTest/java/com/agentsanywhere/app/ui/screens/sessiondetail/MessageListScrollFollowTest.kt`，新建或扩展草稿存储的 Robolectric 测试。
+**Test:** 扩展 `android/app/src/androidTest/java/com/afield/app/ui/screens/sessiondetail/MessageListScrollFollowTest.kt`，新建或扩展草稿存储的 Robolectric 测试。
 
 - [ ] 复用真实 MessageList 测试数据、Theme和controller fixture，在外部真实会话保存边界内依次渲染A→B→A；记录A首个可见消息、展开项和滚动offset，切回后断言恢复且B不继承。再改变实际父宽度和执行StateRestorationTester恢复，断言相同阅读消息仍可见，不意外跳到最新。
 - [ ] 验证历史分页位置：加载旧消息后离开并返回；检查首次loading分支不会消费掉未挂载MessageList的恢复值。若恢复消息不在初始快照，恢复状态必须保留该消息身份并通过既有onLoadOlder补齐到该位置；不得只恢复越界数字索引后宣称成功。
@@ -214,7 +214,7 @@ android/gradlew -p android testDebugUnitTest assembleDebug assembleDebugAndroidT
 
 ## 执行记录（2026-10-28）
 
-上文保留实施前的任务细分；实际交付状态以本节为准。Task 1–4 的实现和回归检查经独立规格、代码质量及最终集成审查后，合并为一个功能提交 [499dcd84](https://github.com/anywhere-labs/Agents-Anywhere/commit/499dcd844aea90783ff121add3abbd945b26d744)，未按原计划分别生成四个提交；本次记录与中文更新日志另作文档提交。没有改动协议、依赖、签名配置或应用标识。
+上文保留实施前的任务细分；实际交付状态以本节为准。Task 1–4 的实现和回归检查经独立规格、代码质量及最终集成审查后，合并为一个功能提交 [499dcd84](https://github.com/chenyynx/afield/commit/499dcd844aea90783ff121add3abbd945b26d744)，未按原计划分别生成四个提交；本次记录与中文更新日志另作文档提交。没有改动协议、依赖、签名配置或应用标识。
 
 - [x] 实际父宽度规则、可收起双栏、唯一详情和账号保存边界完成；手机布局保留，prepared local ID 可展示真实待创建详情。
 - [x] 五种会话入口接回原打开/已读链路，选中语义、Home 列表位置、240/320dp 有偏移父容器中的两类原生长按菜单检查通过。
@@ -222,10 +222,10 @@ android/gradlew -p android testDebugUnitTest assembleDebug assembleDebugAndroidT
 - [x] A→B→A 阅读锚点、展开项、宽度变化、loading 中恢复、缺失历史多页补齐及失败后不重复自动请求通过；实际 ActivityScenario.recreate 覆盖阅读锚点，但不是登录后生产 Activity 的全状态重建。
 - [x] 真实草稿存储的 A/B/prepared 文本与附件隔离、新实例恢复通过；原生键盘集成测试另覆盖临时详情草稿。未将它们当作完整生产 NavHost 草稿的 Activity 重建验收。
 - [x] 最终命令执行 testDebugUnitTest、assembleDebug、assembleDebugAndroidTest 和五个相关 instrumentation 类，Gradle exit 0；XML 复核 JVM 12 suites / 60 tests，设备 29 tests，均为 0 failures / 0 errors / 0 skipped。
-- [x] 设备为 AA_Foldable_API35（Android 15、Pixel 9 Pro Fold 配置）模拟器；设备测试构成为 Workspace 3、真实 NavHost 4、Home 6、阅读恢复 4、既有滚动跟随 12。修复 Profile Back 后的单独完整 prepared 回归也为 1/1 通过。
+- [x] 设备为 AFIELD_Foldable_API35（Android 15、Pixel 9 Pro Fold 配置）模拟器；设备测试构成为 Workspace 3、真实 NavHost 4、Home 6、阅读恢复 4、既有滚动跟随 12。修复 Profile Back 后的单独完整 prepared 回归也为 1/1 通过。
 - [x] 独立规格与代码质量审查完成；最终集成审查无生产代码阻断项，git diff --check 通过。APK、SDK、日志、缓存与密钥均不提交。
 - [x] [Android 说明](../../../android/README.md#L79)及[更新日志](../../../CHANGELOG.md#L11)已更新；设计为用户最终批准状态。
-- [x] APK 通过 apksigner 验证（v2，Android Debug 证书），aapt 确认包名 com.agentsanywhere.app、版本 2.1.0（10）、minSdk 26、targetSdk 36，包含 arm64-v8a/armeabi-v7a/x86/x86_64。
+- [x] APK 通过 apksigner 验证（v2，Android Debug 证书），aapt 确认包名 com.afield.app、版本 2.1.0（10）、minSdk 26、targetSdk 36，包含 arm64-v8a/armeabi-v7a/x86/x86_64。
 
 最终 APK 为 49,496,696 bytes，SHA-256：
 
@@ -235,7 +235,7 @@ android/gradlew -p android testDebugUnitTest assembleDebug assembleDebugAndroidT
 
 ### 未通过或未验证的边界
 
-- 最终 lintDebug 已运行，但 **exit 1**：1 error、348 warnings；唯一阻断错误是未修改的 [AgentMarkdownText:162](../../../android/app/src/main/java/com/agentsanywhere/app/ui/screens/sessiondetail/AgentMarkdownText.kt#L162) 的 RememberReturnType。该文件与实施前 e74265f5 的 blob 均为 6cf330657d1fde976dc16ea10c8b7ab5d55b4d07；未通过抑制检查或改无关代码掩盖它。警告不能统称为全部既有，其中包括新增测试的两处 Composable 命名提示。
+- 最终 lintDebug 已运行，但 **exit 1**：1 error、348 warnings；唯一阻断错误是未修改的 [AgentMarkdownText:162](../../../android/app/src/main/java/com/afield/app/ui/screens/sessiondetail/AgentMarkdownText.kt#L162) 的 RememberReturnType。该文件与实施前 e74265f5 的 blob 均为 6cf330657d1fde976dc16ea10c8b7ab5d55b4d07；未通过抑制检查或改无关代码掩盖它。警告不能统称为全部既有，其中包括新增测试的两处 Composable 命名提示。
 - 未验证物理折叠/展开、遮挡铰链、厂商多窗口/输入法、设备旋转、真实账号登录后的发送/审批/远程文件和终端，也未单独运行中文语言下完整的设备验收矩阵；中文和英文新增无障碍文案均已接入资源。
 - 首版不支持铰链避让、上下半折姿态或拖动分隔线。Debug 签名不能保证覆盖官方不同签名的已安装版本；本次未卸载或清除用户数据。
 - 最终仅本地 fast-forward 集成至 feat/apk/foldable-workspace；不推送远端、不建立 PR，并保留独立工作树中的实际 APK 供交付。

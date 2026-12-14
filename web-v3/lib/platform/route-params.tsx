@@ -2,7 +2,7 @@
 
 // Dynamic route params that also work in the desktop static export.
 //
-// `AA_DESKTOP_EXPORT=1` builds each dynamic route once, for the placeholder param `_` (see the route's
+// `AFIELD_DESKTOP_EXPORT=1` builds each dynamic route once, for the placeholder param `_` (see the route's
 // `layout.tsx`), and the desktop `app://` protocol serves that page for every concrete id. Next.js then
 // reports the placeholder from `useParams()`, so in that build the params are read from the URL instead.
 

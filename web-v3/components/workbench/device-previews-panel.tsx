@@ -1,6 +1,6 @@
 "use client"
 
-// Unified Device Port Forwarding & Previews Panel (`aa.v3.Previews`: `list_ports`, `list`, `open`, `update`, `close`, `watch`).
+// Unified Device Port Forwarding & Previews Panel (`afield.v1.Previews`: `list_ports`, `list`, `open`, `update`, `close`, `watch`).
 // Shows real running local TCP ports (with editable port range + 1-click FRP forward), manual port forwarding,
 // and active FRP preview tunnels with automatic private auth-code exchange.
 

@@ -1,6 +1,6 @@
 # 配置管理：链接 Tokens Anywhere 并把模型配置应用到设备
 
-状态：AA 一侧第一版已实现，当前接口以 [模型配置 API](api/model-config.md) 和 Runtime Control 2.0 契约为准。按 [anywhere-labs/Agents-Anywhere#510](https://github.com/anywhere-labs/Agents-Anywhere/issues/510) 重写，并吸收了两轮 review 的结论。
+状态：Afield 一侧第一版已实现，当前接口以 [模型配置 API](api/model-config.md) 和 Runtime Control 2.0 契约为准。按 [chenyynx/afield#510](https://github.com/chenyynx/afield/issues/510) 重写，并吸收了两轮 review 的结论。
 
 **实现与本文的差异**
 
@@ -9,7 +9,7 @@
 - 第一版不接入 DSH：DSH 插件由其他同事维护，DSH 不声明模型连接能力，配置管理把它显示为不支持。本文中 DSH 的设计（第 7.6 节、插件写入 Provider 等）留待单独实现。
 - 已实现：已有账户链接时锁定 Tokens Anywhere 地址。改成别的地址或清空会返回 409 `tokens_links_exist`，全部账户断开后才能修改。一次操作里断开所有账户并改地址还没有。
 - 尚未实现：嵌入 Tokens 控制台的票据（8.4）、DSH 接入（7.6 及相关章节）、Runtime 配置的字段加密（第三阶段）。
-- #470 已关闭且未合并，用 AA 账号登录 Tokens（机密客户端 `tokens-anywhere`）由 #571 实现。下文把 #470 写成前置条件或待合并的地方，都按 #571 理解。
+- #470 已关闭且未合并，用 Afield 账号登录 Tokens（机密客户端 `tokens-anywhere`）由 #571 实现。下文把 #470 写成前置条件或待合并的地方，都按 #571 理解。
 
 ## 关于本文
 
@@ -17,34 +17,34 @@
 
 | 来源 | 用途 |
 | --- | --- |
-| #510 | AA 一侧要做的事，以及 Tokens 的接口约定 |
+| #510 | Afield 一侧要做的事，以及 Tokens 的接口约定 |
 | Tokens Anywhere 的 `docs/oauth-provider-design.md`（私有仓库，2026-11-02 定稿） | Tokens 作为 OAuth 授权服务器的完整设计；第 3 节是它的摘要，两者不一致时以它和 #510 为准 |
-| #470（`f1ecbc69`） | Tokens 用 AA 云账号登录，是 #510 的前置条件 |
-| AA `main`（`bbfb64c`） | 现有代码事实：Runtime 配置、实时快照、各 Runtime 的写法 |
-| Tokens `main`（`997f5dd`） | 授权服务器第 1 步（[anywhere-tokenhub#94](https://github.com/anywhere-labs/anywhere-tokenhub/pull/94)）、托管 Key、`/v1/models`、分组策略 |
+| #470（`f1ecbc69`） | Tokens 用 Afield 云账号登录，是 #510 的前置条件 |
+| Afield `main`（`bbfb64c`） | 现有代码事实：Runtime 配置、实时快照、各 Runtime 的写法 |
+| Tokens `main`（`997f5dd`） | 授权服务器第 1 步（[afield-tokenhub#94](https://github.com/chenyynx/afield-tokenhub/pull/94)）、托管 Key、`/v1/models`、分组策略 |
 
 **和上一版相比的主要变化**
 
-- **账号打通改按 #510**：Tokens 是 OAuth 授权服务器，每个 AA 实例都是它的公共客户端，用用户级 token 调用 Tokens 现有的控制台接口。AA 不再扩展 #470 的 scope，也没有服务间签名接口。
+- **账号打通改按 #510**：Tokens 是 OAuth 授权服务器，每个 Afield 实例都是它的公共客户端，用用户级 token 调用 Tokens 现有的控制台接口。Afield 不再扩展 #470 的 scope，也没有服务间签名接口。
 - **Key 按授权区分**：每个实例一把，撤销授权时 Tokens 会删除它。
 - **自部署和云端同一流程**：去掉了 Device Flow 和导入链接。
 - **模型列表直接用 Key 调 `/v1/models`**：它已经按 Key 的策略和可用线路过滤。
 - **应用流程按真实代码重新设计**：网关型 Runtime 由 Server 直接写配置，避免死锁和 Key 来回传；恢复改为反向修改，绝不删除 Runtime。
 - **Key 脱敏在 Server 统一处理**：不依赖 Connector 版本。
 - **删除了中转站内部实现**：那部分以 Tokens 仓库的设计文档为准，本文可以公开。
-- **对齐 Tokens #94、#95、#98、#99**：授权服务器的服务端核心、授权页、嵌入控制台和 DSH 接入都已合并，AA 一侧按正式授权页对接（见 3.7）。
+- **对齐 Tokens #94、#95、#98、#99**：授权服务器的服务端核心、授权页、嵌入控制台和 DSH 接入都已合并，Afield 一侧按正式授权页对接（见 3.7）。
 
 ## 1. 结论
 
 - **入口**：设置里新增「配置管理」，Web、Desktop、Android、iOS 都有。页面顶部是「链接 Tokens」，下面是模型配置和设备。
-- **链接**：用户在任意一端点「链接 Tokens」，用 AA 云账号确认一次。之后这个实例上的这个本地账户，以该 AA 云账号的身份使用 Tokens。
-- **导入**：AA Server 用这个账户的 token 申请本实例专属的 `agents-anywhere` Key，读出可用模型，按用户的选择写入设备上的 Codex、Claude Code、Pi、DSH。
-- **Key 不发给客户端**：Key 和 OAuth token 只在 AA Server、Tokens、工作设备之间传递，任何接口和实时推送都不返回 Key。
+- **链接**：用户在任意一端点「链接 Tokens」，用 Afield 云账号确认一次。之后这个实例上的这个本地账户，以该 Afield 云账号的身份使用 Tokens。
+- **导入**：Afield Server 用这个账户的 token 申请本实例专属的 `afield` Key，读出可用模型，按用户的选择写入设备上的 Codex、Claude Code、Pi、DSH。
+- **Key 不发给客户端**：Key 和 OAuth token 只在 Afield Server、Tokens、工作设备之间传递，任何接口和实时推送都不返回 Key。
 - **现有页面保留**：「配置 Codex」等弹窗继续可用，改为只写 Key。手动改过的 Runtime，配置管理只显示状态，不再覆盖。
-- **自部署**：和 AA 云同一流程，局域网 http 也可以；没有链接 Tokens 时，可以手动添加任意网关。
+- **自部署**：和 Afield 云同一流程，局域网 http 也可以；没有链接 Tokens 时，可以手动添加任意网关。
 
 ```text
- AA 客户端（任意端）        AA 实例 Server                       Tokens Anywhere
+ Afield 客户端（任意端）        Afield 实例 Server                       Tokens Anywhere
  ┌────────────┐  登录态   ┌──────────────────┐  OAuth + Bearer   ┌──────────────┐
  │ 配置管理页  │─────────▶│ 链接 / 模型配置模块 │─────────────────▶│ 授权、Key、余额 │
  └────────────┘          └────────┬─────────┘                   └──────▲───────┘
@@ -59,11 +59,11 @@
 
 | 上下文 | 职责 | 位置 |
 | --- | --- | --- |
-| **本地账户**（已有） | AA 实例上的登录和用户 ID | AA Server |
-| **Tokens 链接**（新增） | 本地账户与 Tokens 的 OAuth 授权：发起、回调、保存和刷新 token、断开 | AA Server |
-| **模型配置**（新增，核心） | 有哪些模型配置、每台设备每个 Runtime 用哪一个 | AA Server |
-| **配置来源**（新增，防腐层） | 把 Tokens 或手动输入翻译成统一的模型配置 | AA Server 的 infra |
-| **Runtime 配置**（已有，扩展） | `device_runtimes.config_json`、校验、重启；新增敏感字段的出口脱敏和写入合并 | AA Server |
+| **本地账户**（已有） | Afield 实例上的登录和用户 ID | Afield Server |
+| **Tokens 链接**（新增） | 本地账户与 Tokens 的 OAuth 授权：发起、回调、保存和刷新 token、断开 | Afield Server |
+| **模型配置**（新增，核心） | 有哪些模型配置、每台设备每个 Runtime 用哪一个 | Afield Server |
+| **配置来源**（新增，防腐层） | 把 Tokens 或手动输入翻译成统一的模型配置 | Afield Server 的 infra |
+| **Runtime 配置**（已有，扩展） | `device_runtimes.config_json`、校验、重启；新增敏感字段的出口脱敏和写入合并 | Afield Server |
 | **Runtime 原生配置**（新增） | 配置不在 `config_json` 里的 Runtime（目前只有 DSH） | Connector、DSH 插件 |
 | **展示**（各客户端） | 只显示 Server 算好的结果，不做兼容判断 | Web、Desktop、Android、iOS |
 
@@ -74,7 +74,7 @@
 | 字段 | 说明 |
 | --- | --- |
 | `userId`、`issuer` | 本地账户和 Tokens 地址；同一账户同一时间只链接一个 Tokens |
-| `account` | Tokens 上的身份（AA 云账号的名称、邮箱），只作显示 |
+| `account` | Tokens 上的身份（Afield 云账号的名称、邮箱），只作显示 |
 | `status` | 见 2.5 |
 | `refreshToken` | 加密保存；access token 不进数据库 |
 | `linkedAt`、`refreshedAt` | 链接时间、上次刷新时间 |
@@ -148,7 +148,7 @@ Runtime 如何声明能力、应用配置、回报生效结果，见 2.6 的模�
 4. **恢复绝不删除 Runtime**：恢复是反向修改配置；新建的 Pi 实例只停用。
 5. **手动修改优先**：本模块写入的字段被手动改过，就不再自动覆盖。
 6. **客户端不判断兼容性**：能不能应用、会发生什么，都由预览接口返回。
-7. **一个实例一把 Key**：本实例上所有设备、所有 Runtime 共用这个授权下的 `agents-anywhere` Key，不碰用户在 Tokens 里的其他 Key。
+7. **一个实例一把 Key**：本实例上所有设备、所有 Runtime 共用这个授权下的 `afield` Key，不碰用户在 Tokens 里的其他 Key。
 
 ### 2.5 状态
 
@@ -175,7 +175,7 @@ Runtime 如何声明能力、应用配置、回报生效结果，见 2.6 的模�
 
 ### 2.6 模型连接契约
 
-**原则**：AA 统一模型连接的配置格式、能力声明和生效反馈；每个 Runtime 的适配器（在 Connector 里）负责把统一配置转换成自己的原生设置，并回报实际生效的结果。Server 和客户端只认这份契约，不按 Runtime 名称写分支，新增 Runtime 实现同一份契约就能复用全部界面和下发链路。
+**原则**：Afield 统一模型连接的配置格式、能力声明和生效反馈；每个 Runtime 的适配器（在 Connector 里）负责把统一配置转换成自己的原生设置，并回报实际生效的结果。Server 和客户端只认这份契约，不按 Runtime 名称写分支，新增 Runtime 实现同一份契约就能复用全部界面和下发链路。
 
 **统一配置格式不代表不同协议自动兼容。** 适配器必须声明自己支持什么，不支持的组合在保存前明确拒绝，不能保存后静默忽略。
 
@@ -227,13 +227,13 @@ Runtime 如何声明能力、应用配置、回报生效结果，见 2.6 的模�
 | `configField`、`modelsField` | 配置字段名 | 连接和模型列表存在哪里 |
 | `protocols` | `openai_responses`、`openai_chat`、`anthropic` | 支持的 API 协议 |
 | `modes` | 运行模式列表，可选 | 例如 Pi 的 `managed`、`local`；不支持的模式带原因 |
-| `scope` | `instance`、`session`、`native_global` | 生效范围：AA 管理的实例、单个会话，或 Runtime 的原生全局配置 |
+| `scope` | `instance`、`session`、`native_global` | 生效范围：Afield 管理的实例、单个会话，或 Runtime 的原生全局配置 |
 | `catalog` | `{ auto, manual }` | 模型目录能否自动获取、能否手动填写 |
 | `apply` | `immediate`、`new_session`、`restart` | 应用方式：立即生效、新会话生效、要重启实例 |
 
 **没有声明 `modelConnection` 的 Runtime 不支持模型连接**，配置管理页显示「此 Runtime 不支持」或「需要升级 Connector」，不靠 Runtime 名称猜测。
 
-**默认只作用于 AA 管理的实例**。`scope=native_global` 会改动用户的原生全局配置，界面必须单独说明并要求确认，不能和普通应用混在一起。
+**默认只作用于 Afield 管理的实例**。`scope=native_global` 会改动用户的原生全局配置，界面必须单独说明并要求确认，不能和普通应用混在一起。
 
 #### 成熟度：`RuntimeTypeDescriptor.maturity`
 
@@ -266,7 +266,7 @@ DSH      运行中
 | --- | --- |
 | `applied` | Runtime 已接受并使用这份连接配置 |
 | `failed` | 没有生效，`reason` 说明原因 |
-| `managed_externally` | 由外部客户端管理，AA 的配置不生效；`externalOwner` 说明是谁，例如 Codex App |
+| `managed_externally` | 由外部客户端管理，Afield 的配置不生效；`externalOwner` 说明是谁，例如 Codex App |
 | `not_configured` | 配置里没有连接 |
 
 **「已应用」不等于「连接验证通过」**。连接是否真的能用，要由单独的探测结果说明，第一版不做探测，界面也不把「已应用」写成「可用」。
@@ -303,32 +303,32 @@ Server 保存最近一次回报，并记录当时下发的连接摘要（地址�
 
 | 步骤 | 内容 | 状态 |
 | --- | --- | --- |
-| 1 服务端核心 | `/api/v1/oauth/token`、`/api/v1/oauth/revoke`、Bearer 认证、Key 绑定授权、安全页「已连接的应用」 | 已合并（anywhere-tokenhub#94） |
-| 2 授权流程 | `/oauth/authorize/` 授权页、串联 AA 云登录、`state` 和 `iss` 回传、完成页、RFC 8414 元数据 | 已合并（anywhere-tokenhub#95） |
-| 3 嵌入控制台 | 票据、嵌入会话 | 已合并（anywhere-tokenhub#98）；AA 一侧还没做 |
-| 4 DSH 接入 | `dsh://v1/tokens/login` 触发 DSH 自己发起授权 | 已合并（anywhere-tokenhub#99）；DSH 一侧见 dsh-desktop#1583 |
+| 1 服务端核心 | `/api/v1/oauth/token`、`/api/v1/oauth/revoke`、Bearer 认证、Key 绑定授权、安全页「已连接的应用」 | 已合并（afield-tokenhub#94） |
+| 2 授权流程 | `/oauth/authorize/` 授权页、串联 Afield 云登录、`state` 和 `iss` 回传、完成页、RFC 8414 元数据 | 已合并（afield-tokenhub#95） |
+| 3 嵌入控制台 | 票据、嵌入会话 | 已合并（afield-tokenhub#98）；Afield 一侧还没做 |
+| 4 DSH 接入 | `dsh://v1/tokens/login` 触发 DSH 自己发起授权 | 已合并（afield-tokenhub#99）；DSH 一侧见 dsh-desktop#1583 |
 
 ### 3.1 角色
 
 ```text
-AA 实例 ──① authorize──▶ Tokens ──② 用 AA 云账号登录──▶ AA 云确认页（#470）
+Afield 实例 ──① authorize──▶ Tokens ──② 用 Afield 云账号登录──▶ Afield 云确认页（#470）
    ▲                       │ ◀──③ code──────────────────────┘
    └──④ Tokens 的 code ─────┘
-⑤ AA 实例服务端用 code + PKCE verifier 换 token，再把浏览器送到 {TOKENS}/oauth/done/
+⑤ Afield 实例服务端用 code + PKCE verifier 换 token，再把浏览器送到 {TOKENS}/oauth/done/
 ```
 
-- **Tokens 对 AA 云**：仍是 #470 的机密客户端 `tokens-anywhere`。
-- **Tokens 对每个 AA 实例**：是授权服务器。AA 云也只是其中一个实例，区别仅在于它的 origin 在 Tokens 的可信列表里，会跳过提示页。
-- **账号体系只有一套**：AA 云。自部署实例上发起链接的本地账户，此后以确认时使用的 AA 云账号身份使用 Tokens。
+- **Tokens 对 Afield 云**：仍是 #470 的机密客户端 `tokens-anywhere`。
+- **Tokens 对每个 Afield 实例**：是授权服务器。Afield 云也只是其中一个实例，区别仅在于它的 origin 在 Tokens 的可信列表里，会跳过提示页。
+- **账号体系只有一套**：Afield 云。自部署实例上发起链接的本地账户，此后以确认时使用的 Afield 云账号身份使用 Tokens。
 
 ### 3.2 客户端与回调
 
 | 项目 | 约定 |
 | --- | --- |
-| 客户端 | `client_id=agents-anywhere`，公共客户端，没有 secret，必须 PKCE S256。Tokens 里写死了两个客户端（`agents-anywhere`、`dsh`），没有动态注册 |
+| 客户端 | `client_id=afield`，公共客户端，没有 secret，必须 PKCE S256。Tokens 里写死了两个客户端（`afield`、`dsh`），没有动态注册 |
 | 回调地址 | `<实例 origin>/api/v2/integrations/tokens/callback`；路径固定，不带 userinfo、query、fragment；端口按原样比对；允许 http |
-| 实例身份 | 以 origin 区分。同一用户在 AA 云和自部署实例各链接一次，是两条独立的授权 |
-| 授权地址 | `{TOKENS}/oauth/authorize/?response_type=code&client_id=agents-anywhere&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…` |
+| 实例身份 | 以 origin 区分。同一用户在 Afield 云和自部署实例各链接一次，是两条独立的授权 |
+| 授权地址 | `{TOKENS}/oauth/authorize/?response_type=code&client_id=afield&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…` |
 | 回跳参数 | `code`、`state`、`iss`；出错时带 `error` |
 | 元数据 | `{TOKENS}/.well-known/oauth-authorization-server`（RFC 8414） |
 
@@ -343,21 +343,21 @@ AA 实例 ──① authorize──▶ Tokens ──② 用 AA 云账号登录�
 - **换 token 和刷新**：`POST {TOKENS}/api/v1/oauth/token`，请求体是 form，`grant_type` 为 `authorization_code` 或 `refresh_token`。
 - **撤销**：`POST {TOKENS}/api/v1/oauth/revoke`（RFC 7009）。
 
-### 3.4 AA 用到的 Tokens 接口
+### 3.4 Afield 用到的 Tokens 接口
 
 用 `Authorization: Bearer <access token>` 调用，权限与用户登录相同，有两个例外：
 
 - 需要「最近亲自登录」的操作永远不满足，例如后台的写操作。
 - 会话、密码、恢复码、两步验证、Passkey、已连接的应用这一组接口只接受会话，用 token 调用返回 403 `session_required`。
 
-AA 不会用到这些接口。下表的接口 #94 都已支持 Bearer：
+Afield 不会用到这些接口。下表的接口 #94 都已支持 Bearer：
 
-| 接口 | AA 何时调用 |
+| 接口 | Afield 何时调用 |
 | --- | --- |
 | `GET /api/v1/me` | 链接后显示 Tokens 上的账号 |
 | `GET /api/v1/balance` | 显示余额 |
-| `POST /api/v1/keys/managed`，请求体 `{"app":"agents-anywhere"}` | 取本实例的 Key 和 secret：首次创建返回 201，同一授权再次调用返回 200 和同一把 Key（按取回记审计） |
-| `POST /api/v1/keys/{id}/reveal` | 再次取得 secret（重复调用上一个接口效果相同，AA 统一用它） |
+| `POST /api/v1/keys/managed`，请求体 `{"app":"afield"}` | 取本实例的 Key 和 secret：首次创建返回 201，同一授权再次调用返回 200 和同一把 Key（按取回记审计） |
+| `POST /api/v1/keys/{id}/reveal` | 再次取得 secret（重复调用上一个接口效果相同，Afield 统一用它） |
 | `POST /api/v1/keys/{id}/rotate` | 轮换 |
 | `POST /api/v1/oauth/embed-tickets` | 嵌入控制台（可选，见 8.4） |
 
@@ -388,27 +388,27 @@ AA 不会用到这些接口。下表的接口 #94 都已支持 Bearer：
 | 1 | **非可信 origin 的 token 只授予最小权限**：本授权的 Key、余额、嵌入 | 现在 token 与登录同权，能取回、修改、删除用户的所有托管 Key。自部署实例的运维者掌握加密密钥，能解密所有已链接用户的 refresh token，从而完整使用他们的 Tokens 账号 |
 | 2 | **OAuth token 一律不能访问后台** | #94 里后台的写操作因为要求最近登录，token 做不了；但后台的读接口仍然接受 token，管理员从自部署实例链接后，实例就能读到所有用户的数据 |
 | 3 | 明确 DeepSeek 等模型能否走 Responses | 决定 Codex 能用哪些模型 |
-| 4 | 和 dsh-desktop#1583 约定 Provider ID | DSH Next 会自己链接 Tokens 并配置 Provider，AA 也会写入，需要避免重复（见 7.6） |
+| 4 | 和 dsh-desktop#1583 约定 Provider ID | DSH Next 会自己链接 Tokens 并配置 Provider，Afield 也会写入，需要避免重复（见 7.6） |
 
-### 3.7 授权页（anywhere-tokenhub#95）
+### 3.7 授权页（afield-tokenhub#95）
 
-AA 只依赖下面这些对外约定，和 Tokens 的实现细节无关：
+Afield 只依赖下面这些对外约定，和 Tokens 的实现细节无关：
 
 | 约定 | 内容 |
 | --- | --- |
-| 授权地址 | `{TOKENS}/oauth/authorize/?response_type=code&client_id=agents-anywhere&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…`；`scope` 可以不传，传的话只能是 `user` |
+| 授权地址 | `{TOKENS}/oauth/authorize/?response_type=code&client_id=afield&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…`；`scope` 可以不传，传的话只能是 `user` |
 | 回调地址 | 任意 http/https origin 加固定路径 `/api/v2/integrations/tokens/callback`，不带 userinfo、query、fragment，主机名只能是字母、数字、点、短横线或 IPv6 |
-| `state` | 可打印 ASCII，最长 512；AA 用 43 个字符的随机串 |
-| PKCE | 只接受 S256；verifier 为 43–128 个 `[A-Za-z0-9._~-]` 字符，AA 用 64 个 |
-| 回跳 | 成功带 `code`、`state`、`iss`；错误和取消带 `error`、`state`、`iss`。`iss` 等于 Tokens 的 `TOKENS_PUBLIC_ORIGIN`，所以 AA 配置的 Tokens 地址必须与它完全一致 |
-| 确认 | `TOKENS_OAUTH_TRUSTED_ORIGINS` 里的实例直接去 AA 云登录；自部署实例先看到确认页（大字显示实例地址，http 标注未加密） |
-| 身份 | 每次授权都用 AA 云登录，并替换浏览器里原有的 Tokens 会话，授权给的一定是刚确认的 AA 云账号 |
-| 完成页 | 换完 token 后 AA 把浏览器送到 `{TOKENS}/oauth/done/`，它按会话显示链接结果 |
-| 网关地址 | `/v1` 可能由单独的 `TOKENS_API_BASE_URL` 提供；AA 同步模型时读 `GET {TOKENS}/api/v1/status` 的 `apiBaseUrl`，读不到时用 Tokens 地址 |
+| `state` | 可打印 ASCII，最长 512；Afield 用 43 个字符的随机串 |
+| PKCE | 只接受 S256；verifier 为 43–128 个 `[A-Za-z0-9._~-]` 字符，Afield 用 64 个 |
+| 回跳 | 成功带 `code`、`state`、`iss`；错误和取消带 `error`、`state`、`iss`。`iss` 等于 Tokens 的 `TOKENS_PUBLIC_ORIGIN`，所以 Afield 配置的 Tokens 地址必须与它完全一致 |
+| 确认 | `TOKENS_OAUTH_TRUSTED_ORIGINS` 里的实例直接去 Afield 云登录；自部署实例先看到确认页（大字显示实例地址，http 标注未加密） |
+| 身份 | 每次授权都用 Afield 云登录，并替换浏览器里原有的 Tokens 会话，授权给的一定是刚确认的 Afield 云账号 |
+| 完成页 | 换完 token 后 Afield 把浏览器送到 `{TOKENS}/oauth/done/`，它按会话显示链接结果 |
+| 网关地址 | `/v1` 可能由单独的 `TOKENS_API_BASE_URL` 提供；Afield 同步模型时读 `GET {TOKENS}/api/v1/status` 的 `apiBaseUrl`，读不到时用 Tokens 地址 |
 
-**已知限制**：用户在 AA 云的确认页上拒绝时，Tokens 显示「登录已取消」，不会把 `access_denied` 回传给实例；AA 的链接记录 10 分钟后自然过期。
+**已知限制**：用户在 Afield 云的确认页上拒绝时，Tokens 显示「登录已取消」，不会把 `access_denied` 回传给实例；Afield 的链接记录 10 分钟后自然过期。
 
-## 4. 链接与令牌（AA 一侧）
+## 4. 链接与令牌（Afield 一侧）
 
 ### 4.1 配置项
 
@@ -422,7 +422,7 @@ AA 只依赖下面这些对外约定，和 Tokens 的实现细节无关：
 
 state 必须绑定本地账户和「完成授权的那个浏览器」。Web 上二者是同一个浏览器；Desktop 和手机不是：
 
-- **Desktop**：页面的 origin 是 `aa-workbench://web`，请求经主进程转发。
+- **Desktop**：页面的 origin 是 `afield-workbench://web`，请求经主进程转发。
 - **手机端**：授权在系统浏览器、`ASWebAuthenticationSession` 或 Custom Tabs 里完成，cookie 和 App 不是同一套。
 
 所以统一用**一次性启动地址**：
@@ -433,7 +433,7 @@ state 必须绑定本地账户和「完成授权的那个浏览器」。Web 上�
    - Desktop：用系统浏览器打开；
    - iOS：`ASWebAuthenticationSession`；
    - Android：Custom Tabs。
-3. `start` 消费票据，设置 `__Host-aa_tokens_link` cookie（`HttpOnly`、`Secure`、`SameSite=Lax`、10 分钟），把 state 绑定到这个浏览器，然后 302 到 Tokens 授权地址。
+3. `start` 消费票据，设置 `__Host-afield_tokens_link` cookie（`HttpOnly`、`Secure`、`SameSite=Lax`、10 分钟），把 state 绑定到这个浏览器，然后 302 到 Tokens 授权地址。
 4. 回调在同一个浏览器里完成。App 不用接收回调，链接结果通过实时快照得知（见第 9 节）。
 
 **iOS 要额外处理**：`ASWebAuthenticationSession` 等待的是回调 scheme，而这里最后停在 Tokens 的完成页，会话不会自己结束。App 收到「已链接」的快照后主动取消会话，并提示「已完成」。
@@ -479,14 +479,14 @@ state 必须绑定本地账户和「完成授权的那个浏览器」。Web 上�
 
 ```mermaid
 flowchart LR
-    subgraph Clients["AA 客户端"]
+    subgraph Clients["Afield 客户端"]
         Web["Web"]
         Desktop["Desktop"]
         Android["Android"]
         IOS["iOS"]
     end
 
-    subgraph AAServer["AA 实例 Server"]
+    subgraph AAServer["Afield 实例 Server"]
         Link["Tokens 链接模块<br/>（新增）"]
         Center["模型配置模块<br/>（新增）"]
         RT["Runtime 配置服务<br/>（现有，扩展脱敏）"]
@@ -509,7 +509,7 @@ flowchart LR
         GW["模型网关<br/>/v1"]
     end
 
-    AACloud["AA 云确认页（#470）"]
+    AACloud["Afield 云确认页（#470）"]
 
     Clients -- "登录态 API" --> Center
     Clients -- "登录态 API" --> Link
@@ -758,26 +758,26 @@ erDiagram
 sequenceDiagram
     autonumber
     actor U as 用户
-    participant B as 浏览器（AA Web）
-    participant AS as AA 实例 Server
+    participant B as 浏览器（Afield Web）
+    participant AS as Afield 实例 Server
     participant TA as Tokens
-    participant AC as AA 云确认页
+    participant AC as Afield 云确认页
 
     U->>B: 配置管理，点「链接 Tokens」
     B->>AS: POST /api/v2/integrations/tokens/link
     AS->>AS: 生成 PKCE、state、启动票据，绑定本地账户
     AS-->>B: 启动地址
     B->>AS: GET .../tokens/start?ticket=…
-    AS->>AS: 消费票据，设置 __Host-aa_tokens_link
+    AS->>AS: 消费票据，设置 __Host-afield_tokens_link
     AS-->>B: 302 到 Tokens 授权地址
     B->>TA: GET /oauth/authorize/
-    alt 可信 origin（AA 云）
+    alt 可信 origin（Afield 云）
         TA->>TA: 直接继续
     else 自部署实例
-        TA->>U: 大字显示实例 origin，说明下一步用 AA 云账号登录
+        TA->>U: 大字显示实例 origin，说明下一步用 Afield 云账号登录
         U->>TA: 继续
     end
-    TA-->>B: 跳转 AA 云授权
+    TA-->>B: 跳转 Afield 云授权
     B->>AC: 确认页（#470）
     U->>AC: 确认
     AC-->>B: 回到 Tokens /oauth/aa
@@ -789,7 +789,7 @@ sequenceDiagram
     TA-->>AS: access token、refresh token
     AS->>AS: 加密保存 refresh token，缓存 access token
     AS->>TA: GET /api/v1/me
-    AS->>TA: POST /api/v1/keys/managed（agents-anywhere）
+    AS->>TA: POST /api/v1/keys/managed（afield）
     TA-->>AS: Key（首次创建带 secret）
     AS->>TA: GET /v1/models（OpenAI 与 Anthropic 两种格式）
     AS->>AS: 创建 ModelProfile（source=tokens）
@@ -797,9 +797,9 @@ sequenceDiagram
     AS-->>U: dashboard.snapshot（所有在线端显示已链接）
 ```
 
-用户在 Tokens 或 AA 云取消时，回调带 `error`，Server 跳回配置管理页并提示。
+用户在 Tokens 或 Afield 云取消时，回调带 `error`，Server 跳回配置管理页并提示。
 
-上图画的是 Tokens 的正式授权页（anywhere-tokenhub#95）。
+上图画的是 Tokens 的正式授权页（afield-tokenhub#95）。
 
 ### 5.5 在 Desktop 或手机上链接
 
@@ -811,7 +811,7 @@ sequenceDiagram
     actor U as 用户
     participant App as Desktop / iOS / Android
     participant Br as 系统浏览器或授权会话
-    participant AS as AA 实例 Server
+    participant AS as Afield 实例 Server
     participant TA as Tokens
 
     U->>App: 配置管理，点「链接 Tokens」
@@ -820,7 +820,7 @@ sequenceDiagram
     App->>Br: 打开启动地址
     Br->>AS: GET .../tokens/start?ticket=…
     AS-->>Br: 设置 cookie，302 到 Tokens
-    Note over Br,TA: 同 5.4：Tokens、AA 云确认、回调、换 token
+    Note over Br,TA: 同 5.4：Tokens、Afield 云确认、回调、换 token
     Br->>AS: GET .../tokens/callback
     AS-->>Br: 302 到 {TOKENS}/oauth/done/
     AS-->>App: dashboard.snapshot（已链接）
@@ -871,8 +871,8 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as AA 客户端
-    participant AS as AA 实例 Server
+    participant C as Afield 客户端
+    participant AS as Afield 实例 Server
     participant TA as Tokens
 
     alt 用户点「同步」
@@ -904,9 +904,9 @@ Key 被删除时，`/v1/models` 返回 401，相关 Runtime 显示失败。授�
 sequenceDiagram
     autonumber
     actor U as 用户
-    participant C as AA 客户端（任意端）
+    participant C as Afield 客户端（任意端）
     participant O as 其他在线客户端
-    participant AS as AA 实例 Server
+    participant AS as Afield 实例 Server
     participant TA as Tokens
     participant CN as Connector
     participant RT as Runtime
@@ -953,8 +953,8 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     actor U as 用户
-    participant C as AA 客户端
-    participant AS as AA 实例 Server
+    participant C as Afield 客户端
+    participant AS as Afield 实例 Server
     participant CN as Connector
 
     U->>C: 恢复原配置
@@ -981,8 +981,8 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     actor U as 用户
-    participant C as AA 客户端
-    participant AS as AA 实例 Server
+    participant C as Afield 客户端
+    participant AS as Afield 实例 Server
     participant TA as Tokens
 
     U->>C: 轮换 Key，确认受影响的设备和是否允许中断
@@ -1010,8 +1010,8 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     actor U as 用户
-    participant C as AA 客户端
-    participant AS as AA 实例 Server
+    participant C as Afield 客户端
+    participant AS as Afield 实例 Server
     participant TA as Tokens
 
     U->>C: 断开 Tokens，确认受影响的 Runtime 和是否允许中断
@@ -1038,9 +1038,9 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     actor U as 用户
-    participant C as AA 客户端（任意端）
+    participant C as Afield 客户端（任意端）
     participant O as 其他在线客户端
-    participant AS as AA 实例 Server
+    participant AS as Afield 实例 Server
 
     U->>C: 在「配置 Codex」弹窗改网关地址或换 Key
     C->>AS: PUT /connectors/{id}/runtimes/codex/config（Key 留空表示不变）
@@ -1058,8 +1058,8 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant P as AA Web 页面
-    participant AS as AA 实例 Server
+    participant P as Afield Web 页面
+    participant AS as Afield 实例 Server
     participant TA as Tokens
     participant F as iframe（Tokens）
 
@@ -1116,8 +1116,8 @@ stateDiagram-v2
 
 ```mermaid
 flowchart LR
-    TA["Tokens"] -- "OAuth token" --> LS["AA Server<br/>refresh token 加密存库<br/>access token 加密缓存"]
-    TA -- "Key（创建或 reveal）" --> AS["AA Server"]
+    TA["Tokens"] -- "OAuth token" --> LS["Afield Server<br/>refresh token 加密存库<br/>access token 加密缓存"]
+    TA -- "Key（创建或 reveal）" --> AS["Afield Server"]
     AS -- "Codex、Claude、Pi" --> DB[("config_json<br/>第三阶段字段加密")]
     AS -- "RPC" --> CN["Connector"]
     CN -- "运行时注入" --> RT1["Codex、Claude、Pi"]
@@ -1311,7 +1311,7 @@ model_config_operations     应用、恢复、轮换、断开的操作记录，�
 
 dsh-desktop#1583 让 DSH Next 自己用 OAuth 链接 Tokens，并配置模型提供商。为避免两边写入重复的 Provider：
 
-- **Provider ID**：AA 写入的 Provider 用独立前缀 `aa-tokens-<格式>`，不使用 Tokens 手动教程里的 `anywhere`。这样既不会覆盖用户手动配的 Provider，也满足规则 2。
+- **Provider ID**：Afield 写入的 Provider 用独立前缀 `afield-tokens-<格式>`，不使用 Tokens 手动教程里的 `anywhere`。这样既不会覆盖用户手动配的 Provider，也满足规则 2。
 - **跳过已自行链接的 DSH**：插件的 `inspect` 报告 DSH 是否已经自行链接 Tokens。是的话预览返回 `managed_by_dsh`，默认跳过，用户可以手动勾选。
 - **和 #1583 对齐**：两边约定 DSH 自行链接时用的 Provider ID，让 `inspect` 能识别。
 
@@ -1373,7 +1373,7 @@ MacBook Pro · 在线
 ```text
 ┌──────────────────────────────────────────────────────────────┐
 │ Tokens Anywhere                                              │
-│ 用你的 Agents Anywhere 云账号链接，一键配置模型和 Key。          │
+│ 用你的 Afield 云账号链接，一键配置模型和 Key。          │
 │                                                [链接 Tokens]   │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -1412,7 +1412,7 @@ MacBook Pro
 | 端 | 方式 |
 | --- | --- |
 | Web | 可选嵌入（见 5.13），实例页面的 CSP 要允许 `frame-src {TOKENS}` |
-| Desktop | 用系统浏览器打开。页面的 origin 是 `aa-workbench://web`，和 Tokens 按授权 origin 设置的 `frame-ancestors` 对不上，无法嵌入 |
+| Desktop | 用系统浏览器打开。页面的 origin 是 `afield-workbench://web`，和 Tokens 按授权 origin 设置的 `frame-ancestors` 对不上，无法嵌入 |
 | Android / iOS | 用浏览器打开，原生 App 没有 iframe |
 
 充值和需要重新验证的操作，Tokens 规定始终在新窗口打开。
@@ -1517,7 +1517,7 @@ MacBook Pro
 
 ## 11. 代码落点
 
-### 11.1 AA Server
+### 11.1 Afield Server
 
 | 层 | 文件 |
 | --- | --- |
@@ -1558,7 +1558,7 @@ MacBook Pro
 
 | 阶段 | 内容 | 结果 |
 | --- | --- | --- |
-| **0 前提与验证** | #470 合并并部署到 AA 云（Tokens 用它登录）；Tokens 部署 #94、#95，并把 AA 云加入 `TOKENS_OAUTH_TRUSTED_ORIGINS`；DSH 写入接口实测；确认 DeepSeek 能否走 Responses | 排除阻塞，可以联调 |
+| **0 前提与验证** | #470 合并并部署到 Afield 云（Tokens 用它登录）；Tokens 部署 #94、#95，并把 Afield 云加入 `TOKENS_OAUTH_TRUSTED_ORIGINS`；DSH 写入接口实测；确认 DeepSeek 能否走 Responses | 排除阻塞，可以联调 |
 | **1 主流程** | 链接与刷新；配置管理模块；手动配置；Codex、Claude、Pi；四端配置管理页；快照同步；Key 只写不读 | 任何端都能链接和导入，改动实时同步，Key 不再发给客户端 |
 | **2 DSH 与增强** | DSH 通道（含和 #1583 的协调）；离线和任务结束后自动应用（`pending`）；自动更新开关；Web 嵌入控制台 | 四个 Runtime 齐全 |
 | **3 安全加固** | `config_json` 字段加密 | 数据库里不再有明文 Key |
@@ -1569,8 +1569,8 @@ MacBook Pro
 
 | 依赖 | 影响 |
 | --- | --- |
-| #470（与 main 冲突，需变基） | **前置条件**：Tokens 用 AA 云登录。#510 不要求再改它 |
-| Tokens 的 OAuth 授权服务器 | 第 1–4 步都已合并（anywhere-tokenhub#94、#95、#98、#99）；AA 一侧的嵌入控制台还没做 |
+| #470（与 main 冲突，需变基） | **前置条件**：Tokens 用 Afield 云登录。#510 不要求再改它 |
+| Tokens 的 OAuth 授权服务器 | 第 1–4 步都已合并（afield-tokenhub#94、#95、#98、#99）；Afield 一侧的嵌入控制台还没做 |
 | dsh-desktop#1583 | 和 DSH 自行链接的协调（7.6） |
 | #441（Server 与 Connector 的控制 RPC 迁到 MeshCall） | DSH 的新 RPC 要多加一处映射 |
 | #379（OpenCode） | 合并后按能力字段加一个 Runtime，可检验端口设计 |

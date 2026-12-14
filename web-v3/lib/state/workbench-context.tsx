@@ -45,7 +45,7 @@ export interface WorkbenchContextValue {
   mergeState: SessionMergeState
   sessions: SessionSummary[]
   projects: { device_id: string; cwd: string; name: string }[]
-  /** Per-device persistent projects from `aa.v3.Device/list_projects` (Spec §7). */
+  /** Per-device persistent projects from `afield.v1.Device/list_projects` (Spec §7). */
   deviceProjectsMap: Record<string, ProjectRecordView[]>
   controlClient: ControlPlaneClient | null
   tunnelManager: DeviceTunnelManager | null

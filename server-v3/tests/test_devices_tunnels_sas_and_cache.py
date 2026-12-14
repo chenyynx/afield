@@ -5,8 +5,8 @@ import uuid
 import httpx
 import pytest
 
-from aa_control.core.errors import UnauthenticatedError
-from aa_control.core.models import (
+from afield_control.core.errors import UnauthenticatedError
+from afield_control.core.models import (
     ListSessionsRequest,
     NormalDeviceSummary,
     OpenTunnelRequest,
@@ -17,7 +17,7 @@ from aa_control.core.models import (
     PresenceReport,
     PresenceSessionDigest,
 )
-from aa_control.core.utc import utc_now_iso
+from afield_control.core.utc import utc_now_iso
 
 VALID_E2E_KEY = "A" * 43
 
@@ -400,7 +400,7 @@ async def test_delete_device_pushes_force_logout_and_revokes_presence(app, http_
     force_calls = [
         c
         for c in router_pool.calls
-        if c.device_id == dev_id and c.service == "aa.v3.DeviceAdmin" and c.method == "force_logout"
+        if c.device_id == dev_id and c.service == "afield.v1.DeviceAdmin" and c.method == "force_logout"
     ]
     assert len(force_calls) == 1
     assert force_calls[0].payload == {"reason": "remote_logout"}
@@ -447,7 +447,7 @@ async def test_delete_device_pushes_force_logout_and_revokes_presence(app, http_
     admin_force_calls = [
         c
         for c in router_pool.calls
-        if c.device_id == dev2_id and c.service == "aa.v3.DeviceAdmin" and c.method == "force_logout"
+        if c.device_id == dev2_id and c.service == "afield.v1.DeviceAdmin" and c.method == "force_logout"
     ]
     assert len(admin_force_calls) == 1
     assert admin_force_calls[0].payload == {"reason": "admin_remote_logout"}
@@ -455,9 +455,9 @@ async def test_delete_device_pushes_force_logout_and_revokes_presence(app, http_
 
 
 def test_fanout_and_presence_preserve_archived_and_hidden_session_flags() -> None:
-    from aa_control.core.models import PresenceSessionDigest
-    from aa_control.services.device_service import _presence_to_digest
-    from aa_control.services.fanout_service import _normalize_aap_sessions
+    from afield_control.core.models import PresenceSessionDigest
+    from afield_control.services.device_service import _presence_to_digest
+    from afield_control.services.fanout_service import _normalize_aap_sessions
 
     normalized = _normalize_aap_sessions(
         device_id="dev_1",
@@ -470,7 +470,7 @@ def test_fanout_and_presence_preserve_archived_and_hidden_session_flags() -> Non
                     "cwd": "/work/alpha",
                     "status": "idle",
                     "updated_at": "2026-12-12T00:00:00Z",
-                    "ext": {"aa/archived": True, "aa/pinned": False},
+                    "ext": {"afield/archived": True, "afield/pinned": False},
                 },
                 {
                     "id": "codex:s2",
@@ -479,7 +479,7 @@ def test_fanout_and_presence_preserve_archived_and_hidden_session_flags() -> Non
                     "cwd": "/work/beta",
                     "status": "idle",
                     "updated_at": "2026-12-12T00:00:00Z",
-                    "ext": {"aa/hidden": True},
+                    "ext": {"afield/hidden": True},
                 },
             ]
         },

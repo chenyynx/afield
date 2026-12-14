@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/config"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/version"
+	"github.com/chenyynx/afield/orches-cli/internal/config"
+	"github.com/chenyynx/afield/orches-cli/internal/version"
 )
 
 const (
@@ -262,14 +262,14 @@ func (c *Client) localUnavailableError(ctx context.Context) error {
 					Code:     "local_mcp_disabled",
 					Message:  "Local MCP is disabled in Connector settings.",
 					ExitCode: ExitForbidden,
-					Hint:     "Enable local MCP via 'aa-connector mcp local on' or Agents Anywhere Desktop -> Device Settings -> External Control.",
+					Hint:     "Enable local MCP via 'afield-connector mcp local on' or Afield Desktop -> Device Settings -> External Control.",
 				}
 			}
 			return &ClientError{
 				Code:     "local_mcp_unavailable",
 				Message:  "Local Connector MCP discovery file (local-mcp.json) was not found.",
 				ExitCode: ExitAuth,
-				Hint:     "Verify MCP is enabled ('aa-connector mcp on') and Connector is running.",
+				Hint:     "Verify MCP is enabled ('afield-connector mcp on') and Connector is running.",
 			}
 		}
 	}
@@ -277,7 +277,7 @@ func (c *Client) localUnavailableError(ctx context.Context) error {
 		Code:     "local_mcp_unavailable",
 		Message:  "Local Connector MCP is not running.",
 		ExitCode: ExitAuth,
-		Hint:     "Start Agents Anywhere Desktop or run 'aa-connector serve', or sign in for Cloud mode via 'orches login'.",
+		Hint:     "Start Afield Desktop or run 'afield-connector serve', or sign in for Cloud mode via 'orches login'.",
 	}
 }
 
@@ -396,7 +396,7 @@ func (c *Client) ResolveEndpoint(ctx context.Context, forceRefresh bool) (*Endpo
 				Code:     "full_access_required",
 				Message:  "Connector is signed in with device-only credentials; Cloud orchestration requires full access.",
 				ExitCode: ExitAuth,
-				Hint:     "Run 'orches login' (or sign in via Agents Anywhere Desktop) to upgrade to full access.",
+				Hint:     "Run 'orches login' (or sign in via Afield Desktop) to upgrade to full access.",
 			}
 		}
 	}
@@ -410,9 +410,9 @@ func (c *Client) ResolveEndpoint(ctx context.Context, forceRefresh bool) (*Endpo
 
 	return nil, &ClientError{
 		Code:     "not_authenticated",
-		Message:  "Not signed in to Agents Anywhere (and no local Connector MCP server is available).",
+		Message:  "Not signed in to Afield (and no local Connector MCP server is available).",
 		ExitCode: ExitAuth,
-		Hint:     "Run 'orches login' or sign in via Agents Anywhere Desktop, or start 'aa-connector serve' with MCP enabled.",
+		Hint:     "Run 'orches login' or sign in via Afield Desktop, or start 'afield-connector serve' with MCP enabled.",
 	}
 }
 

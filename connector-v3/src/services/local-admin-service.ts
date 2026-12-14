@@ -33,7 +33,7 @@ import {
   RevokePairedClientResponseSchema,
 } from "./device-service.js";
 
-export const LOCAL_ADMIN_SERVICE_NAME = "aa.v3.LocalAdmin";
+export const LOCAL_ADMIN_SERVICE_NAME = "afield.v1.LocalAdmin";
 
 // ── schemas ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -381,7 +381,7 @@ export interface LocalAdminController {
   getLocalMcpConfig(): Promise<LocalAdminLocalMcpConfig> | LocalAdminLocalMcpConfig;
   /** Rotate the local MCP Bearer token and return the updated local MCP configuration. */
   rotateLocalMcpToken(): Promise<LocalAdminLocalMcpConfig> | LocalAdminLocalMcpConfig;
-  /** Outbound network proxy for Agents Anywhere services (login, tunnel, drive, previews — never Agents). */
+  /** Outbound network proxy for Afield services (login, tunnel, drive, previews — never Agents). */
   getServiceProxy(): ProxyConfig | Promise<ProxyConfig>;
   /** Persist and immediately apply the service proxy configuration (reconnects cloud tunnel if online). */
   setServiceProxy(input: ProxyConfig): ProxyConfig | Promise<ProxyConfig>;
@@ -435,7 +435,7 @@ function defaultResolveCaller(ctx: RpcContext): CallerIdentity {
     };
   }
   const principal = ctx.tokenPrincipal;
-  if (principal?.startsWith("mcp:") || ctx.metadata["aa-caller"] === "mcp") {
+  if (principal?.startsWith("mcp:") || ctx.metadata["afield-caller"] === "mcp") {
     return { surface: "remote", kind: "mcp", clientId: `principal:${principal ?? "mcp"}` };
   }
   if (principal && (principal === "local_client" || principal.startsWith("local_client:"))) {
@@ -553,7 +553,7 @@ function toPairingEvent(event: SasPairingEvent): z.infer<typeof LocalAdminPairin
 // ── service ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * `aa.v3.LocalAdmin` (LocalMesh only, `targeted: false`): lifecycle, account login + token custody, explicit
+ * `afield.v1.LocalAdmin` (LocalMesh only, `targeted: false`): lifecycle, account login + token custody, explicit
  * online / mode choice, local tunnels / tokens, SAS pairing approval, paired-client allow-list and cache clearing.
  * Only the local host (Desktop main process / CLI) may call it; every method re-checks `caller.kind ===
  * "local_admin"` behind the router scopes and `DeviceGate`.
@@ -1071,7 +1071,7 @@ export class LocalAdminService {
 
   @query({
     description:
-      "Read this device's outbound proxy configuration for connecting to Agents Anywhere services (login, tunnel, cloud drive, previews). Never applies to Agents.",
+      "Read this device's outbound proxy configuration for connecting to Afield services (login, tunnel, cloud drive, previews). Never applies to Agents.",
     output: ProxySettingsSchema,
   })
   async get_service_proxy(ctx: RpcContext): Promise<ProxySettingsWire> {
@@ -1082,7 +1082,7 @@ export class LocalAdminService {
 
   @mutates({
     description:
-      "Configure this device's outbound proxy for Agents Anywhere services (`system` | `direct` | `custom`). Immediately applied to control-plane requests and cloud tunnels without affecting Agent subprocesses.",
+      "Configure this device's outbound proxy for Afield services (`system` | `direct` | `custom`). Immediately applied to control-plane requests and cloud tunnels without affecting Agent subprocesses.",
     idempotent: true,
     input: {
       mode: ProxyModeSchema,
@@ -1114,7 +1114,7 @@ export class LocalAdminService {
 
   @mutates({
     description:
-      "Report the attached Desktop host's update status and download progress so remote owners can monitor and control updates via aa.v3.Device.",
+      "Report the attached Desktop host's update status and download progress so remote owners can monitor and control updates via afield.v1.Device.",
     idempotent: true,
     input: {
       state: DeviceRemoteUpdateStateSchema,

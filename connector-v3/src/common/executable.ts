@@ -3,7 +3,7 @@ import * as fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { isWindowsPosixShim, resolveWindowsCmdShimToJs } from "@anywhere-labs/aap/adapters";
+import { isWindowsPosixShim, resolveWindowsCmdShimToJs } from "@afield/aap/adapters";
 
 function expandFolder(folder: string, env: NodeJS.ProcessEnv): string | undefined {
   let missing = false;

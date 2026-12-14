@@ -6,8 +6,8 @@ import { PassThrough } from "node:stream";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 
-import { AapError, connectStdio, serveStdio, type AapHandler, type CallOptions, type Snapshot, type WatchEvent } from "@anywhere-labs/aap";
-import { AcpAgentAdapter, AcpJsonRpcConnection, JsonRpcRemoteError } from "@anywhere-labs/aap-adapter-acp";
+import { AapError, connectStdio, serveStdio, type AapHandler, type CallOptions, type Snapshot, type WatchEvent } from "@afield/aap";
+import { AcpAgentAdapter, AcpJsonRpcConnection, JsonRpcRemoteError } from "@afield/aap-adapter-acp";
 import { LocalRouter, Mesh, MeshCallError, contractWarnings, renderContract } from "meshcall";
 
 import { runWithCaller, type CallerIdentity } from "../src/common/caller.js";
@@ -312,8 +312,8 @@ const noProbe =
   };
 
 function makeHarness(t: test.TestContext, options: { stores?: Record<string, AgentStore>; hubOptions?: Partial<ConstructorParameters<typeof MultiAgentAapHub>[0]> } = {}): Harness {
-  const dataDir = makeTempDir(t, "aa-s3a-data-");
-  const ccDir = path.join(makeTempDir(t, "aa-s3a-cc-"), ".cc-switch");
+  const dataDir = makeTempDir(t, "afield-s3a-data-");
+  const ccDir = path.join(makeTempDir(t, "afield-s3a-cc-"), ".cc-switch");
   const stateDb = new StateDb(dataDir);
   const cacheDb = new CacheDb(dataDir);
   const logStore = new LogStore(dataDir);
@@ -430,7 +430,7 @@ async function mountMesh(t: test.TestContext, services: object[]) {
 }
 
 function unary<T>(mesh: Mesh, method: string, args: Record<string, unknown> = {}): Promise<T> {
-  return mesh.unary<Record<string, unknown>, T>("aa.v3.Agents", method, args, { instance: INSTANCE });
+  return mesh.unary<Record<string, unknown>, T>("afield.v1.Agents", method, args, { instance: INSTANCE });
 }
 
 async function expectCode(promise: Promise<unknown>, code: string, reason?: string): Promise<unknown> {
@@ -474,9 +474,9 @@ function itemTexts(snapshot: Snapshot): string[] {
 
 // ── 1. composite ids, AAP round trip, overlays, sidecar, no bodies ───────────────────────────────────────────────
 
-test("Codex auto titles default on, switch live, and respect explicit AA names", { timeout: 30_000 }, async (t) => {
+test("Codex auto titles default on, switch live, and respect explicit Afield names", { timeout: 30_000 }, async (t) => {
   enableStrictMode(t);
-  const dir = makeTempDir(t, "aa-codex-titles-");
+  const dir = makeTempDir(t, "afield-codex-titles-");
   const script = path.join(dir, "app-server.mjs");
   const sampled = path.join(dir, "sampled");
   writeFileSync(script, `
@@ -539,7 +539,7 @@ test("Codex auto titles default on, switch live, and respect explicit AA names",
   type WatchedAgent = Settings & { agent_id: string };
   const watch = clientMesh.serverStream<
     Record<string, never>, { type: string; agents?: WatchedAgent[]; agent?: WatchedAgent }
-  >("aa.v3.Agents", "watch", {}, { instance: INSTANCE });
+  >("afield.v1.Agents", "watch", {}, { instance: INSTANCE });
   const snapshot = await waitForEvent(watch, (event) => event.type === "snapshot");
   assert.equal(snapshot.agents?.find((a) => a.agent_id === "codex")?.auto_title, true);
   const disabled = await change(false);
@@ -561,7 +561,7 @@ test("Codex auto titles default on, switch live, and respect explicit AA names",
 });
 
 test("Codex async questions survive restart, but answers and local skips stay closed", { timeout: 30_000 }, async (t) => {
-  const script = path.join(makeTempDir(t, "aa-codex-questions-"), "app-server.mjs");
+  const script = path.join(makeTempDir(t, "afield-codex-questions-"), "app-server.mjs");
   // Serve the same historical questions after every restart, including one the user has skipped locally.
   writeFileSync(script, `
     import { createInterface } from "node:readline";
@@ -627,7 +627,7 @@ test("hub: composite ids, full AAP round trip over two ACP agents (v2 + v1), ove
   // agents
   const { agents } = await aap.getAgents();
   assert.deepEqual(agents.map((a) => a.id).sort(), ["claude", "codex"]);
-  assert.equal(agents.find((a) => a.id === "claude")!.ext?.["aa/process_status"], "running");
+  assert.equal(agents.find((a) => a.id === "claude")!.ext?.["afield/process_status"], "running");
   assert.equal(agents.find((a) => a.id === "claude")!.title, "Claude Code");
 
   // composite ids split on the FIRST ':' (the v1 agent's native id contains one)
@@ -637,9 +637,9 @@ test("hub: composite ids, full AAP round trip over two ACP agents (v2 + v1), ove
   const v1 = listed.sessions.find((s) => s.id === "codex:ext:42")!;
   assert.equal(v1.native_session_id, "ext:42");
   assert.equal(v1.agent.id, "codex");
-  assert.equal(v1.ext?.["aa/pinned"], false);
-  assert.equal(typeof v1.ext?.["aa/sort_key"], "string");
-  assert.equal(v1.ext?.["aa/unread"], false);
+  assert.equal(v1.ext?.["afield/pinned"], false);
+  assert.equal(typeof v1.ext?.["afield/sort_key"], "string");
+  assert.equal(v1.ext?.["afield/unread"], false);
   // auto-registered projects
   assert.deepEqual(h.stateDb.listProjects().map((p) => p.cwd).sort(), ["/work/alpha", "/work/beta"]);
   // filters
@@ -678,21 +678,21 @@ test("hub: composite ids, full AAP round trip over two ACP agents (v2 + v1), ove
   const snap = await aap.getSnapshot({ session_id: sessionId });
   const users = snap.turns.flatMap((turn) => turn.items).filter((i) => i.type === "user");
   const byMsg = Object.fromEntries(users.map((u) => [u.type === "user" ? u.client_msg_id : "", u]));
-  assert.equal(byMsg.cm1?.ext?.["aa/author_device_id"], "local:desktop");
-  assert.equal(byMsg.cm1?.ext?.["aa/author_label"], "Desktop A");
-  assert.equal(byMsg.cm2?.ext?.["aa/author_device_id"], "e2e:phone-key");
-  assert.equal(byMsg.cm2?.ext?.["aa/author_label"], "Phone B");
+  assert.equal(byMsg.cm1?.ext?.["afield/author_device_id"], "local:desktop");
+  assert.equal(byMsg.cm1?.ext?.["afield/author_label"], "Desktop A");
+  assert.equal(byMsg.cm2?.ext?.["afield/author_device_id"], "e2e:phone-key");
+  assert.equal(byMsg.cm2?.ext?.["afield/author_label"], "Phone B");
   // the same overlay in the timeline pages
   const slice = await aap.getTimeline({ session_id: sessionId, max_turns: 10 });
   const sliceUsers = slice.turns.flatMap((turn) => turn.items).filter((i) => i.type === "user");
-  assert.ok(sliceUsers.every((u) => typeof u.ext?.["aa/author_device_id"] === "string"));
+  assert.ok(sliceUsers.every((u) => typeof u.ext?.["afield/author_device_id"] === "string"));
   // a duplicate client_msg_id does not take over the attribution
   h.caller.current = DESKTOP;
   const sidecar = h.stateDb.listSidecarItems(sessionId);
   assert.deepEqual(sidecar.map((s) => s.clientMsgId).sort(), ["cm1", "cm2"]);
   assert.ok(sidecar.every((s) => !JSON.stringify(s).includes(SECRET_BODY)));
 
-  // overlay: pin from aa.v3.Device reaches watch_sessions and an open watch
+  // overlay: pin from afield.v1.Device reaches watch_sessions and an open watch
   const sessionsWatch = aap.watchSessions()[Symbol.asyncIterator]();
   const snapshotEvent = await sessionsWatch.next();
   assert.equal(snapshotEvent.value.type, "sessions_snapshot");
@@ -701,9 +701,9 @@ test("hub: composite ids, full AAP round trip over two ACP agents (v2 + v1), ove
   assert.equal((first.value as WatchEvent).type, "snapshot");
   h.stateDb.updateSessionMeta(sessionId, { pinned: true });
   hub.notifySessionMetaChanged(sessionId);
-  const pinnedUpsert = await waitForEvent(sessionsWatch, (e) => e.type === "session_upsert" && e.session.id === sessionId && e.session.ext?.["aa/pinned"] === true);
+  const pinnedUpsert = await waitForEvent(sessionsWatch, (e) => e.type === "session_upsert" && e.session.id === sessionId && e.session.ext?.["afield/pinned"] === true);
   assert.equal(pinnedUpsert.type, "session_upsert");
-  const watchUpsert = await waitForEvent(sessionWatch, (e) => e.type === "session_upsert" && e.session.ext?.["aa/pinned"] === true);
+  const watchUpsert = await waitForEvent(sessionWatch, (e) => e.type === "session_upsert" && e.session.ext?.["afield/pinned"] === true);
   assert.equal(watchUpsert.type, "session_upsert");
   await sessionsWatch.return?.();
   await sessionWatch.return?.();
@@ -724,19 +724,19 @@ test("hub: composite ids, full AAP round trip over two ACP agents (v2 + v1), ove
   const permSnap = await aap.getSnapshot({ session_id: sessionId });
   const tool = permSnap.turns.flatMap((turn) => turn.items).find((i) => i.type === "tool");
   assert.ok(tool && tool.type === "tool");
-  assert.equal((tool.ext?.["aa/resolved_by"] as { device_id?: string } | undefined)?.device_id, "e2e:phone-key");
+  assert.equal((tool.ext?.["afield/resolved_by"] as { device_id?: string } | undefined)?.device_id, "e2e:phone-key");
   assert.deepEqual(h.instances.claude![0]!.permissionOutcome, { outcome: { outcome: "selected", optionId: "allow_once" } });
   await watchPerm.return?.();
 
   // rename (v2 native rename; v1 falls back to sticky local custom_title in state.db)
-  const renamed = await aap.renameSession(sessionId, "Renamed in AA");
-  assert.equal(renamed.session.title, "Renamed in AA");
-  assert.equal(h.stateDb.getSessionMeta(sessionId)!.title, "Renamed in AA");
-  const v1Renamed = await aap.renameSession("codex:ext:42", "Renamed v1 in AA");
-  assert.equal(v1Renamed.session.title, "Renamed v1 in AA");
+  const renamed = await aap.renameSession(sessionId, "Renamed in Afield");
+  assert.equal(renamed.session.title, "Renamed in Afield");
+  assert.equal(h.stateDb.getSessionMeta(sessionId)!.title, "Renamed in Afield");
+  const v1Renamed = await aap.renameSession("codex:ext:42", "Renamed v1 in Afield");
+  assert.equal(v1Renamed.session.title, "Renamed v1 in Afield");
   assert.equal(v1Renamed.session.capabilities.rename.available, true);
   assert.equal(v1Renamed.session.capabilities.delete.supported, false);
-  assert.equal(h.stateDb.getSessionMeta("codex:ext:42")!.title, "Renamed v1 in AA");
+  assert.equal(h.stateDb.getSessionMeta("codex:ext:42")!.title, "Renamed v1 in Afield");
 
   // fork keeps composite ids and maps forked_from
   const forked = await aap.forkSession({ session_id: sessionId });
@@ -772,7 +772,7 @@ test("hub: composite ids, full AAP round trip over two ACP agents (v2 + v1), ove
   const v1Send = await aap.send({ session_id: v1Created.session.id, client_msg_id: "v1m1", parts: [{ type: "text", text: "hi v1" }] });
   assert.equal(v1Send.outcome, "started");
   await waitFor(async () => itemTexts(await aap.getSnapshot({ session_id: v1Created.session.id })).includes(AGENT_REPLY), "v1 reply");
-  // delete is not offered by AA: the call is refused and the conversation stays where it is
+  // delete is not offered by Afield: the call is refused and the conversation stays where it is
   await expectCode(aap.deleteSession(v1Created.session.id), "unsupported_capability");
   assert.ok(h.stateDb.getSessionMeta(v1Created.session.id));
   assert.ok(h.cacheDb.listCachedSessions("codex").some((s) => `codex:${s.nativeSessionId}` === v1Created.session.id));
@@ -865,7 +865,7 @@ test("hub: cold-open cwd alignment, idle sleep without disabling, wake on client
   assert.deepEqual(cpSessions.sessions.map((s) => s.id), ["claude:hist_1"], "control plane still gets the cached list");
   assert.equal((cpSessions.sessions[0]!.capabilities.send.available), false);
   const cpAgents = await aap.getAgents();
-  assert.equal(cpAgents.agents[0]!.ext?.["aa/sleeping"], true);
+  assert.equal(cpAgents.agents[0]!.ext?.["afield/sleeping"], true);
   await sleep(80);
   assert.equal(h.instances.claude!.length, 1, "nothing was started");
   assert.equal(hub.runtimeInfo("claude").status, "disabled");
@@ -967,10 +967,10 @@ test("hub: unexpected exit reports error and a client call restarts it; disable 
   await hub.refreshSessions({ force: true });
   const back = await aap.getSessions();
   assert.equal(back.sessions[0]!.id, "claude:hist_1");
-  assert.equal(back.sessions[0]!.ext?.["aa/pinned"], true);
+  assert.equal(back.sessions[0]!.ext?.["afield/pinned"], true);
 });
 
-// ── 4. aa.v3.Agents, CC Switch, access control ───────────────────────────────────────────────────────────────────
+// ── 4. afield.v1.Agents, CC Switch, access control ───────────────────────────────────────────────────────────────────
 
 function seedCcSwitchDb(dir: string): void {
   mkdirSync(dir, { recursive: true });
@@ -1021,7 +1021,7 @@ function ccSnapshot(dbPath: string) {
   }
 }
 
-test("aa.v3.Agents: settings never leak env values, custom agents, lifecycle, install, sign-in, usage, scan cache, access control", { timeout: 60_000 }, async (t) => {
+test("afield.v1.Agents: settings never leak env values, custom agents, lifecycle, install, sign-in, usage, scan cache, access control", { timeout: 60_000 }, async (t) => {
   enableStrictMode(t);
   const h = makeHarness(t);
   seedCcSwitchDb(h.ccDir);
@@ -1058,7 +1058,7 @@ test("aa.v3.Agents: settings never leak env values, custom agents, lifecycle, in
   const { clientMesh, aap } = await mountMesh(t, [svc, aaAgents, aaSessions]);
 
   // targeted: the instance is mandatory
-  await expectCode(clientMesh.unary("aa.v3.Agents", "list", {}), "invalid_argument");
+  await expectCode(clientMesh.unary("afield.v1.Agents", "list", {}), "invalid_argument");
 
   // list + scan cache (30s) + refresh_scan
   type ListResponse = { agents: Array<Record<string, unknown>> };
@@ -1156,7 +1156,7 @@ test("aa.v3.Agents: settings never leak env values, custom agents, lifecycle, in
   await expectCode(unary(clientMesh, "restart", { agent_id: "codex" }), "invalid_argument");
 
   // watch: snapshot first, then upserts
-  const stream = clientMesh.serverStream<Record<string, never>, { type: string; agents?: unknown[]; agent?: { agent_id: string; status: string } }>("aa.v3.Agents", "watch", {}, { instance: INSTANCE });
+  const stream = clientMesh.serverStream<Record<string, never>, { type: string; agents?: unknown[]; agent?: { agent_id: string; status: string } }>("afield.v1.Agents", "watch", {}, { instance: INSTANCE });
   const snapshotFrame = await stream.next();
   assert.equal(snapshotFrame.value.type, "snapshot");
   await unary(clientMesh, "enable", { agent_id: "codex" });
@@ -1458,13 +1458,13 @@ test("hub: refusals say why in `reason`, and an agent that wants signing in list
   assert.match(needed.details.agent_message, /Authentication required/);
   const ids = needed.details.auth_methods.map((m) => `${m.kind}:${m.id}`);
   assert.ok(ids.includes("agent:mock-login"), `the agent's own way is offered: ${ids.join(",")}`);
-  assert.deepEqual(ids, ["agent:mock-login", "terminal:aa:program"], "Claude offers both its runtime auth method and `claude auth login`");
+  assert.deepEqual(ids, ["agent:mock-login", "terminal:afield:program"], "Claude offers both its runtime auth method and `claude auth login`");
 });
 
 // ── 5. CC Switch store on its own ─────────────────────────────────────────────────────────────────────────────────
 
 test("CcSwitchStore: missing database lists nothing, save creates a compatible 0700/0600 database, official rows are not edited", async (t) => {
-  const root = makeTempDir(t, "aa-s3a-ccstore-");
+  const root = makeTempDir(t, "afield-s3a-ccstore-");
   const dir = path.join(root, "nested", ".cc-switch");
   const store = new CcSwitchStore(dir, {
     claudeDir: path.join(root, "claude"),
@@ -1822,10 +1822,10 @@ test("hub: a native AAP child (stdio NDJSON) is driven through the same composit
   await h.hub.refreshSessions({ force: true });
   assert.deepEqual((await aap.getSessions()).sessions.map((s) => s.id), ["native:n_1"]);
 
-  const created = await aap.createSession({ agent: "native", cwd: "/work/native", title: "From AA" });
+  const created = await aap.createSession({ agent: "native", cwd: "/work/native", title: "From Afield" });
   assert.equal(nativeCreates.length, 1);
   assert.equal("title" in nativeCreates[0]!, false);
-  assert.equal(created.session.title, "From AA");
+  assert.equal(created.session.title, "From Afield");
   const id = created.session.id;
   assert.ok(id.startsWith("native:native_new_"));
   assert.equal((await aap.renameSession(id, "Renamed")).session.title, "Renamed");
@@ -1834,11 +1834,11 @@ test("hub: a native AAP child (stdio NDJSON) is driven through the same composit
   assert.equal(sent.outcome, "started");
   // nobody watches this session: the finished turn is unread
   await waitFor(() => h.stateDb.getSessionMeta(id)?.unread === true, "unread after the turn");
-  assert.equal((await aap.getSession(id)).session.ext?.["aa/unread"], true);
+  assert.equal((await aap.getSession(id)).session.ext?.["afield/unread"], true);
   const snap = await aap.getSnapshot({ session_id: id });
   assert.ok(itemTexts(snap).includes(AGENT_REPLY));
   const user = snap.turns.flatMap((turn) => turn.items).find((i) => i.type === "user");
-  assert.equal(user?.ext?.["aa/author_device_id"], "local:desktop");
+  assert.equal(user?.ext?.["afield/author_device_id"], "local:desktop");
   // opening it reads it
   const watch = aap.watchSession({ session_id: id })[Symbol.asyncIterator]();
   await watch.next();
@@ -1903,28 +1903,28 @@ test("hub & AgentsService: re-enable re-emits stored sessions, local rename/dele
   rtHandler.renameSession = origRename;
 
   // 3. Deleting a conversation is not supported: the call is refused and nothing is removed. Hiding is only a
-  //    metadata flag (`aa/hidden`) that survives a refresh; the conversation stays in the list for clients to drop.
+  //    metadata flag (`afield/hidden`) that survives a refresh; the conversation stays in the list for clients to drop.
   await assert.rejects(() => aap.deleteSession(targetId));
   assert.ok(h.stateDb.getSessionMeta(targetId), "a refused delete keeps the metadata row");
   h.stateDb.updateSessionMeta(targetId, { hidden: true });
   h.hub.notifySessionMetaChanged(targetId);
   await h.hub.refreshSessions({ agentId: "codex", force: true });
-  assert.equal((await aap.getSession(targetId)).session.ext?.["aa/hidden"], true);
+  assert.equal((await aap.getSession(targetId)).session.ext?.["afield/hidden"], true);
   h.stateDb.updateSessionMeta(targetId, { hidden: false });
   h.hub.notifySessionMetaChanged(targetId);
-  assert.equal((await aap.getSession(targetId)).session.ext?.["aa/hidden"], false);
+  assert.equal((await aap.getSession(targetId)).session.ext?.["afield/hidden"], false);
   rtHandler.deleteSession = origDelete;
 
-  // 3b. Archiving is an overlay: the conversation stays listed with `aa/archived` set, and survives a refresh.
+  // 3b. Archiving is an overlay: the conversation stays listed with `afield/archived` set, and survives a refresh.
   const archived = await h.hub.archiveSession({ session_id: targetId, archived: true });
-  assert.equal(archived.session.ext?.["aa/archived"], true);
+  assert.equal(archived.session.ext?.["afield/archived"], true);
   await h.hub.refreshSessions({ agentId: "codex", force: true });
-  assert.equal((await aap.getSession(targetId)).session.ext?.["aa/archived"], true);
+  assert.equal((await aap.getSession(targetId)).session.ext?.["afield/archived"], true);
   assert.equal(
-    (await aap.getSessions({ agent: "codex" })).sessions.find((s) => s.id === targetId)?.ext?.["aa/archived"],
+    (await aap.getSessions({ agent: "codex" })).sessions.find((s) => s.id === targetId)?.ext?.["afield/archived"],
     true,
   );
-  assert.equal((await h.hub.archiveSession({ session_id: targetId, archived: false })).session.ext?.["aa/archived"], false);
+  assert.equal((await h.hub.archiveSession({ session_id: targetId, archived: false })).session.ext?.["afield/archived"], false);
 
   // 4. cancel_sign_in aborts an in-flight sign_in even if child authenticate hangs.
   let releaseAuth: (() => void) | null = null;
@@ -1935,14 +1935,14 @@ test("hub & AgentsService: re-enable re-emits stored sessions, local rename/dele
   t.after(() => releaseAuth?.());
 
   const signInPromise = clientMesh.unary<Record<string, unknown>, Record<string, unknown>>(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "sign_in",
     { agent_id: "codex", method_id: "mock-login" },
     { instance: INSTANCE },
   );
   await waitFor(() => releaseAuth !== null, "sign_in entered authenticate");
   const cancelRes = await clientMesh.unary<{ agent_id: string }, { agent_id: string; cancelled: boolean }>(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "cancel_sign_in",
     { agent_id: "codex" },
     { instance: INSTANCE },
@@ -1953,7 +1953,7 @@ test("hub & AgentsService: re-enable re-emits stored sessions, local rename/dele
   rtHandler.authenticate = origAuth;
 });
 
-test("hub & AgentsService: scratch_dirs defaults/override/validation, no-project AA scratch cwd, and non-restarting updates", { timeout: 30_000 }, async (t) => {
+test("hub & AgentsService: scratch_dirs defaults/override/validation, no-project Afield scratch cwd, and non-restarting updates", { timeout: 30_000 }, async (t) => {
   enableStrictMode(t);
   const h = makeHarness(t);
   const [aaAgents, aaSessions] = createAapMeshServices(withCaller(h.hub, h.caller));
@@ -1972,7 +1972,7 @@ test("hub & AgentsService: scratch_dirs defaults/override/validation, no-project
 
   // 1. AgentsService exposes built-in default_scratch_dirs & effective scratch_dirs
   const listRes = await clientMesh.unary<Record<string, never>, { agents: Array<{ agent_id: string; scratch_dirs: string[]; default_scratch_dirs: string[] }> }>(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "list",
     {},
     { instance: INSTANCE },
@@ -2019,7 +2019,7 @@ test("hub & AgentsService: scratch_dirs defaults/override/validation, no-project
   const autoProject = h.stateDb.ensureProjectForCwd(path.join(customDir, "temp-1"));
   assert.equal(autoProject.manual, false);
   const upd = await clientMesh.unary<Record<string, unknown>, { settings: { scratch_dirs: string[] }; restart_required: boolean }>(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "update_settings",
     { agent_id: "codex", scratch_dirs: [customDir] },
     { instance: INSTANCE },
@@ -2030,21 +2030,21 @@ test("hub & AgentsService: scratch_dirs defaults/override/validation, no-project
 
   // 4. Rejecting overly broad root or home directory
   await expectCode(
-    clientMesh.unary("aa.v3.Agents", "update_settings", { agent_id: "codex", scratch_dirs: ["~"] }, { instance: INSTANCE }),
+    clientMesh.unary("afield.v1.Agents", "update_settings", { agent_id: "codex", scratch_dirs: ["~"] }, { instance: INSTANCE }),
     "invalid_argument",
     "scratch_dir_too_broad",
   );
 
   // 5. Resetting scratch_dirs with null restores catalog defaults
   const resetRes = await clientMesh.unary<Record<string, unknown>, { settings: { scratch_dirs: string[]; default_scratch_dirs: string[] } }>(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "update_settings",
     { agent_id: "codex", scratch_dirs: null },
     { instance: INSTANCE },
   );
   assert.deepEqual(resetRes.settings.scratch_dirs, resetRes.settings.default_scratch_dirs);
 
-  // 6. inspectContext without cwd does not allocate per-call folders; createSession without cwd allocates under AA workspaces
+  // 6. inspectContext without cwd does not allocate per-call folders; createSession without cwd allocates under Afield workspaces
   const scratchRoot = h.hub.scratchRootDir();
   const inspected = await aap.inspectContext({ agent: "codex" });
   assert.equal(inspected.cwd, scratchRoot);
@@ -2053,7 +2053,7 @@ test("hub & AgentsService: scratch_dirs defaults/override/validation, no-project
   assert.equal(
     h.stateDb.listProjects().some((p) => p.cwd === created.session.cwd),
     false,
-    "AA scratch session cwd must not auto-create a persistent project",
+    "Afield scratch session cwd must not auto-create a persistent project",
   );
 
   // 7. Explicit cwd "~" expands to os.homedir()
@@ -2266,7 +2266,7 @@ test("S3a: createSession places new conversation first in both recent and manual
     },
     {},
   );
-  assert.equal(res.session.ext?.["aa/pinned"], false);
+  assert.equal(res.session.ext?.["afield/pinned"], false);
   assert.ok(res.session.updated_at >= res.session.created_at);
 
   // StateDb itself must persist the post-send updated_at and place the new session first in BOTH manual and recent modes.
@@ -2349,7 +2349,7 @@ test("hub & AgentsService: agy_app_data_dir persists, live-updates without resta
   const listRes = await clientMesh.unary<
     Record<string, never>,
     { agents: Array<{ agent_id: string; agy_app_data_dir: string | null }> }
-  >("aa.v3.Agents", "list", {}, { instance: INSTANCE });
+  >("afield.v1.Agents", "list", {}, { instance: INSTANCE });
   assert.equal(listRes.agents.find((a) => a.agent_id === "antigravity")?.agy_app_data_dir, "antigravity-cli");
   assert.equal(listRes.agents.find((a) => a.agent_id === "codex")?.agy_app_data_dir, null);
 
@@ -2362,7 +2362,7 @@ test("hub & AgentsService: agy_app_data_dir persists, live-updates without resta
       for await (const ev of clientMesh.serverStream<
         Record<string, never>,
         { type: string; agent?: { agent_id: string; agy_app_data_dir: string | null } }
-      >("aa.v3.Agents", "watch", {}, { instance: INSTANCE, signal: watchAbort.signal })) {
+      >("afield.v1.Agents", "watch", {}, { instance: INSTANCE, signal: watchAbort.signal })) {
         watchEvents.push(ev);
       }
     } catch {
@@ -2375,7 +2375,7 @@ test("hub & AgentsService: agy_app_data_dir persists, live-updates without resta
     Record<string, unknown>,
     { settings: { agy_app_data_dir: string | null }; restart_required: boolean; restarted: boolean }
   >(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "update_settings",
     { agent_id: "antigravity", agy_app_data_dir: "antigravity" },
     { instance: INSTANCE },
@@ -2395,7 +2395,7 @@ test("hub & AgentsService: agy_app_data_dir persists, live-updates without resta
     Record<string, unknown>,
     { settings: { agy_app_data_dir: string | null }; restart_required: boolean }
   >(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "update_settings",
     { agent_id: "antigravity", agy_app_data_dir: null },
     { instance: INSTANCE },
@@ -2407,7 +2407,7 @@ test("hub & AgentsService: agy_app_data_dir persists, live-updates without resta
   // 4. Rejects non-antigravity agents with structured reason code.
   await expectCode(
     clientMesh.unary(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "update_settings",
       { agent_id: "codex", agy_app_data_dir: "antigravity" },
       { instance: INSTANCE },
@@ -2418,7 +2418,7 @@ test("hub & AgentsService: agy_app_data_dir persists, live-updates without resta
 
   // 5. Spec passed on subsequent restart carries the persisted agyAppDataDir.
   await clientMesh.unary(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "update_settings",
     { agent_id: "antigravity", agy_app_data_dir: "antigravity" },
     { instance: INSTANCE },

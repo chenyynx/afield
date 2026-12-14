@@ -1,8 +1,8 @@
-# Agents Anywhere Orches CLI & MCP Reference
+# Afield Orches CLI & MCP Reference
 
 ## 1. Connecting with Orches CLI (Recommended)
 
-`orches` (native Go CLI shipped with Agents Anywhere Desktop, with Node fallback via `aa-connector orches`) is a fast CLI proxy over Agents Anywhere MCP. It reuses your existing Agents Anywhere Connector credentials (`~/.agents-anywhere/connector-v3`, shared with Agents Anywhere Desktop and `aa-connector`), eliminating incompatible MCP client & OAuth setup across different coding agents.
+`orches` (native Go CLI shipped with Afield Desktop, with Node fallback via `afield-connector orches`) is a fast CLI proxy over Afield MCP. It reuses your existing Afield Connector credentials (`~/.afield/connector-v3`, shared with Afield Desktop and `afield-connector`), eliminating incompatible MCP client & OAuth setup across different coding agents.
 
 By default, `orches` outputs **compact Natural Language** designed for both coding agents and humans (exact inline IDs/paths, explicit read-only/approval constraints, and CLI-native `Next:` hints). Pass `--json` whenever you want strict machine-readable JSON.
 
@@ -21,7 +21,7 @@ By default, `orches` outputs **compact Natural Language** designed for both codi
 ### Global CLI Flags
 - `--json`: emit strict structured JSON (`{ "ok": true, "mode": "cloud"|"local"|"direct", "tool": "...", "data": ... }`) instead of default compact Natural Language
 - `--cloud` / `--local`: force Cloud `/mcp` or Local Connector MCP
-- `--data-dir <dir>`: override Connector data directory (default `~/.agents-anywhere/connector-v3`, or `AA_CONNECTOR_DATA_DIR`)
+- `--data-dir <dir>`: override Connector data directory (default `~/.afield/connector-v3`, or `AFIELD_CONNECTOR_DATA_DIR`)
 - `--scopes <s1,s2,...>`: override Cloud MCP scopes (default `devices:read,sessions:read,sessions:write,approvals:answer`, or `ORCHES_MCP_SCOPES`)
 - `--non-interactive`: never block or prompt interactively
 
@@ -30,7 +30,7 @@ By default, `orches` outputs **compact Natural Language** designed for both codi
 - `orches login [--server <url>] [--access-level full|device] [--wait] [--no-browser]` — sign in via device login (defaults to official cloud and `full` access for cross-device Cloud orchestration).
 - `orches logout [--unbind] [--cache-only]` — clear cached MCP token (and sign out Connector unless `--cache-only`).
 - `orches use [<device_name_or_id> | --clear]` — save or clear a default device (also settable via `ORCHES_DEVICE`; device names and ID prefixes resolve automatically).
-- `orches skill status [--json]` — inspect where the `agents-anywhere` skill is installed.
+- `orches skill status [--json]` — inspect where the `afield` skill is installed.
 - `orches skill print [--ref tools]` — print `SKILL.md` or `references/tools.md` to stdout.
 - `orches skill install [--target all|agents|claude|codex|cursor|opencode] [--dir <path>] [--dry-run]` — install this skill for local coding agents.
 - `orches completion <zsh|bash|fish>` — print shell tab-completion script.
@@ -168,7 +168,7 @@ Every `orches` resource command maps 1:1 to an underlying MCP tool (and can alwa
 If a client prefers native MCP instead of `orches`:
 
 ### Option A: Cloud MCP (Cross-Device, OAuth 2.1 + PKCE)
-- **Endpoint**: `https://<your-domain>/mcp` (e.g. `https://v3.agents-anywhere.com/mcp`)
+- **Endpoint**: `https://<your-domain>/mcp` (e.g. `https://afield.pipicore.cn/mcp`)
 - **Discovery**:
   - `GET /.well-known/oauth-protected-resource`
   - `GET /.well-known/oauth-authorization-server`
@@ -181,8 +181,8 @@ If a client prefers native MCP instead of `orches`:
   ```json
   {
     "mcpServers": {
-      "agents-anywhere": {
-        "command": "aa-connector",
+      "afield": {
+        "command": "afield-connector",
         "args": ["mcp", "serve"]
       }
     }

@@ -38,7 +38,7 @@
 | Connector runtime API | dict 形态的 `Adapter` 和 `notification_sink` | `RuntimeProvider`、`AgentRuntime` 和 `RuntimeHostClient` | 把 runtime 集成迁到 typed、双向协议。 |
 | Codex | CLI/app-server 和偏 IPC 的 adapter | 官方 `openai-codex` SDK 路径 | 移除 app-server/IPC 相关配置假设。 |
 | Runtime 支持 | Codex、Claude 和内置 ACP manifests | 原生 Codex 和 Claude providers | ACP 形态的 Gemini、Cursor、Grok Build、CodeBuddy 在实现 v2 provider 前都视为不可用。 |
-| Connector 本地数据 | `~/.agent-server`、SQLite sync state | `~/.agents-anywhere`、原子 JSON sync state | 第一次启动 v2 前备份旧目录；让一次性迁移自动执行。 |
+| Connector 本地数据 | `~/.agent-server`、SQLite sync state | `~/.afield`、原子 JSON sync state | 第一次启动 v2 前备份旧目录；让一次性迁移自动执行。 |
 | Session 读取 | 合并的 `/state` 响应 | `meta`、`timeline`、`runtime/*` 和恢复快照 | 按数据归属边界更新客户端。 |
 | Session 动作 | `/messages`、`/interrupt`、approval resolve 路由 | `/runtime/messages`、`/runtime/interrupt`、`/runtime/notices/*` | 替换旧 action endpoint 和 payload。 |
 | 实时连接 | Dashboard SSE 加轮询；session SSE | 带 ticket 的 dashboard/session WebSocket，加显式恢复 | 使用 ticket，处理按 scope 划分的事件；只在初始化 hydration 或必须恢复时拉取 snapshot。 |

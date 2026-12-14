@@ -11,7 +11,7 @@ describe("Orches pages, workspace, side panel & settings polish contracts", () =
     expect(src).toContain('<ProgressiveBlur direction="top" className="z-10" />')
     expect(src).toContain("hasDesktopCli && cliLoading")
     expect(src).toContain("confirmUninstallCli")
-    expect(src).toContain("aa-changelog-details")
+    expect(src).toContain("afield-changelog-details")
     expect(src).toContain("<pre tabIndex={0}")
     expect(src).not.toContain('"Install failed"')
     expect(src).not.toContain('"Uninstall failed"')

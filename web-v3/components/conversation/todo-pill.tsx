@@ -270,7 +270,7 @@ export function ConversationFloatingBottomRow({
             id={cardId}
             role="region"
             aria-label={t("conv.todoTitle")}
-            className="aa-todo-card pointer-events-auto mb-2.5 w-[min(100cqi,26rem)] overflow-hidden rounded-2xl border border-border/90 bg-popover/96 text-popover-foreground shadow-[0_8px_28px_-8px_rgb(0_0_0/0.18)] backdrop-blur-xl dark:border-border/75 dark:bg-popover/95 dark:shadow-[0_12px_32px_-8px_rgb(0_0_0/0.85)]"
+            className="afield-todo-card pointer-events-auto mb-2.5 w-[min(100cqi,26rem)] overflow-hidden rounded-2xl border border-border/90 bg-popover/96 text-popover-foreground shadow-[0_8px_28px_-8px_rgb(0_0_0/0.18)] backdrop-blur-xl dark:border-border/75 dark:bg-popover/95 dark:shadow-[0_12px_32px_-8px_rgb(0_0_0/0.85)]"
           >
             <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
@@ -341,7 +341,7 @@ export function ConversationFloatingBottomRow({
               title={progress.activeText || t("conv.todoTitle")}
               onClick={() => setOpen((v) => !v)}
               className={cn(
-                "aa-composer-action-in desktop-no-drag pointer-events-auto inline-flex h-8 max-w-[min(100cqi,16rem)] cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[background-color,border-color,transform] duration-150 hover:bg-popover/96 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none motion-reduce:active:scale-100",
+                "afield-composer-action-in desktop-no-drag pointer-events-auto inline-flex h-8 max-w-[min(100cqi,16rem)] cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[background-color,border-color,transform] duration-150 hover:bg-popover/96 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none motion-reduce:active:scale-100",
                 GLASS_PILL_SURFACE,
                 "bg-popover/88 dark:bg-popover/84",
                 toneBorder

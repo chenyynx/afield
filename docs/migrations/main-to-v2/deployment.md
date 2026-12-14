@@ -93,7 +93,7 @@ AGENT_SERVER_SECRET
 1. 停止旧 Connector。
 2. 确认它的 legacy directory backup 存在。
 3. 安装 v2 package，并启动一次。
-4. 检查迁移后的 `~/.agents-anywhere` 目录。
+4. 检查迁移后的 `~/.afield` 目录。
 5. 确认 authentication 和 `/api/v2/connector/ws` connectivity。
 6. 运行 discovery，并激活预期的 native runtimes。
 7. 验证一个已有 session sync，以及一个新的 create-and-start flow。

@@ -52,7 +52,7 @@ function mockFetch(
   return { fetchImpl, requests };
 }
 
-const SERVER = "https://aa.example.com/";
+const SERVER = "https://afield.example.com/";
 
 test("CloudClient: device login flow (start / poll statuses / approved) and token refresh / logout", async () => {
   let pollCount = 0;
@@ -64,8 +64,8 @@ test("CloudClient: device login flow (start / poll statuses / approved) and toke
           body: {
             device_code: "dc-1",
             user_code: "K7M2-9P4X",
-            verification_uri: "https://aa.example.com/claim",
-            verification_uri_complete: "https://aa.example.com/claim?code=K7M2-9P4X",
+            verification_uri: "https://afield.example.com/claim",
+            verification_uri_complete: "https://afield.example.com/claim?code=K7M2-9P4X",
             expires_in: 600,
             interval: 3,
           },
@@ -105,8 +105,8 @@ test("CloudClient: device login flow (start / poll statuses / approved) and toke
   assert.equal(start.intervalSeconds, 3);
   assert.equal(start.accessLevel, "full");
   assert.equal(start.expiresAt, "2026-12-01T00:10:00.000Z");
-  assert.equal(start.verificationUriComplete, "https://aa.example.com/claim?code=K7M2-9P4X");
-  assert.equal(requests[0]!.url, "https://aa.example.com/auth/device/start");
+  assert.equal(start.verificationUriComplete, "https://afield.example.com/claim?code=K7M2-9P4X");
+  assert.equal(requests[0]!.url, "https://afield.example.com/auth/device/start");
   assert.deepEqual(requests[0]!.body, { access_level: "full", client_name: "Desktop" });
 
   assert.deepEqual(await client.pollDeviceLogin(SERVER, "dc-1"), { status: "pending" });
@@ -255,8 +255,8 @@ test("CloudClient: register (409 conflict surfaced), update, delete, router toke
     fileId: "f/1",
   });
   assert.equal(drive.download.url, "https://s3.example.com/a.bin?sig=1");
-  assert.equal(requests.at(-1)!.headers["x-aa-device-id"], "dev-uuid-2");
-  assert.equal(requests.at(-1)!.headers["x-aa-device-secret"], "ds-secret-0123456789");
+  assert.equal(requests.at(-1)!.headers["x-afield-device-id"], "dev-uuid-2");
+  assert.equal(requests.at(-1)!.headers["x-afield-device-secret"], "ds-secret-0123456789");
 });
 
 test("createPreviewControlApi maps createSlot / updateSlot / closeSlot and reports unavailable when offline", async () => {
@@ -293,7 +293,7 @@ test("createPreviewControlApi maps createSlot / updateSlot / closeSlot and repor
   assert.equal(grant.preview_ticket, "ticket-1");
   assert.deepEqual(requests[0]!.body, { local_port: 3000, local_host: "127.0.0.1", visibility: "private", ttl_minutes: 30 });
   assert.equal(requests[0]!.headers.authorization, "Bearer at-1");
-  assert.equal(requests[0]!.headers["x-aa-device-id"], "dev-1");
+  assert.equal(requests[0]!.headers["x-afield-device-id"], "dev-1");
 
   const updated = await api.updateSlot({ preview_id: "p1", visibility: "public", title: "T" });
   assert.equal(updated.preview_id, "p1");
@@ -316,12 +316,12 @@ test("backoffDelay is capped and jittered", () => {
 });
 
 // ---------------------------------------------------------------------------
-// PresenceLoop against a real LocalRouter (anonymous, port 0) with a mock aa.v3.Control
+// PresenceLoop against a real LocalRouter (anonymous, port 0) with a mock afield.v1.Control
 // ---------------------------------------------------------------------------
 
 const PresenceItemSchema = z.record(z.string(), z.unknown()).meta({ id: "S3bPresenceItem" });
 
-@service("aa.v3.Control", {
+@service("afield.v1.Control", {
   targeted: false,
   description: "Test stand-in for the control plane presence stream.",
 })
@@ -350,7 +350,7 @@ async function waitFor(cond: () => boolean, timeoutMs = 5000, label = "condition
   }
 }
 
-@service("aa.v3.Control", {
+@service("afield.v1.Control", {
   targeted: false,
   description: "Test stand-in for an older control plane that has no presence stream.",
 })
@@ -427,7 +427,7 @@ test("PresenceLoop streams reports, strips content in encrypted mode and reports
 });
 
 test("PresenceLoop tolerates a control plane without presence, then reconnects and refreshes tokens on 401", { timeout: 30_000 }, async (t) => {
-  // 1) aa.v3.Control mounted without `presence`: method_not_found must not crash the loop and is logged once.
+  // 1) afield.v1.Control mounted without `presence`: method_not_found must not crash the loop and is logged once.
   await using router = await LocalRouter.start({ port: 0 });
   const oldControl = new Mesh(router).mount(new OldControl(), { accessLog: false });
   const oldServing = await oldControl.startServing({ accessLog: false });

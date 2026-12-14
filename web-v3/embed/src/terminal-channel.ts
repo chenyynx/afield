@@ -1,5 +1,5 @@
 // The terminal's side of the bridge: adapts `lib/terminal/bridge-transport.ts` (which speaks `term.*` with an `id`
-// field) to `aa.render/2` (`terminal_id`, doc §2–§3), and maps native's extra-keys bar (`term.key`) to what the
+// field) to `afield.render/2` (`terminal_id`, doc §2–§3), and maps native's extra-keys bar (`term.key`) to what the
 // terminal should receive, with the same sequences as the Web row (`lib/terminal/keys.ts`).
 
 import type { TerminalBridge } from "@/lib/terminal/bridge-transport"

@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/config"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/mcp"
+	"github.com/chenyynx/afield/orches-cli/internal/config"
+	"github.com/chenyynx/afield/orches-cli/internal/mcp"
 )
 
 func asMap(v any) map[string]any {
@@ -130,7 +130,7 @@ func Devices(data any, st Style) string {
 	m := asMap(data)
 	items := asSlice(m["devices"])
 	if len(items) == 0 {
-		return "No authorized normal-mode devices found. Encrypted devices are excluded by design.\nNext: Sign in or enroll a device in normal mode via Agents Anywhere Desktop or 'aa-connector'.\n"
+		return "No authorized normal-mode devices found. Encrypted devices are excluded by design.\nNext: Sign in or enroll a device in normal mode via Afield Desktop or 'afield-connector'.\n"
 	}
 	total, hasTotal := int64Val(m, "total")
 	var b strings.Builder
@@ -174,7 +174,7 @@ func Agents(data any, st Style) string {
 	items := asSlice(m["agents"])
 	devID := strVal(m, "device_id")
 	if len(items) == 0 {
-		return fmt.Sprintf("No enabled coding agents found on device %s.\nNext: Enable an agent in Agents Anywhere Desktop or 'aa-connector agents'.\n", devID)
+		return fmt.Sprintf("No enabled coding agents found on device %s.\nNext: Enable an agent in Afield Desktop or 'afield-connector agents'.\n", devID)
 	}
 	var readyIDs []string
 	var b strings.Builder

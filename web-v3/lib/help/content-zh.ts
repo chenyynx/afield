@@ -7,7 +7,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
     id: "overview",
     title: "帮助中心",
     description:
-      "这里是 Agents Anywhere 的使用说明。如果你刚接触这款软件，或者想知道某项设置在哪里、不同加密模式有什么区别、某个 Agent 怎么接入，可以从下面的章节直接查找。",
+      "这里是 Afield 的使用说明。如果你刚接触这款软件，或者想知道某项设置在哪里、不同加密模式有什么区别、某个 Agent 怎么接入，可以从下面的章节直接查找。",
     keywords: ["概览", "帮助", "指南", "说明", "文档", "介绍", "开始"],
     actions: [
       { href: "/help/settings", label: "查看设置功能", variant: "default" },
@@ -16,12 +16,12 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
     sections: [
       {
         id: "what-it-is",
-        title: "Agents Anywhere 是什么",
+        title: "Afield 是什么",
         keywords: ["工作台", "桌面端", "网页端", "手机端", "工作原理"],
         blocks: [
           {
             type: "prose",
-            text: "Agents Anywhere 是一个跨设备的编码 Agent 工作台。你在自己的工作电脑上运行 Claude Code、Codex、WorkBuddy、DeepSeek Harness、Antigravity、OpenCode 等 Agent，并通过桌面端、网页端、iPhone / iPad 或 Android 随时继续同一段对话、审阅改动、查看文件与运行终端。",
+            text: "Afield 是一个跨设备的编码 Agent 工作台。你在自己的工作电脑上运行 Claude Code、Codex、WorkBuddy、DeepSeek Harness、Antigravity、OpenCode 等 Agent，并通过桌面端、网页端、iPhone / iPad 或 Android 随时继续同一段对话、审阅改动、查看文件与运行终端。",
           },
           {
             type: "prose",
@@ -75,13 +75,13 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
               {
                 href: "/help/agents/claude",
                 title: "Claude Code",
-                body: "在 Agents Anywhere 中使用 Claude Code：安装、Plan 计划审阅、思考强度与订阅额度。",
+                body: "在 Afield 中使用 Claude Code：安装、Plan 计划审阅、思考强度与订阅额度。",
                 agentIds: ["claude"],
               },
               {
                 href: "/help/agents/codex",
                 title: "Codex",
-                body: "在 Agents Anywhere 中使用 Codex：安装、推理强度、实时插话与订阅用量。",
+                body: "在 Afield 中使用 Codex：安装、推理强度、实时插话与订阅用量。",
                 agentIds: ["codex"],
               },
               {
@@ -93,13 +93,13 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
               {
                 href: "/help/agents/dsh",
                 title: "DeepSeek Harness",
-                body: "支持 DSH Next 与官方 DSH 桌面版，启用插件后在 Agents Anywhere 打开开关即可同步对话。",
+                body: "支持 DSH Next 与官方 DSH 桌面版，启用插件后在 Afield 打开开关即可同步对话。",
                 agentIds: ["dsh"],
               },
               {
                 href: "/help/agents/workbuddy",
                 title: "WorkBuddy",
-                body: "连接本机 WorkBuddy 桌面端，把它的对话和模型统一纳入 Agents Anywhere 管理。",
+                body: "连接本机 WorkBuddy 桌面端，把它的对话和模型统一纳入 Afield 管理。",
                 agentIds: ["workbuddy"],
               },
               {
@@ -137,7 +137,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
               {
                 question: "为什么软件里有好几个「设置」入口？我该点哪一个？",
                 answer:
-                  "Agents Anywhere 按设置实际生效的范围分成了几个互不干扰的入口：左下角菜单里的 **设置（⌘,）** 管理「此应用」和「账号与云端」；点进某台电脑后的右上角按钮管理 **这台电脑的设备设置**（如远程访问、端到端加密、共享、已隐藏项）；设备页里每个 Agent 旁的设置图标管理 **这一个 Agent 的模型、登录与代理**。",
+                  "Afield 按设置实际生效的范围分成了几个互不干扰的入口：左下角菜单里的 **设置（⌘,）** 管理「此应用」和「账号与云端」；点进某台电脑后的右上角按钮管理 **这台电脑的设备设置**（如远程访问、端到端加密、共享、已隐藏项）；设备页里每个 Agent 旁的设置图标管理 **这一个 Agent 的模型、登录与代理**。",
                 defaultOpen: true,
               },
               {
@@ -166,12 +166,12 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
     id: "getting-started",
     title: "入门与运行模式",
     description:
-      "这一章先介绍 Agents Anywhere 是做什么的、能帮你解决什么问题，再说明离线本机模式与登录云端账号后的区别，以及如何把电脑、无界面服务器和手机连在一起。",
+      "这一章先介绍 Afield 是做什么的、能帮你解决什么问题，再说明离线本机模式与登录云端账号后的区别，以及如何把电脑、无界面服务器和手机连在一起。",
     keywords: ["入门", "介绍", "作用", "离线", "登录", "桌面端", "手机", "扫码", "服务器", "添加设备", "quickstart"],
     sections: [
       {
         id: "what-it-solves",
-        title: "Agents Anywhere 是做什么的，有什么作用",
+        title: "Afield 是做什么的，有什么作用",
         keywords: ["介绍", "作用", "解决什么问题", "跨设备", "工作台"],
         blocks: [
           {
@@ -180,7 +180,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
           },
           {
             type: "prose",
-            text: "Agents Anywhere 就是用来解决这些问题的**跨设备编码 Agent 工作台**。它的核心作用可以概括为三件事：",
+            text: "Afield 就是用来解决这些问题的**跨设备编码 Agent 工作台**。它的核心作用可以概括为三件事：",
           },
           {
             type: "bullets",
@@ -217,14 +217,14 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
       {
         id: "connect-computer",
         title: "接入你的第一台工作电脑",
-        keywords: ["安装", "桌面端", "Linux", "headless", "无界面", "aa-connector"],
+        keywords: ["安装", "桌面端", "Linux", "headless", "无界面", "afield-connector"],
         blocks: [
           {
             type: "steps",
             items: [
               {
                 title: "日常开发电脑：安装桌面端即可",
-                body: "在 macOS、Windows 或 Linux 桌面安装 Agents Anywhere 桌面端后，本机连接服务会自动随应用启动。应用会自动检测电脑上已安装的 Claude Code、Codex、WorkBuddy、DeepSeek Harness、Antigravity 等 Agent。",
+                body: "在 macOS、Windows 或 Linux 桌面安装 Afield 桌面端后，本机连接服务会自动随应用启动。应用会自动检测电脑上已安装的 Claude Code、Codex、WorkBuddy、DeepSeek Harness、Antigravity 等 Agent。",
               },
               {
                 title: "需要远程访问时：点击左下角登录账号",
@@ -265,7 +265,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
     id: "mobile",
     title: "iOS 与 Android 客户端",
     description:
-      "Agents Anywhere 提供面向 iPhone、iPad 与 Android 手机、平板和折叠屏的原生客户端。这一章介绍系统要求、扫码登录、推送通知与灵动岛实时活动，以及移动端的后台连接特点。",
+      "Afield 提供面向 iPhone、iPad 与 Android 手机、平板和折叠屏的原生客户端。这一章介绍系统要求、扫码登录、推送通知与灵动岛实时活动，以及移动端的后台连接特点。",
     keywords: [
       "iOS",
       "iPad",
@@ -556,7 +556,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "日常开发里经常需要把流量分开处理——例如让软件本体直连国内服务器、只给某一个海外 Agent 挂代理，或者单独给终端里的 `git` / `npm` 走代理。因此 Agents Anywhere 把网络代理严格拆成三处，互不串扰：",
+            text: "日常开发里经常需要把流量分开处理——例如让软件本体直连国内服务器、只给某一个海外 Agent 挂代理，或者单独给终端里的 `git` / `npm` 走代理。因此 Afield 把网络代理严格拆成三处，互不串扰：",
           },
           {
             type: "table",
@@ -810,7 +810,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
     id: "agents",
     title: "Agent 与更新管理",
     description:
-      "这一章说明 Agents Anywhere 如何发现、检查和一键更新电脑上的编码 Agent，对比官方账号登录、统一模型凭据和单机供应商三种模型配置来源，并介绍订阅用量查看与进程重启。",
+      "这一章说明 Afield 如何发现、检查和一键更新电脑上的编码 Agent，对比官方账号登录、统一模型凭据和单机供应商三种模型配置来源，并介绍订阅用量查看与进程重启。",
     keywords: ["Agent", "Claude", "Codex", "WorkBuddy", "DeepSeek Harness", "Antigravity", "OpenCode", "Kilo Code", "Goose", "版本检测", "一键更新", "模型", "模型凭据", "订阅", "用量"],
     actions: [{ href: "/help/credentials", label: "查看模型凭据指南", variant: "outline" }],
     sections: [
@@ -952,7 +952,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "对于通过命令行安装的内置 Agent（如 Claude Code、Codex、OpenCode 等），Agents Anywhere 支持直接在工作台里检测新版本并一键升级，无需手动敲升级命令：",
+            text: "对于通过命令行安装的内置 Agent（如 Claude Code、Codex、OpenCode 等），Afield 支持直接在工作台里检测新版本并一键升级，无需手动敲升级命令：",
           },
           {
             type: "bullets",
@@ -960,7 +960,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
               "**自动版本检测与缓存**：进入在线电脑的设备页时，系统会自动检查内置 Agent 是否有新版，并在设备端缓存结果 6 小时以避免重复拉取；有可用更新的 Agent 会直接在右侧显示 **更新至 vX.Y.Z** 按钮。",
               "**手动检查与一键更新**：打开 **Agent 设置 › 通用 › 版本**，随时点击 **检查更新** 立即刷新，或点击 **一键更新** 自动升级并在完成后平滑重启该 Agent。",
               "**失败可查看完整日志**：如果因为网络或权限原因更新失败，界面会保留可展开的 **查看更新日志**，方便快速定位问题（一键安装与更新走的代理遵循 **设置 › 此应用 › 通用 › 网络代理**）。",
-              "**桌面端应用本身也可远程更新**：如需远程升级这台电脑上的 Agents Anywhere Desktop，请前往 **设备设置 › 通用 › 远程应用更新**（详见 [设置功能](/help/settings#device-settings)）。",
+              "**桌面端应用本身也可远程更新**：如需远程升级这台电脑上的 Afield Desktop，请前往 **设备设置 › 通用 › 远程应用更新**（详见 [设置功能](/help/settings#device-settings)）。",
             ],
           },
         ],
@@ -1227,7 +1227,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "Orches 是一个 CLI 程序，不过你不用记命令，也不需要自己操作它。一键安装好后，你的编码 Agent 就可以像你一样，操作其他连接到 Agents Anywhere 的各种 Agent 和对话，不限设备，不限网络。",
+            text: "Orches 是一个 CLI 程序，不过你不用记命令，也不需要自己操作它。一键安装好后，你的编码 Agent 就可以像你一样，操作其他连接到 Afield 的各种 Agent 和对话，不限设备，不限网络。",
           },
           {
             type: "steps",
@@ -1354,7 +1354,7 @@ export const HELP_ARTICLES_ZH: Record<HelpPageId, HelpArticle> = {
               {
                 question: "工作电脑在手机或网页上显示「离线」怎么办？",
                 answer:
-                  "请先确认这台电脑没有进入系统休眠、网络连接正常，且 Agents Anywhere 桌面端（或无界面服务器的连接进程）正在运行。如果这台电脑经常在闲置几分钟后断开，可以去它的 **设备设置 › 通用** 调大「空闲自动休眠」时长或设为永不休眠。",
+                  "请先确认这台电脑没有进入系统休眠、网络连接正常，且 Afield 桌面端（或无界面服务器的连接进程）正在运行。如果这台电脑经常在闲置几分钟后断开，可以去它的 **设备设置 › 通用** 调大「空闲自动休眠」时长或设为永不休眠。",
                 defaultOpen: true,
               },
               {

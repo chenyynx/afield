@@ -3,7 +3,7 @@
 // Quiet Apple-style contextual "了解更多…" / "Learn more…" inline link for Settings panels:
 //   - On Web & Desktop: remembers the caller's return route, closes any enclosing modal via `onNavigate`,
 //     and navigates straight to `/help/...#section`.
-//   - On Mobile Embed (`aa.native/3` WKWebView / Android WebView): `/help` is excluded from `out-mobile/`,
+//   - On Mobile Embed (`afield.native/3` WKWebView / Android WebView): `/help` is excluded from `out-mobile/`,
 //     so clicks open `<webOrigin>/help/...#section` in the native in-app browser via `nav.open_link`.
 
 import Link from "next/link"

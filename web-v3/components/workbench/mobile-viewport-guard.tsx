@@ -3,7 +3,7 @@
 // Mobile Web & PWA viewport hardening + single-entry history navigation guard:
 //
 // 1. `useMobileViewportLock`:
-//    - Syncs `--aa-vvh` / `--aa-vvt` to `window.visualViewport` so iOS Safari and installed PWAs
+//    - Syncs `--afield-vvh` / `--afield-vvt` to `window.visualViewport` so iOS Safari and installed PWAs
 //      keep the top header and bottom composer pinned cleanly above the software keyboard.
 //    - Guards `touchmove` inside the fixed workbench shell so touching non-scrollable areas
 //      (headers, composer chrome, empty states, or under-1-page chats where `scrollHeight <= clientHeight`)
@@ -135,8 +135,8 @@ export function useMobileViewportLock(shellRef: RefObject<HTMLElement | null>, a
     const syncVisualViewport = () => {
       const vv = window.visualViewport
       if (!vv) {
-        docEl.style.removeProperty("--aa-vvh")
-        docEl.style.removeProperty("--aa-vvt")
+        docEl.style.removeProperty("--afield-vvh")
+        docEl.style.removeProperty("--afield-vvt")
         return
       }
       // Do not fight intentional user pinch-zoom.
@@ -144,11 +144,11 @@ export function useMobileViewportLock(shellRef: RefObject<HTMLElement | null>, a
 
       const keyboardLikelyOpen = window.innerHeight - vv.height > 60 || vv.offsetTop > 0
       if (keyboardLikelyOpen) {
-        docEl.style.setProperty("--aa-vvh", `${Math.max(240, Math.round(vv.height))}px`)
-        docEl.style.setProperty("--aa-vvt", `${Math.max(0, Math.round(vv.offsetTop))}px`)
+        docEl.style.setProperty("--afield-vvh", `${Math.max(240, Math.round(vv.height))}px`)
+        docEl.style.setProperty("--afield-vvt", `${Math.max(0, Math.round(vv.offsetTop))}px`)
       } else {
-        docEl.style.removeProperty("--aa-vvh")
-        docEl.style.removeProperty("--aa-vvt")
+        docEl.style.removeProperty("--afield-vvh")
+        docEl.style.removeProperty("--afield-vvt")
       }
       if (window.scrollY !== 0 || window.scrollX !== 0) {
         window.scrollTo(0, 0)
@@ -257,8 +257,8 @@ export function useMobileViewportLock(shellRef: RefObject<HTMLElement | null>, a
       shell?.removeEventListener("touchmove", onTouchMove)
       shell?.removeEventListener("touchend", resetGesture)
       shell?.removeEventListener("touchcancel", resetGesture)
-      docEl.style.removeProperty("--aa-vvh")
-      docEl.style.removeProperty("--aa-vvt")
+      docEl.style.removeProperty("--afield-vvh")
+      docEl.style.removeProperty("--afield-vvt")
     }
   }, [active, shellRef])
 }
@@ -273,7 +273,7 @@ function isSameOriginOrEmptyHistoryUrl(url: string | URL | null | undefined): bo
   try {
     const base =
       window.location?.href ||
-      `https://aa.local${window.location?.pathname ?? "/"}${window.location?.search ?? ""}`
+      `https://afield.local${window.location?.pathname ?? "/"}${window.location?.search ?? ""}`
     const parsed = new URL(raw, base)
     const expectedOrigin = window.location?.origin || new URL(base).origin
     return parsed.origin === expectedOrigin

@@ -75,7 +75,7 @@ function isCoarsePointer(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches
 }
 
-/** Resolve the Anywhere UI tokens to concrete colors for xterm.js (it cannot read CSS variables). */
+/** Resolve the Afield UI tokens to concrete colors for xterm.js (it cannot read CSS variables). */
 function readTheme(host: HTMLElement): ITheme {
   const probe = document.createElement("span")
   probe.style.display = "none"

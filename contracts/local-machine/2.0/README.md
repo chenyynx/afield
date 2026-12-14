@@ -4,7 +4,7 @@ Python Connector 统一维护启动互斥、运行记录和本机 Connector ID �
 
 ## 路径与字段
 
-固定位置为 `<操作系统用户主目录>/.agents-anywhere/connector-runtime.json`。Node 入口使用 `os.userInfo().homedir`；Python 在 POSIX 使用当前 UID 的系统用户目录，Windows 使用用户主目录。工作目录、`--config`、`AGENT_CONNECTOR_DATA_DIR`、DSH profile 和 `DSH_HOME` 不改变互斥范围。
+固定位置为 `<操作系统用户主目录>/.afield/connector-runtime.json`。Node 入口使用 `os.userInfo().homedir`；Python 在 POSIX 使用当前 UID 的系统用户目录，Windows 使用用户主目录。工作目录、`--config`、`AGENT_CONNECTOR_DATA_DIR`、DSH profile 和 `DSH_HOME` 不改变互斥范围。
 
 ```json
 {
@@ -12,8 +12,8 @@ Python Connector 统一维护启动互斥、运行记录和本机 Connector ID �
   "legacyMachineMigrated": true,
   "desktop": {
     "platform": "darwin",
-    "appPath": "/Applications/Agents Anywhere.app",
-    "executablePath": "/Applications/Agents Anywhere.app/Contents/MacOS/Agents Anywhere",
+    "appPath": "/Applications/Afield.app",
+    "executablePath": "/Applications/Afield.app/Contents/MacOS/Afield",
     "launchArgs": [],
     "packaged": true
   },
@@ -41,23 +41,23 @@ Python Connector 统一维护启动互斥、运行记录和本机 Connector ID �
 ## Python 的启动判断
 
 1. 在同一文件事务中读取运行记录、检查占用、发布本次运行记录。`pid` 必须是实际 Python Connector 进程的 PID，不使用 Electron、DSH Host 或 uv 父进程的 PID。
-2. 检查记录中的 PID 是否存在，进程启动时间是否匹配，以及可执行文件和启动参数是否对应 Connector 入口。支持 `anywhere-cli`、`agent-connector` 和 `python -m connector.cli`。PID 已被其他进程复用、进程已经退出或是僵尸进程时不构成占用；无法检查权限时报告错误。
+2. 检查记录中的 PID 是否存在，进程启动时间是否匹配，以及可执行文件和启动参数是否对应 Connector 入口。支持 `afield-cli`、`agent-connector` 和 `python -m connector.cli`。PID 已被其他进程复用、进程已经退出或是僵尸进程时不构成占用；无法检查权限时报告错误。
 3. 存在另一个有效 Connector 时拒绝启动。没有有效占用才写入当前 PID、启动来源与启动时间。没有基于应用存活、文件年龄或定时心跳的第二套占用判断。
 4. 接受带配置的启动时，在同一事务中追加 Connector ID；已有 ID 不重复追加、不改顺序。CLI 启动和旧绑定重连也会补登记缺失 ID。共享文件发布失败时不启动后端连接。
 5. 互斥跟随 Connector 进程。`connector.stop` 停止后端连接，但 RPC 进程还在时仍占用；正常进程关闭时 Python 只清除自己的 `runtime`。异常退出留下的记录在下次启动时根据实际进程状态判断，ID 历史与安装信息保留。
 
-`instanceId` 用于防止过期实例清除另一个实例的记录。旧的 `AA_CONNECTOR_OWNER_INSTANCE` / `AA_CONNECTOR_OWNER_PID` 不再用于授权或委托占用。
+`instanceId` 用于防止过期实例清除另一个实例的记录。旧的 `AFIELD_CONNECTOR_OWNER_INSTANCE` / `AFIELD_CONNECTOR_OWNER_PID` 不再用于授权或委托占用。
 
 ## 控制通道
 
-`anywhere-cli rpc` 启动时拉起本进程专属的 MeshCall `LocalRouter`（Unix socket / Windows 命名管道），注册 `aa.local.v2.Control` 与 `aa.local.v2.Logs`，并在 stdout 写一行就绪信息后不再写任何内容：
+`afield-cli rpc` 启动时拉起本进程专属的 MeshCall `LocalRouter`（Unix socket / Windows 命名管道），注册 `afield.local.v2.Control` 与 `afield.local.v2.Logs`，并在 stdout 写一行就绪信息后不再写任何内容：
 
 ```json
 {"kind":"connector.ready","version":1,"instanceId":"4f1a…","pid":12345,
  "endpoint":{"unixPath":"…/router/4f1a….sock"},"key":"mk_host_…"}
 ```
 
-宿主（Desktop 或插件管理器）用该 endpoint 与 key 建立 `Mesh`，调用控制方法；stdin 关闭即退出（Router 随之退出）。运行日志由 `aa.local.v2.Logs.write/read/tail/clear` 持久化与读取（host 可 `clear`，dsh-bridge 仅 `write`/`read`/`tail`，详见[日志契约](../../dsh-bridge/2.0/logs.md)），状态与配对通过 `aa.local.v2.Control.events(since)` 订阅；客户端保存 `lastSeq` 并在断线后带退避重新订阅。方法名、参数与旧 JSON-RPC 一一对应（`getState`、`getPaths`、`acquireOwnership`、`getConfig`、`saveConfig`、`start`、`stop`、`restart`、`startPairing`、`cancelPairing`）。`getState` 和 `state` 事件里的 `deviceSettings` 是 Server 下发的[设备设置](../../../docs/api/device-settings.md)，Connector 本次运行还没收到时为 `null`；宿主自行保存最后一次的值。
+宿主（Desktop 或插件管理器）用该 endpoint 与 key 建立 `Mesh`，调用控制方法；stdin 关闭即退出（Router 随之退出）。运行日志由 `afield.local.v2.Logs.write/read/tail/clear` 持久化与读取（host 可 `clear`，dsh-bridge 仅 `write`/`read`/`tail`，详见[日志契约](../../dsh-bridge/2.0/logs.md)），状态与配对通过 `afield.local.v2.Control.events(since)` 订阅；客户端保存 `lastSeq` 并在断线后带退避重新订阅。方法名、参数与旧 JSON-RPC 一一对应（`getState`、`getPaths`、`acquireOwnership`、`getConfig`、`saveConfig`、`start`、`stop`、`restart`、`startPairing`、`cancelPairing`）。`getState` 和 `state` 事件里的 `deviceSettings` 是 Server 下发的[设备设置](../../../docs/api/device-settings.md)，Connector 本次运行还没收到时为 `null`；宿主自行保存最后一次的值。
 
 查询与订阅可以并发；`start`、`stop`、`restart` 与 `saveConfig` 在 Controller 内共用生命周期锁，`restart` 的停止与启动不可交错。配对的地址解析和网络轮询不占用该锁；`cancelPairing` 覆盖地址解析阶段，并使旧配对结果失效。配对成功后的凭据保存和自动启动也受生命周期锁保护，取消后尚未提交的配对不得再保存凭据或启动后端。进程退出时拒绝新的启动和配置保存，等待已有任务清理后再释放机器所有权。
 
@@ -99,6 +99,6 @@ Python 和 Desktop 各自写入的字段位于同一文件，因此读取、合�
 
 端口由系统分配，Windows 的保留端口段不会再拒绝事务，因此不再有"不加锁直接写入"的例外。两个写入者在同一瞬间接管同一条过期记录时可能短暂互相覆盖，由接管后的重读核对把窗口限制在一次往返内。旧版（按路径哈希固定端口）与新版写入者并存时互斥不生效，所有入口应一起升级。
 
-Python 首次成功写入时迁移旧 `.agentsanywhere/machine.json`、`.agentsanywhere/desktop/install.json` 及旧版扁平 PID 记录，保留有序历史、Desktop 发布的安装信息和未知字段，完成后标记 `legacyMachineMigrated`。两个旧文件都不存在时直接标记完成，不锁定也不创建 `.agentsanywhere` 目录。Host 在迁移前仅提供兼容的内存读取视图。自定义配置目录中的旧运行记录也会检查；旧记录中的活跃 Connector 子进程仍阻止并发启动。所有入口应一起升级，避免旧入口继续按 v1 协议写入。
+Python 首次成功写入时迁移旧 `.afield/machine.json`、`.afield/desktop/install.json` 及旧版扁平 PID 记录，保留有序历史、Desktop 发布的安装信息和未知字段，完成后标记 `legacyMachineMigrated`。两个旧文件都不存在时直接标记完成，不锁定也不创建 `.afield` 目录。Host 在迁移前仅提供兼容的内存读取视图。自定义配置目录中的旧运行记录也会检查；旧记录中的活跃 Connector 子进程仍阻止并发启动。所有入口应一起升级，避免旧入口继续按 v1 协议写入。
 
 自动化测试在临时用户目录运行真实 Python CLI/RPC，覆盖三种启动来源竞争、RPC 重试、进程异常退出、无关 PID、ID 去重、Desktop 并发写安装信息和跨端设备复用。测试不启动真实后端、Electron 或 DSH GUI。

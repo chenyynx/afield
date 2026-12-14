@@ -1,13 +1,13 @@
-# AA v3 客户端体验：信息架构、界面模式与附件
+# Afield v3 客户端体验：信息架构、界面模式与附件
 
-状态：定稿草案（2026-11-23 夜间整理，待 t4wefan 确认）。适用于 Web、Desktop、iOS、Android 四端。视觉规范以 [anywhere-ui](https://github.com/anywhere-labs/anywhere-ui) 为准（`docs/design-system.md`、`templates/console-next`），终端交互见 [terminal-proposal.md](terminal-proposal.md)，Orches（编排）见 [assistant-and-files-proposal.md](assistant-and-files-proposal.md)。
+状态：定稿草案（2026-11-23 夜间整理，待 t4wefan 确认）。适用于 Web、Desktop、iOS、Android 四端。视觉规范以 [afield-ui](https://github.com/chenyynx/afield-ui) 为准（`docs/design-system.md`、`templates/console-next`），终端交互见 [terminal-proposal.md](terminal-proposal.md)，Orches（编排）见 [assistant-and-files-proposal.md](assistant-and-files-proposal.md)。
 
 ## 0. 视觉与交互参考（t4wefan，2026-11-23）
 
 | 端 / 部位 | 参考 | 约束 |
 | --- | --- | --- |
-| Web、Desktop 的输入框（composer） | Effi：`effi-evo/web`（`src/components/ai-elements/prompt-input.tsx` 及其用法），以及 Effi Cloud 的 `cloud/web/src/ai/composer.tsx`、`attachments.tsx` | 必须遵守 anywhere-ui 设计系统（语义色板、两级圆角、胶囊控件、无边框），不照搬 Effi 的颜色和字体 |
-| Web、Desktop 的对话界面（消息样式、工具 / 思考 / 子 Agent 展示、对话选项）与右侧栏 | Effi Cloud 的 dev 设备对话页：`effi-evo/cloud/web/src/ai/`（`conversation.tsx`、`parts.tsx`、`tools.tsx`、`panel.tsx`、`file-preview.tsx`、`subagents.tsx`、`config.tsx` 等），截图在 `cloud/web/screenshots/` | 同上，一律以 anywhere-ui 为准 |
+| Web、Desktop 的输入框（composer） | Effi：`effi-evo/web`（`src/components/ai-elements/prompt-input.tsx` 及其用法），以及 Effi Cloud 的 `cloud/web/src/ai/composer.tsx`、`attachments.tsx` | 必须遵守 afield-ui 设计系统（语义色板、两级圆角、胶囊控件、无边框），不照搬 Effi 的颜色和字体 |
+| Web、Desktop 的对话界面（消息样式、工具 / 思考 / 子 Agent 展示、对话选项）与右侧栏 | Effi Cloud 的 dev 设备对话页：`effi-evo/cloud/web/src/ai/`（`conversation.tsx`、`parts.tsx`、`tools.tsx`、`panel.tsx`、`file-preview.tsx`、`subagents.tsx`、`config.tsx` 等），截图在 `cloud/web/screenshots/` | 同上，一律以 afield-ui 为准 |
 | iOS、Android | 暂以 v2 iOS（本仓库 `ios/`）的结构和交互为准 | 新版 iOS 与 Android 视觉对齐，以 Apple 设计规范（Human Interface Guidelines、Liquid Glass）为准；Android 照 iOS 的视觉实现 |
 
 ## 1. 业务层级
@@ -23,18 +23,18 @@
     └── 文件
 ```
 
-- 对话属于「设备 × Agent × 目录」。跨设备的地方只有两处：首页/侧栏的「最近对话」（按 `updated_at` 合并，规则见 `_deprecated/contracts/aa-v3/1.0` 的合并 fixtures），以及 Orches（一个 Orches 对话可以连接多台设备上的对话）。
+- 对话属于「设备 × Agent × 目录」。跨设备的地方只有两处：首页/侧栏的「最近对话」（按 `updated_at` 合并，规则见 `_deprecated/contracts/afield-v1/1.0` 的合并 fixtures），以及 Orches（一个 Orches 对话可以连接多台设备上的对话）。
 - 项目就是工作目录，不是另一种实体：同一目录下不同 Agent 的对话归在同一项目下，项目名默认取目录名。
 - 设备的状态（在线 / 离线只读缓存 / 加密且未配对）在每一层都可见；离线设备的对话可以读缓存，不能发消息。
 
 ## 2. 界面模式
 
-所有页面都用 anywhere-ui 的组件、语义色板和两级圆角，不另起一套样式。按页面职责分成四种外壳：
+所有页面都用 afield-ui 的组件、语义色板和两级圆角，不另起一套样式。按页面职责分成四种外壳：
 
 | 外壳 | 用在哪里 | 来源 |
 | --- | --- | --- |
-| 登录外壳 | 登录、OIDC 回调 | anywhere-ui `SignInShell` |
-| 控制台外壳 | 账号、设置、外观、设备管理、管理员后台 | anywhere-ui `ConsoleShell`（侧栏 + 内容区） |
+| 登录外壳 | 登录、OIDC 回调 | afield-ui `SignInShell` |
+| 控制台外壳 | 账号、设置、外观、设备管理、管理员后台 | afield-ui `ConsoleShell`（侧栏 + 内容区） |
 | 工作台外壳 | 对话、终端、文件、设备总览 | 在 `ConsoleShell` 基础上扩展：可折叠侧栏 + 主区 + 可选右侧面板 |
 | Orches 外壳 | Orches 首页和 Orches 对话（「Orches 模式」下也是首页） | 工作台外壳的变体：主区是 Orches 对话，右侧栏是它连接的设备对话 |
 
@@ -97,14 +97,14 @@
 ### 2.7 全局
 
 - ⌘K 搜索：设备、Agent、项目、对话、助手对话、设置项。
-- 新对话：先选设备 → Agent → 目录（记住上次的选择），然后直接进入输入框。选好 Agent 和目录时，客户端调用 `aa.v3.Sessions/prepare` 预先启动这个 Agent：输入框旁直接显示它的模型、模式（权限）、推理强度等选项，第一次下载 Agent 也发生在用户打字的时候；启动失败（例如 Agent 未登录，`agent_auth_required`）在用户打字前就提示。发送第一条消息时 `create` 带上 `prepared_id` 接管这个 Agent，用户选的选项随 `config` 一起提交（接口见 [Connector README](../../_deprecated/connector-v3/README.md#新对话预先启动-agentprepare)）。
+- 新对话：先选设备 → Agent → 目录（记住上次的选择），然后直接进入输入框。选好 Agent 和目录时，客户端调用 `afield.v1.Sessions/prepare` 预先启动这个 Agent：输入框旁直接显示它的模型、模式（权限）、推理强度等选项，第一次下载 Agent 也发生在用户打字的时候；启动失败（例如 Agent 未登录，`agent_auth_required`）在用户打字前就提示。发送第一条消息时 `create` 带上 `prepared_id` 接管这个 Agent，用户选的选项随 `config` 一起提交（接口见 [Connector README](../../_deprecated/connector-v3/README.md#新对话预先启动-agentprepare)）。
 - 空状态：没有设备时引导安装 Connector 或 Desktop；设备没有可用 Agent 时说明缺什么。
 
 ## 3. 附件
 
 ### 3.1 附件存在哪
 
-**结论：附件保存在工作设备上、对话所在项目目录的 `.agents-anywhere/attachments/<对话 id>/` 里**；对话没有目录、或目录不可写时，退回 Connector 数据目录 `~/.agents-anywhere/connector-v3/attachments/<对话 id>/`。
+**结论：附件保存在工作设备上、对话所在项目目录的 `.afield/attachments/<对话 id>/` 里**；对话没有目录、或目录不可写时，退回 Connector 数据目录 `~/.afield/connector-v3/attachments/<对话 id>/`。
 
 理由：
 
@@ -113,7 +113,7 @@
 
 配套规则：
 
-- Connector 第一次创建 `.agents-anywhere/` 时，写入 `.agents-anywhere/.gitignore`（内容为 `*`），附件不会被提交进仓库。
+- Connector 第一次创建 `.afield/` 时，写入 `.afield/.gitignore`（内容为 `*`），附件不会被提交进仓库。
 - 删除对话时一并删除它的附件目录；数据目录里的兜底附件 30 天未访问自动清理。
 - 文件名做安全化处理（已有 `sanitizeFileName`），加短 id 前缀避免重名。
 
@@ -121,8 +121,8 @@
 
 | 情况 | 路径 |
 | --- | --- |
-| ≤ 8 MiB（`AA_CONTROL_DRIVE_RPC_MAX_BYTES`，设备可调） | 客户端经隧道调 `aa.v3.Device/save_attachment`，字节随 RPC 走 |
-| > 8 MiB | 客户端先传到**云盘**（预签名直传，流量不经控制面），再经隧道调 `aa.v3.Device/fetch_drive_file`，由设备自己从云盘下载到同一个附件目录 |
+| ≤ 8 MiB（`AFIELD_CONTROL_DRIVE_RPC_MAX_BYTES`，设备可调） | 客户端经隧道调 `afield.v1.Device/save_attachment`，字节随 RPC 走 |
+| > 8 MiB | 客户端先传到**云盘**（预签名直传，流量不经控制面），再经隧道调 `afield.v1.Device/fetch_drive_file`，由设备自己从云盘下载到同一个附件目录 |
 | 加密设备的大文件 | 客户端生成一次性文件密钥，加密后再上传云盘；密钥只经加密隧道交给设备，云盘和控制面都看不到内容 |
 
 - 云盘只是**中转**：设备下载完成后，附件以设备上的那份为准；云盘上的副本放在云盘的 `/Transfers/` 文件夹里（重名加 ` (1)` 后缀，加密设备的文件以文件 id 命名），在云盘页可以看到和管理，按云盘规则（默认 7 天）过期。
@@ -147,7 +147,7 @@ Orches 的附件进它自己的云端工作区（本地 OPFS / IndexedDB 热缓�
 
 ## 4. 需要的接口改动
 
-- `aa.v3.Device/save_attachment` 增加 `session_id`，由设备按 3.1 决定保存目录。
-- 新增 `aa.v3.Device/fetch_drive_file({ session_id, file_id, name, mime?, sha256?, file_key? })`：设备用设备凭据向控制面换云盘下载链接，下载、校验 `sha256`、（有 `file_key` 时）解密后保存，返回 `{ path, name, mime, size }`。
+- `afield.v1.Device/save_attachment` 增加 `session_id`，由设备按 3.1 决定保存目录。
+- 新增 `afield.v1.Device/fetch_drive_file({ session_id, file_id, name, mime?, sha256?, file_key? })`：设备用设备凭据向控制面换云盘下载链接，下载、校验 `sha256`、（有 `file_key` 时）解密后保存，返回 `{ path, name, mime, size }`。
 - 删除对话时清理附件目录。
 - 云盘成为文件系统（已实现，`server-v3` 迁移 `v3_3`）：文件有绝对路径、文件夹是显式记录，新增列出文件夹、新建文件夹、重命名 / 移动、递归删除和按路径或 `drive:/…` 引用解析的接口，上传可以指定目标路径；原有接口不变。详见 [assistant-and-files-proposal.md](assistant-and-files-proposal.md) 6.1–6.3。

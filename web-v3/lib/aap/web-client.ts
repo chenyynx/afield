@@ -1,7 +1,7 @@
 // Browser-safe AAP v0.1 MeshCall client & state reducers.
 //
-// `@anywhere-labs/aap`'s package exports expose only `.` (which includes Node stdio/ws/http transports)
-// and `./meshcall` (which runtime-imports Node `meshcall`). Using `import type` from `@anywhere-labs/aap`
+// `@afield/aap`'s package exports expose only `.` (which includes Node stdio/ws/http transports)
+// and `./meshcall` (which runtime-imports Node `meshcall`). Using `import type` from `@afield/aap`
 // gives full compile-time type safety against the vendored v0.1 schemas while keeping runtime bundles
 // 100% browser-clean on `meshcall/web`.
 
@@ -45,7 +45,7 @@ import type {
   TimelineSlice,
   Turn,
   WatchEvent as AapWatchEvent,
-} from "@anywhere-labs/aap"
+} from "@afield/aap"
 
 export type CommandDescriptor = NonNullable<Session["commands"]>[number]
 
@@ -499,7 +499,7 @@ export function connectAapWeb(rpc: MeshCallRpc, options?: { instance?: string })
   return new AapWebClient(rpc, options)
 }
 
-// ── Pure AAP State Reducers (mirroring `@anywhere-labs/aap` reducer.ts) ──
+// ── Pure AAP State Reducers (mirroring `@afield/aap` reducer.ts) ──
 
 export interface ClientSessionView extends Snapshot {
   deleted: boolean

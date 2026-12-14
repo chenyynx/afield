@@ -176,7 +176,7 @@ function mentionTooltip(mention: ComposerMention): string {
   }
 }
 
-/** Build an atomic, non-editable inline pill DOM element styled purely with semantic Anywhere UI tokens. */
+/** Build an atomic, non-editable inline pill DOM element styled purely with semantic Afield UI tokens. */
 function createMentionPillElement(
   mention: ComposerMention,
   uid: string,
@@ -266,7 +266,7 @@ function isSentinelBr(node: Node | null): boolean {
     node &&
       node.nodeType === Node.ELEMENT_NODE &&
       (node as HTMLElement).tagName === "BR" &&
-      (node as HTMLElement).hasAttribute("data-aa-sentinel")
+      (node as HTMLElement).hasAttribute("data-afield-sentinel")
   )
 }
 
@@ -295,7 +295,7 @@ function readSegmentsFromDom(
         continue
       }
       if (el.tagName === "BR") {
-        if (el.hasAttribute("data-aa-sentinel")) continue
+        if (el.hasAttribute("data-afield-sentinel")) continue
         // Browsers often leave a single trailing <br> in an otherwise empty editor or empty block.
         const isOnlyChild = children.length === 1
         if (isOnlyChild && parent === root) continue
@@ -326,7 +326,7 @@ function readSegmentsFromDom(
 
 function ensureTrailingSentinel(root: HTMLElement) {
   // Remove stale sentinels anywhere inside root first.
-  const sentinels = root.querySelectorAll("br[data-aa-sentinel]")
+  const sentinels = root.querySelectorAll("br[data-afield-sentinel]")
   sentinels.forEach((s) => s.remove())
 
   // Walk backward skipping empty text nodes that browsers leave after splitting nodes.

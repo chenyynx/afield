@@ -20,7 +20,7 @@ import {
   type SlotSnapshot,
   type SlotSummary,
   type WatchEvent,
-} from "@anywhere-labs/aap";
+} from "@afield/aap";
 
 import { AGENT_CATALOG } from "../src/runtime/agents/agent-catalog.js";
 import { MultiAgentAapHub } from "../src/runtime/agents/multi-agent-aap-hub.js";
@@ -150,7 +150,7 @@ function createEngineHandler(engine: AapSessionEngine): AapHandler {
 }
 
 test("MultiAgentAapHub.watchSession propagates backpressure, coalesces bursts, and never drops terminal states", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-hub-bp-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-hub-bp-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const stateDb = new StateDb(path.join(dir, "state.db"));
@@ -295,7 +295,7 @@ test("MultiAgentAapHub.watchSession propagates backpressure, coalesces bursts, a
 });
 
 test("MultiAgentAapHub slow watchSession, watchSessions, watchAgents, watchSlots, and watchSlot self-heal via snapshots", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-hub-resync-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-hub-resync-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const stateDb = new StateDb(path.join(dir, "state.db"));

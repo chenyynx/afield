@@ -2,7 +2,7 @@
 
 // Orches right side panel — mirrors `components/conversation/side-panel.tsx` and `panel-new-tab.tsx`
 // with Chrome-style capsule tabs, true empty-tabs state ("无标签页"), and hairline lists (`divide-y`) for:
-//   - Connected device conversations (auto-linked via AA /mcp or linked manually, with live session status)
+//   - Connected device conversations (auto-linked via Afield /mcp or linked manually, with live session status)
 //   - Workspace files (`/workspace` VFS browse, create, Markdown preview, and full-height editing)
 
 import Link from "next/link"

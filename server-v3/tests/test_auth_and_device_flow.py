@@ -3,16 +3,16 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from aa_control.app import create_app
-from aa_control.core.config import (
+from afield_control.app import create_app
+from afield_control.core.config import (
     ControlSettings,
     OAuthProviderConfig,
     OidcAuthConfig,
     PreviewConfig,
 )
-from aa_control.core.models import OidcPublicConfig
-from aa_control.core.oidc import VerifiedOidcIdentity, sanitize_avatar_url
-from aa_control.infra.oidc import OidcJwksVerifier, UpstreamOidcProfile, UpstreamOidcUserStatus
+from afield_control.core.models import OidcPublicConfig
+from afield_control.core.oidc import VerifiedOidcIdentity, sanitize_avatar_url
+from afield_control.infra.oidc import OidcJwksVerifier, UpstreamOidcProfile, UpstreamOidcUserStatus
 
 
 async def _register(client: httpx.AsyncClient, email: str, password: str = "super-secret-123") -> dict:
@@ -132,20 +132,20 @@ async def test_unified_device_flow_two_tier_privilege_boundaries(http_client: ht
 class _FakeOidcVerifier:
     def __init__(self) -> None:
         self.banned_subjects: set[str] = set()
-        self.entitlements: dict[str, dict] = {"oidc_u1": {"aa.max_devices": 5}}
+        self.entitlements: dict[str, dict] = {"oidc_u1": {"afield.max_devices": 5}}
         self.userinfo_calls: int = 0
         self.status_calls: int = 0
         self.userinfo_name: str = "OIDC User"
-        self.userinfo_picture: str | None = "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=1111"
+        self.userinfo_picture: str | None = "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=1111"
         self.userinfo_fail: bool = False
 
     async def public_config(self) -> OidcPublicConfig:
-        return OidcPublicConfig(issuer="https://account.agents-anywhere.com", client_id="aa-v3", scopes="openid email")
+        return OidcPublicConfig(issuer="https://account.afield.pipicore.cn", client_id="afield-v1", scopes="openid email")
 
     async def verify_token(self, token: str) -> VerifiedOidcIdentity:
         assert token == "oidc-valid-jwt"
         return VerifiedOidcIdentity(
-            issuer="https://account.agents-anywhere.com",
+            issuer="https://account.afield.pipicore.cn",
             subject="oidc_u1",
             email="oidc@example.test",
             email_verified=True,
@@ -154,7 +154,7 @@ class _FakeOidcVerifier:
             plan="pro",
             entitlements=self.entitlements.get("oidc_u1", {}),
             active_context={"type": "personal"},
-            raw_claims={"sub": "oidc_u1", "azp": "aa-v3"},
+            raw_claims={"sub": "oidc_u1", "azp": "afield-v1"},
         )
 
     async def fetch_userinfo(self, token: str) -> UpstreamOidcProfile | None:
@@ -201,9 +201,9 @@ async def test_oidc_mode_device_flow_refresh_and_upstream_ban_sync(db_engine, re
         web_origin="https://v3.example.test",
         auth_mode="oidc",
         oidc_auth=OidcAuthConfig(
-            issuer="https://account.agents-anywhere.com",
-            client_id="aa-v3",
-            status_sync_endpoint="https://account.agents-anywhere.com/internal/status",
+            issuer="https://account.afield.pipicore.cn",
+            client_id="afield-v1",
+            status_sync_endpoint="https://account.afield.pipicore.cn/internal/status",
         ),
         device_flow_min_poll_interval_seconds=0,
     )
@@ -245,8 +245,8 @@ async def test_oidc_mode_device_flow_refresh_and_upstream_ban_sync(db_engine, re
 
 def test_sanitize_avatar_url_rules() -> None:
     assert (
-        sanitize_avatar_url("https://account.agents-anywhere.com/api/v1/avatars/usr_1?v=abc")
-        == "https://account.agents-anywhere.com/api/v1/avatars/usr_1?v=abc"
+        sanitize_avatar_url("https://account.afield.pipicore.cn/api/v1/avatars/usr_1?v=abc")
+        == "https://account.afield.pipicore.cn/api/v1/avatars/usr_1?v=abc"
     )
     assert sanitize_avatar_url("  http://localhost:8000/a.png  ") == "http://localhost:8000/a.png"
     assert sanitize_avatar_url("javascript:alert(1)") is None
@@ -271,9 +271,9 @@ async def test_oidc_avatar_and_profile_sync_throttling_clearing_and_desktop_inhe
         web_origin="https://v3.example.test",
         auth_mode="oidc",
         oidc_auth=OidcAuthConfig(
-            issuer="https://account.agents-anywhere.com",
-            client_id="aa-v3",
-            status_sync_endpoint="https://account.agents-anywhere.com/api/v1/oidc/users/{sub}",
+            issuer="https://account.afield.pipicore.cn",
+            client_id="afield-v1",
+            status_sync_endpoint="https://account.afield.pipicore.cn/api/v1/oidc/users/{sub}",
             profile_sync_interval_seconds=5,
         ),
         device_flow_min_poll_interval_seconds=0,
@@ -295,48 +295,48 @@ async def test_oidc_avatar_and_profile_sync_throttling_clearing_and_desktop_inhe
 
         # 1. Initial Web /auth/me pulls picture + display_name from /oauth/userinfo.
         first = (await client.get("/auth/me", headers=oidc_hdr)).json()
-        assert first["avatar"] == "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=1111"
+        assert first["avatar"] == "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=1111"
         assert first["display_name"] == "OIDC User"
         assert verifier.userinfo_calls == 1
 
         # 2. Mutate upstream profile; within 5s interval, /auth/me serves cached profile without hitting IdP.
         verifier.userinfo_name = "Updated Name"
-        verifier.userinfo_picture = "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=2222"
+        verifier.userinfo_picture = "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=2222"
         cached = (await client.get("/auth/me", headers=oidc_hdr)).json()
-        assert cached["avatar"] == "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=1111"
+        assert cached["avatar"] == "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=1111"
         assert verifier.userinfo_calls == 1
 
         # 3. Advance clock past interval -> /auth/me syncs new name & avatar URL; subsequent cached call keeps it.
         now[0] += 6.0
         synced = (await client.get("/auth/me", headers=oidc_hdr)).json()
         assert synced["display_name"] == "Updated Name"
-        assert synced["avatar"] == "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=2222"
+        assert synced["avatar"] == "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=2222"
         assert verifier.userinfo_calls == 2
 
         # Old JWT still carries stale display_name, yet cached call must not revert synced display_name!
         still_fresh = (await client.get("/auth/me", headers=oidc_hdr)).json()
         assert still_fresh["display_name"] == "Updated Name"
-        assert still_fresh["avatar"] == "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=2222"
+        assert still_fresh["avatar"] == "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=2222"
 
         # 4. Desktop Device Flow inherits synced avatar immediately on poll AND refreshes via status_sync_endpoint.
         started = (await client.post("/auth/device/start", json={"access_level": "full"})).json()
         assert (await client.post("/auth/device/claim", json={"user_code": started["user_code"]}, headers=oidc_hdr)).status_code == 200
         polled = (await client.post("/auth/device/poll", json={"device_code": started["device_code"]})).json()
-        assert polled["user"]["avatar"] == "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=2222"
+        assert polled["user"]["avatar"] == "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=2222"
         assert polled["user"]["display_name"] == "Updated Name"
 
         desktop_hdr = {"Authorization": f"Bearer {polled['access_token']}"}
-        verifier.userinfo_picture = "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=3333"
+        verifier.userinfo_picture = "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=3333"
         now[0] += 6.0
         desktop_me = (await client.get("/auth/me", headers=desktop_hdr)).json()
-        assert desktop_me["avatar"] == "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=3333"
+        assert desktop_me["avatar"] == "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=3333"
         assert verifier.status_calls == 1
 
         # 5. Upstream failure fails open with cached avatar.
         verifier.userinfo_fail = True
         now[0] += 6.0
         fail_open = (await client.get("/auth/me", headers=oidc_hdr)).json()
-        assert fail_open["avatar"] == "https://account.agents-anywhere.com/api/v1/avatars/oidc_u1?v=3333"
+        assert fail_open["avatar"] == "https://account.afield.pipicore.cn/api/v1/avatars/oidc_u1?v=3333"
 
         # 6. Clearing picture upstream clears avatar in DB and API response.
         verifier.userinfo_fail = False
@@ -371,7 +371,7 @@ async def test_oidc_jwks_verifier_userinfo_and_basic_auth_status_sync() -> None:
                     "picture": "https://account.example.test/api/v1/avatars/usr_123?v=abc",
                     "role": "admin",
                     "plan": "pro",
-                    "entitlements": {"aa.max_devices": 8, "aa.drive_quota_mb": 4096},
+                    "entitlements": {"afield.max_devices": 8, "afield.drive_quota_mb": 4096},
                     "active_context": {"type": "organization", "org_id": "org_1", "org_slug": "acme"},
                 },
             )
@@ -395,12 +395,12 @@ async def test_oidc_jwks_verifier_userinfo_and_basic_auth_status_sync() -> None:
     verifier = OidcJwksVerifier(
         config=OidcAuthConfig(
             issuer="https://account.example.test",
-            client_id="aa-v3",
+            client_id="afield-v1",
             status_sync_endpoint="https://account.example.test/api/v1/oidc/users/{sub}",
-            status_sync_client_id="aa-v3-server",
+            status_sync_client_id="afield-v1-server",
             status_sync_client_secret="s3cr3t",
         ),
-        default_entitlements={"aa.drive_ttl_days": 14},
+        default_entitlements={"afield.drive_ttl_days": 14},
         http_client=http_client,
     )
     try:
@@ -416,7 +416,7 @@ async def test_oidc_jwks_verifier_userinfo_and_basic_auth_status_sync() -> None:
         assert profile.plan == "pro"
         assert profile.has_entitlements is True
         # Raw OAuth entitlements are kept separate from server defaults so defaults never pollute persisted rows.
-        assert profile.entitlements == {"aa.max_devices": 8, "aa.drive_quota_mb": 4096}
+        assert profile.entitlements == {"afield.max_devices": 8, "afield.drive_quota_mb": 4096}
         assert profile.has_active_context is True
         assert profile.active_context == {"type": "organization", "org_id": "org_1", "org_slug": "acme"}
 
@@ -447,34 +447,34 @@ class _EntitlementLifecycleVerifier:
             "jwt-login-1": {
                 "iat": 1_700_000_000,
                 "plan": "pro",
-                "entitlements": {"aa.max_devices": 10, "aa.drive_quota_mb": 10240},
+                "entitlements": {"afield.max_devices": 10, "afield.drive_quota_mb": 10240},
             },
             "jwt-login-2": {
                 "iat": 4_102_444_800,  # Far-future iat -> always newer than prior synced_at
                 "plan": "free",
-                "entitlements": {"aa.max_devices": 1, "aa.drive_quota_mb": 512},
+                "entitlements": {"afield.max_devices": 1, "afield.drive_quota_mb": 512},
             },
         }
         self.live_plan: str | None = "pro"
         self.live_entitlements: dict[str, object] = {
-            "aa.max_devices": 5,
-            "aa.drive_quota_mb": 4096,
-            "aa.preview_allow_public": True,
+            "afield.max_devices": 5,
+            "afield.drive_quota_mb": 4096,
+            "afield.preview_allow_public": True,
         }
         self.userinfo_calls = 0
         self.status_calls = 0
 
     async def public_config(self) -> OidcPublicConfig:
         return OidcPublicConfig(
-            issuer="https://account.agents-anywhere.com",
-            client_id="aa-v3",
+            issuer="https://account.afield.pipicore.cn",
+            client_id="afield-v1",
             scopes="openid profile email offline_access entitlements",
         )
 
     async def verify_token(self, token: str) -> VerifiedOidcIdentity:
         spec = self.jwt_tokens[token]
         return VerifiedOidcIdentity(
-            issuer="https://account.agents-anywhere.com",
+            issuer="https://account.afield.pipicore.cn",
             subject="oidc_ent_u1",
             email="ent@example.test",
             email_verified=True,
@@ -483,7 +483,7 @@ class _EntitlementLifecycleVerifier:
             plan=spec["plan"],
             entitlements=dict(spec["entitlements"]),
             active_context={"type": "personal"},
-            raw_claims={"sub": "oidc_ent_u1", "azp": "aa-v3", "iat": spec["iat"]},
+            raw_claims={"sub": "oidc_ent_u1", "azp": "afield-v1", "iat": spec["iat"]},
             has_plan_claim=True,
             has_entitlements_claim=True,
             raw_entitlements=dict(spec["entitlements"]),
@@ -539,9 +539,9 @@ async def test_oidc_entitlements_lifecycle_across_login_downgrade_clear_and_devi
         web_origin="https://v3.example.test",
         auth_mode="oidc",
         oidc_auth=OidcAuthConfig(
-            issuer="https://account.agents-anywhere.com",
-            client_id="aa-v3",
-            status_sync_endpoint="https://account.agents-anywhere.com/api/v1/oidc/users/{sub}",
+            issuer="https://account.afield.pipicore.cn",
+            client_id="afield-v1",
+            status_sync_endpoint="https://account.afield.pipicore.cn/api/v1/oidc/users/{sub}",
             profile_sync_interval_seconds=60,
         ),
         previews=PreviewConfig(
@@ -574,25 +574,25 @@ async def test_oidc_entitlements_lifecycle_across_login_downgrade_clear_and_devi
         me1 = me1_res.json()
         assert me1["plan"] == "pro"
         assert me1["entitlements"] == {
-            "aa.max_devices": 5,
-            "aa.drive_quota_mb": 4096,
-            "aa.preview_allow_public": True,
+            "afield.max_devices": 5,
+            "afield.drive_quota_mb": 4096,
+            "afield.preview_allow_public": True,
         }
         assert verifier.userinfo_calls == 1
 
         # 2. Upstream downgrades plan & entitlements; a newer login JWT automatically pulls & overwrites DB.
         verifier.live_plan = "free"
-        verifier.live_entitlements = {"aa.max_devices": 1, "aa.drive_quota_mb": 512}
+        verifier.live_entitlements = {"afield.max_devices": 1, "afield.drive_quota_mb": 512}
         hdr_v2 = {"Authorization": "Bearer jwt-login-2"}
         me2 = (await client.get("/auth/me", headers=hdr_v2)).json()
         assert me2["plan"] == "free"
-        assert me2["entitlements"] == {"aa.max_devices": 1, "aa.drive_quota_mb": 512}
+        assert me2["entitlements"] == {"afield.max_devices": 1, "afield.drive_quota_mb": 512}
         assert verifier.userinfo_calls == 2
 
         # 3. A subsequent request using the OLD stale JWT (claiming pro / 10 devices) MUST NOT revert DB or bypass caps!
         stale_me = (await client.get("/auth/me", headers=hdr_v1)).json()
         assert stale_me["plan"] == "free"
-        assert stale_me["entitlements"] == {"aa.max_devices": 1, "aa.drive_quota_mb": 512}
+        assert stale_me["entitlements"] == {"afield.max_devices": 1, "afield.drive_quota_mb": 512}
 
         quota_res = await client.get("/drive/quota", headers=hdr_v1)
         assert quota_res.status_code == 200
@@ -637,7 +637,7 @@ async def test_oidc_entitlements_lifecycle_across_login_downgrade_clear_and_devi
         # Drive quota (both user token and Connector device credentials) falls back cleanly to server default (2048 MiB).
         dev_quota = await client.get(
             "/drive/quota",
-            headers={"X-AA-Device-Id": "dev-ent-1", "X-AA-Device-Secret": dev1_secret},
+            headers={"X-AFIELD-Device-Id": "dev-ent-1", "X-AFIELD-Device-Secret": dev1_secret},
         )
         assert dev_quota.status_code == 200
         assert dev_quota.json()["quota_bytes"] == 2048 * 1024 * 1024
@@ -660,9 +660,9 @@ async def test_oidc_entitlements_lifecycle_across_login_downgrade_clear_and_devi
         # 5. Desktop Device Flow claim forces OAuth pull; poll & post-Redis-flush calls read persisted DB entitlements!
         verifier.live_plan = "team"
         verifier.live_entitlements = {
-            "aa.max_devices": 20,
-            "aa.drive_quota_mb": 8192,
-            "aa.preview_allow_public": True,
+            "afield.max_devices": 20,
+            "afield.drive_quota_mb": 8192,
+            "afield.preview_allow_public": True,
         }
         started = (await client.post("/auth/device/start", json={"access_level": "full"})).json()
         assert (
@@ -670,19 +670,19 @@ async def test_oidc_entitlements_lifecycle_across_login_downgrade_clear_and_devi
         ).status_code == 200
         polled = (await client.post("/auth/device/poll", json={"device_code": started["device_code"]})).json()
         assert polled["user"]["plan"] == "team"
-        assert polled["user"]["entitlements"]["aa.drive_quota_mb"] == 8192
+        assert polled["user"]["entitlements"]["afield.drive_quota_mb"] == 8192
 
         # Flush Redis completely: Desktop, Connector, and PreviewService must still see persisted DB entitlements.
         await redis_client.flushall()
         desktop_hdr = {"Authorization": f"Bearer {polled['access_token']}"}
         desktop_me = (await client.get("/auth/me", headers=desktop_hdr)).json()
         assert desktop_me["plan"] == "team"
-        assert desktop_me["entitlements"]["aa.max_devices"] == 20
+        assert desktop_me["entitlements"]["afield.max_devices"] == 20
 
         dev_quota_after_flush = (
             await client.get(
                 "/drive/quota",
-                headers={"X-AA-Device-Id": "dev-ent-1", "X-AA-Device-Secret": dev1_secret},
+                headers={"X-AFIELD-Device-Id": "dev-ent-1", "X-AFIELD-Device-Secret": dev1_secret},
             )
         ).json()
         assert dev_quota_after_flush["quota_bytes"] == 8192 * 1024 * 1024
@@ -694,10 +694,10 @@ async def test_oidc_entitlements_lifecycle_across_login_downgrade_clear_and_devi
 
         # 6. Desktop /auth/refresh syncs latest plan & entitlements via status_sync_endpoint.
         verifier.live_plan = "starter"
-        verifier.live_entitlements = {"aa.max_devices": 2}
+        verifier.live_entitlements = {"afield.max_devices": 2}
         refreshed = (await client.post("/auth/refresh", json={"refresh_token": polled["refresh_token"]})).json()
         assert refreshed["user"]["plan"] == "starter"
-        assert refreshed["user"]["entitlements"] == {"aa.max_devices": 2}
+        assert refreshed["user"]["entitlements"] == {"afield.max_devices": 2}
         assert verifier.status_calls == 1
 
 
@@ -707,7 +707,7 @@ async def test_local_mode_oauth_login_persists_and_clears_entitlements(
 ) -> None:
     upstream_state: dict[str, object] = {
         "plan": "pro",
-        "entitlements": {"aa.max_devices": 4, "aa.drive_quota_mb": 1024},
+        "entitlements": {"afield.max_devices": 4, "afield.drive_quota_mb": 1024},
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -760,7 +760,7 @@ async def test_local_mode_oauth_login_persists_and_clears_entitlements(
             http_client=mock_http,
         )
         assert first.user.plan == "pro"
-        assert first.user.entitlements == {"aa.max_devices": 4, "aa.drive_quota_mb": 1024}
+        assert first.user.entitlements == {"afield.max_devices": 4, "afield.drive_quota_mb": 1024}
 
         # Next OAuth login sees downgraded/cleared entitlements and overwrites DB immediately.
         upstream_state["plan"] = None

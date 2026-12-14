@@ -7,14 +7,14 @@ function cleanLegalUrl(raw: string | undefined, fallback: string): string {
 }
 
 export const APP_CONFIG = {
-  brandName: "Agents Anywhere",
+  brandName: "Afield",
   description: "Local-first cross-device Agent Workbench with Orches (v3).",
   defaultLocale: "zh-CN" as "en" | "zh-CN",
   enableAdminConsole: true,
   cloudServerUrl:
-    (process.env.NEXT_PUBLIC_AA_CLOUD_URL ?? "https://v3.agents-anywhere.com/api/control")
+    (process.env.NEXT_PUBLIC_AFIELD_CLOUD_URL ?? "https://afield.pipicore.cn/api/control")
       .trim()
-      .replace(/\/+$/, "") || "https://v3.agents-anywhere.com/api/control",
-  termsUrl: cleanLegalUrl(process.env.NEXT_PUBLIC_AA_TERMS_URL, "/terms"),
-  privacyUrl: cleanLegalUrl(process.env.NEXT_PUBLIC_AA_PRIVACY_URL, "/privacy"),
+      .replace(/\/+$/, "") || "https://afield.pipicore.cn/api/control",
+  termsUrl: cleanLegalUrl(process.env.NEXT_PUBLIC_AFIELD_TERMS_URL, "/terms"),
+  privacyUrl: cleanLegalUrl(process.env.NEXT_PUBLIC_AFIELD_PRIVACY_URL, "/privacy"),
 } as const

@@ -2,7 +2,7 @@
  * On-demand agent authentication status inspection and sign-out execution.
  *
  * Strictly read-only for status checks (never exposes tokens or secrets); only called on demand when opening an
- * agent's settings so `aa.v3.Agents/list` never spawns extra CLI processes.
+ * agent's settings so `afield.v1.Agents/list` never spawns extra CLI processes.
  */
 
 import { execFile } from "node:child_process";
@@ -10,8 +10,8 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import type { AgentDescriptor } from "@anywhere-labs/aap";
-import { resolveWindowsSpawnCommand } from "@anywhere-labs/aap/adapters";
+import type { AgentDescriptor } from "@afield/aap";
+import { resolveWindowsSpawnCommand } from "@afield/aap/adapters";
 
 import { inheritedEnv } from "../../common/child-env.js";
 import { agentCanSignOut, type CatalogAgent } from "./agent-catalog.js";

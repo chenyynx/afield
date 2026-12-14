@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build the `web-v3` Next.js static export (`AA_DESKTOP_EXPORT=1`) into `desktop-v3/build/web/`.
+ * Build the `web-v3` Next.js static export (`AFIELD_DESKTOP_EXPORT=1`) into `desktop-v3/build/web/`.
  * If `../web-v3` does not exist yet, stages the built-in diagnostic fallback page so `yarn build`
  * and `yarn dev` work cleanly before `web-v3` is created.
  */
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const webSrc = path.resolve(process.env.AA_DESKTOP_WEB_SRC ?? path.join(root, "..", "web-v3"));
+const webSrc = path.resolve(process.env.AFIELD_DESKTOP_WEB_SRC ?? path.join(root, "..", "web-v3"));
 const target = path.join(root, "build", "web");
 
 function run(cmd, args, options = {}) {
@@ -45,7 +45,7 @@ const out = path.join(webSrc, ".next-desktop");
 rmSync(out, { recursive: true, force: true });
 run("corepack", ["yarn", "build"], {
   cwd: webSrc,
-  env: { ...process.env, AA_DESKTOP_EXPORT: "1", NEXT_TELEMETRY_DISABLED: "1" },
+  env: { ...process.env, AFIELD_DESKTOP_EXPORT: "1", NEXT_TELEMETRY_DISABLED: "1" },
 });
 if (!existsSync(path.join(out, "index.html"))) {
   console.error(`static export missing: ${out}/index.html`);

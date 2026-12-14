@@ -26,7 +26,7 @@ const dshEntry: AgentEntry = {
   env_keys: [],
   customized: false,
   busy: 0,
-  website: "https://github.com/anywhere-labs/dsh-agent-bridge",
+  website: "https://github.com/chenyynx/dsh-agent-bridge",
   install: { methods: [] },
 }
 

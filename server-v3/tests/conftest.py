@@ -13,15 +13,15 @@ import pytest
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from aa_control.app import create_app
-from aa_control.core.config import ControlSettings, PreviewConfig
-from aa_control.core.errors import DeviceOfflineError
-from aa_control.core.models import RouterTokenEntry
-from aa_control.core.utc import unix_ms_to_iso, utc_now_iso
-from aa_control.infra.db.engine import create_engine
-from aa_control.infra.db.schema import metadata
-from aa_control.infra.push import PushDeliveryEnvelope
-from aa_control.infra.router_pool import OpenedRouterTunnel
+from afield_control.app import create_app
+from afield_control.core.config import ControlSettings, PreviewConfig
+from afield_control.core.errors import DeviceOfflineError
+from afield_control.core.models import RouterTokenEntry
+from afield_control.core.utc import unix_ms_to_iso, utc_now_iso
+from afield_control.infra.db.engine import create_engine
+from afield_control.infra.db.schema import metadata
+from afield_control.infra.push import PushDeliveryEnvelope
+from afield_control.infra.router_pool import OpenedRouterTunnel
 
 
 @dataclass
@@ -137,7 +137,7 @@ class FakeRouterPool:
         timeout: float = 5.0,
     ) -> dict[str, Any]:
         self.calls.append(
-            RecordedCall(device_id=device_id, service="aa.v3.DeviceAdmin", method=method, payload=dict(payload))
+            RecordedCall(device_id=device_id, service="afield.v1.DeviceAdmin", method=method, payload=dict(payload))
         )
         handler = self.admin_handlers.get(device_id)
         if handler is not None:
@@ -178,11 +178,11 @@ class FakeRouterPool:
         mcp_client: str | None = None,
         timeout: float = 5.0,
     ) -> dict[str, Any]:
-        meta = {"aa-on-behalf-of": on_behalf_of, "aa-via": via}
+        meta = {"afield-on-behalf-of": on_behalf_of, "afield-via": via}
         if via == "mcp":
-            meta["aa-caller"] = "mcp"
+            meta["afield-caller"] = "mcp"
         if mcp_client:
-            meta["aa-mcp-client"] = mcp_client
+            meta["afield-mcp-client"] = mcp_client
         self.calls.append(
             RecordedCall(
                 device_id=device_id,
@@ -196,7 +196,7 @@ class FakeRouterPool:
         if handler is not None:
             res = handler(service, method, payload, meta)
             return await res if asyncio.iscoroutine(res) else res
-        if service == "aa.v3.Device" and method == "list_projects":
+        if service == "afield.v1.Device" and method == "list_projects":
             return {"projects": []}
         return {"sessions": [], "projects": []}
 
@@ -215,9 +215,9 @@ class RecordingPushProvider:
 
 @pytest.fixture
 async def db_engine() -> AsyncEngine:
-    test_db_url = os.environ.get("AA_CONTROL_TEST_DB_URL")
+    test_db_url = os.environ.get("AFIELD_CONTROL_TEST_DB_URL")
     if test_db_url:
-        assert "test" in test_db_url.lower(), "AA_CONTROL_TEST_DB_URL must point to a disposable test database"
+        assert "test" in test_db_url.lower(), "AFIELD_CONTROL_TEST_DB_URL must point to a disposable test database"
         engine = create_engine(test_db_url)
         async with engine.begin() as conn:
             await conn.run_sync(metadata.drop_all)
@@ -238,7 +238,7 @@ async def db_engine() -> AsyncEngine:
 
 @pytest.fixture
 async def redis_client() -> Redis:
-    test_redis_url = os.environ.get("AA_CONTROL_TEST_REDIS_URL")
+    test_redis_url = os.environ.get("AFIELD_CONTROL_TEST_REDIS_URL")
     if test_redis_url:
         client = Redis.from_url(test_redis_url, decode_responses=False)
         await client.flushdb()
@@ -282,8 +282,8 @@ def settings() -> ControlSettings:
         previews=PreviewConfig(
             enabled=True,
             public_enabled=True,
-            domain="aa-preview.test",
-            frp_server_addr="frp.aa-preview.test:7000",
+            domain="afield-preview.test",
+            frp_server_addr="frp.afield-preview.test:7000",
             frp_plugin_secret="frps-test-secret",
             default_allow_private=True,
             default_allow_public=False,

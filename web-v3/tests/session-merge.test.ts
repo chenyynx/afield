@@ -28,7 +28,7 @@ import type {
 } from "@/lib/types/v3"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const fixturePath = path.resolve(root, "../contracts/aa-v3/session-merge-vectors.json")
+const fixturePath = path.resolve(root, "../contracts/afield-v1/session-merge-vectors.json")
 
 interface FixtureCase {
   name: string
@@ -50,9 +50,9 @@ const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as {
   cases: FixtureCase[]
 }
 
-describe("Cross-client session merge (contracts/aa-v3/session-merge-vectors.json)", () => {
+describe("Cross-client session merge (contracts/afield-v1/session-merge-vectors.json)", () => {
   it("loads all 6 contract fixture cases", () => {
-    expect(fixture.contract).toBe("aa-v3")
+    expect(fixture.contract).toBe("afield-v1")
     expect(fixture.cases).toHaveLength(6)
   })
 

@@ -6,15 +6,15 @@ Desktop 与 DSH 插件共同读写的本机发现文件。安装位置只由 Des
 
 ## 固定路径
 
-两端均使用 `os.userInfo().homedir` 加 `.agentsanywhere/machine.json`。不要使用工作目录、`DSH_HOME`、Electron profile 或硬编码的用户名和 Windows 盘符。目录不存在时由首次写入的一端递归创建。
+两端均使用 `os.userInfo().homedir` 加 `.afield/machine.json`。不要使用工作目录、`DSH_HOME`、Electron profile 或硬编码的用户名和 Windows 盘符。目录不存在时由首次写入的一端递归创建。
 
 ```json
 {
   "version": 1,
   "desktop": {
     "platform": "darwin",
-    "appPath": "/Applications/Agents Anywhere.app",
-    "executablePath": "/Applications/Agents Anywhere.app/Contents/MacOS/Agents Anywhere",
+    "appPath": "/Applications/Afield.app",
+    "executablePath": "/Applications/Afield.app/Contents/MacOS/Afield",
     "launchArgs": [],
     "packaged": true
   },
@@ -35,7 +35,7 @@ Desktop 与 DSH 插件共同读写的本机发现文件。安装位置只由 Des
 ## 两端写入与互斥
 
 - 两端只向 `connectorIds` 追加新 ID，已存在的 ID 不重复追加、不改顺序、不重写文件；保留 `desktop` 与未知字段。插件不写安装位置，不修复损坏或未知版本的共享记录。
-- 互斥覆盖整个读取、合并和原子发布。规范化文件路径为 `realpath(dirname(filePath)) + basename(filePath)`，Windows 转小写；端口为 `49152 + sha256("aa-machine-state-v1\n" + canonicalPath).readUInt16BE(0) % 16384`。
+- 互斥覆盖整个读取、合并和原子发布。规范化文件路径为 `realpath(dirname(filePath)) + basename(filePath)`，Windows 转小写；端口为 `49152 + sha256("afield-machine-state-v1\n" + canonicalPath).readUInt16BE(0) % 16384`。
 - 两端独占绑定 `127.0.0.1` 上的同一端口作为短期写入锁，不提供 HTTP 或业务接口。占用时每 20ms 重试，5 秒后明确报错；不能绕过锁继续写。进程退出后由操作系统释放，不抢占或删除过期锁文件。
 - 临时文件位于同一目录，使用 `0600` 权限，完整写入并 `fsync` 后原子替换目标，再释放锁。两端须一起更新到支持此协议的版本。
 
@@ -48,7 +48,7 @@ Desktop 与 DSH 插件共同读写的本机发现文件。安装位置只由 Des
 
 ## 插件使用规则
 
-1. 检测安装时优先读本文件；本文件不存在时兼容旧 `.agentsanywhere/desktop/install.json`。记录不可读、损坏或版本未知时报错，不视为未配对。
+1. 检测安装时优先读本文件；本文件不存在时兼容旧 `.afield/desktop/install.json`。记录不可读、损坏或版本未知时报错，不视为未配对。
 2. 安装目标存在时继续由 Desktop 管理 Connector；目标已不存在时允许原 Web 流程，同时保留历史 ID。Desktop 协议唤起与专门 onboarding 仍待接入。
 3. 在原 Web 流程的 OAuth 回调换取用户 token 后，读取有序 ID 列表，调用当前服务器的 `GET /api/v2/connectors` 获取当前用户设备。
 4. 按本地 ID 顺序查找交集，多个匹配只选第一个。兼容旧插件已有的私有绑定，将其 ID 作为最后一个本机候选，避免升级后重复创建。

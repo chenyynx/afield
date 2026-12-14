@@ -629,7 +629,7 @@ function MessageScrollerButton({
       size={size}
       className={cn(
         inline
-          ? "aa-composer-action-in pointer-events-auto relative shrink-0 rounded-full transition-[background-color,border-color,transform] duration-150 hover:bg-popover/92 active:scale-[0.96] dark:hover:bg-popover/85 motion-reduce:transition-none"
+          ? "afield-composer-action-in pointer-events-auto relative shrink-0 rounded-full transition-[background-color,border-color,transform] duration-150 hover:bg-popover/92 active:scale-[0.96] dark:hover:bg-popover/85 motion-reduce:transition-none"
           : "absolute left-1/2 z-20 -translate-x-1/2 rounded-full transition-all duration-200 hover:bg-popover/92 dark:hover:bg-popover/85 motion-reduce:transition-none",
         GLASS_PILL_SURFACE,
         !inline && (direction === "end" ? "bottom-4" : "top-4 [&_svg]:rotate-180"),

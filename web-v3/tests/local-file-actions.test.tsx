@@ -40,7 +40,7 @@ function installDesktopBridge(overrides: Record<string, unknown> = {}) {
     configurable: true,
     writable: true,
     value: {
-      aaDesktop: {
+      afieldDesktop: {
         version: "3.0.0-beta.3",
         platform: "darwin",
         showContextMenu,

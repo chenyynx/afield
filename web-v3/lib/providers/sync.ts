@@ -625,7 +625,7 @@ export interface ApplyProviderResult {
 }
 
 /**
- * Explicit push of an account-level provider onto one target device's agent via `aa.v3.Agents`.
+ * Explicit push of an account-level provider onto one target device's agent via `afield.v1.Agents`.
  * Matches an existing non-official provider with the same name (case-insensitive) to update in place
  * instead of creating duplicates, then optionally switches the agent to it immediately.
  */

@@ -4,7 +4,7 @@
  * per-agent subprocess environment helpers.
  *
  * Isolation invariant:
- * - Connector's Agents Anywhere service proxy NEVER mutates `process.env.HTTP_PROXY`
+ * - Connector's Afield service proxy NEVER mutates `process.env.HTTP_PROXY`
  *   (or sibling vars), so it can never leak into spawned Agent processes, terminals,
  *   or arbitrary user shells.
  * - Each Agent independently controls its own proxy policy (`system` | `direct` | `custom`),
@@ -594,7 +594,7 @@ function mergeNoProxyStrings(...values: Array<string | null | undefined>): strin
  * Builds an environment overlay for an Agent subprocess from its per-agent `ProxyConfig`.
  *
  * Keys set to `undefined` explicitly override and remove inherited host `process.env` proxy
- * variables even after `@anywhere-labs/aap`'s `sanitizeChildEnv(process.env, env)` runs.
+ * variables even after `@afield/aap`'s `sanitizeChildEnv(process.env, env)` runs.
  */
 export function buildAgentProxyEnvOverlay(
   baseEnv: NodeJS.ProcessEnv,
@@ -697,11 +697,11 @@ export function applyAgentProxyEnv(
 }
 
 /**
- * Builds an environment map for newly opened interactive terminals (`aa.v3.Terminals/create`)
- * and one-shot commands (`aa.v3.Terminals/exec_command`).
+ * Builds an environment map for newly opened interactive terminals (`afield.v1.Terminals/create`)
+ * and one-shot commands (`afield.v1.Terminals/exec_command`).
  *
  * Unlike `applyAgentProxyEnv`:
- * - `"direct"` means "do not inject AA proxy (keep native shell default)" — it leaves the
+ * - `"direct"` means "do not inject Afield proxy (keep native shell default)" — it leaves the
  *   inherited shell environment completely untouched instead of stripping shell rc variables.
  * - `"system"` injects OS GUI proxy (`scutil` / Windows Registry / GNOME) when active, and
  *   otherwise leaves the inherited shell environment untouched.

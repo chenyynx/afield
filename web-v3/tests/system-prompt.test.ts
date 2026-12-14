@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest"
 import { buildOrchesSystemPrompt } from "@/lib/assistant/system-prompt"
 
 describe("buildOrchesSystemPrompt", () => {
-  it("includes full AA MCP discovery, wait_session, lock, and approval guidance when AA MCP is connected", () => {
+  it("includes full Afield MCP discovery, wait_session, lock, and approval guidance when Afield MCP is connected", () => {
     const prompt = buildOrchesSystemPrompt({
       mcpServers: [
-        { id: "aa-local", name: "MacBook Pro", url: "http://127.0.0.1:18940/mcp", enabled: true, isBuiltInAA: true },
+        { id: "afield-local", name: "MacBook Pro", url: "http://127.0.0.1:18940/mcp", enabled: true, isBuiltInAfield: true },
         { id: "gh", name: "GitHub", url: "https://mcp.github.example/mcp", enabled: true },
       ],
       hasVfs: true,
@@ -30,14 +30,14 @@ describe("buildOrchesSystemPrompt", () => {
     expect(prompt).toContain("js_run")
   })
 
-  it("explains how to enable AA MCP when no built-in AA server is mounted and adapts to read_only mode", () => {
+  it("explains how to enable Afield MCP when no built-in Afield server is mounted and adapts to read_only mode", () => {
     const prompt = buildOrchesSystemPrompt({
       mcpServers: [],
       hasVfs: false,
       hasJsRun: false,
       approvalMode: "read_only",
     })
-    expect(prompt).toContain("No Agents Anywhere MCP server is mounted")
+    expect(prompt).toContain("No Afield MCP server is mounted")
     expect(prompt).toContain("read-only")
     expect(prompt).toContain("run_shell")
     expect(prompt).toContain("write_file")

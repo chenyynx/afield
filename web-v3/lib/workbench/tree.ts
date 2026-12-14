@@ -15,7 +15,7 @@ export interface ProjectNode {
 }
 
 export interface DeviceProjectGroup {
-  /** Persistent project record id when registered on Connector (`aa.v3.Device/list_projects`). */
+  /** Persistent project record id when registered on Connector (`afield.v1.Device/list_projects`). */
   id?: string
   /** `${deviceId}:${cwd}` */
   key: string
@@ -118,7 +118,7 @@ export const DEFAULT_AGENT_SCRATCH_DIRS: Readonly<Record<string, readonly string
   minimax: ["~/.minimax"],
   goose: ["~/.config/goose"],
   kilo: ["~/.kilocode"],
-  workbuddy: ["~/WorkBuddy", "~/.workbuddy", "~/.agents-anywhere/workbuddy-placeholder"],
+  workbuddy: ["~/WorkBuddy", "~/.workbuddy", "~/.afield/workbuddy-placeholder"],
 }
 
 export interface TemporarySessionContext {
@@ -338,7 +338,7 @@ function isScratchPathForDevice(
   if (!trimmed) return true
   const deviceRoot = tempContext?.deviceScratchRoots?.[deviceId]
   if (deviceRoot && isPathWithin(trimmed, deviceRoot)) return true
-  if (isPathWithin(trimmed, "~/.agents-anywhere/workspaces")) return true
+  if (isPathWithin(trimmed, "~/.afield/workspaces")) return true
   const slash = normalizeSlashPath(trimmed)
   if (/\/connector-v3\/workspaces(?:\/|$)/.test(slash)) return true
 
@@ -365,7 +365,7 @@ function isScratchPathForDevice(
  * Given any raw working directory (`cwd`), applies the unified project-path rules to produce either:
  * - the single canonical project path it belongs to (e.g. rewriting agent worktrees `<repo>/.claude/worktrees/<name>`
  *   to `<repo>` and stripping trailing slashes), or
- * - `null` when it does not belong to any project (empty, OS temp / throwaway path, AA scratch workspace, or agent
+ * - `null` when it does not belong to any project (empty, OS temp / throwaway path, Afield scratch workspace, or agent
  *   scratch directory — unless explicitly added or pinned in `explicitManualCwds`).
  *
  * Every view that classifies, groups, or counts projects (sidebar, device overview, device conversations,
@@ -780,7 +780,7 @@ export function sortDeviceSessions(
 
 /**
  * Spec §7 Device → Persistent Project → Session hierarchy.
- * Merges `aa.v3.Device/list_projects` records with any unrecorded session `cwd`s so both empty added folders and
+ * Merges `afield.v1.Device/list_projects` records with any unrecorded session `cwd`s so both empty added folders and
  * existing conversations appear in one consistent tree.
  */
 export function buildProjectGroups(
@@ -1048,7 +1048,7 @@ export function matchesQuery(query: string, ...haystack: (string | undefined | n
   return words.every((w) => text.includes(w))
 }
 
-// ── Cross-Device AA v2-Style Sidebar Model ─────────────────────────────────────────────────────────
+// ── Cross-Device Afield v2-Style Sidebar Model ─────────────────────────────────────────────────────────
 
 export interface SidebarFilter {
   deviceId: string
@@ -1070,7 +1070,7 @@ export interface CrossDeviceProjectGroup {
   deviceId: string
   deviceName: string
   deviceOnline: boolean
-  /** Persistent project record id when registered on Connector (`aa.v3.Device/list_projects`). */
+  /** Persistent project record id when registered on Connector (`afield.v1.Device/list_projects`). */
   id?: string
   /** `${deviceId}:${cwd}` */
   key: string
@@ -1320,10 +1320,10 @@ function buildFilteredProjectGroups(args: {
 }
 
 /**
- * AA v2-aligned default-mode sidebar selector:
+ * Afield v2-aligned default-mode sidebar selector:
  * - Pinned: pinned projects + pinned sessions (not duplicated inside Projects / Recent)
  * - Projects: regular projects across paired/local devices, filterable by device/agent
- * - Recent: non-pinned temporary conversations (empty cwd, AA workspaces, or agent scratch subdirectories)
+ * - Recent: non-pinned temporary conversations (empty cwd, Afield workspaces, or agent scratch subdirectories)
  */
 export function buildSidebarSections(args: {
   devices: readonly Pick<DeviceRecord, "id" | "name" | "presence">[]

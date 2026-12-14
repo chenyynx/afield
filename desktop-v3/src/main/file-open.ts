@@ -567,7 +567,7 @@ export function sanitizeTempPreviewFileName(rawName: unknown): string | null {
 }
 
 function sessionTempPreviewRoot(tempBaseDir = os.tmpdir()): string {
-  return path.join(tempBaseDir, `aa-desktop-preview-${process.pid}`);
+  return path.join(tempBaseDir, `afield-desktop-preview-${process.pid}`);
 }
 
 function normalizePreviewBytes(raw: unknown): Uint8Array | null {

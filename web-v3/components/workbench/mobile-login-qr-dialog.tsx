@@ -174,7 +174,7 @@ export function MobileLoginQrDialog({
       const serverUrl = resolveQrServerUrl(activeAccount.serverUrl)
       const labelParts = [qrRecord.display_name.trim(), qrRecord.user_email?.trim()].filter(Boolean)
       const payload: MobileLoginQrPayload = {
-        type: "agents-anywhere.mobile-login",
+        type: "afield.mobile-login",
         version: 3,
         serverUrl,
         userId: qrRecord.user_id,

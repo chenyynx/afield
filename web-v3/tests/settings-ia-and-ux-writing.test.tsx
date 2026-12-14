@@ -111,19 +111,19 @@ describe("Four-layer Settings IA, cross-layer wayfinding, and Apple UX copy", ()
     expect(
       isPreviewServiceEnabled({
         ...baseUser,
-        entitlements: { "aa.preview_allow_private": false, "aa.preview_allow_public": false },
+        entitlements: { "afield.preview_allow_private": false, "afield.preview_allow_public": false },
       })
     ).toBe(false)
     expect(
       isPreviewServiceEnabled({
         ...baseUser,
-        entitlements: { "aa.preview_max_active": 0 },
+        entitlements: { "afield.preview_max_active": 0 },
       })
     ).toBe(false)
     expect(
       isPreviewServiceEnabled({
         ...baseUser,
-        entitlements: { "aa.preview_allow_private": true, "aa.preview_max_active": 4 },
+        entitlements: { "afield.preview_allow_private": true, "afield.preview_max_active": 4 },
       })
     ).toBe(true)
   })
@@ -165,13 +165,13 @@ describe("Four-layer Settings IA, cross-layer wayfinding, and Apple UX copy", ()
     expect(enrollSrc).toContain("isOfficialCloudServer")
 
     expect(isOfficialCloudServer("")).toBe(true)
-    expect(isOfficialCloudServer("https://v3.agents-anywhere.com/api/control")).toBe(true)
-    expect(isOfficialCloudServer("https://agents-anywhere.com")).toBe(true)
-    expect(isOfficialCloudServer("http://v3.agents-anywhere.com/api/control")).toBe(false)
+    expect(isOfficialCloudServer("https://afield.pipicore.cn/api/control")).toBe(true)
+    expect(isOfficialCloudServer("https://afield.pipicore.cn")).toBe(true)
+    expect(isOfficialCloudServer("http://afield.pipicore.cn/api/control")).toBe(false)
     expect(isOfficialCloudServer("https://selfhosted.example.com/api/control")).toBe(false)
     expect(isOfficialCloudServer("http://127.0.0.1:8787")).toBe(false)
-    expect(isOfficialCloudServer("/api/control", "https://v3.agents-anywhere.com")).toBe(true)
-    expect(isOfficialCloudServer("/api/control", "https://aa.corp.internal")).toBe(false)
+    expect(isOfficialCloudServer("/api/control", "https://afield.pipicore.cn")).toBe(true)
+    expect(isOfficialCloudServer("/api/control", "https://afield.corp.internal")).toBe(false)
 
     const deviceDialogSrc = fs.readFileSync(
       path.join(ROOT, "components/workbench/device-settings-dialog.tsx"),

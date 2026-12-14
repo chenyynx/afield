@@ -128,7 +128,7 @@ export function DesktopHostSync() {
       .catch(() => undefined)
   }, [theme, locale])
 
-  // Global deep-link listener + cold-start queue drain (`dev.agentsanywhere.desktop.v3://...` and notification clicks).
+  // Global deep-link listener + cold-start queue drain (`dev.afield.desktop.v3://...` and notification clicks).
   useEffect(() => {
     const bridge = getDesktopBridge()
     if (!bridge) return

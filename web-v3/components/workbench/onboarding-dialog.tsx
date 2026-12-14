@@ -1,7 +1,7 @@
 "use client"
 
-// Full-viewport AA v2-style editorial onboarding adapted cleanly for AA v3:
-//   Page 0 — Welcome ("欢迎来到 Agents Anywhere / 您的跨设备 Agent 工作台。")
+// Full-viewport Afield v2-style editorial onboarding adapted cleanly for Afield v3:
+//   Page 0 — Welcome ("欢迎来到 Afield / 您的跨设备 Agent 工作台。")
 //   Page 1 — Step 1: Name this computer & choose its signature color (persisted on device + cloud)
 //   Page 2 — Step 2: Enable needed Agents on this computer (live v3 <DeviceAgents />)
 //   Page 3 — Step 3: Sign in to your account (live v3 <SignInFlowBody /> or signed-in summary)
@@ -40,7 +40,7 @@ import { isPlaceholderDeviceName, resolveSuggestedDeviceName } from "@/lib/workb
 import { agentLabel } from "@/lib/workbench/tree"
 import { useDeviceAgents } from "@/lib/workbench/use-device-agents"
 
-export const ONBOARDING_STORAGE_KEY = "aa.onboarding.v3.seen"
+export const ONBOARDING_STORAGE_KEY = "afield.onboarding.v3.seen"
 
 export interface OnboardingStepMeta {
   id: "welcome" | "identity" | "device" | "account" | "complete"

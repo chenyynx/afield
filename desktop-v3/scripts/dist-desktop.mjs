@@ -2,7 +2,7 @@
 /**
  * Credential-aware release entry point behind `yarn dist:mac` / `yarn dist:win` / `yarn dist:linux`.
  *
- * Order of operations (inherited from AA v2 and extended for v3 seamless `electron-updater` feeds):
+ * Order of operations (inherited from Afield v2 and extended for v3 seamless `electron-updater` feeds):
  *
  * 1. Read and validate the signing / notarization environment (all-or-nothing).
  * 2. Build main process, `web-v3` static export, and bundled `connector-v3` with every secret stripped.
@@ -73,7 +73,7 @@ function locatePackagedMacApp() {
       return a.localeCompare(b);
     });
   return macDirs
-    .map((name) => join(OUTPUT_DIR, name, "Agents Anywhere.app"))
+    .map((name) => join(OUTPUT_DIR, name, "Afield.app"))
     .find((candidate) => existsSync(candidate)) ?? null;
 }
 
@@ -222,7 +222,7 @@ async function verifyMac({ signed, notarized, universal, targetArch, dmgArtifact
   }
 
   if (universal) {
-    const mainBinary = join(app, "Contents", "MacOS", "Agents Anywhere");
+    const mainBinary = join(app, "Contents", "MacOS", "Afield");
     const lipo = spawnSync("lipo", ["-info", mainBinary], { encoding: "utf8" });
     const out = `${lipo.stdout ?? ""}${lipo.stderr ?? ""}`.trim();
     log(`Universal binary check: ${out}`);
@@ -342,8 +342,8 @@ async function main() {
       : undefined;
   const buildEnvironment = {
     ...cleanEnvironment,
-    ...(universalMac ? { AA_DESKTOP_MAC_UNIVERSAL: "1" } : {}),
-    ...(targetArch ? { AA_DESKTOP_TARGET_ARCH: targetArch } : {}),
+    ...(universalMac ? { AFIELD_DESKTOP_MAC_UNIVERSAL: "1" } : {}),
+    ...(targetArch ? { AFIELD_DESKTOP_TARGET_ARCH: targetArch } : {}),
   };
 
   if (skipBuild) {
@@ -369,7 +369,7 @@ async function main() {
     platform === "mac" ? withActoolOnPath({ ...credentials.environment }) : { ...credentials.environment };
   electronBuilder(
     [
-      ...(process.env.AA_ELECTRON_DIST ? [`--config.electronDist=${resolve(process.env.AA_ELECTRON_DIST)}`] : []),
+      ...(process.env.AFIELD_ELECTRON_DIST ? [`--config.electronDist=${resolve(process.env.AFIELD_ELECTRON_DIST)}`] : []),
       `--${platform}`,
       ...builderFlags,
       "--publish",
@@ -436,7 +436,7 @@ async function main() {
           rmSync(`${zipArtifact}.blockmap`, { force: true });
           run(
             "ditto",
-            ["-c", "-k", "--sequesterRsrc", "--keepParent", "Agents Anywhere.app", zipArtifact],
+            ["-c", "-k", "--sequesterRsrc", "--keepParent", "Afield.app", zipArtifact],
             process.env,
             dirname(app),
           );

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Headless smoke test of the BUILT bundle (embed/dist/aa-render.html) at 390×844, light and dark: loads it the way
-// the iOS app does (window.webkit.messageHandlers.aa + window.aa.receive), replays the fixtures, checks the bridge
+// Headless smoke test of the BUILT bundle (embed/dist/afield-render.html) at 390×844, light and dark: loads it the way
+// the iOS app does (window.webkit.messageHandlers.afield + window.afield.receive), replays the fixtures, checks the bridge
 // round trips (ready, answer, load_older, file.read, scroll_state, term.attach / term.key → term.input) and writes
 // screenshots to embed/.artifacts/.
 //
@@ -19,12 +19,12 @@ import { fileData, olderPage, rebaseTimes } from "../harness/fixture-utils.mjs"
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const EMBED = path.join(HERE, "..")
-const HTML = path.join(EMBED, "dist", "aa-render.html")
+const HTML = path.join(EMBED, "dist", "afield-render.html")
 const OUT = path.join(EMBED, ".artifacts")
 const fixture = (name) => rebaseTimes(JSON.parse(readFileSync(path.join(EMBED, "fixtures", `${name}.json`), "utf8")))
 
 if (!existsSync(HTML)) {
-  console.error("embed/dist/aa-render.html is missing: run `corepack yarn embed:build` first")
+  console.error("embed/dist/afield-render.html is missing: run `corepack yarn embed:build` first")
   process.exit(1)
 }
 mkdirSync(OUT, { recursive: true })
@@ -72,7 +72,7 @@ async function openPage(scheme) {
   })
   await page.goto(pathToFileURL(HTML).href)
   await page.waitForFunction(() => window.__out.some((m) => m.type === "ready"), null, { timeout: 15_000 })
-  const send = (messages) => page.evaluate((batch) => window.aa.receive(JSON.stringify(batch)), { v: 2, type: "batch", messages })
+  const send = (messages) => page.evaluate((batch) => window.afield.receive(JSON.stringify(batch)), { v: 2, type: "batch", messages })
   const outbox = () => page.evaluate(() => window.__out)
   const waitOut = (pred, what, timeout = 8000) =>
     page
@@ -90,7 +90,7 @@ for (const scheme of ["light", "dark"]) {
   console.log(`\n── ${scheme} ──`)
   const { context, page, errors, send, outbox, waitOut, theme } = await openPage(scheme)
   const ready = (await outbox()).find((m) => m.type === "ready")
-  check(ready?.v === 2 && ready.protocol === "aa.render/2" && ready.capabilities.includes("term.key"), "ready handshake (v, protocol, capabilities)")
+  check(ready?.v === 2 && ready.protocol === "afield.render/2" && ready.capabilities.includes("term.key"), "ready handshake (v, protocol, capabilities)")
 
   // ── Showcase: the snapshot with a pending approval ──
   const show = fixture("conversation-showcase")

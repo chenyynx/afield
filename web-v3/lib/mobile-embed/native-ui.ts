@@ -1,6 +1,6 @@
 // `MobileNativeUiAdapter`: bridges web overlays (toasts, confirm dialogs, context/three-dot menus,
 // simple rename/new-folder prompts, image lightboxes, external links, port previews, PDF/Office files)
-// to native `aa.native/3` `ui.*` & `nav.*` messages so embedded pages have zero web-wrapper tells.
+// to native `afield.native/3` `ui.*` & `nav.*` messages so embedded pages have zero web-wrapper tells.
 
 import { isValidElement, type ReactNode } from "react"
 

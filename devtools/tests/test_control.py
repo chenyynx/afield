@@ -52,7 +52,7 @@ def control_server(
 
 def _credential(**overrides: object) -> str:
     payload = {
-        "type": "agents-anywhere.connector-credentials",
+        "type": "afield.connector-credentials",
         "version": 1,
         "serverUrl": "http://127.0.0.1:8000",
         "connectorId": "conn_test",
@@ -345,9 +345,9 @@ def test_start_desktop_pins_local_backend_and_renderer_port(
     assert captured["command"] == [
         "env",
         "WORKBENCH_API_ORIGIN=http://127.0.0.1:8000",
-        "AGENTS_ANYWHERE_API=http://127.0.0.1:8000",
+        "AFIELD_API=http://127.0.0.1:8000",
         "WORKBENCH_API_NAMESPACE=/api/v2",
-        "AGENTS_ANYWHERE_API_NAMESPACE=/api/v2",
+        "AFIELD_API_NAMESPACE=/api/v2",
         "WORKBENCH_OAUTH_WEB_ORIGIN=http://127.0.0.1:5174",
         "WORKBENCH_WEB_PORT=5184",
         "corepack",
@@ -496,7 +496,7 @@ def test_clear_desktop_endpoint_updates_shared_runtime_file(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(control._connector_runtime(), "system_home", lambda: tmp_path)
-    runtime_file = tmp_path / ".agents-anywhere" / "connector-runtime.json"
+    runtime_file = tmp_path / ".afield" / "connector-runtime.json"
     runtime_file.parent.mkdir()
     runtime_file.write_text(json.dumps({
         "version": 2, "legacyMachineMigrated": True,

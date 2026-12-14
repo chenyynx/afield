@@ -22,7 +22,7 @@ function listenSilently(): Promise<net.Server> {
 }
 
 test("withMachineStateLock waits for contended lock, reports busy on timeout, and cleans up on release", async (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "aa-v3-lock-busy-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "afield-v1-lock-busy-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const file = path.join(home, "connector-runtime.json");
   const record = machineStateLockRecordPath(file);
@@ -43,7 +43,7 @@ test("withMachineStateLock waits for contended lock, reports busy on timeout, an
 });
 
 test("withMachineStateLock takes over dead or malformed lock records and warns", async (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "aa-v3-lock-stale-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "afield-v1-lock-stale-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const file = path.join(home, "connector-runtime.json");
   const record = machineStateLockRecordPath(file);
@@ -70,7 +70,7 @@ test("withMachineStateLock takes over dead or malformed lock records and warns",
 });
 
 test("withMachineStateLock release never removes a lock record replaced by another token", async (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "aa-v3-lock-foreign-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "afield-v1-lock-foreign-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const file = path.join(home, "connector-runtime.json");
   const record = machineStateLockRecordPath(file);
@@ -86,14 +86,14 @@ test("withMachineStateLock release never removes a lock record replaced by anoth
 test("desktopInstallation and resolveDesktopExecutablePath handle packaged and dev modes across platforms", () => {
   assert.deepEqual(
     desktopInstallation({
-      executablePath: "/Applications/Agents Anywhere.app/Contents/MacOS/Agents Anywhere",
+      executablePath: "/Applications/Afield.app/Contents/MacOS/Afield",
       appPath: "/ignored",
       packaged: true,
       platform: "darwin",
     }),
     {
-      executablePath: "/Applications/Agents Anywhere.app/Contents/MacOS/Agents Anywhere",
-      appPath: "/Applications/Agents Anywhere.app",
+      executablePath: "/Applications/Afield.app/Contents/MacOS/Afield",
+      appPath: "/Applications/Afield.app",
       packaged: true,
       platform: "darwin",
       launchArgs: [],
@@ -112,14 +112,14 @@ test("desktopInstallation and resolveDesktopExecutablePath handle packaged and d
 
   assert.deepEqual(
     desktopInstallation({
-      executablePath: "C:\\Program Files\\Agents Anywhere\\Agents Anywhere.exe",
+      executablePath: "C:\\Program Files\\Afield\\Afield.exe",
       appPath: "C:\\ignored",
       packaged: true,
       platform: "win32",
     }),
     {
-      executablePath: "C:\\Program Files\\Agents Anywhere\\Agents Anywhere.exe",
-      appPath: "C:\\Program Files\\Agents Anywhere",
+      executablePath: "C:\\Program Files\\Afield\\Afield.exe",
+      appPath: "C:\\Program Files\\Afield",
       packaged: true,
       platform: "win32",
       launchArgs: [],
@@ -146,19 +146,19 @@ test("desktopInstallation and resolveDesktopExecutablePath handle packaged and d
     resolveDesktopExecutablePath({
       platform: "linux",
       packaged: true,
-      execPath: "/tmp/.mount_AA/agents-anywhere",
-      env: { APPIMAGE: "/home/user/Applications/AgentsAnywhere.AppImage" },
+      execPath: "/tmp/.mount_AA/afield",
+      env: { APPIMAGE: "/home/user/Applications/Afield.AppImage" },
     }),
-    "/home/user/Applications/AgentsAnywhere.AppImage",
+    "/home/user/Applications/Afield.AppImage",
   );
   assert.equal(
     resolveDesktopExecutablePath({
       platform: "linux",
       packaged: true,
-      execPath: "/opt/AgentsAnywhere/agents-anywhere",
+      execPath: "/opt/Afield/afield",
       env: {},
     }),
-    "/opt/AgentsAnywhere/agents-anywhere",
+    "/opt/Afield/afield",
   );
   assert.equal(
     resolveDesktopExecutablePath({
@@ -172,10 +172,10 @@ test("desktopInstallation and resolveDesktopExecutablePath handle packaged and d
 });
 
 test("MachineStateStore creates connector-runtime.json on first launch, is idempotent, and preserves existing fields", async (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "aa-v3-machine-state-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "afield-v1-machine-state-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const file = machineStatePath(home);
-  assert.equal(file, path.join(home, ".agents-anywhere", "connector-runtime.json"));
+  assert.equal(file, path.join(home, ".afield", "connector-runtime.json"));
   const store = new MachineStateStore(file);
 
   const installation = desktopInstallation({
@@ -232,7 +232,7 @@ test("MachineStateStore creates connector-runtime.json on first launch, is idemp
 
 test("MachineStateStore resolves symlinked dev appPath consistently in both appPath and launchArgs", async (t) => {
   if (process.platform === "win32") return;
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "aa-v3-symlink-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "afield-v1-symlink-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const realApp = path.join(root, "real-app");
   const linkApp = path.join(root, "link-app");
@@ -259,7 +259,7 @@ test("MachineStateStore resolves symlinked dev appPath consistently in both appP
 });
 
 test("MachineStateStore validates paths, executable permissions, and rejects corrupt or unsupported files without overwriting", async (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "aa-v3-validate-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "afield-v1-validate-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const file = machineStatePath(home);
   const store = new MachineStateStore(file);
@@ -322,7 +322,7 @@ test("MachineStateStore validates paths, executable permissions, and rejects cor
 });
 
 test("MachineStateStore serializes concurrent recordInstallation writes cleanly", async (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "aa-v3-concurrent-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "afield-v1-concurrent-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const file = machineStatePath(home);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -353,25 +353,25 @@ test("MachineStateStore serializes concurrent recordInstallation writes cleanly"
 });
 
 test("MachineStateStore writes v3 desktop-v3.json with silentLaunchArgs, is idempotent, and protects live packaged installs from dev overwrites", async (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "aa-v3-desktop-install-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "afield-v1-desktop-install-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const runtimeFile = machineStatePath(home);
   const v3File = desktopV3InstallPath(home);
-  assert.equal(v3File, path.join(home, ".agents-anywhere", "desktop-v3.json"));
+  assert.equal(v3File, path.join(home, ".afield", "desktop-v3.json"));
 
   // Create a fake packaged executable (and .app bundle layout on macOS).
   const packagedAppRoot =
     process.platform === "darwin"
-      ? path.join(home, "Applications", "Agents Anywhere.app")
-      : path.join(home, "ProgramFiles", "Agents Anywhere");
+      ? path.join(home, "Applications", "Afield.app")
+      : path.join(home, "ProgramFiles", "Afield");
   const packagedExe =
     process.platform === "darwin"
-      ? path.join(packagedAppRoot, "Contents", "MacOS", "Agents Anywhere")
-      : path.join(packagedAppRoot, process.platform === "win32" ? "Agents Anywhere.exe" : "agents-anywhere");
+      ? path.join(packagedAppRoot, "Contents", "MacOS", "Afield")
+      : path.join(packagedAppRoot, process.platform === "win32" ? "Afield.exe" : "afield");
   fs.mkdirSync(path.dirname(packagedExe), { recursive: true });
   fs.writeFileSync(packagedExe, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
 
-  const dataDir = path.join(home, ".agents-anywhere", "connector-v3");
+  const dataDir = path.join(home, ".afield", "connector-v3");
   const store = new MachineStateStore(runtimeFile);
 
   const packagedInstall = desktopInstallation({
@@ -379,8 +379,8 @@ test("MachineStateStore writes v3 desktop-v3.json with silentLaunchArgs, is idem
     appPath: "/ignored-for-packaged",
     packaged: true,
     platform: process.platform,
-    appId: "dev.agentsanywhere.desktop.v3",
-    scheme: "dev.agentsanywhere.desktop.v3",
+    appId: "dev.afield.desktop.v3",
+    scheme: "dev.afield.desktop.v3",
     version: "3.0.0-beta.3",
     silentLaunchArgs: ["--hidden"],
     dataDir,
@@ -392,8 +392,8 @@ test("MachineStateStore writes v3 desktop-v3.json with silentLaunchArgs, is idem
   }
   const v3Record = JSON.parse(fs.readFileSync(v3File, "utf8")) as Record<string, unknown>;
   assert.equal(v3Record.v, 1);
-  assert.equal(v3Record.appId, "dev.agentsanywhere.desktop.v3");
-  assert.equal(v3Record.scheme, "dev.agentsanywhere.desktop.v3");
+  assert.equal(v3Record.appId, "dev.afield.desktop.v3");
+  assert.equal(v3Record.scheme, "dev.afield.desktop.v3");
   assert.equal(v3Record.version, "3.0.0-beta.3");
   assert.equal(v3Record.packaged, true);
   assert.equal(v3Record.executablePath, fs.realpathSync(packagedExe));
@@ -417,8 +417,8 @@ test("MachineStateStore writes v3 desktop-v3.json with silentLaunchArgs, is idem
     appPath: devAppDir,
     packaged: false,
     platform: process.platform,
-    appId: "dev.agentsanywhere.desktop.v3",
-    scheme: "dev.agentsanywhere.desktop.v3",
+    appId: "dev.afield.desktop.v3",
+    scheme: "dev.afield.desktop.v3",
     version: "3.0.0-beta.3",
     silentLaunchArgs: ["--hidden"],
     dataDir,

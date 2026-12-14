@@ -89,7 +89,7 @@ function installFakeWindow(initialUrl = "/", initialState: unknown = null) {
     }),
     history: historyObj,
     get location() {
-      const parsed = new URL(currentUrl, "https://v3.agents-anywhere.com")
+      const parsed = new URL(currentUrl, "https://afield.pipicore.cn")
       return {
         href: parsed.href,
         origin: parsed.origin,
@@ -406,7 +406,7 @@ describe("mobile/PWA single-entry history guard", () => {
     expect(env.getUrl()).toBe("/previews?device=dev-1")
 
     // Same-origin absolute URL is downgraded; cross-origin URL passes through untouched
-    window.history.pushState({ __NA: true }, "", "https://v3.agents-anywhere.com/orches")
+    window.history.pushState({ __NA: true }, "", "https://afield.pipicore.cn/orches")
     expect(env.getHistoryLength()).toBe(1)
     expect(window.location.pathname).toBe("/orches")
     expect(env.nativePushState).not.toHaveBeenCalled()
@@ -474,7 +474,7 @@ describe("mobile/PWA single-entry history guard", () => {
     expect(shellSrc).not.toContain("pinMobileAddressBar")
 
     const guardSrc = readFileSync(path.join(rootDir, "components/workbench/mobile-viewport-guard.tsx"), "utf8")
-    expect(guardSrc).not.toContain("__aaRealUrl")
+    expect(guardSrc).not.toContain("__afieldRealUrl")
     expect(guardSrc).not.toContain("MobileAddressBarPinner")
     expect(guardSrc).not.toContain("popstate")
 

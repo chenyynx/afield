@@ -1,5 +1,5 @@
 /**
- * End-to-end tests for human-first `aa-connector login`, `orches login`, and `aa-connector pair` UX,
+ * End-to-end tests for human-first `afield-connector login`, `orches login`, and `afield-connector pair` UX,
  * plus non-interactive / `--json` compatibility and URL normalization / headless browser-launch guards.
  */
 
@@ -26,7 +26,7 @@ import { ConnectorHost } from "../src/host/connector-host.js";
 import type { ProbeBinary } from "../src/runtime/agents/agent-catalog.js";
 import { computeSasCommit } from "../src/common/crockford.js";
 
-const DEVICE_ADMIN = "aa.v3.DeviceAdmin";
+const DEVICE_ADMIN = "afield.v1.DeviceAdmin";
 
 function makeCapture() {
   let out = "";
@@ -40,7 +40,7 @@ function makeCapture() {
 }
 
 function makeTempDir(t: test.TestContext): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-cli-ux-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-cli-ux-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -53,16 +53,16 @@ function jsonResp(status: number, body?: unknown): Response {
 }
 
 test("normalizeCliServerUrl, bareOriginControlFallback, displayServerUrl, and canOpenBrowser guards", () => {
-  assert.equal(normalizeCliServerUrl("v3.agents-anywhere.com"), DEFAULT_CLOUD_SERVER_URL);
-  assert.equal(normalizeCliServerUrl("https://v3.agents-anywhere.com/"), DEFAULT_CLOUD_SERVER_URL);
-  assert.equal(normalizeCliServerUrl("https://v3.agents-anywhere.com/api/control/"), DEFAULT_CLOUD_SERVER_URL);
-  assert.equal(normalizeCliServerUrl("aa.company.local"), "https://aa.company.local");
+  assert.equal(normalizeCliServerUrl("afield.pipicore.cn"), DEFAULT_CLOUD_SERVER_URL);
+  assert.equal(normalizeCliServerUrl("https://afield.pipicore.cn/"), DEFAULT_CLOUD_SERVER_URL);
+  assert.equal(normalizeCliServerUrl("https://afield.pipicore.cn/api/control/"), DEFAULT_CLOUD_SERVER_URL);
+  assert.equal(normalizeCliServerUrl("afield.company.local"), "https://afield.company.local");
   assert.equal(normalizeCliServerUrl("localhost:8000"), "http://localhost:8000");
   assert.equal(normalizeCliServerUrl("127.0.0.1:8080/api/control/"), "http://127.0.0.1:8080/api/control");
 
   assert.equal(bareOriginControlFallback("https://my.host"), "https://my.host/api/control");
   assert.equal(bareOriginControlFallback("https://my.host/api/control"), null);
-  assert.equal(displayServerUrl("https://v3.agents-anywhere.com/api/control"), "https://v3.agents-anywhere.com");
+  assert.equal(displayServerUrl("https://afield.pipicore.cn/api/control"), "https://afield.pipicore.cn");
 
   assert.equal(canOpenBrowser({ SSH_CONNECTION: "1.2.3.4 22 5.6.7.8 22" }, "darwin"), false);
   assert.equal(canOpenBrowser({ SSH_TTY: "/dev/pts/0" }, "linux"), false);
@@ -74,7 +74,7 @@ test("normalizeCliServerUrl, bareOriginControlFallback, displayServerUrl, and ca
   assert.equal(canOpenBrowser({}, "win32"), true);
 });
 
-test("aa-connector --help documents login --no-browser and pair allow/approve/reject", async () => {
+test("afield-connector --help documents login --no-browser and pair allow/approve/reject", async () => {
   const cap = makeCapture();
   const code = await runCli(["--help"], { stdout: cap.stdout, stderr: cap.stderr, isTTY: false });
   assert.equal(code, EXIT_OK);
@@ -82,7 +82,7 @@ test("aa-connector --help documents login --no-browser and pair allow/approve/re
   assert.match(cap.out, /pair \[list \[--all\] \| watch \| allow \[id\] \[--wait\] \| approve \[id\] --code XXXX-XXXX \| reject \[id\]\]/);
 });
 
-test("aa-connector login defaults to official cloud server, auto-opens browser, avoids pending spam, and respects --no-browser", async (t) => {
+test("afield-connector login defaults to official cloud server, auto-opens browser, avoids pending spam, and respects --no-browser", async (t) => {
   const dataDir = makeTempDir(t);
   const requests: string[] = [];
   let pollCalls = 0;
@@ -94,8 +94,8 @@ test("aa-connector login defaults to official cloud server, auto-opens browser, 
       return jsonResp(200, {
         device_code: "dc-official-1",
         user_code: "ABCD-EFGH",
-        verification_uri: "https://v3.agents-anywhere.com/claim",
-        verification_uri_complete: "https://v3.agents-anywhere.com/claim?code=ABCD-EFGH",
+        verification_uri: "https://afield.pipicore.cn/claim",
+        verification_uri_complete: "https://afield.pipicore.cn/claim?code=ABCD-EFGH",
         access_level: "device",
         expires_at: new Date(Date.now() + 300_000).toISOString(),
         interval: 0.02,
@@ -136,13 +136,13 @@ test("aa-connector login defaults to official cloud server, auto-opens browser, 
 
   assert.equal(code, EXIT_OK, cap.err);
   assert.equal(requests[0], `POST ${DEFAULT_CLOUD_SERVER_URL}/auth/device/start`);
-  assert.deepEqual(openedUrls, ["https://v3.agents-anywhere.com/claim?code=ABCD-EFGH"]);
-  assert.match(cap.out, /Sign in to Agents Anywhere/);
+  assert.deepEqual(openedUrls, ["https://afield.pipicore.cn/claim?code=ABCD-EFGH"]);
+  assert.match(cap.out, /Sign in to Afield/);
   assert.match(cap.out, /ABCD-EFGH/);
   assert.match(cap.out, /Opened your browser automatically/);
   assert.equal(cap.out.includes("Login status: pending"), false, "must never spam Login status: pending");
   assert.match(cap.out, /Signed in as alice@example\.com \(device access\)/);
-  assert.match(cap.out, /aa-connector online/);
+  assert.match(cap.out, /afield-connector online/);
 
   // 2. --no-browser suppresses browser launch; `orches login` gives `orches devices` next-step hint.
   pollCalls = 0;
@@ -166,7 +166,7 @@ test("aa-connector login defaults to official cloud server, auto-opens browser, 
   assert.match(capOrches.out, /orches devices/);
 });
 
-test("aa-connector login --server <bare-self-host> automatically retries /api/control on 404/405/HTML", async (t) => {
+test("afield-connector login --server <bare-self-host> automatically retries /api/control on 404/405/HTML", async (t) => {
   const dataDir = makeTempDir(t);
   const triedUrls: string[] = [];
 
@@ -215,9 +215,9 @@ test("aa-connector login --server <bare-self-host> automatically retries /api/co
   assert.equal(parsed.data.user_code, "SELF-HOST");
 });
 
-test("aa-connector pair interactive TTY wizard and non-interactive subcommands end-to-end", async (t) => {
+test("afield-connector pair interactive TTY wizard and non-interactive subcommands end-to-end", async (t) => {
   const dataDir = makeTempDir(t);
-  const SERVER = "https://aa.pair.test";
+  const SERVER = "https://afield.pair.test";
   await using cloudRouter = await LocalRouter.start({ port: 0, host: "127.0.0.1" });
   const probe: ProbeBinary = async () => ({ path: undefined, version: null });
 
@@ -338,7 +338,7 @@ test("aa-connector pair interactive TTY wizard and non-interactive subcommands e
     return { pairingId, clientPub: clientKeys.publicKey, revealWhenAllowed };
   };
 
-  // ── Case 1: Interactive TTY wizard happy path (`aa-connector pair` with no args) ──────────────────────────
+  // ── Case 1: Interactive TTY wizard happy path (`afield-connector pair` with no args) ──────────────────────────
   {
     const remote = await startRemotePairing("Chrome on macOS", "web");
     const revealTask = remote.revealWhenAllowed();
@@ -505,7 +505,7 @@ test("aa-connector pair interactive TTY wizard and non-interactive subcommands e
 });
 
 test("ConnectorHost loginHandoffStart + loginPoll completes Web-to-Desktop deep-link login and handles denial", async (t) => {
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), "aa-v3-handoff-login-"));
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), "afield-v1-handoff-login-"));
   t.after(() => rmSync(dataDir, { recursive: true, force: true }));
 
   const SERVER = "https://v3.example.test/api/control";

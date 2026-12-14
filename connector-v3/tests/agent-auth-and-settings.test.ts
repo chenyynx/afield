@@ -21,7 +21,7 @@ function makeTempDir(t: test.TestContext, prefix: string): string {
 }
 
 test("scanAgents probes real install tool availability and missing npx launcher", async (t) => {
-  const dir = makeTempDir(t, "aa-scan-tools-");
+  const dir = makeTempDir(t, "afield-scan-tools-");
   const cacheDb = new CacheDb(dir);
   t.after(() => cacheDb.close());
 
@@ -51,7 +51,7 @@ test("scanAgents probes real install tool availability and missing npx launcher"
 });
 
 test("CcSwitchStore editing Antigravity provider model updates gateway.models and creates gateway when missing", (t) => {
-  const dir = makeTempDir(t, "aa-agy-cc-");
+  const dir = makeTempDir(t, "afield-agy-cc-");
   const agyConfigPath = path.join(dir, "config.json");
   const store = new CcSwitchStore(path.join(dir, "cc-switch"), { agyConfigPath });
 
@@ -212,7 +212,7 @@ test("runAgentSignOut executes CLI logout or ACP logout and rejects unsupported 
 });
 
 test("AgentsService returns subscription_usage.extra and wires auth_status + sign_out", async (t) => {
-  const dir = makeTempDir(t, "aa-svc-auth-");
+  const dir = makeTempDir(t, "afield-svc-auth-");
   const stateDb = new StateDb(dir);
   const cacheDb = new CacheDb(dir);
   const ccSwitch = new CcSwitchStore(path.join(dir, "cc-switch"));
@@ -276,7 +276,7 @@ test("AgentsService returns subscription_usage.extra and wires auth_status + sig
   });
 
   const usage = await clientMesh.unary<{ agent_id: string }, { usage: { extra: { enabled: boolean; monthly_limit: number; used: number; currency: string } | null } }>(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "subscription_usage",
     { agent_id: "claude" },
     { instance: "dev-auth" },
@@ -284,7 +284,7 @@ test("AgentsService returns subscription_usage.extra and wires auth_status + sig
   assert.deepEqual(usage.usage.extra, { enabled: true, monthly_limit: 200, used: 14.5, currency: "USD" });
 
   const statusBefore = await clientMesh.unary<{ agent_id: string }, { status: string; account_label: string | null; can_sign_out: boolean }>(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "auth_status",
     { agent_id: "claude" },
     { instance: "dev-auth" },
@@ -294,7 +294,7 @@ test("AgentsService returns subscription_usage.extra and wires auth_status + sig
   assert.equal(statusBefore.can_sign_out, true);
 
   const out = await clientMesh.unary<{ agent_id: string }, { signed_out: boolean; message: string | null }>(
-    "aa.v3.Agents",
+    "afield.v1.Agents",
     "sign_out",
     { agent_id: "claude" },
     { instance: "dev-auth" },
@@ -304,13 +304,13 @@ test("AgentsService returns subscription_usage.extra and wires auth_status + sig
   assert.equal(cacheDb.getSubscriptionUsage("claude"), null, "sign_out invalidates usage cache");
 
   await assert.rejects(
-    () => clientMesh.unary("aa.v3.Agents", "sign_out", { agent_id: "pi" }, { instance: "dev-auth" }),
+    () => clientMesh.unary("afield.v1.Agents", "sign_out", { agent_id: "pi" }, { instance: "dev-auth" }),
     (err: unknown) => err instanceof MeshCallError && (err.details as { reason?: string })?.reason === "sign_out_unsupported",
   );
 });
 
 test("AgentsService subscription_usage runs detached past caller cancel, deduplicates, and serves stale-while-revalidate from cache.db", async (t) => {
-  const dir = makeTempDir(t, "aa-svc-usage-swr-");
+  const dir = makeTempDir(t, "afield-svc-usage-swr-");
   const stateDb = new StateDb(dir);
   const cacheDb = new CacheDb(dir);
   const ccSwitch = new CcSwitchStore(path.join(dir, "cc-switch"));
@@ -382,7 +382,7 @@ test("AgentsService subscription_usage runs detached past caller cancel, dedupli
   };
   const callUsage = (agentId: string, refresh?: boolean, signal?: AbortSignal) =>
     clientMesh.unary<{ agent_id: string; refresh?: boolean }, UsageResp>(
-      "aa.v3.Agents",
+      "afield.v1.Agents",
       "subscription_usage",
       { agent_id: agentId, ...(refresh !== undefined ? { refresh } : {}) },
       { instance: "dev-usage", ...(signal ? { signal } : {}) },
@@ -481,7 +481,7 @@ test("AgentsService subscription_usage runs detached past caller cancel, dedupli
   const preLogoutFetch = callUsage("claude", true);
   while ((callCounts.get("claude") ?? 0) < 4) await new Promise((r) => setTimeout(r, 5));
   const preLogoutDeferred = nextDeferred("claude");
-  await clientMesh.unary("aa.v3.Agents", "sign_out", { agent_id: "claude" }, { instance: "dev-usage" });
+  await clientMesh.unary("afield.v1.Agents", "sign_out", { agent_id: "claude" }, { instance: "dev-usage" });
   preLogoutDeferred.resolve({
     agent: "claude",
     status: "ok",

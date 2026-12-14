@@ -251,7 +251,7 @@ function toTerminalRpcError(err: unknown): MeshCallError {
   throw err;
 }
 
-@service("aa.v3.Terminals", {
+@service("afield.v1.Terminals", {
   targeted: true,
   description:
     "Interactive PTY/pipe terminal management with single-controller semantics, headless screen snapshots, and resume_seq catch-up.",
@@ -303,7 +303,7 @@ export class TerminalsService {
   private assertAllowed(ctx: RpcContext): CallerIdentity {
     const caller = this.resolveCaller(ctx);
     if (caller.kind === "mcp" || caller.kind === "control_plane") {
-      throw mcpForbiddenError("aa.v3.Terminals");
+      throw mcpForbiddenError("afield.v1.Terminals");
     }
     return caller;
   }
@@ -311,7 +311,7 @@ export class TerminalsService {
   private assertClientOrMcpAllowed(ctx: RpcContext): CallerIdentity {
     const caller = this.resolveCaller(ctx);
     if (caller.kind === "control_plane") {
-      throw mcpForbiddenError("aa.v3.Terminals");
+      throw mcpForbiddenError("afield.v1.Terminals");
     }
     return caller;
   }

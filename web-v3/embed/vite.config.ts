@@ -1,7 +1,7 @@
 // Build of the mobile render bundle: ONE self-contained HTML file (inline JS, CSS and assets, no network) that the
 // iOS / Android apps load into a WebView. See embed/README.md.
 //
-//   corepack yarn embed:build   → embed/dist/aa-render.html
+//   corepack yarn embed:build   → embed/dist/afield-render.html
 //   corepack yarn embed:dev     → dev server with the fixture harness at /harness/
 import { existsSync, readFileSync, renameSync } from "node:fs"
 import path from "node:path"
@@ -27,11 +27,11 @@ const CSP = [
   "connect-src data: blob:",
 ].join("; ")
 
-/** Pin the CSP into the page and name it aa-render.html (build only: the dev server needs its websocket). */
+/** Pin the CSP into the page and name it afield-render.html (build only: the dev server needs its websocket). */
 function renderBundle(): Plugin {
   let outDir = ""
   return {
-    name: "aa-render-bundle",
+    name: "afield-render-bundle",
     apply: "build",
     enforce: "post",
     configResolved(config) {
@@ -42,7 +42,7 @@ function renderBundle(): Plugin {
     },
     closeBundle() {
       const from = path.join(outDir, "index.html")
-      if (existsSync(from)) renameSync(from, path.join(outDir, "aa-render.html"))
+      if (existsSync(from)) renameSync(from, path.join(outDir, "afield-render.html"))
     },
   }
 }
@@ -53,7 +53,7 @@ function renderBundle(): Plugin {
  */
 function katexWoff2Only(): Plugin {
   return {
-    name: "aa-render-katex-woff2",
+    name: "afield-render-katex-woff2",
     enforce: "pre",
     transform(code, id) {
       if (!/katex(\.min)?\.css($|\?)/.test(id)) return null
@@ -78,7 +78,7 @@ export default defineConfig(({ command }) => ({
     ],
   },
   define: {
-    __AA_EMBED_VERSION__: JSON.stringify(pkg.version),
+    __AFIELD_EMBED_VERSION__: JSON.stringify(pkg.version),
     "process.env.NODE_ENV": JSON.stringify(command === "build" ? "production" : "development"),
   },
   build: {

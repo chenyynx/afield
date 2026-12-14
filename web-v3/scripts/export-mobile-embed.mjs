@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Build and extract the pure Next.js mobile embed static bundle (`AA_MOBILE_EMBED=1`)
- * into `web-v3/out-mobile/` for iOS (`aa-app://app/`) and Android (`WebViewAssetLoader`).
+ * Build and extract the pure Next.js mobile embed static bundle (`AFIELD_MOBILE_EMBED=1`)
+ * into `web-v3/out-mobile/` for iOS (`afield-app://app/`) and Android (`WebViewAssetLoader`).
  *
  * Only `/embed` and the `_next/static/` assets transitively referenced by `/embed`
  * (including its 4 `next/dynamic` views: chat, panel, device, drive) are copied.
@@ -47,7 +47,7 @@ if (!skipBuild) {
   rmSync(distDir, { recursive: true, force: true })
   run("corepack", ["yarn", "build"], {
     ...process.env,
-    AA_MOBILE_EMBED: "1",
+    AFIELD_MOBILE_EMBED: "1",
     NEXT_TELEMETRY_DISABLED: "1",
   })
 }
@@ -185,7 +185,7 @@ const FORBIDDEN_SNIPPETS = [
   "quickjs-singlefile",
   "@earendil-works/pi-agent-core",
   "AssistantProvider",
-  "aa-v3-vault",
+  "afield-v1-vault",
   "WorkbenchShell",
   "Error compiling schema, function code:",
   "https://json-schema.org/draft/2020-12/schema",
@@ -207,7 +207,7 @@ if (leaked.length > 0) {
 }
 
 // Normalize `window.location.pathname` to `/embed` before Next.js App Router hydrates when the
-// bundle is loaded at `/index.html` or `/` (e.g. `aa-app://app/index.html` on iOS or
+// bundle is loaded at `/index.html` or `/` (e.g. `afield-app://app/index.html` on iOS or
 // `https://appassets.androidplatform.net/index.html` on Android).
 const PATH_NORMALIZE_SCRIPT = `<script>(function(){try{var p=window.location.pathname;if(p==="/"||p==="/index.html"||p.endsWith("/index.html")&&p!=="/embed/index.html"){window.history.replaceState(null,"","/embed"+window.location.search+window.location.hash);}document.documentElement.dataset.mobileEmbed="true";}catch(e){}})();</script>`
 
@@ -246,7 +246,7 @@ for (const rel of [...visited].sort()) {
 }
 
 const manifest = {
-  protocol: "aa.native/3",
+  protocol: "afield.native/3",
   version: 3,
   entry: "index.html",
   route: "/embed",

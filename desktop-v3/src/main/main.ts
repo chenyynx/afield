@@ -1,14 +1,14 @@
 /**
- * Agents Anywhere v3 Desktop — Electron main process (spec §2).
+ * Afield v3 Desktop — Electron main process (spec §2).
  *
- * - Serves bundled `web-v3` static export at `app://aa/` (verified_app green lock) with strict CSP
+ * - Serves bundled `web-v3` static export at `app://afield/` (verified_app green lock) with strict CSP
  *   and allowlisted `/api/control/*` + `/api/remote` reverse proxy (no SSRF / localhost CSRF).
  * - Uses native frameless chrome (macOS `hiddenInset`, Windows dynamic `titleBarOverlay`) synced
  *   with `nativeTheme`, persisted window bounds, and localized (`zh-CN` / `en`) menus, tray & alerts.
  * - Supervises or attaches to `connector-v3` via `ConnectorSupervisor` (`serve --rpc` /
  *   `LocalAdminClient` over `127.0.0.1` `LocalRouter`).
  * - Streams `watch_status` and `watch_pairings` (native OS notifications for SAS approval & lockout).
- * - Exposes a strictly verified `window.aaDesktop` preload bridge (`app://aa/` senders only).
+ * - Exposes a strictly verified `window.afieldDesktop` preload bridge (`app://afield/` senders only).
  */
 
 import {
@@ -151,8 +151,8 @@ import {
   type DesktopUpdateConfig,
 } from "./update-service.js";
 
-const APP_NAME = "Agents Anywhere";
-const APP_USER_MODEL_ID = "dev.agentsanywhere.desktop.v3";
+const APP_NAME = "Afield";
+const APP_USER_MODEL_ID = "dev.afield.desktop.v3";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 protocol.registerSchemesAsPrivileged([
@@ -233,9 +233,9 @@ function readConfig(): { defaultControlUrl: string; updates: DesktopUpdateConfig
       updates?: DesktopUpdateConfig;
     };
     const cfg = parsed.updates ?? {};
-    const feedUrl = process.env.AA_DESKTOP_UPDATE_FEED_URL?.trim() || cfg.feedUrl;
+    const feedUrl = process.env.AFIELD_DESKTOP_UPDATE_FEED_URL?.trim() || cfg.feedUrl;
     const prereleaseFeedUrl =
-      process.env.AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL?.trim() || cfg.prereleaseFeedUrl;
+      process.env.AFIELD_DESKTOP_UPDATE_PRERELEASE_FEED_URL?.trim() || cfg.prereleaseFeedUrl;
     return {
       defaultControlUrl: parsed.defaultControlUrl ?? "",
       updates: {
@@ -248,11 +248,11 @@ function readConfig(): { defaultControlUrl: string; updates: DesktopUpdateConfig
     return {
       defaultControlUrl: "",
       updates: {
-        ...(process.env.AA_DESKTOP_UPDATE_FEED_URL?.trim()
-          ? { feedUrl: process.env.AA_DESKTOP_UPDATE_FEED_URL.trim() }
+        ...(process.env.AFIELD_DESKTOP_UPDATE_FEED_URL?.trim()
+          ? { feedUrl: process.env.AFIELD_DESKTOP_UPDATE_FEED_URL.trim() }
           : {}),
-        ...(process.env.AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL?.trim()
-          ? { prereleaseFeedUrl: process.env.AA_DESKTOP_UPDATE_PRERELEASE_FEED_URL.trim() }
+        ...(process.env.AFIELD_DESKTOP_UPDATE_PRERELEASE_FEED_URL?.trim()
+          ? { prereleaseFeedUrl: process.env.AFIELD_DESKTOP_UPDATE_PRERELEASE_FEED_URL.trim() }
           : {}),
       },
     };
@@ -874,8 +874,8 @@ function updateMenuItem(opts?: { withIcon?: boolean }): MenuItemConstructorOptio
             title: tr("检查更新", "Check for Updates"),
             message: tr("已是最新版本", "You’re Up to Date"),
             detail: tr(
-              `Agents Anywhere v${next.currentVersion} 已是当前最新版本。`,
-              `Agents Anywhere v${next.currentVersion} is currently the newest version available.`,
+              `Afield v${next.currentVersion} 已是当前最新版本。`,
+              `Afield v${next.currentVersion} is currently the newest version available.`,
             ),
             buttons: [tr("好", "OK")],
           };
@@ -1065,7 +1065,7 @@ function createMenu(): void {
       submenu: [
         { role: "reload" },
         { role: "forceReload" },
-        ...(!app.isPackaged || process.env.AA_DEBUG === "1" || Boolean(settings.get().allowDevTools)
+        ...(!app.isPackaged || process.env.AFIELD_DEBUG === "1" || Boolean(settings.get().allowDevTools)
           ? [{ role: "toggleDevTools" as const }]
           : []),
         { type: "separator" },
@@ -1294,7 +1294,7 @@ function installIpc(): void {
       Boolean(prev.allowDevTools) &&
       !updated.allowDevTools &&
       app.isPackaged &&
-      process.env.AA_DEBUG !== "1" &&
+      process.env.AFIELD_DEBUG !== "1" &&
       mainWindow &&
       !mainWindow.isDestroyed() &&
       mainWindow.webContents.isDevToolsOpened()
@@ -1384,7 +1384,7 @@ function installIpc(): void {
       const payload = (rawPayload ?? { exportedAt: new Date().toISOString() }) as FactoryResetBackupPayload;
       const sanitized = sanitizeBackupPayload(payload, settings.get());
       const stamp = new Date().toISOString().replace(/[:.]/gu, "-").slice(0, 19);
-      const defaultPath = path.join(app.getPath("documents"), `agents-anywhere-backup-${stamp}.json`);
+      const defaultPath = path.join(app.getPath("documents"), `afield-backup-${stamp}.json`);
       const targetWin = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
       const res = targetWin
         ? await dialog.showSaveDialog(targetWin, {
@@ -1489,7 +1489,7 @@ function installIpc(): void {
     }
   });
 
-  // One-click CLI PATH installer (`orches` & `aa-connector`) & bundled Agent Skill installer
+  // One-click CLI PATH installer (`orches` & `afield-connector`) & bundled Agent Skill installer
   const cliInstallerOpts = (): CliInstallerOptions => ({
     execPath: process.execPath,
     cliEntry: resolveConnectorCliEntry({
@@ -1707,7 +1707,7 @@ if (!app.requestSingleInstanceLock()) {
     void recordDesktopInstallation();
     const config = readConfig();
     settings = new SettingsStore(path.join(app.getPath("userData"), "desktop-settings.json"), {
-      controlUrl: process.env.AA_DESKTOP_CONTROL_URL || config.defaultControlUrl,
+      controlUrl: process.env.AFIELD_DESKTOP_CONTROL_URL || config.defaultControlUrl,
       theme: "dark",
       locale: "zh-CN",
       openAtLogin: false,
@@ -1819,8 +1819,8 @@ if (!app.requestSingleInstanceLock()) {
       execPath: process.execPath,
       dataDir: resolveConnectorDataDir(),
       env: () =>
-        bundledFrpc && !shellEnv.AA_FRPC_BIN?.trim()
-          ? { ...shellEnv, AA_FRPC_BIN: bundledFrpc }
+        bundledFrpc && !shellEnv.AFIELD_FRPC_BIN?.trim()
+          ? { ...shellEnv, AFIELD_FRPC_BIN: bundledFrpc }
           : shellEnv,
       openExternal: (url) => safeOpenExternal(url),
       getDefaultServerUrl: () => effectiveControlUrl(),

@@ -106,7 +106,7 @@ export interface AcquireLockOptions {
   dataDir: string;
   mode: LockHostMode;
   connectorVersion: string;
-  /** Short-timeout (1.5s) probe against `aa.v3.LocalAdmin/status`. */
+  /** Short-timeout (1.5s) probe against `afield.v1.LocalAdmin/status`. */
   probeLocalAdmin?: (
     discovery: LocalAdminDiscovery,
     timeoutMs: number,
@@ -189,14 +189,14 @@ export async function defaultIsConnectorProcess(pid: number): Promise<boolean> {
         ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"],
         { timeout: 1_500 },
       );
-      return /node\.exe|electron\.exe|aa-connector/i.test(stdout);
+      return /node\.exe|electron\.exe|afield-connector/i.test(stdout);
     }
     const { stdout } = await execFileAsync("ps", ["-p", String(pid), "-o", "command="], {
       timeout: 1_500,
     });
     const cmd = stdout.trim();
     if (!cmd) return false;
-    return /aa-connector|connector-v3|desktop-entry\.mjs|serve\s+--rpc/i.test(cmd);
+    return /afield-connector|connector-v3|desktop-entry\.mjs|serve\s+--rpc/i.test(cmd);
   } catch {
     // If inspection fails while PID is alive, err on the safe side and treat as stuck Connector.
     return true;

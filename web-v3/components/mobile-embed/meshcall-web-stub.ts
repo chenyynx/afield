@@ -1,7 +1,7 @@
-// Compile-time lightweight `meshcall/web` implementation substituted under `AA_MOBILE_EMBED=1`.
+// Compile-time lightweight `meshcall/web` implementation substituted under `AFIELD_MOBILE_EMBED=1`.
 //
-// In mobile WebViews (`aa-app://app/` on iOS, `WebViewAssetLoader` on Android), the host runs under
-// strict CSP without `'unsafe-eval'` (`script-src 'self' aa-app: 'unsafe-inline'; connect-src 'none'`).
+// In mobile WebViews (`afield-app://app/` on iOS, `WebViewAssetLoader` on Android), the host runs under
+// strict CSP without `'unsafe-eval'` (`script-src 'self' afield-app: 'unsafe-inline'; connect-src 'none'`).
 // Stock `meshcall/web` eagerly instantiates Ajv (JSON Schema 2020-12) at module load time, which calls
 // `new Function(...)` and throws `EvalError` under WKWebView's CSP, and also pulls in WebSocket/Noise
 // client transports that the mobile WebView is forbidden from using directly.
@@ -164,21 +164,21 @@ const BY_CODE = new Map<string, (m: string, o: MeshCallErrorOptions) => MeshCall
 
 export class Router {
   constructor() {
-    throw new Error("Direct MeshCall Router is disabled in AA_MOBILE_EMBED mode; use aa.native/3 bridge.")
+    throw new Error("Direct MeshCall Router is disabled in AFIELD_MOBILE_EMBED mode; use afield.native/3 bridge.")
   }
 }
 
 export class Mesh {
   constructor() {
-    throw new Error("Direct MeshCall Mesh transport is disabled in AA_MOBILE_EMBED mode; use aa.native/3 bridge.")
+    throw new Error("Direct MeshCall Mesh transport is disabled in AFIELD_MOBILE_EMBED mode; use afield.native/3 bridge.")
   }
   static connect(): Promise<never> {
     return Promise.reject(
-      new Error("Direct MeshCall Mesh transport is disabled in AA_MOBILE_EMBED mode; use aa.native/3 bridge.")
+      new Error("Direct MeshCall Mesh transport is disabled in AFIELD_MOBILE_EMBED mode; use afield.native/3 bridge.")
     )
   }
 }
 
 export function generateE2EKey(): never {
-  throw new Error("Client-side Noise key generation is disabled in AA_MOBILE_EMBED mode; native host owns E2EE keys.")
+  throw new Error("Client-side Noise key generation is disabled in AFIELD_MOBILE_EMBED mode; native host owns E2EE keys.")
 }

@@ -25,7 +25,7 @@ import {
 } from "../src/index.js";
 
 function makeTempDir(t: test.TestContext): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-connector-v3-lock-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-connector-v3-lock-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -139,7 +139,7 @@ test("ConnectorLock reclaims dead-PID and PID-reused stale locks, but refuses we
   reclaimed2.release();
 });
 
-@service("aa.v3.Stage1Probe", {
+@service("afield.v1.Stage1Probe", {
   description: "Stage 1 smoke test verifying meshcall@0.5.0 strict contract and LocalRouter",
 })
 class Stage1ProbeService {
@@ -167,14 +167,14 @@ test("meshcall@0.5.0 LocalRouter + strict @service smoke test", { timeout: 15_00
 
   await using clientMesh = await Mesh.connect(router);
   const res = await clientMesh.unary<{ text: string }, { echoed: string }>(
-    "aa.v3.Stage1Probe",
+    "afield.v1.Stage1Probe",
     "echo",
     { text: "stage1" },
   );
   assert.deepEqual(res, { echoed: "ok:stage1" });
 });
 
-test("@anywhere-labs/aap/meshcall services mount under MESHCALL_STRICT=1 and round-trip via connectMeshCall", { timeout: 15_000 }, async (t) => {
+test("@afield/aap/meshcall services mount under MESHCALL_STRICT=1 and round-trip via connectMeshCall", { timeout: 15_000 }, async (t) => {
   const prevStrict = process.env.MESHCALL_STRICT;
   process.env.MESHCALL_STRICT = "1";
   t.after(() => {

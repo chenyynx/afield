@@ -65,15 +65,15 @@ describe("AgentSettingsDialog launch customization & reset guards", () => {
     expect(undefinedMatches.length).toBeGreaterThanOrEqual(3)
   })
 
-  it("deduplicates redundant ACP external_cli / terminal-login when catalog aa:program terminal login exists", () => {
+  it("deduplicates redundant ACP external_cli / terminal-login when catalog afield:program terminal login exists", () => {
     const merged = mergeAuthMethods(
-      [{ id: "aa:program", name: "acp --login", kind: "terminal" }],
+      [{ id: "afield:program", name: "acp --login", kind: "terminal" }],
       [
         { id: "terminal-login", label: "Sign in via terminal", kind: "external_cli", command_hint: "agy acp --login" },
         { id: "gemini-api-key", label: "Gemini API Key", kind: "api_key", fields: [] },
       ]
     )
-    expect(merged.map((m) => m.id)).toEqual(["gemini-api-key", "aa:program"])
+    expect(merged.map((m) => m.id)).toEqual(["gemini-api-key", "afield:program"])
   })
 
   it("ensures AgentSignInDialog uses DropdownSelect (no raw <select>) and has empty-state fallback", () => {

@@ -391,7 +391,7 @@ function MarkdownImpl({
   const animated = !env.reduceMotion && animate && !suppressedOnMount
   return (
     <Streamdown
-      className={cn('aa-md min-w-0', size === 'compact' && 'aa-md-compact', className)}
+      className={cn('afield-md min-w-0', size === 'compact' && 'afield-md-compact', className)}
       mode={mountedStatic ? 'static' : 'streaming'}
       plugins={plugins}
       remarkPlugins={remarkPlugins}

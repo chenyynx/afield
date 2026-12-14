@@ -7,7 +7,7 @@ import type {
   DesktopSidebarTranslucencyMaterial,
 } from "@/lib/platform/desktop"
 
-export const SIDEBAR_TRANSLUCENCY_CACHE_KEY = "aa.desktop.sidebarTranslucency"
+export const SIDEBAR_TRANSLUCENCY_CACHE_KEY = "afield.desktop.sidebarTranslucency"
 export const SIDEBAR_TRANSLUCENCY_EVENT = "aa:desktop-sidebar-translucency"
 
 export const DEFAULT_SIDEBAR_TRANSLUCENCY_LEVEL: DesktopSidebarTranslucencyLevel = 20

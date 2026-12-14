@@ -12,13 +12,13 @@ import { LogStore } from "../src/storage/log-store.js";
 
 const INSTANCE_ID = "dev-s3b-router";
 
-function makeTempDir(t: test.TestContext, prefix = "aa-s3b-router-"): string {
+function makeTempDir(t: test.TestContext, prefix = "afield-s3b-router-"): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
-@service("aa.v3.LocalAdmin", {
+@service("afield.v1.LocalAdmin", {
   targeted: false,
   description: "Test stand-in for the LocalAdmin service used to exercise router scopes.",
 })
@@ -61,11 +61,11 @@ test("LocalRouterHost: 0600 auth file, no anonymous user, admin / client tokens 
   assert.ok(!auth.users.some((u) => u.username === "anonymous"));
   assert.match(user.password_hash, /^pbkdf2-sha256\$600000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
   assert.deepEqual([...user.roles].sort(), ["client", "server"]);
-  assert.ok(user.register.includes("aa.v3.LocalAdmin"));
+  assert.ok(user.register.includes("afield.v1.LocalAdmin"));
   assert.ok(user.register.includes("aap.v1.Sessions"));
-  assert.ok(!user.register.includes("aa.v3.DeviceAdmin"));
+  assert.ok(!user.register.includes("afield.v1.DeviceAdmin"));
   assert.ok(user.call.includes("meshcall.router.v1.TunnelService/*"));
-  assert.ok(!user.call.includes("aa.v3.DeviceAdmin/*"));
+  assert.ok(!user.call.includes("afield.v1.DeviceAdmin/*"));
   // The plaintext password is never persisted.
   const creds = host.localServerCredentials();
   assert.ok(!readFileSync(authPath, "utf8").includes(creds.password ?? "<none>"));
@@ -78,13 +78,13 @@ test("LocalRouterHost: 0600 auth file, no anonymous user, admin / client tokens 
     const anonymous = await anon.auth.whoami();
     assert.deepEqual([...anonymous.register], []);
     assert.deepEqual([...anonymous.call], []);
-    await assert.rejects(() => anon.unary("aa.v3.LocalAdmin", "status", {}), isPermissionish);
+    await assert.rejects(() => anon.unary("afield.v1.LocalAdmin", "status", {}), isPermissionish);
     await assert.rejects(
-      () => anon.unary("aa.v3.Logs", "list", {}, { instance: INSTANCE_ID }),
+      () => anon.unary("afield.v1.Logs", "list", {}, { instance: INSTANCE_ID }),
       isPermissionish,
     );
     await assert.rejects(
-      () => anon.auth.issueToken([{ service: "aa.v3.Logs", methods: ["*"] }], 60),
+      () => anon.auth.issueToken([{ service: "afield.v1.Logs", methods: ["*"] }], 60),
       isPermissionish,
     );
   }
@@ -111,13 +111,13 @@ test("LocalRouterHost: 0600 auth file, no anonymous user, admin / client tokens 
   const adminToken = await host.issueAdminToken(600);
   assert.ok(adminToken.token.startsWith("mt_"));
   assert.equal(adminToken.principal, "local_admin");
-  assert.ok(adminToken.scopes.some((s) => s.service.startsWith("aa.v3.LocalAdmin")));
+  assert.ok(adminToken.scopes.some((s) => s.service.startsWith("afield.v1.LocalAdmin")));
   await using adminMesh = await Mesh.connect(new Router(host.url), { token: adminToken.token });
   const who = await adminMesh.auth.whoami();
   assert.equal(who.principal, "local_admin");
-  assert.deepEqual(await adminMesh.unary("aa.v3.LocalAdmin", "status", {}), { ok: true });
+  assert.deepEqual(await adminMesh.unary("afield.v1.LocalAdmin", "status", {}), { ok: true });
   const adminLogs = await adminMesh.unary<Record<string, never>, { entries: unknown[] }>(
-    "aa.v3.Logs",
+    "afield.v1.Logs",
     "list",
     {},
     { instance: INSTANCE_ID },
@@ -129,9 +129,9 @@ test("LocalRouterHost: 0600 auth file, no anonymous user, admin / client tokens 
   assert.equal(clientToken.principal, "local_client:desktop");
   assert.ok(!clientToken.scopes.some((s) => s.service.includes("LocalAdmin") || s.service.includes("DeviceAdmin")));
   await using clientMesh = await Mesh.connect(new Router(host.url), { token: clientToken.token });
-  await assert.rejects(() => clientMesh.unary("aa.v3.LocalAdmin", "status", {}), isPermissionish);
+  await assert.rejects(() => clientMesh.unary("afield.v1.LocalAdmin", "status", {}), isPermissionish);
   const clientLogs = await clientMesh.unary<Record<string, never>, { entries: unknown[] }>(
-    "aa.v3.Logs",
+    "afield.v1.Logs",
     "list",
     {},
     { instance: INSTANCE_ID },
@@ -141,24 +141,24 @@ test("LocalRouterHost: 0600 auth file, no anonymous user, admin / client tokens 
 
   // Scope restrictions are validated before reaching the Router.
   await assert.rejects(
-    () => host.issueLocalClientToken({ scopes: ["aa.v3.LocalAdmin"] }),
+    () => host.issueLocalClientToken({ scopes: ["afield.v1.LocalAdmin"] }),
     (err: unknown) => (err as { details?: { reason?: string } }).details?.reason === "scope_not_allowed",
   );
   await assert.rejects(
-    () => host.issueLocalClientToken({ scopes: ["aa.v3.DeviceAdmin"] }),
+    () => host.issueLocalClientToken({ scopes: ["afield.v1.DeviceAdmin"] }),
     (err: unknown) => (err as { details?: { reason?: string } }).details?.reason === "scope_not_allowed",
   );
   await assert.rejects(() => host.issueLocalClientToken({ scopes: [] }));
   await assert.rejects(() => host.issueLocalClientToken({ principal: "bad principal!" }));
   await assert.rejects(
-    () => host.openLocalTunnel({ instanceId: INSTANCE_ID, scopes: ["aa.v3.LocalAdmin"] }),
+    () => host.openLocalTunnel({ instanceId: INSTANCE_ID, scopes: ["afield.v1.LocalAdmin"] }),
     (err: unknown) => (err as { details?: { reason?: string } }).details?.reason === "scope_not_allowed",
   );
 
   // Local tunnel: reaches the business instance without `instance`, never LocalAdmin.
   const tunnel = await host.openLocalTunnel({
     instanceId: INSTANCE_ID,
-    scopes: ["aa.v3.Logs"],
+    scopes: ["afield.v1.Logs"],
     principal: "web",
     ttlSeconds: 600,
   });
@@ -167,12 +167,12 @@ test("LocalRouterHost: 0600 auth file, no anonymous user, admin / client tokens 
   assert.equal(tunnel.principal, "local_client:web");
   await using tunnelMesh = await Mesh.connect(new Router(host.url), { tunnel: tunnel.credential });
   const viaTunnel = await tunnelMesh.unary<Record<string, never>, { entries: unknown[] }>(
-    "aa.v3.Logs",
+    "afield.v1.Logs",
     "list",
     {},
   );
   assert.ok(Array.isArray(viaTunnel.entries));
-  await assert.rejects(() => tunnelMesh.unary("aa.v3.LocalAdmin", "status", {}));
+  await assert.rejects(() => tunnelMesh.unary("afield.v1.LocalAdmin", "status", {}));
 });
 
 test("LocalRouterHost.stop() unlinks the auth file, ends the router process and is idempotent", { timeout: 20_000 }, async (t) => {

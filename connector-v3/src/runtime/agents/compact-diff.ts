@@ -1,4 +1,4 @@
-import type { ToolItem } from "@anywhere-labs/aap";
+import type { ToolItem } from "@afield/aap";
 
 export type ToolDiffEntry = NonNullable<ToolItem["diffs"]>[number];
 

@@ -13,7 +13,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
     id: "agents-claude",
     title: "Claude Code",
     description:
-      "Agents Anywhere 支持连接和管理本机的 Claude Code，把终端和工作台里的对话同步在一起。这一章介绍如何安装和登录 Claude Code，以及 Plan 计划模式、思考强度、订阅额度查询和独立代理的用法。",
+      "Afield 支持连接和管理本机的 Claude Code，把终端和工作台里的对话同步在一起。这一章介绍如何安装和登录 Claude Code，以及 Plan 计划模式、思考强度、订阅额度查询和独立代理的用法。",
     keywords: [
       "Claude Code",
       "Claude",
@@ -36,7 +36,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
             items: [
               {
                 title: "自动发现或一键安装",
-                body: "如果电脑上已经装过 `claude`，Agents Anywhere 会自动识别。未安装时，打开设备页点击 **Claude Code**，可按系统选择官方脚本、Homebrew、WinGet 或 npm 一键安装。",
+                body: "如果电脑上已经装过 `claude`，Afield 会自动识别。未安装时，打开设备页点击 **Claude Code**，可按系统选择官方脚本、Homebrew、WinGet 或 npm 一键安装。",
               },
               {
                 title: "登录官方账号或配置模型凭据",
@@ -91,7 +91,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
           {
             type: "bullets",
             items: [
-              "**原生内置驱动**：Agents Anywhere 通过官方 SDK 驱动 Claude Code，因此在 **启动方式** 中不需要额外拼接命令行参数。",
+              "**原生内置驱动**：Afield 通过官方 SDK 驱动 Claude Code，因此在 **启动方式** 中不需要额外拼接命令行参数。",
               "**临时对话目录**：没有选定项目目录时发起的对话会自动归入临时区（`~/Documents/Claude`、`~/.claude`），不会打乱侧栏里的项目列表。",
               "**独立网络代理**：如需仅让 Claude Code 走代理，可在 **Claude Code 设置 › 通用 › 网络代理** 单独配置并点击 **重启**，不影响软件自身和其他 Agent。",
             ],
@@ -114,7 +114,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
     id: "agents-codex",
     title: "Codex",
     description:
-      "Agents Anywhere 支持连接和管理本机的 Codex，把终端历史和新发起的任务纳入统一管理。这一章介绍 Codex 的安装、登录方式，以及推理强度调节、审批策略和运行中实时插话的用法。",
+      "Afield 支持连接和管理本机的 Codex，把终端历史和新发起的任务纳入统一管理。这一章介绍 Codex 的安装、登录方式，以及推理强度调节、审批策略和运行中实时插话的用法。",
     keywords: [
       "Codex",
       "OpenAI",
@@ -202,7 +202,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
             type: "bullets",
             items: [
               "**长驻应用服务模式**：Codex 通过官方 `app-server` 模式运行，多个项目对话可同时进行且响应迅速。",
-              "**写锁冲突自动只读与一键接管**：如果电脑上的其他 Codex 窗口（如本地终端）正占用同一段对话写入，Agents Anywhere 会自动以只读模式打开并继续同步最新记录；等另一侧关闭后，点底部提示栏的 **重试接管** 即可无缝恢复继续发送。",
+              "**写锁冲突自动只读与一键接管**：如果电脑上的其他 Codex 窗口（如本地终端）正占用同一段对话写入，Afield 会自动以只读模式打开并继续同步最新记录；等另一侧关闭后，点底部提示栏的 **重试接管** 即可无缝恢复继续发送。",
               "**自定义启动参数与独立代理**：支持在 **Codex 设置 › 启动方式** 覆盖可执行文件、参数和环境变量，并在 **通用 › 网络代理** 配置仅对 Codex 生效的代理（修改后点 **重启** 生效）。",
               "**临时对话目录**：未指定项目目录时的对话归入临时区（`~/Documents/Codex`、`~/.codex`）。",
             ],
@@ -216,7 +216,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
     id: "agents-antigravity",
     title: "Antigravity",
     description:
-      "Agents Anywhere 支持连接本机的 Antigravity，把它的对话和模型纳入同步和管理。这一章介绍如何安装和登录 Antigravity，以及如何按需切换「对话保存位置」来与 Antigravity 桌面端共享历史目录。",
+      "Afield 支持连接本机的 Antigravity，把它的对话和模型纳入同步和管理。这一章介绍如何安装和登录 Antigravity，以及如何按需切换「对话保存位置」来与 Antigravity 桌面端共享历史目录。",
     keywords: [
       "Antigravity",
       "agy",
@@ -302,7 +302,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
     id: "agents-dsh",
     title: "DeepSeek Harness",
     description:
-      "Agents Anywhere 支持连接最新版的 DSH Next 与官方 DSH 桌面版，把 DSH 中的对话同步到 Agents Anywhere，方便在桌面端、网页端和手机端统一查看和继续操作。这一章介绍两种桌面版的接入步骤以及日常使用注意事项。",
+      "Afield 支持连接最新版的 DSH Next 与官方 DSH 桌面版，把 DSH 中的对话同步到 Afield，方便在桌面端、网页端和手机端统一查看和继续操作。这一章介绍两种桌面版的接入步骤以及日常使用注意事项。",
     keywords: [
       "DeepSeek Harness",
       "DSH",
@@ -334,12 +334,12 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
                 body: "前往 [dshdesktop.cn](https://dshdesktop.cn) 下载并安装最新版的 **DSH Next**（支持 macOS、Windows 与 Linux）。",
               },
               {
-                title: "在插件页面开启 Agents Anywhere 插件",
-                body: "打开 DSH Next，前往 **插件页面**，找到已内置的 **Agents Anywhere** 插件并打开开关。",
+                title: "在插件页面开启 Afield 插件",
+                body: "打开 DSH Next，前往 **插件页面**，找到已内置的 **Afield** 插件并打开开关。",
               },
               {
-                title: "在 Agents Anywhere 客户端打开 DSH 开关",
-                body: "回到 **Agents Anywhere** 客户端进入设备页，打开 **DeepSeek Harness** 右侧的开关，即可开始同步和对话。",
+                title: "在 Afield 客户端打开 DSH 开关",
+                body: "回到 **Afield** 客户端进入设备页，打开 **DeepSeek Harness** 右侧的开关，即可开始同步和对话。",
               },
             ],
           },
@@ -360,15 +360,15 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
               {
                 title: "前往插件页面，通过 npm 包手动安装",
                 body: "打开官方 DSH 桌面版的 **插件页面**，选择通过 **npm 包** 方式安装下方的包名：",
-                code: "@agents-anywhere/dsh-agent-bridge",
+                code: "@afield/dsh-agent-bridge",
               },
               {
                 title: "如提示放行构建脚本，请允许",
                 body: "安装过程中如果弹窗提示需要**放行构建脚本**，请选择**允许**，否则桥接组件无法正常完成初始化。",
               },
               {
-                title: "启用插件并在 Agents Anywhere 打开开关",
-                body: "安装完成后在插件页面启用该插件，然后回到 **Agents Anywhere** 客户端设备页（必要时点一次 **重新检测**），打开 **DeepSeek Harness** 开关即可使用。",
+                title: "启用插件并在 Afield 打开开关",
+                body: "安装完成后在插件页面启用该插件，然后回到 **Afield** 客户端设备页（必要时点一次 **重新检测**），打开 **DeepSeek Harness** 开关即可使用。",
               },
             ],
           },
@@ -376,7 +376,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
             type: "callout",
             tone: "caution",
             title: "关于纯网页版（仍在适配中）",
-            text: "推荐使用 **DSH Next** 或**官方 DSH 桌面版**。纯网页版仍在适配中，你可以安装插件并尝试启用，但可能产生意外的错误。如果你在终端使用纯命令行版 DeepSeek Harness，也可通过 `dsh plugin --profile desktop add @agents-anywhere/dsh-agent-bridge` 安装桥接插件。",
+            text: "推荐使用 **DSH Next** 或**官方 DSH 桌面版**。纯网页版仍在适配中，你可以安装插件并尝试启用，但可能产生意外的错误。如果你在终端使用纯命令行版 DeepSeek Harness，也可通过 `dsh plugin --profile desktop add @afield/dsh-agent-bridge` 安装桥接插件。",
           },
         ],
       },
@@ -388,8 +388,8 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
           {
             type: "bullets",
             items: [
-              "**实时双向同步**：你在 Agents Anywhere（桌面端、网页端或手机端）发送的消息、审批决定与工具执行进度，都会实时同步到电脑上的 DSH 桌面应用中。",
-              "**直接复用 DSH 现有配置**：沿用你在 DSH 里已经配置好的模型、技能与插件，不需要在 Agents Anywhere 里重复填写模型密钥。",
+              "**实时双向同步**：你在 Afield（桌面端、网页端或手机端）发送的消息、审批决定与工具执行进度，都会实时同步到电脑上的 DSH 桌面应用中。",
+              "**直接复用 DSH 现有配置**：沿用你在 DSH 里已经配置好的模型、技能与插件，不需要在 Afield 里重复填写模型密钥。",
               "**多窗口只读保护**：如果另一侧窗口正在占用同一条对话写入，非当前写入端会自动提示只读，避免并发写乱上下文。",
             ],
           },
@@ -403,7 +403,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
           {
             type: "callout",
             title: "会自动帮你启动 DSH Next",
-            text: "如果你使用的是 **DSH Next** 且已在插件页面启用过 Agents Anywhere 插件，平时无需手动先打开 DSH Next——在 Agents Anywhere 里发起或继续 DeepSeek Harness 对话时，系统会自动帮你启动 DSH Next。如果使用的是**官方 DSH 桌面版**，请保持其处于运行状态并确认插件已启用。",
+            text: "如果你使用的是 **DSH Next** 且已在插件页面启用过 Afield 插件，平时无需手动先打开 DSH Next——在 Afield 里发起或继续 DeepSeek Harness 对话时，系统会自动帮你启动 DSH Next。如果使用的是**官方 DSH 桌面版**，请保持其处于运行状态并确认插件已启用。",
           },
         ],
       },
@@ -414,7 +414,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
     id: "agents-workbuddy",
     title: "WorkBuddy",
     description:
-      "Agents Anywhere 支持连接 WorkBuddy，将 WorkBuddy 的对话也纳入 Agents Anywhere 同步和管理。你可以在 Agents Anywhere 上操作 WorkBuddy，就像其他 Agent 一样；这一章介绍如何完成接入、常用功能和专属斜杠命令。",
+      "Afield 支持连接 WorkBuddy，将 WorkBuddy 的对话也纳入 Afield 同步和管理。你可以在 Afield 上操作 WorkBuddy，就像其他 Agent 一样；这一章介绍如何完成接入、常用功能和专属斜杠命令。",
     keywords: [
       "WorkBuddy",
       "workbuddy.cn",
@@ -434,15 +434,15 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "与需要单独填 API 密钥的命令行 Agent 不同，Agents Anywhere 会直接连接你电脑上正在运行的 WorkBuddy 桌面端：",
+            text: "与需要单独填 API 密钥的命令行 Agent 不同，Afield 会直接连接你电脑上正在运行的 WorkBuddy 桌面端：",
           },
           {
             type: "bullets",
             items: [
-              "**复用本机登录与模型**：只要你的 WorkBuddy 桌面端已经登录，Agents Anywhere 会自动识别账号并加载当前可用的全部模型，不需要再单独登录或填写 API Key。",
+              "**复用本机登录与模型**：只要你的 WorkBuddy 桌面端已经登录，Afield 会自动识别账号并加载当前可用的全部模型，不需要再单独登录或填写 API Key。",
               "**同步历史对话**：你在 WorkBuddy 桌面端里创建的对话会同步到工作台侧栏，随时可以在手机、网页或另一台电脑上继续聊。",
               "**完整展示工具过程**：读取文件、修改代码和执行终端命令的输入与输出都会从本机记录完整展示在时间线中。",
-              "**本机直连优先**：Agents Anywhere 与 WorkBuddy 的通信只在本机完成，远程访问则复用你为这台电脑选择的标准保护或端到端加密通道。",
+              "**本机直连优先**：Afield 与 WorkBuddy 的通信只在本机完成，远程访问则复用你为这台电脑选择的标准保护或端到端加密通道。",
             ],
           },
         ],
@@ -464,8 +464,8 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
                 body: "在 WorkBuddy 桌面端里登录你的账号，并在 WorkBuddy 设置中开启远程/移动端访问此设备的开关。",
               },
               {
-                title: "切回 Agents Anywhere 自动识别",
-                body: "回到 Agents Anywhere 的设备页（或在 WorkBuddy 接入弹窗点击 **重新查找**），应用会自动发现运行中的 WorkBuddy 并标为就绪。",
+                title: "切回 Afield 自动识别",
+                body: "回到 Afield 的设备页（或在 WorkBuddy 接入弹窗点击 **重新查找**），应用会自动发现运行中的 WorkBuddy 并标为就绪。",
               },
             ],
           },
@@ -638,16 +638,16 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "Agents Anywhere 同时支持两种标准协议来驱动本地 Agent，你可以根据目标工具支持哪种协议来选择：",
+            text: "Afield 同时支持两种标准协议来驱动本地 Agent，你可以根据目标工具支持哪种协议来选择：",
           },
           {
             type: "table",
-            head: ["维度", "ACP（Agent Client Protocol）", "原生 AAP（Anywhere Agent Protocol）"],
+            head: ["维度", "ACP（Agent Client Protocol）", "原生 AAP（Afield Agent Protocol）"],
             rows: [
               [
                 "定位",
                 "通用的开放编码 Agent 协议，生态覆盖最广",
-                "Agents Anywhere 的原生 Agent 协议，能力表达最完整",
+                "Afield 的原生 Agent 协议，能力表达最完整",
               ],
               [
                 "内置代表",
@@ -662,7 +662,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
               [
                 "通信方式",
                 "通过标准输入输出（stdio）启动，由内置适配层自动转换到工作台",
-                "直接通过标准输入输出（stdio）与 Agents Anywhere 通信，无需额外转换层",
+                "直接通过标准输入输出（stdio）与 Afield 通信，无需额外转换层",
               ],
             ],
           },
@@ -675,7 +675,7 @@ export const HELP_AGENT_ARTICLES_ZH: Record<AgentArticleId, HelpArticle> = {
         blocks: [
           {
             type: "prose",
-            text: "只要某个本地工具或你自己编写的程序实现了 **ACP** 或 **原生 AAP** 的 stdio 接口，就可以直接接入 Agents Anywhere，并在桌面端、网页端和手机端统一使用：",
+            text: "只要某个本地工具或你自己编写的程序实现了 **ACP** 或 **原生 AAP** 的 stdio 接口，就可以直接接入 Afield，并在桌面端、网页端和手机端统一使用：",
           },
           {
             type: "steps",

@@ -3,10 +3,10 @@
  *
  * Security & architecture:
  *   - Every side-browser tab runs inside an isolated persistent session partition
- *     (`persist:aa-side-browser`) with zero preload, `sandbox: true`, `contextIsolation: true`,
+ *     (`persist:afield-side-browser`) with zero preload, `sandbox: true`, `contextIsolation: true`,
  *     `nodeIntegration: false`, and `webviewTag: false`.
  *   - Only `http:` and `https:` navigation is allowed (plus `about:blank` when newly created);
- *     `file:`, `app:`, `javascript:`, `data:`, `chrome:`, and `agents-anywhere:` are blocked.
+ *     `file:`, `app:`, `javascript:`, `data:`, `chrome:`, and `afield:` are blocked.
  *   - Native views are detached from `win.contentView` whenever hidden, switched away from,
  *     or frozen for modal/popover snapshot-occlusion prevention, so they never steal pointer
  *     events or paint over dialogs/menus.

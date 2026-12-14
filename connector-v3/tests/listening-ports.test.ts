@@ -156,7 +156,7 @@ test("discoverListeningPorts detects a real ephemeral local TCP server on this h
 
 test("PreviewsService.list_ports serves range-validated port discovery over MeshCall under MESHCALL_STRICT=1", { timeout: 20_000 }, async (t) => {
   enableStrictMode(t);
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), "aa-ports-test-"));
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), "afield-ports-test-"));
   t.after(() => rmSync(dataDir, { recursive: true, force: true }));
 
   const manager = new PreviewManager({ logStore: new LogStore(dataDir) });
@@ -192,7 +192,7 @@ test("PreviewsService.list_ports serves range-validated port discovery over Mesh
   const def = await clientMesh.unary<
     Record<string, never>,
     { ports: { port: number; process_name: string | null }[]; min_port: number; max_port: number }
-  >("aa.v3.Previews", "list_ports", {}, { instance: "ports-dev-1" });
+  >("afield.v1.Previews", "list_ports", {}, { instance: "ports-dev-1" });
   assert.equal(def.min_port, DEFAULT_LISTENING_PORT_MIN);
   assert.equal(def.max_port, DEFAULT_LISTENING_PORT_MAX);
   assert.deepEqual(
@@ -204,7 +204,7 @@ test("PreviewsService.list_ports serves range-validated port discovery over Mesh
   const narrow = await clientMesh.unary<
     { min_port: number; max_port: number },
     { ports: { port: number }[]; min_port: number; max_port: number }
-  >("aa.v3.Previews", "list_ports", { min_port: 8000, max_port: 9000 }, { instance: "ports-dev-1" });
+  >("afield.v1.Previews", "list_ports", { min_port: 8000, max_port: 9000 }, { instance: "ports-dev-1" });
   assert.equal(narrow.min_port, 8000);
   assert.equal(narrow.max_port, 9000);
   assert.deepEqual(
@@ -214,7 +214,7 @@ test("PreviewsService.list_ports serves range-validated port discovery over Mesh
 
   // Inverted range throws invalid_argument.
   await assert.rejects(
-    clientMesh.unary("aa.v3.Previews", "list_ports", { min_port: 9000, max_port: 3000 }, { instance: "ports-dev-1" }),
+    clientMesh.unary("afield.v1.Previews", "list_ports", { min_port: 9000, max_port: 3000 }, { instance: "ports-dev-1" }),
     (err: unknown) => err instanceof MeshCallError && err.code === "invalid_argument",
   );
 });

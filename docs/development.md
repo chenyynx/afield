@@ -59,8 +59,8 @@ uv run ruff check . --exclude .venv
 # 测试会在每个用例前清空该库的所有表，所以绝不能指向开发库或生产库。
 docker compose -f ../docker/docker-compose.local.yml up -d postgres
 docker compose -f ../docker/docker-compose.local.yml exec postgres \
-  psql -U agents_anywhere -c 'CREATE DATABASE agents_anywhere_test'
-export AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://agents_anywhere:agents_anywhere_dev_password@127.0.0.1:55432/agents_anywhere_test
+  psql -U afield -c 'CREATE DATABASE afield_test'
+export AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://afield:afield_dev_password@127.0.0.1:55432/afield_test
 uv run pytest -q
 ```
 
@@ -75,7 +75,7 @@ uv run pytest -q
 # DSH 插件：集成测试会在进程内拉起 Connector 的 DSH 探针和 Server，需要上面同一个测试库变量
 cd dsh-bridge-next
 corepack yarn install
-AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://agents_anywhere:agents_anywhere_dev_password@127.0.0.1:55432/agents_anywhere_test \
+AGENT_SERVER_TEST_DB_URL=postgresql+asyncpg://afield:afield_dev_password@127.0.0.1:55432/afield_test \
   corepack yarn check
 ```
 
@@ -92,8 +92,8 @@ cd desktop-workbench
 yarn install
 yarn test:main
 yarn renderer:typecheck
-yarn workspace agents-anywhere-desktop-renderer test
-yarn workspace agents-anywhere-desktop-renderer protocol:check
+yarn workspace afield-desktop-renderer test
+yarn workspace afield-desktop-renderer protocol:check
 ```
 
 Server 测试应使用隔离测试环境，不要把生产数据库 URL 带入测试进程。Headless 检查通过不代表真实安装、OAuth 回调或远程 Runtime 会话已验证；这些按变更影响单独记录。

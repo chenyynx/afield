@@ -710,7 +710,7 @@ function EmbedDeviceContent({ route }: { route: BridgeRoute }) {
   return (
     <main
       data-embed-view="device"
-      className="aa-mobile-embed-page mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6"
+      className="afield-mobile-embed-page mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6"
     >
       {/* Web device header: inline-renameable title, E2EE lock badge, and status/host summary.
           The "+ New conversation" and "Device settings" icon buttons live in the native top-right Liquid Glass group. */}

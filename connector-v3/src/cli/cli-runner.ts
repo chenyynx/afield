@@ -1,8 +1,8 @@
 /**
- * Single-writer `aa-connector` CLI and `serve --rpc` host entrypoint (spec §1.8).
+ * Single-writer `afield-connector` CLI and `serve --rpc` host entrypoint (spec §1.8).
  *
  * - Only `serve` acquires `connector.lock`.
- * - Every other command first probes `local-admin.json` (`aa.v3.LocalAdmin/status`):
+ * - Every other command first probes `local-admin.json` (`afield.v1.LocalAdmin/status`):
  *   - If a live `serve` is running: ALL operations route through local MeshCall RPC using the
  *     generated typed clients (`LocalAdminClient`, `AgentsClient`, `LogsClient`, `PreviewsClient`),
  *     never touching `state.db` or `cache.db` directly.
@@ -117,7 +117,7 @@ class CliNotRunningError extends Error {
   readonly code = "not_running";
   readonly dataDir: string;
   constructor(dataDir: string, command: string) {
-    super(`Connector is not running for ${dataDir}; '${command}' requires a live 'aa-connector serve' instance`);
+    super(`Connector is not running for ${dataDir}; '${command}' requires a live 'afield-connector serve' instance`);
     this.name = "CliNotRunningError";
     this.dataDir = dataDir;
   }
@@ -335,12 +335,12 @@ function formatErrorObject(err: unknown): { exitCode: number; error: Record<stri
 
 function usageText(): string {
   return [
-    `aa-connector v${CONNECTOR_VERSION} — Agents Anywhere v3 Connector CLI`,
+    `afield-connector v${CONNECTOR_VERSION} — Afield v3 Connector CLI`,
     "",
-    "Usage: aa-connector [global flags] <command> [args...]",
+    "Usage: afield-connector [global flags] <command> [args...]",
     "",
     "Global flags:",
-    "  --data-dir <dir>        Override data directory (default: ~/.agents-anywhere/connector-v3)",
+    "  --data-dir <dir>        Override data directory (default: ~/.afield/connector-v3)",
     "  --json                  Machine-readable JSON / NDJSON output (implies --non-interactive)",
     "  --non-interactive       Never prompt or block interactively",
     "  -v, --version           Print version",
@@ -553,7 +553,7 @@ async function resolvePairingIdArg(
     if (prefixMatches.length === 1) return prefixMatches[0]!.pairing_id;
     if (prefixMatches.length > 1) {
       throw new CliUsageError(
-        `Ambiguous pairing ID prefix "${trimmed}" (matches ${prefixMatches.length} active pairings). Run 'aa-connector pair list' to see full IDs.`,
+        `Ambiguous pairing ID prefix "${trimmed}" (matches ${prefixMatches.length} active pairings). Run 'afield-connector pair list' to see full IDs.`,
       );
     }
     return trimmed;
@@ -563,7 +563,7 @@ async function resolvePairingIdArg(
   if (candidates.length === 1) return candidates[0]!.pairing_id;
   if (candidates.length > 1) {
     throw new CliUsageError(
-      `Multiple active pairing requests found (${candidates.length}). Pass a pairing ID (or unique prefix) from 'aa-connector pair list'.`,
+      `Multiple active pairing requests found (${candidates.length}). Pass a pairing ID (or unique prefix) from 'afield-connector pair list'.`,
     );
   }
 
@@ -571,7 +571,7 @@ async function resolvePairingIdArg(
     const ready = pairings.filter((p) => p.status === "awaiting_approval");
     if (ready.length > 0) {
       throw new CliUsageError(
-        `No pairing request is waiting to be allowed (${ready.length} request${ready.length === 1 ? " is" : "s are"} already awaiting code approval — run 'aa-connector pair' or 'aa-connector pair approve --code <XXXX-XXXX>').`,
+        `No pairing request is waiting to be allowed (${ready.length} request${ready.length === 1 ? " is" : "s are"} already awaiting code approval — run 'afield-connector pair' or 'afield-connector pair approve --code <XXXX-XXXX>').`,
       );
     }
     throw new CliUsageError(
@@ -582,7 +582,7 @@ async function resolvePairingIdArg(
     const waitingAllow = pairings.filter((p) => p.status === "awaiting_allow" || p.status === "pending_reveal");
     if (waitingAllow.length > 0) {
       throw new CliUsageError(
-        `No pairing request is ready for code verification yet (${waitingAllow.length} request${waitingAllow.length === 1 ? " is" : "s are"} still awaiting allow — run 'aa-connector pair' or 'aa-connector pair allow --wait').`,
+        `No pairing request is ready for code verification yet (${waitingAllow.length} request${waitingAllow.length === 1 ? " is" : "s are"} still awaiting allow — run 'afield-connector pair' or 'afield-connector pair allow --wait').`,
       );
     }
     throw new CliUsageError("No active pairing request awaiting code approval.");
@@ -661,7 +661,7 @@ async function runInteractivePairingWizard(
     if (active.length > 1) {
       io.stdout.write(formatPairingsTable(active, style));
       io.stderr.write(
-        "Multiple active pairing requests found. Run 'aa-connector pair allow <id> --wait' or reject stale requests first.\n",
+        "Multiple active pairing requests found. Run 'afield-connector pair allow <id> --wait' or reject stale requests first.\n",
       );
       return EXIT_USAGE;
     }
@@ -822,7 +822,7 @@ async function runServe(
       io.stdout.write(`${JSON.stringify(ready)}\n`);
     } else {
       io.stdout.write(
-        `aa-connector v${ready.connector_version} ready at ${ready.router_url} (data_dir=${ready.data_dir})\n`,
+        `afield-connector v${ready.connector_version} ready at ${ready.router_url} (data_dir=${ready.data_dir})\n`,
       );
     }
     if (shutdownOnStdinClose && (io.stdin.readableEnded || io.stdin.destroyed)) {
@@ -1094,7 +1094,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
         );
 
         const installSignals = rawIo.installSignalHandlers !== false;
-        const retryCmd = rawIo.fromOrches ? "orches login" : "aa-connector login";
+        const retryCmd = rawIo.fromOrches ? "orches login" : "afield-connector login";
         return await withSigintAbort(installSignals, async (signal) => {
           const statusLine = createStatusLine(stdout, isTTY);
           const startedAtMs = Date.now();
@@ -1325,7 +1325,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
         if (sub === "list") {
           const refresh = parsed.booleans.has("refresh");
           if (live) {
-            const instanceId = await resolveLiveInstanceId(live, "aa.v3.Agents");
+            const instanceId = await resolveLiveInstanceId(live, "afield.v1.Agents");
             const client = new AgentsClient(live.mesh, instanceId);
             emitResult(refresh ? await client.refresh_scan() : await client.list());
           } else {
@@ -1337,7 +1337,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
           const agentId = rest[1];
           if (!agentId) throw new CliUsageError(`agents ${sub} requires <agent_id>`);
           if (!live) throw new CliNotRunningError(dataDir, `agents ${sub}`);
-          const instanceId = await resolveLiveInstanceId(live, "aa.v3.Agents");
+          const instanceId = await resolveLiveInstanceId(live, "afield.v1.Agents");
           const client = new AgentsClient(live.mesh, instanceId);
           const info =
             sub === "enable"
@@ -1355,7 +1355,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
           const hasPatch = Object.keys(patch).length > 0;
           const hasProvider = providerId !== undefined;
           if (live) {
-            const instanceId = await resolveLiveInstanceId(live, "aa.v3.Agents");
+            const instanceId = await resolveLiveInstanceId(live, "afield.v1.Agents");
             const client = new AgentsClient(live.mesh, instanceId);
             if (!hasPatch && !hasProvider) {
               emitResult(await client.get_settings(agentId));
@@ -1405,7 +1405,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
 
         if (follow) {
           if (!live) throw new CliNotRunningError(dataDir, "logs --follow");
-          const instanceId = await resolveLiveInstanceId(live, "aa.v3.Logs");
+          const instanceId = await resolveLiveInstanceId(live, "afield.v1.Logs");
           const client = new LogsClient(live.mesh, instanceId);
           for await (const entry of client.watch(lines, undefined, level, source)) {
             emitEvent(entry, `[${entry.ts}] ${entry.level.toUpperCase()} [${entry.source}] ${entry.message}`);
@@ -1414,7 +1414,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
         }
 
         if (live) {
-          const instanceId = await resolveLiveInstanceId(live, "aa.v3.Logs");
+          const instanceId = await resolveLiveInstanceId(live, "afield.v1.Logs");
           const client = new LogsClient(live.mesh, instanceId);
           emitResult(await client.list(lines, undefined, level, source));
         } else {
@@ -1497,7 +1497,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
                 stdout.write(formatPairingSasBanner(settled, style));
                 stdout.write(
                   `${style.dim("Next:")} Compare the code above, then run:\n  ${style.bold(
-                    `aa-connector pair approve --code ${settled.sas_code ?? "XXXX-XXXX"}`,
+                    `afield-connector pair approve --code ${settled.sas_code ?? "XXXX-XXXX"}`,
                   )}\n`,
                 );
                 return EXIT_OK;
@@ -1512,7 +1512,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
             stdout.write(
               `${style.green("✓")} Allowed key exchange for ${style.bold(res.pairing.client_label)}.\n${style.dim(
                 "Next:",
-              )} Run ${style.bold("aa-connector pair")} (or ${style.bold("aa-connector pair list")}) to verify the code.\n`,
+              )} Run ${style.bold("afield-connector pair")} (or ${style.bold("afield-connector pair list")}) to verify the code.\n`,
             );
           }
           return EXIT_OK;
@@ -1523,7 +1523,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
           const sasCode = lastVal(parsed, "code")?.trim();
           if (!sasCode && !parsed.booleans.has("yes")) {
             throw new CliUsageError(
-              "pair approve requires --code <XXXX-XXXX> to verify the SAS code (or run 'aa-connector pair' interactively; pass --yes to skip code check in automation)",
+              "pair approve requires --code <XXXX-XXXX> to verify the SAS code (or run 'afield-connector pair' interactively; pass --yes to skip code check in automation)",
             );
           }
           const res = await live.localAdmin.resolve_pairing(targetId, "approve", sasCode);
@@ -1597,7 +1597,7 @@ export async function runCli(argv: readonly string[], rawIo: CliIo = {}): Promis
       case "previews": {
         if (!live) throw new CliNotRunningError(dataDir, "previews");
         const sub = rest[0] ?? "list";
-        const instanceId = await resolveLiveInstanceId(live, "aa.v3.Previews");
+        const instanceId = await resolveLiveInstanceId(live, "afield.v1.Previews");
         const client = new PreviewsClient(live.mesh, instanceId);
         if (sub === "list") {
           emitResult(await client.list());

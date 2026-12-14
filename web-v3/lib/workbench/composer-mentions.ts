@@ -77,7 +77,7 @@ export interface CompilePromptContext {
   locale?: "zh-CN" | "en"
 }
 
-const DRAFT_ENVELOPE_PREFIX = '{"__aaComposerDraft":1,'
+const DRAFT_ENVELOPE_PREFIX = '{"__afieldComposerDraft":1,'
 
 const VALID_KINDS = new Set<string>(["session", "project", "agent", "device", "file"])
 
@@ -155,7 +155,7 @@ export function encodeComposerDraft(segments: readonly ComposerSegment[]): strin
   if (!hasMentions(normalized)) {
     return segmentsToPlainText(normalized)
   }
-  return JSON.stringify({ __aaComposerDraft: 1, segments: normalized })
+  return JSON.stringify({ __afieldComposerDraft: 1, segments: normalized })
 }
 
 function isValidMention(value: unknown): value is ComposerMention {
@@ -192,8 +192,8 @@ export function decodeComposerDraft(raw: string): ComposerSegment[] {
   if (!raw) return []
   if (raw.startsWith(DRAFT_ENVELOPE_PREFIX)) {
     try {
-      const parsed = JSON.parse(raw) as { __aaComposerDraft?: unknown; segments?: unknown }
-      if (parsed && parsed.__aaComposerDraft === 1 && Array.isArray(parsed.segments)) {
+      const parsed = JSON.parse(raw) as { __afieldComposerDraft?: unknown; segments?: unknown }
+      if (parsed && parsed.__afieldComposerDraft === 1 && Array.isArray(parsed.segments)) {
         const out: ComposerSegment[] = []
         for (const item of parsed.segments) {
           if (!item || typeof item !== "object") continue
@@ -468,8 +468,8 @@ export function compileComposerPrompt(
   const zh = context.locale !== "en"
   const header = context.isOrchesAssistant
     ? zh
-      ? "引用资源（请使用已挂载的 Agents Anywhere 工具按以下精确标识访问）："
-      : "Referenced resources (use your Agents Anywhere tools with these exact identifiers):"
+      ? "引用资源（请使用已挂载的 Afield 工具按以下精确标识访问）："
+      : "Referenced resources (use your Afield tools with these exact identifiers):"
     : zh
       ? "引用资源（可通过 `orches` CLI 读取或协同，不确定环境时先运行 `orches status`）："
       : "Referenced resources (use the `orches` CLI to inspect or coordinate; run `orches status` first if needed):"

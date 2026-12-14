@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import httpx
 
-from aa_control.core.models import PresenceReport
-from aa_control.core.utc import utc_now_iso
+from afield_control.core.models import PresenceReport
+from afield_control.core.utc import utc_now_iso
 
 
 async def _register(client: httpx.AsyncClient, email: str) -> dict:
@@ -217,7 +217,7 @@ async def test_admin_search_detail_pagination_rollups_and_prewarm(app, http_clie
 
     from sqlalchemy import insert
 
-    from aa_control.infra.db import schema
+    from afield_control.infra.db import schema
 
     admin = await _register(http_client, "ops-lead@example.test")
     alice = await _register(http_client, "alice.chen@example.test")

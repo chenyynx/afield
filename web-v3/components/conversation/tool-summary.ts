@@ -1,4 +1,4 @@
-// Human-friendly natural-language summaries for Orches, Agents Anywhere MCP, VFS, sandbox,
+// Human-friendly natural-language summaries for Orches, Afield MCP, VFS, sandbox,
 // and arbitrary external MCP tool calls — keeping collapsed step rows & confirmation cards
 // calm and readable while preserving full raw JSON parameters/outputs inside expanded `<ToolDetail>`.
 
@@ -12,7 +12,7 @@ export type ToolStepPhase = "running" | "done" | "failed" | "waiting" | "unfinis
 export interface NaturalToolSummary {
   /** Complete natural-language headline (e.g. "查看了 Claude 对话列表", "Read session “Fix login”"). */
   headline: string
-  /** Optional subtle secondary context (e.g. "Agents-Anywhere · 12/48 条", "6 轮"). */
+  /** Optional subtle secondary context (e.g. "Afield · 12/48 条", "6 轮"). */
   detail?: string
   /** Whether `detail` should render in monospace (only for paths / search patterns; false for natural prose). */
   detailMono?: boolean
@@ -36,7 +36,7 @@ export type StepGroupCategory =
   | "mcp"
   | "other"
 
-const AA_READ_TOOLS = new Set([
+const AFIELD_READ_TOOLS = new Set([
   "list_devices",
   "list_agents",
   "list_projects",
@@ -46,7 +46,7 @@ const AA_READ_TOOLS = new Set([
   "list_terminals",
 ])
 
-const AA_WRITE_TOOLS = new Set([
+const AFIELD_WRITE_TOOLS = new Set([
   "create_session",
   "send_message",
   "stop_session",
@@ -54,10 +54,10 @@ const AA_WRITE_TOOLS = new Set([
   "save_to_drive",
 ])
 
-const AA_FILE_READ_TOOLS = new Set(["list_files", "read_file", "list_drive_files", "terminal_read"])
-const AA_FILE_EDIT_TOOLS = new Set(["write_file"])
-const AA_SEARCH_TOOLS = new Set(["search_files"])
-const AA_EXEC_TOOLS = new Set(["run_shell", "open_terminal", "terminal_write", "close_terminal"])
+const AFIELD_FILE_READ_TOOLS = new Set(["list_files", "read_file", "list_drive_files", "terminal_read"])
+const AFIELD_FILE_EDIT_TOOLS = new Set(["write_file"])
+const AFIELD_SEARCH_TOOLS = new Set(["search_files"])
+const AFIELD_EXEC_TOOLS = new Set(["run_shell", "open_terminal", "terminal_write", "close_terminal"])
 
 const VFS_TOOLS = new Set([
   "vfs_ls",
@@ -481,7 +481,7 @@ export function parseTodoStepsFromTool(part: ToolPart): ChecklistEntry[] | null 
   return entries
 }
 
-/** Format a known AA MCP / Orches VFS / js_run / external MCP tool call into calm natural language. */
+/** Format a known Afield MCP / Orches VFS / js_run / external MCP tool call into calm natural language. */
 export function formatNaturalToolSummary(
   part: ToolPart,
   phase: ToolStepPhase,
@@ -507,7 +507,7 @@ export function formatNaturalToolSummary(
   const { server, tool } = splitToolIdentifier(part.title)
   const normalized = tool.toLowerCase()
 
-  // ── 1. Agents Anywhere MCP tools ──────────────────────────────────────────────────────────────────────────────
+  // ── 1. Afield MCP tools ──────────────────────────────────────────────────────────────────────────────
   if (normalized === "list_devices") {
     const headline = en
       ? pickPhase(phase, ["Checked devices", "Checking devices", "Requesting device list", "Failed to check devices", "Stopped checking devices"])
@@ -1443,12 +1443,12 @@ export function formatNaturalToolSummary(
 export function classifyToolForStepGroup(part: ToolPart): StepGroupCategory {
   const { server, tool } = splitToolIdentifier(part.title)
   const normalized = tool.toLowerCase()
-  if (AA_READ_TOOLS.has(normalized)) return "orchestrate_read"
-  if (AA_WRITE_TOOLS.has(normalized)) return "orchestrate_write"
-  if (AA_FILE_READ_TOOLS.has(normalized)) return "read"
-  if (AA_FILE_EDIT_TOOLS.has(normalized)) return "edit"
-  if (AA_SEARCH_TOOLS.has(normalized)) return "search"
-  if (AA_EXEC_TOOLS.has(normalized)) return "execute"
+  if (AFIELD_READ_TOOLS.has(normalized)) return "orchestrate_read"
+  if (AFIELD_WRITE_TOOLS.has(normalized)) return "orchestrate_write"
+  if (AFIELD_FILE_READ_TOOLS.has(normalized)) return "read"
+  if (AFIELD_FILE_EDIT_TOOLS.has(normalized)) return "edit"
+  if (AFIELD_SEARCH_TOOLS.has(normalized)) return "search"
+  if (AFIELD_EXEC_TOOLS.has(normalized)) return "execute"
   if (normalized === "js_run") return "script"
   if (normalized === "vfs_ls") return "read"
   if (normalized === "vfs_grep") return "search"

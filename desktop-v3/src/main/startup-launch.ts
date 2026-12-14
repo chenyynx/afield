@@ -44,7 +44,7 @@ export function shouldStartSilently(input: StartupSilentDecisionInput): boolean 
 
 /**
  * Decides whether a `second-instance` invocation should bring the window to the foreground.
- * External launchers (e.g. DSH plugin invoking `Agents Anywhere --hidden`) must not steal focus
+ * External launchers (e.g. DSH plugin invoking `Afield --hidden`) must not steal focus
  * or open a hidden tray instance unless a deep-link route was also supplied.
  */
 export function shouldShowWindowOnSecondInstance(

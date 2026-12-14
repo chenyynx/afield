@@ -253,7 +253,7 @@ function ModePicker({
       <DropdownMenuContent align="end" side="top" className="w-72 max-w-[calc(100vw-1rem)] overflow-hidden p-0">
         <div
           ref={listRef}
-          className="aa-picker-scroll max-h-[min(24rem,calc(var(--available-height)-12px))] overflow-x-hidden overflow-y-auto overscroll-contain p-1.5"
+          className="afield-picker-scroll max-h-[min(24rem,calc(var(--available-height)-12px))] overflow-x-hidden overflow-y-auto overscroll-contain p-1.5"
         >
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t("composer.permissions", { agent })}</DropdownMenuLabel>
@@ -496,7 +496,7 @@ function ScrollableSubmenuBody({
   return (
     <div
       ref={scrollRef}
-      className="aa-picker-scroll max-h-[min(24rem,calc(var(--available-height)-16px))] overflow-x-hidden overflow-y-auto overscroll-contain p-1.5"
+      className="afield-picker-scroll max-h-[min(24rem,calc(var(--available-height)-16px))] overflow-x-hidden overflow-y-auto overscroll-contain p-1.5"
     >
       {children}
     </div>
@@ -906,8 +906,8 @@ export function ConfigPickers({
     const releasePositionerPin = () => {
       if (!positionerEl) return
       delete positionerEl.dataset.aaMorphAnchor
-      positionerEl.style.removeProperty("--aa-morph-left")
-      positionerEl.style.removeProperty("--aa-morph-bottom")
+      positionerEl.style.removeProperty("--afield-morph-left")
+      positionerEl.style.removeProperty("--afield-morph-bottom")
     }
 
     if (!open || !phone || !el) {
@@ -957,8 +957,8 @@ export function ConfigPickers({
     const pinnedTop = Boolean(positionerEl && popupEl?.dataset.side === "top" && anchorRect)
     if (pinnedTop && positionerEl && anchorRect) {
       const initBottom = document.documentElement.clientHeight - anchorRect.bottom
-      positionerEl.style.setProperty("--aa-morph-left", `${anchorRect.left}px`)
-      positionerEl.style.setProperty("--aa-morph-bottom", `${initBottom}px`)
+      positionerEl.style.setProperty("--afield-morph-left", `${anchorRect.left}px`)
+      positionerEl.style.setProperty("--afield-morph-bottom", `${initBottom}px`)
       positionerEl.dataset.aaMorphAnchor = "top"
       // Self-calibrate against any visualViewport, scrollbar, or containing-block offset before first paint.
       const actual = positionerEl.getBoundingClientRect()
@@ -971,8 +971,8 @@ export function ConfigPickers({
         actualBottom: actual.bottom,
       })
       if (calibrated.adjusted) {
-        positionerEl.style.setProperty("--aa-morph-bottom", `${calibrated.bottom}px`)
-        positionerEl.style.setProperty("--aa-morph-left", `${calibrated.left}px`)
+        positionerEl.style.setProperty("--afield-morph-bottom", `${calibrated.bottom}px`)
+        positionerEl.style.setProperty("--afield-morph-left", `${calibrated.left}px`)
       }
     } else {
       void el.offsetHeight
@@ -1182,14 +1182,14 @@ export function ConfigPickers({
       >
         <div
           ref={menuContentRef}
-          className="aa-picker-scroll max-h-[min(36rem,calc(var(--available-height)-12px))] overflow-x-hidden overflow-y-auto overscroll-contain p-1.5"
+          className="afield-picker-scroll max-h-[min(36rem,calc(var(--available-height)-12px))] overflow-x-hidden overflow-y-auto overscroll-contain p-1.5"
         >
           {mobileSubOption ? (
             <div
               key={`sub:${openSubId}`}
               data-slot="picker-mobile-subview"
               data-morph-dir={morphDir ?? undefined}
-              className={morphDir === "forward" ? "aa-picker-view-forward" : undefined}
+              className={morphDir === "forward" ? "afield-picker-view-forward" : undefined}
             >
               <button
                 type="button"
@@ -1225,7 +1225,7 @@ export function ConfigPickers({
               key="root"
               data-slot="picker-mobile-root"
               data-morph-dir={morphDir ?? undefined}
-              className={morphDir === "back" ? "aa-picker-view-back" : undefined}
+              className={morphDir === "back" ? "afield-picker-view-back" : undefined}
             >
               {/* Combined single-row Model trigger + Effort readout (Codex-style compact card) */}
               {(model || thought) && (

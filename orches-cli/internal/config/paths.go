@@ -32,17 +32,17 @@ func ResolveHomeDir(override string) string {
 	return "."
 }
 
-// ResolveDataDir resolves the Connector data directory (~/.agents-anywhere/connector-v3).
+// ResolveDataDir resolves the Connector data directory (~/.afield/connector-v3).
 func ResolveDataDir(flagOverride string, envLookup func(string) string, homeDir string) string {
 	if v := strings.TrimSpace(flagOverride); v != "" {
 		return ExpandHome(v, homeDir)
 	}
 	if envLookup != nil {
-		if v := strings.TrimSpace(envLookup("AA_CONNECTOR_DATA_DIR")); v != "" {
+		if v := strings.TrimSpace(envLookup("AFIELD_CONNECTOR_DATA_DIR")); v != "" {
 			return ExpandHome(v, homeDir)
 		}
 	}
-	return filepath.Join(ResolveHomeDir(homeDir), ".agents-anywhere", "connector-v3")
+	return filepath.Join(ResolveHomeDir(homeDir), ".afield", "connector-v3")
 }
 
 // ExpandHome replaces a leading ~ or ~/ with homeDir.

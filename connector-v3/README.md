@@ -1,19 +1,19 @@
-# Agents Anywhere v3 Connector（`connector-v3`）
+# Afield v3 Connector（`connector-v3`）
 
-`connector-v3` 是 Agents Anywhere v3 架构的第一层（工作设备侧主机进程）：基于 TypeScript / Node.js 22+、`meshcall@0.5.0`、第一方 AAP v0.1（`@anywhere-labs/aap` + `@anywhere-labs/aap-adapter-acp`）与内置 `node:sqlite` 双库底座构建。
+`connector-v3` 是 Afield v3 架构的第一层（工作设备侧主机进程）：基于 TypeScript / Node.js 22+、`meshcall@0.5.0`、第一方 AAP v0.1（`@afield/aap` + `@afield/aap-adapter-acp`）与内置 `node:sqlite` 双库底座构建。
 
 ## 核心能力（已实现）
 
 - **双 Mesh 物理隔离与 9 个服务**：
-  - `LocalMesh`（本机嵌入式 `meshcall-router`，仅监听 `127.0.0.1`，无匿名用户）：`aa.v3.LocalAdmin` 独立常驻 Mesh + 7 个业务服务（`aap.v1.Agents`、`aap.v1.Sessions`、`aa.v3.Agents`、`aa.v3.Terminals`、`aa.v3.Device`、`aa.v3.Logs`、`aa.v3.Previews`），本机免配对。
-  - `RemoteMesh`（云端边缘 Router，仅显式上线后连接）：`aa.v3.DeviceAdmin` + 7 个业务服务，由 `DeviceGate` 强制执行 `encrypted`（仅已配对 `Noise_IK` 密封隧道 + 实时吊销）/ `normal`（客户端隧道 + 可选 `allow_mcp`）安全边界。
-- **第一方 AAP v0.1 多 Agent 中枢**：复合会话 ID（`<agent_id>:<native_session_id>`）、`ext["aa/*"]` 置顶/排序/归属叠加、10 分钟无侵入会话列表刷新、全局闲置休眠与自动唤醒、CC Switch（`~/.cc-switch`）直读直写与订阅用量查询。
+  - `LocalMesh`（本机嵌入式 `meshcall-router`，仅监听 `127.0.0.1`，无匿名用户）：`afield.v1.LocalAdmin` 独立常驻 Mesh + 7 个业务服务（`aap.v1.Agents`、`aap.v1.Sessions`、`afield.v1.Agents`、`afield.v1.Terminals`、`afield.v1.Device`、`afield.v1.Logs`、`afield.v1.Previews`），本机免配对。
+  - `RemoteMesh`（云端边缘 Router，仅显式上线后连接）：`afield.v1.DeviceAdmin` + 7 个业务服务，由 `DeviceGate` 强制执行 `encrypted`（仅已配对 `Noise_IK` 密封隧道 + 实时吊销）/ `normal`（客户端隧道 + 可选 `allow_mcp`）安全边界。
+- **第一方 AAP v0.1 多 Agent 中枢**：复合会话 ID（`<agent_id>:<native_session_id>`）、`ext["afield/*"]` 置顶/排序/归属叠加、10 分钟无侵入会话列表刷新、全局闲置休眠与自动唤醒、CC Switch（`~/.cc-switch`）直读直写与订阅用量查询。
 - Codex 异步提问可以选择选项、填写自己的答案或跳过，等待回答期间仍可继续发消息。回答会发给正在运行的任务，任务已结束时会开始新一轮。重新打开会话后仍可回答未处理的问题，已回答或跳过的表单不会重复出现。
 - 新建对话时，Connector 不给任何 Agent 预设标题，反重力、DSH 等可自行命名。Codex 默认在首轮成功后额外调用一次当前模型生成标题。关闭、生成失败或本机 Codex 不支持时保留预览。手动命名的对话和已有对话不受影响。详见[会话标题设置](../docs/api/v3-session-titles.md)。
 - **SQLite 双库物理分离（`0600` + WAL）**：`state.db` 仅保存不可重建真相与 Sidecar（严禁写入消息正文）；`cache/cache.db` 保存可随时清空重建的扫描/能力/会话列表缓存。
 - **跨设备 Commit-Reveal SAS 配对**：8 位 Crockford Base32 核对码（仅设备侧可见）、防暴力枚举退避锁、实时吊销立即中止在途 RPC / 流。
-- **双接口与单实例互斥**：`aa-connector serve --rpc [--shutdown-on-stdin-close]`（单行 `ready` JSON 握手，日志不污染 stdio）与单写入者 CLI；按 `dataDir` 使用原子 `wx` 锁 + `LocalAdmin/status` 活体探活互斥。
-- **代码即契约**：`generated/aa-v3-connector.meshcall.json` 与 `generated/clients/*.ts` 由 `meshcall generate` 自动生成并随 CI 校验防漂移。
+- **双接口与单实例互斥**：`afield-connector serve --rpc [--shutdown-on-stdin-close]`（单行 `ready` JSON 握手，日志不污染 stdio）与单写入者 CLI；按 `dataDir` 使用原子 `wx` 锁 + `LocalAdmin/status` 活体探活互斥。
+- **代码即契约**：`generated/afield-v1-connector.meshcall.json` 与 `generated/clients/*.ts` 由 `meshcall generate` 自动生成并随 CI 校验防漂移。
 
 ## 构建、校验与运行
 
@@ -38,11 +38,11 @@ corepack yarn contracts:check
 node dist/src/cli.js serve --rpc --shutdown-on-stdin-close [--data-dir <dir>]
 ```
 
-就绪后仅向 `stdout` 输出单行 `{ v: 1, event: "ready", router_url, http_url, admin_token, local_tunnel, ... }`，之后所有控制操作通过本机 Router 调用 `aa.v3.LocalAdmin` 与业务 7 服务。
+就绪后仅向 `stdout` 输出单行 `{ v: 1, event: "ready", router_url, http_url, admin_token, local_tunnel, ... }`，之后所有控制操作通过本机 Router 调用 `afield.v1.LocalAdmin` 与业务 7 服务。
 
 ### 常用 CLI 命令
 
-默认数据目录为 `~/.agents-anywhere/connector-v3`（可通过 `--data-dir` 或 `AA_CONNECTOR_DATA_DIR` 覆盖）；添加 `--json` 输出机器可读 `{ ok, data | error }` / NDJSON。
+默认数据目录为 `~/.afield/connector-v3`（可通过 `--data-dir` 或 `AFIELD_CONNECTOR_DATA_DIR` 覆盖）；添加 `--json` 输出机器可读 `{ ok, data | error }` / NDJSON。
 
 ```bash
 node dist/src/cli.js serve [--replace]
@@ -71,6 +71,6 @@ node dist/src/cli.js local-token [--scopes s1,s2] [--tunnel]
 
 ## 相关文档
 
-- [AA v3 新版全栈架构整理方案](../docs/v3/next-architecture-proposal.md)
+- [Afield v3 新版全栈架构整理方案](../docs/v3/next-architecture-proposal.md)
 - [v3 CI/CD 编译与发布指南](../docs/v3/release-cicd.md)
-- [跨语言 SAS 测试向量](../contracts/aa-v3/sas-vectors.json)
+- [跨语言 SAS 测试向量](../contracts/afield-v1/sas-vectors.json)

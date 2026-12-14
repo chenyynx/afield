@@ -7,21 +7,21 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from aa_control.app import create_app
-from aa_control.core.config import (
+from afield_control.app import create_app
+from afield_control.core.config import (
     ApnsConfig,
     JPushConfig,
     PushConfig,
     _parse_jpush_env,
 )
-from aa_control.core.models import PushNotificationRequest
-from aa_control.core.push import (
+from afield_control.core.models import PushNotificationRequest
+from afield_control.core.push import (
     ENCRYPTED_PUSH_TITLE,
     GENERIC_ENCRYPTED_ALERTS,
     resolve_device_color_id,
     validate_mobile_push_token,
 )
-from aa_control.infra.push import (
+from afield_control.infra.push import (
     ApnsSender,
     JPushSender,
     PlatformPushProvider,
@@ -30,7 +30,7 @@ from aa_control.infra.push import (
     PushRetryableError,
     PushTokenInvalidError,
 )
-from aa_control.infra.push.payload import build_apns_payload, build_jpush_payload, build_notice
+from afield_control.infra.push.payload import build_apns_payload, build_jpush_payload, build_notice
 
 
 def _sample_envelope(
@@ -60,36 +60,36 @@ def _sample_envelope(
 
 def test_jpush_config_and_env_parsing(monkeypatch, tmp_path) -> None:
     for key in (
-        "AA_CONTROL_JPUSH_APP_KEY",
-        "AA_CONTROL_JPUSH_MASTER_SECRET",
-        "AA_CONTROL_JPUSH_MASTER_SECRET_PATH",
-        "AA_CONTROL_JPUSH_ENDPOINT",
-        "AA_CONTROL_JPUSH_APNS_PRODUCTION",
-        "AA_CONTROL_JPUSH_ANDROID_CHANNEL_HIGH",
-        "AA_CONTROL_JPUSH_ANDROID_CHANNEL_DEFAULT",
-        "AA_CONTROL_JPUSH_THIRD_PARTY_CHANNEL_JSON",
-        "AA_CONTROL_JPUSH_CLASSIFICATION",
-        "AA_CONTROL_JPUSH_TIMEOUT",
+        "AFIELD_CONTROL_JPUSH_APP_KEY",
+        "AFIELD_CONTROL_JPUSH_MASTER_SECRET",
+        "AFIELD_CONTROL_JPUSH_MASTER_SECRET_PATH",
+        "AFIELD_CONTROL_JPUSH_ENDPOINT",
+        "AFIELD_CONTROL_JPUSH_APNS_PRODUCTION",
+        "AFIELD_CONTROL_JPUSH_ANDROID_CHANNEL_HIGH",
+        "AFIELD_CONTROL_JPUSH_ANDROID_CHANNEL_DEFAULT",
+        "AFIELD_CONTROL_JPUSH_THIRD_PARTY_CHANNEL_JSON",
+        "AFIELD_CONTROL_JPUSH_CLASSIFICATION",
+        "AFIELD_CONTROL_JPUSH_TIMEOUT",
     ):
         monkeypatch.delenv(key, raising=False)
 
     assert _parse_jpush_env() is None
 
     # Partial config fails fast.
-    monkeypatch.setenv("AA_CONTROL_JPUSH_APP_KEY", "app_key_123")
+    monkeypatch.setenv("AFIELD_CONTROL_JPUSH_APP_KEY", "app_key_123")
     with pytest.raises(ValueError, match="partially configured"):
         _parse_jpush_env()
 
     # Secret read from file + OEM third_party_channel + classification.
     secret_file = tmp_path / "jpush.secret"
     secret_file.write_text("master_secret_xyz\n", encoding="utf-8")
-    monkeypatch.setenv("AA_CONTROL_JPUSH_MASTER_SECRET_PATH", str(secret_file))
-    monkeypatch.setenv("AA_CONTROL_JPUSH_APNS_PRODUCTION", "false")
+    monkeypatch.setenv("AFIELD_CONTROL_JPUSH_MASTER_SECRET_PATH", str(secret_file))
+    monkeypatch.setenv("AFIELD_CONTROL_JPUSH_APNS_PRODUCTION", "false")
     monkeypatch.setenv(
-        "AA_CONTROL_JPUSH_THIRD_PARTY_CHANNEL_JSON",
+        "AFIELD_CONTROL_JPUSH_THIRD_PARTY_CHANNEL_JSON",
         json.dumps({"xiaomi": {"channel_id": "mi_high"}, "huawei": {"importance": "NORMAL"}}),
     )
-    monkeypatch.setenv("AA_CONTROL_JPUSH_CLASSIFICATION", "1")
+    monkeypatch.setenv("AFIELD_CONTROL_JPUSH_CLASSIFICATION", "1")
     cfg = _parse_jpush_env()
     assert cfg is not None
     assert cfg.app_key == "app_key_123"
@@ -103,11 +103,11 @@ def test_jpush_config_and_env_parsing(monkeypatch, tmp_path) -> None:
     assert "master_secret_xyz" not in repr(cfg)
 
     # Invalid classification or non-object JSON rejected.
-    monkeypatch.setenv("AA_CONTROL_JPUSH_CLASSIFICATION", "9")
+    monkeypatch.setenv("AFIELD_CONTROL_JPUSH_CLASSIFICATION", "9")
     with pytest.raises(ValueError, match="classification"):
         _parse_jpush_env()
-    monkeypatch.setenv("AA_CONTROL_JPUSH_CLASSIFICATION", "0")
-    monkeypatch.setenv("AA_CONTROL_JPUSH_THIRD_PARTY_CHANNEL_JSON", '["not-an-object"]')
+    monkeypatch.setenv("AFIELD_CONTROL_JPUSH_CLASSIFICATION", "0")
+    monkeypatch.setenv("AFIELD_CONTROL_JPUSH_THIRD_PARTY_CHANNEL_JSON", '["not-an-object"]')
     with pytest.raises(ValueError, match="JSON object"):
         _parse_jpush_env()
 
@@ -120,8 +120,8 @@ def test_build_jpush_payload_android_and_ios_including_encrypted_redline() -> No
         platform="android",
         registration_id=android_env.push_token,
         job_id=android_env.job_id,
-        android_channel_high="aa_alerts",
-        android_channel_default="aa_activity",
+        android_channel_high="afield_alerts",
+        android_channel_default="afield_activity",
         third_party_channel={"xiaomi": {"channel_id": "mi_alerts"}},
         classification=1,
     )
@@ -130,14 +130,14 @@ def test_build_jpush_payload_android_and_ios_including_encrypted_redline() -> No
     android_notif = android_payload["notification"]["android"]
     assert android_notif["title"] == "Run npm test?"
     assert android_notif["alert"] == "Claude Code · MacBook Pro"
-    assert android_notif["channel_id"] == "aa_alerts"
+    assert android_notif["channel_id"] == "afield_alerts"
     assert android_notif["priority"] == 1
     assert android_notif["extras"] == {
-        "aa_v": 1,
-        "aa_event_type": "approval",
-        "aa_device_id": "dev_abc",
-        "aa_encrypted": False,
-        "aa_session_id": "claude:sess_42",
+        "afield_v": 1,
+        "afield_event_type": "approval",
+        "afield_device_id": "dev_abc",
+        "afield_encrypted": False,
+        "afield_session_id": "claude:sess_42",
     }
     assert android_payload["options"]["time_to_live"] == 86400
     assert android_payload["options"]["classification"] == 1
@@ -168,8 +168,8 @@ def test_build_jpush_payload_android_and_ios_including_encrypted_redline() -> No
         job_id=rich_env.job_id,
     )
     assert jpush_ios["notification"]["ios"]["mutable-content"] is True
-    assert jpush_ios["notification"]["ios"]["extras"]["aa_agent_id"] == "antigravity"
-    assert jpush_ios["notification"]["ios"]["extras"]["aa_device_color"] == "crimson"
+    assert jpush_ios["notification"]["ios"]["extras"]["afield_agent_id"] == "antigravity"
+    assert jpush_ios["notification"]["ios"]["extras"]["afield_device_color"] == "crimson"
 
     jpush_android = build_jpush_payload(
         rich_notice,
@@ -177,8 +177,8 @@ def test_build_jpush_payload_android_and_ios_including_encrypted_redline() -> No
         registration_id="jpush_reg_android_rich",
         job_id=rich_env.job_id,
     )
-    assert jpush_android["notification"]["android"]["extras"]["aa_agent_id"] == "antigravity"
-    assert jpush_android["notification"]["android"]["extras"]["aa_device_color"] == "crimson"
+    assert jpush_android["notification"]["android"]["extras"]["afield_agent_id"] == "antigravity"
+    assert jpush_android["notification"]["android"]["extras"]["afield_device_color"] == "crimson"
 
     apns_rich = build_apns_payload(rich_notice)
     assert apns_rich["aps"]["mutable-content"] == 1
@@ -223,7 +223,7 @@ def test_build_jpush_payload_android_and_ios_including_encrypted_redline() -> No
         registration_id=activity_env.push_token,
         job_id=activity_env.job_id,
     )
-    assert activity_payload["notification"]["android"]["channel_id"] == "aa_activity"
+    assert activity_payload["notification"]["android"]["channel_id"] == "afield_activity"
     assert activity_payload["notification"]["android"]["priority"] == 0
     assert activity_payload["options"]["time_to_live"] == 3600
 
@@ -248,8 +248,8 @@ def test_build_jpush_payload_android_and_ios_including_encrypted_redline() -> No
     assert "secret_sess" not in serialized
     assert enc_payload["notification"]["android"]["title"] == ENCRYPTED_PUSH_TITLE
     assert enc_payload["notification"]["android"]["alert"] == GENERIC_ENCRYPTED_ALERTS["approval"]
-    assert enc_payload["notification"]["android"]["extras"]["aa_encrypted"] is True
-    assert "aa_session_id" not in enc_payload["notification"]["android"]["extras"]
+    assert enc_payload["notification"]["android"]["extras"]["afield_encrypted"] is True
+    assert "afield_session_id" not in enc_payload["notification"]["android"]["extras"]
 
     # 4) iOS via JPush includes APNs alert dict, badge, sound, thread-id, interruption-level, and apns_production.
     ios_env = _sample_envelope(platform="ios", event_type="approval", encrypted=False, token="reg_ios_999")

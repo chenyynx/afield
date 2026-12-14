@@ -17,7 +17,7 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { AapError } from "@anywhere-labs/aap";
+import { AapError } from "@afield/aap";
 
 import {
   WbipcClient,
@@ -338,7 +338,7 @@ export class WorkBuddyChannel implements WorkBuddyTransport {
     this.configDir = initialTarget.configDir;
     this.explicitTargetDeviceId =
       options.targetDeviceId?.trim() || this.env.WORKBUDDY_TARGET_DEVICE_ID?.trim() || undefined;
-    this.deviceName = options.deviceName?.trim() || `Agents Anywhere (${os.hostname()})`;
+    this.deviceName = options.deviceName?.trim() || `Afield (${os.hostname()})`;
     this.connectWbipcFn =
       options.connectWbipc ??
       ((signal) =>

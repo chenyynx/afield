@@ -37,7 +37,7 @@
 
 ## 连接器和运行时
 
-- [ ] 已备份的 legacy Connector directory 按文档迁移到了 `~/.agents-anywhere`。
+- [ ] 已备份的 legacy Connector directory 按文档迁移到了 `~/.afield`。
 - [ ] 已接受废弃 SQLite sync state 被移除，并且 resync 成功。
 - [ ] 如果有 override，Connector config 使用 `statePath`/`AGENT_CONNECTOR_STATE_FILE`。
 - [ ] Connector auth、ingest、WebSocket、attachment、transfer 和 relay URL 都使用 v2 helpers。

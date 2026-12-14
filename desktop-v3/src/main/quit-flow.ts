@@ -1,7 +1,7 @@
 /**
  * Quit confirmation & graceful shutdown flow for `desktop-v3`.
  *
- * Mirrors AA v2's safety behavior with Electron-decoupled logic for full unit testability:
+ * Mirrors Afield v2's safety behavior with Electron-decoupled logic for full unit testability:
  * - User-initiated quits (tray menu, Cmd+Q / File->Quit, Dock Quit) prompt with a clear warning
  *   because quitting takes the local Connector offline (closing the window keeps it in the tray).
  * - Deduplicates concurrent confirmation dialogs so repeated Cmd+Q presses never stack prompts.
@@ -29,7 +29,7 @@ export function buildQuitDialogContent(
   tr: (zh: string, en: string) => string,
   ownership: DesktopOwnershipMode,
 ): QuitDialogContent {
-  const title = tr("退出 Agents Anywhere？", "Quit Agents Anywhere?");
+  const title = tr("退出 Afield？", "Quit Afield?");
   const detail =
     ownership === "attached"
       ? tr(

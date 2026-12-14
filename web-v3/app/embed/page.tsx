@@ -1,7 +1,7 @@
 "use client"
 
-// Single static entry point for `AA_MOBILE_EMBED=1` (`ios-v3` `aa-app://app/` & `android-v3` `WebViewAssetLoader`).
-// Responds to `aa.native/3` `chrome.route` messages to switch between the 4 lazy-loaded views
+// Single static entry point for `AFIELD_MOBILE_EMBED=1` (`ios-v3` `afield-app://app/` & `android-v3` `WebViewAssetLoader`).
+// Responds to `afield.native/3` `chrome.route` messages to switch between the 4 lazy-loaded views
 // (`chat`, `panel`, `device`, `drive`) with zero white flash and zero full-page reloads.
 
 import dynamic from "next/dynamic"
@@ -17,8 +17,8 @@ import type { MockHarnessController } from "@/lib/mobile-embed/mock-harness"
 function EmbedViewFallback() {
   return (
     <div
-      className="aa-mobile-embed-root flex min-h-56 items-center justify-center p-6 text-muted-foreground"
-      style={{ paddingTop: "calc(var(--aa-inset-top, 0px) + 3rem)" }}
+      className="afield-mobile-embed-root flex min-h-56 items-center justify-center p-6 text-muted-foreground"
+      style={{ paddingTop: "calc(var(--afield-inset-top, 0px) + 3rem)" }}
     >
       <LoaderCircleIcon className="size-5 animate-spin" />
     </div>
@@ -32,7 +32,7 @@ const loadEmbedDeviceSettingsView = () => import("@/components/mobile-embed/embe
 const loadEmbedDriveView = () => import("@/components/mobile-embed/embed-drive-view")
 const loadEmbedProvidersView = () => import("@/components/mobile-embed/embed-providers-view")
 
-// Eagerly warm all 6 local `aa-app://` view chunks in the background as soon as the runtime boots,
+// Eagerly warm all 6 local `afield-app://` view chunks in the background as soon as the runtime boots,
 // eliminating lazy chunk waterfalls and blank frames when opening conversations, panel sheets, or settings subpages.
 if (typeof window !== "undefined") {
   void loadEmbedChatView()

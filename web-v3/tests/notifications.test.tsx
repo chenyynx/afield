@@ -126,11 +126,11 @@ describe("notifications core logic & settings", () => {
   })
 
   it("formats document.title badge prefixes without stacking and caps at 99+", () => {
-    expect(formatDocumentTitleWithBadge("Agents Anywhere", 0)).toBe("Agents Anywhere")
-    expect(formatDocumentTitleWithBadge("Agents Anywhere", 3)).toBe("(3) Agents Anywhere")
-    expect(formatDocumentTitleWithBadge("(3) Agents Anywhere", 5)).toBe("(5) Agents Anywhere")
-    expect(formatDocumentTitleWithBadge("(5) Agents Anywhere", 140)).toBe("(99+) Agents Anywhere")
-    expect(formatDocumentTitleWithBadge("(99+) Agents Anywhere", 0)).toBe("Agents Anywhere")
+    expect(formatDocumentTitleWithBadge("Afield", 0)).toBe("Afield")
+    expect(formatDocumentTitleWithBadge("Afield", 3)).toBe("(3) Afield")
+    expect(formatDocumentTitleWithBadge("(3) Afield", 5)).toBe("(5) Afield")
+    expect(formatDocumentTitleWithBadge("(5) Afield", 140)).toBe("(99+) Afield")
+    expect(formatDocumentTitleWithBadge("(99+) Afield", 0)).toBe("Afield")
   })
 
   it("decodes unpadded base64url VAPID public keys into Uint8Array", () => {
@@ -194,7 +194,7 @@ describe("notifications core logic & settings", () => {
           body: "Claude Code · Mac",
           event_type: "approval",
           url: "/sessions/dev_1/claude%3As1",
-          tag: "aa-approval-1",
+          tag: "afield-approval-1",
         }),
       },
       waitUntil: (p: Promise<unknown>) => waitPromises.push(p),
@@ -213,7 +213,7 @@ describe("notifications core logic & settings", () => {
     // 2) Push when a focused visible tab is ALREADY on that exact session is suppressed
     mockClients = [
       {
-        url: "https://aa.example.test/sessions/dev_1/claude%3As1",
+        url: "https://afield.example.test/sessions/dev_1/claude%3As1",
         focused: true,
         visibilityState: "visible",
         focus,
@@ -246,7 +246,7 @@ describe("notifications core logic & settings", () => {
     expect(close).toHaveBeenCalledTimes(1)
     expect(focus).toHaveBeenCalledTimes(1)
     expect(postMessage).toHaveBeenCalledWith({
-      type: "aa-notification-navigate",
+      type: "afield-notification-navigate",
       url: "/sessions/dev_1/claude%3As1",
     })
 

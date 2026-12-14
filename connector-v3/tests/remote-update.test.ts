@@ -16,7 +16,7 @@ function makeTempDir(prefix: string): string {
 }
 
 test("ConnectorHost remote update bridge: standalone unsupported -> Desktop attach -> start/progress/cancel/ready/install -> detach reset", { timeout: 30_000 }, async () => {
-  const dataDir = makeTempDir("aa-remote-update-");
+  const dataDir = makeTempDir("afield-remote-update-");
   const host = new ConnectorHost({
     dataDir,
     mode: "rpc",
@@ -175,7 +175,7 @@ test("ConnectorHost remote update bridge: standalone unsupported -> Desktop atta
 });
 
 test("DeviceService strictly blocks collaborators from remote update RPCs and omits update from collaborator watch", async () => {
-  const dir = makeTempDir("aa-remote-update-acl-");
+  const dir = makeTempDir("afield-remote-update-acl-");
   const stateDb = new StateDb(dir);
   const service = new DeviceService({
     stateDb,

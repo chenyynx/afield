@@ -1,3 +1,3 @@
-module github.com/anywhere-labs/agents-anywhere/orches-cli
+module github.com/chenyynx/afield/orches-cli
 
 go 1.24

@@ -1,9 +1,9 @@
 /**
  * Desktop Factory Reset engine (`desktop-v3`):
  *
- * Completely wipes all local Agents Anywhere & AI state (tokens, OS-keychain sealed secrets,
+ * Completely wipes all local Afield & AI state (tokens, OS-keychain sealed secrets,
  * E2EE private keys, device_trust pins, drafts, preferences, caches, logs, side-browser partition,
- * Connector `state.db` / `cache.db`, and Agents Anywhere scratch workspaces) while NEVER touching
+ * Connector `state.db` / `cache.db`, and Afield scratch workspaces) while NEVER touching
  * the user's own project directories or third-party AI CLI home configs.
  *
  * Pre-flight guard: stops local Connector (managed or attached) and verifies `connector.lock` is
@@ -78,7 +78,7 @@ export function sanitizeBackupPayload(
       }))
     : [];
   return {
-    format: "agents-anywhere-desktop-backup",
+    format: "afield-desktop-backup",
     version: 1,
     excludesSecrets: true,
     exportedAt: payload.exportedAt || new Date().toISOString(),

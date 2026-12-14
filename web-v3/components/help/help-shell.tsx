@@ -1,6 +1,6 @@
 "use client"
 
-// Standalone Help Center frame modeled on Tokens Anywhere's DocsShell + Anywhere UI:
+// Standalone Help Center frame modeled on Tokens Anywhere's DocsShell + Afield UI:
 // reachable both when signed out (from `/sign-in`) and when signed in or offline on Desktop
 // (from the bottom-left sidebar menu and ⌘K), with instant offline search and clean return path.
 

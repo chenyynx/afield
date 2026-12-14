@@ -139,7 +139,7 @@ export default function EmbedDeviceSettingsView({ route }: { route: BridgeRoute 
   return (
     <main
       data-embed-view="device_settings"
-      className="aa-mobile-embed-settings bg-background text-foreground min-h-full w-full min-w-0"
+      className="afield-mobile-embed-settings bg-background text-foreground min-h-full w-full min-w-0"
     >
       <DeviceSettingsDialog
         open

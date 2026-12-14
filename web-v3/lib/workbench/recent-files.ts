@@ -6,7 +6,7 @@ import { canonicalFileTabPathKey, stripWindowsUriLeadingSlash } from "@/lib/work
 
 const MAX_RECENT_FILES = 8
 
-const storageKey = (deviceId: string, sessionId: string) => `aa-v3.recent-files.${deviceId}.${sessionId}`
+const storageKey = (deviceId: string, sessionId: string) => `afield-v1.recent-files.${deviceId}.${sessionId}`
 
 export interface RecentFile {
   path: string

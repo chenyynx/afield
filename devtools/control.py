@@ -26,7 +26,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL_DIR = Path(
-    os.environ.get("AGENTS_ANYWHERE_LOCAL_DIR", str(ROOT / ".local-dev"))
+    os.environ.get("AFIELD_LOCAL_DIR", str(ROOT / ".local-dev"))
 ).expanduser()
 LOG_DIR = LOCAL_DIR / "logs"
 LOCAL_UP_PID_FILE = LOCAL_DIR / "run" / "local-up.pid"
@@ -36,12 +36,12 @@ HTML_FILE = Path(__file__).with_name("index.html")
 DESKTOP_DIR = ROOT / "desktop-workbench"
 DESKTOP_RENDERER_DIR = DESKTOP_DIR / "renderer"
 
-LEGACY_STACK_SESSION = "aa-local-stack"
-LEGACY_CONNECTOR_SESSION = "aa-source-connector"
-SERVER_SESSION = "aa-dev-server"
-WEB_SESSION = "aa-dev-web"
-CONNECTOR_SESSION = "aa-dev-connector"
-DESKTOP_SESSION = "aa-desktop-workbench"
+LEGACY_STACK_SESSION = "afield-local-stack"
+LEGACY_CONNECTOR_SESSION = "afield-source-connector"
+SERVER_SESSION = "afield-dev-server"
+WEB_SESSION = "afield-dev-web"
+CONNECTOR_SESSION = "afield-dev-connector"
+DESKTOP_SESSION = "afield-desktop-workbench"
 
 SERVER_PORT = 8000
 WEB_PORT = 5174
@@ -49,19 +49,19 @@ DESKTOP_PORT = 5184
 POSTGRES_PORT = 55432
 REDIS_PORT = 56379
 CONTROL_PORT = 8765
-LISTEN_HOST = os.environ.get("AGENTS_ANYWHERE_LISTEN_HOST", "0.0.0.0")
+LISTEN_HOST = os.environ.get("AFIELD_LISTEN_HOST", "0.0.0.0")
 
 SERVER_URL = f"http://127.0.0.1:{SERVER_PORT}"
 WEB_URL = f"http://127.0.0.1:{WEB_PORT}"
 DESKTOP_URL = f"http://127.0.0.1:{DESKTOP_PORT}"
 API_NAMESPACE = "/api/v2"
 POSTGRES_PASSWORD = os.environ.get(
-    "POSTGRES_PASSWORD", "agents_anywhere_dev_password"
+    "POSTGRES_PASSWORD", "afield_dev_password"
 )
 DB_URL = os.environ.get(
     "AGENT_SERVER_DB_URL",
-    f"postgresql+asyncpg://agents_anywhere:{POSTGRES_PASSWORD}"
-    f"@127.0.0.1:{POSTGRES_PORT}/agents_anywhere",
+    f"postgresql+asyncpg://afield:{POSTGRES_PASSWORD}"
+    f"@127.0.0.1:{POSTGRES_PORT}/afield",
 )
 REDIS_URL = os.environ.get(
     "AGENT_SERVER_REDIS_URL", f"redis://127.0.0.1:{REDIS_PORT}/0"
@@ -91,7 +91,7 @@ def decode_connector_credential(raw: str) -> dict[str, str]:
         raise DevControlError("Invalid Connector credential") from exc
     if not isinstance(payload, dict):
         raise DevControlError("Invalid Connector credential payload")
-    if payload.get("type") != "agents-anywhere.connector-credentials":
+    if payload.get("type") != "afield.connector-credentials":
         raise DevControlError("Unsupported Connector credential type")
     if payload.get("version") != 1:
         raise DevControlError("Unsupported Connector credential version")
@@ -495,7 +495,7 @@ def stop_connector() -> None:
         if _process_cwd(pid) == connector_cwd.resolve()
         and (
             "connector.cli start" in _process_command(pid)
-            or "anywhere-cli start" in _process_command(pid)
+            or "afield-cli start" in _process_command(pid)
         )
     }
     candidate_groups = _process_group_ids(candidates)
@@ -566,8 +566,8 @@ def ensure_infrastructure() -> None:
     environment = os.environ.copy()
     environment.update(
         {
-            "AGENTS_ANYWHERE_POSTGRES_PORT": str(POSTGRES_PORT),
-            "AGENTS_ANYWHERE_REDIS_PORT": str(REDIS_PORT),
+            "AFIELD_POSTGRES_PORT": str(POSTGRES_PORT),
+            "AFIELD_REDIS_PORT": str(REDIS_PORT),
             "POSTGRES_PASSWORD": POSTGRES_PASSWORD,
         }
     )
@@ -642,7 +642,7 @@ def start_web() -> None:
         cwd=ROOT / "web-next",
         command=[
             "env",
-            f"AGENTS_ANYWHERE_API={SERVER_URL}",
+            f"AFIELD_API={SERVER_URL}",
             "corepack",
             "yarn",
             "exec",
@@ -741,9 +741,9 @@ def start_desktop() -> None:
         command=[
             "env",
             f"WORKBENCH_API_ORIGIN={SERVER_URL}",
-            f"AGENTS_ANYWHERE_API={SERVER_URL}",
+            f"AFIELD_API={SERVER_URL}",
             f"WORKBENCH_API_NAMESPACE={API_NAMESPACE}",
-            f"AGENTS_ANYWHERE_API_NAMESPACE={API_NAMESPACE}",
+            f"AFIELD_API_NAMESPACE={API_NAMESPACE}",
             f"WORKBENCH_OAUTH_WEB_ORIGIN={WEB_URL}",
             f"WORKBENCH_WEB_PORT={DESKTOP_PORT}",
             *_desktop_runtime_command(),
@@ -930,7 +930,7 @@ def perform_restart(target: str, credential: str | None = None) -> None:
 
 
 class DevControlHandler(BaseHTTPRequestHandler):
-    server_version = "AgentsAnywhereDevControl/1"
+    server_version = "AfieldDevControl/1"
 
     def do_GET(self) -> None:  # noqa: N802
         if not self._request_allowed():
@@ -1024,7 +1024,7 @@ def serve(host: str, port: int) -> None:
     if host not in {"127.0.0.1", "localhost"}:
         raise DevControlError("Dev Control may only listen on localhost")
     server = ThreadingHTTPServer((host, port), DevControlHandler)
-    print(f"Agents Anywhere Dev Control: http://{host}:{server.server_port}")
+    print(f"Afield Dev Control: http://{host}:{server.server_port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -1034,7 +1034,7 @@ def serve(host: str, port: int) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Agents Anywhere dev process control")
+    parser = argparse.ArgumentParser(description="Afield dev process control")
     subparsers = parser.add_subparsers(dest="command")
     serve_parser = subparsers.add_parser("serve")
     serve_parser.add_argument("--host", default="127.0.0.1")

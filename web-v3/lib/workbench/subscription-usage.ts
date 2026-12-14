@@ -106,7 +106,7 @@ const EMPTY_ENTRY: SubscriptionUsageEntry = {
 
 // ── Client-side localStorage warm cache (non-secret quota snapshots only) ───────────────────────────────────────
 
-const PERSISTED_USAGE_KEY = "aa-v3.subscription-usage-cache"
+const PERSISTED_USAGE_KEY = "afield-v1.subscription-usage-cache"
 const MAX_PERSISTED_ENTRIES = 32
 
 interface PersistedUsageRecord {
@@ -515,7 +515,7 @@ export function useSubscriptionUsage({
 
 // ── Per-(device, agent) Model Picker usage disclosure persistence ────────────────────────────────────────────────
 
-const PICKER_USAGE_EXPANDED_KEY = "aa-v3.picker-usage-expanded"
+const PICKER_USAGE_EXPANDED_KEY = "afield-v1.picker-usage-expanded"
 const expandedListeners = new Set<() => void>()
 let expandedRev = 0
 

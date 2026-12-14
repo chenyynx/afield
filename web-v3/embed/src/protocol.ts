@@ -1,12 +1,12 @@
-// `aa.render/2`: the bridge between the native iOS / Android apps and this WebView render bundle
+// `afield.render/2`: the bridge between the native iOS / Android apps and this WebView render bundle
 // (docs/v3/mobile-bridge.md). This file is the single source of truth for the wire format: native code mirrors it,
 // and `embed/protocol.schema.json` is generated from it (`corepack yarn embed:schema`).
 //
 // Channels (doc §1):
-//   web → native   iOS      window.webkit.messageHandlers.aa.postMessage(obj)
-//                  Android  window.AndroidAA.postMessage(JSON.stringify(obj))
+//   web → native   iOS      window.webkit.messageHandlers.afield.postMessage(obj)
+//                  Android  window.AndroidAfield.postMessage(JSON.stringify(obj))
 //                  browser  window.parent.postMessage(obj, "*")
-//   native → web   iOS / Android  window.aa.receive(<json>)      browser  window.postMessage(obj, "*")
+//   native → web   iOS / Android  window.afield.receive(<json>)      browser  window.postMessage(obj, "*")
 //
 // Every message is `{ v: 2, type, ... }`, snake_case fields, bytes as standard base64. The bundle posts `ready` first;
 // native queues everything until it has seen `ready`, and coalesces one frame's (~16 ms) messages into one `batch`.
@@ -22,7 +22,7 @@ import type {
 
 export type { Control, Message, WatchEvent }
 
-export const PROTOCOL = "aa.render/2"
+export const PROTOCOL = "afield.render/2"
 export const PROTOCOL_VERSION = 2
 
 /** What this bundle can do, sent in `ready.capabilities`. Native may hide features the bundle does not list. */
@@ -87,7 +87,7 @@ export interface ViewConversationMessage extends Envelope<"view.conversation"> {
   me?: string
 }
 
-/** One `aa.v3.Sessions/watch` WatchEvent, forwarded as is (`snapshot` / `message` / `item` / `session` / `control`). */
+/** One `afield.v1.Sessions/watch` WatchEvent, forwarded as is (`snapshot` / `message` / `item` / `session` / `control`). */
 export interface ConversationEventMessage extends Envelope<"conversation.event"> {
   session_id: string
   event: WatchEvent
@@ -140,7 +140,7 @@ interface TermTarget {
   terminal_id?: string
 }
 
-/** `aa.v3.Terminals/attach` output frames, forwarded (data = base64). */
+/** `afield.v1.Terminals/attach` output frames, forwarded (data = base64). */
 export interface TermSnapshotMessage extends Envelope<"term.snapshot">, TermTarget {
   data: string
   seq: number

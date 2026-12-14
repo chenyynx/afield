@@ -1,4 +1,4 @@
-// The bundle's end of `aa.render/2` (docs/v3/mobile-bridge.md §1): picks the channel the page runs in, posts web →
+// The bundle's end of `afield.render/2` (docs/v3/mobile-bridge.md §1): picks the channel the page runs in, posts web →
 // native messages, unpacks native → web messages (`batch` included) and routes them by type. Framework-free so it is
 // tested without a DOM (tests/embed-bridge.test.ts).
 
@@ -18,7 +18,7 @@ export type Channel = "ios" | "android" | "browser" | "none"
 /** The globals the channels live on (window in the page; a fake in tests). */
 export interface BridgeHost {
   webkit?: { messageHandlers?: { aa?: { postMessage(message: unknown): void } } }
-  AndroidAA?: { postMessage(json: string): void }
+  AndroidAfield?: { postMessage(json: string): void }
   parent?: { postMessage(message: unknown, targetOrigin: string): void } | unknown
   addEventListener?(type: "message", listener: (event: { data: unknown; source?: unknown }) => void): void
   removeEventListener?(type: "message", listener: (event: { data: unknown; source?: unknown }) => void): void
@@ -27,7 +27,7 @@ export interface BridgeHost {
 
 export function detectChannel(host: BridgeHost): Channel {
   if (host.webkit?.messageHandlers?.aa) return "ios"
-  if (host.AndroidAA && typeof host.AndroidAA.postMessage === "function") return "android"
+  if (host.AndroidAfield && typeof host.AndroidAfield.postMessage === "function") return "android"
   if (host.addEventListener) return "browser"
   return "none"
 }
@@ -62,7 +62,7 @@ export class Bridge {
     this.channel = opts.channel ?? detectChannel(opts.host)
   }
 
-  /** Install `window.aa.receive` (and the browser `message` listener). Call once, before `ready`. */
+  /** Install `window.afield.receive` (and the browser `message` listener). Call once, before `ready`. */
   install(): this {
     const receive = (message: unknown) => this.receive(message)
     this.host.aa = { receive, bridge: this }
@@ -97,7 +97,7 @@ export class Bridge {
         host.webkit!.messageHandlers!.aa!.postMessage(full)
         return
       case "android":
-        host.AndroidAA!.postMessage(JSON.stringify(full))
+        host.AndroidAfield!.postMessage(JSON.stringify(full))
         return
       case "browser": {
         const parent = host.parent as { postMessage?: (m: unknown, o: string) => void } | undefined
@@ -122,7 +122,7 @@ export class Bridge {
     return () => void this.any.delete(handler)
   }
 
-  /** `window.aa.receive`: an object, or its JSON. `batch` is unpacked in order. */
+  /** `window.afield.receive`: an object, or its JSON. `batch` is unpacked in order. */
   receive(raw: unknown) {
     let message: unknown = raw
     if (typeof raw === "string") {
@@ -158,11 +158,11 @@ export class Bridge {
       h(message)
     } catch (error) {
       // One bad handler must not stop the rest of a batch.
-      console.error(`[aa.render] handler for ${message.type} failed`, error)
+      console.error(`[afield.render] handler for ${message.type} failed`, error)
     }
   }
 
   private drop(reason: string, raw: unknown) {
-    ;(this.opts.onDrop ?? ((r: string) => console.warn(`[aa.render] dropped message: ${r}`)))(reason, raw)
+    ;(this.opts.onDrop ?? ((r: string) => console.warn(`[afield.render] dropped message: ${r}`)))(reason, raw)
   }
 }

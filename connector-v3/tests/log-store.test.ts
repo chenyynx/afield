@@ -7,7 +7,7 @@ import test from "node:test";
 import { type LogEntry, LogStore } from "../src/index.js";
 
 function makeTempDir(t: test.TestContext): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-connector-v3-logs-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-connector-v3-logs-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }

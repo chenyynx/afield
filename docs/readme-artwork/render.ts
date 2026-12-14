@@ -99,7 +99,7 @@ try {
       `readme-hero-${locale}`,
       1300,
       `
-      <div class="wordmark">Agents Anywhere</div>
+      <div class="wordmark">Afield</div>
       <h1>${title}</h1>
       <div class="agents">
         <div class="agent"><img src="${agentMarks[0]}" alt="Codex">Codex</div>

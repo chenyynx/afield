@@ -134,7 +134,7 @@ async function startMockCloudMcpServer(): Promise<MockServerState> {
         reply({
           protocolVersion: "2025-06-18",
           capabilities: { tools: {} },
-          serverInfo: { name: "agents-anywhere-v3-mock", version: "3.0.0" },
+          serverInfo: { name: "afield-v3-mock", version: "3.0.0" },
         });
         return;
       }
@@ -348,10 +348,10 @@ function seedConnectorProfile(dataDir: string, serverUrl: string, accessLevel: "
   }
 }
 
-test("embedded Orches skill bundle stays strictly in sync with skills/agents-anywhere/", () => {
-  const canonicalSkill = readFileSync(path.join(REPO_ROOT, "skills", "agents-anywhere", "SKILL.md"), "utf8");
+test("embedded Orches skill bundle stays strictly in sync with skills/afield/", () => {
+  const canonicalSkill = readFileSync(path.join(REPO_ROOT, "skills", "afield", "SKILL.md"), "utf8");
   const canonicalTools = readFileSync(
-    path.join(REPO_ROOT, "skills", "agents-anywhere", "references", "tools.md"),
+    path.join(REPO_ROOT, "skills", "afield", "references", "tools.md"),
     "utf8",
   );
   assert.equal(ORCHES_SKILL_MD, canonicalSkill);
@@ -359,7 +359,7 @@ test("embedded Orches skill bundle stays strictly in sync with skills/agents-any
 });
 
 test("orches skill print/install/status auto-detects agent homes and supports --dry-run and --dir", async (t) => {
-  const tmpHome = mkdtempSync(path.join(os.tmpdir(), "aa-orches-skill-"));
+  const tmpHome = mkdtempSync(path.join(os.tmpdir(), "afield-orches-skill-"));
   t.after(() => rmSync(tmpHome, { recursive: true, force: true }));
   mkdirSync(path.join(tmpHome, ".codex"), { recursive: true });
 
@@ -382,14 +382,14 @@ test("orches skill print/install/status auto-detects agent homes and supports --
       ["codex", "would_install"],
     ],
   );
-  assert.equal(existsSync(path.join(tmpHome, ".agents", "skills", "agents-anywhere", "SKILL.md")), false);
+  assert.equal(existsSync(path.join(tmpHome, ".agents", "skills", "afield", "SKILL.md")), false);
 
   // real install
   const instIo = createMemoryIo();
   const instCode = await runOrchesCli(["skill", "install", "--json"], { ...instIo, homeDir: tmpHome });
   assert.equal(instCode, 0);
-  assert.equal(existsSync(path.join(tmpHome, ".agents", "skills", "agents-anywhere", "SKILL.md")), true);
-  assert.equal(existsSync(path.join(tmpHome, ".codex", "skills", "agents-anywhere", "references", "tools.md")), true);
+  assert.equal(existsSync(path.join(tmpHome, ".agents", "skills", "afield", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(tmpHome, ".codex", "skills", "afield", "references", "tools.md")), true);
 
   // second install is idempotent (`unchanged`)
   const inst2Io = createMemoryIo();
@@ -401,11 +401,11 @@ test("orches skill print/install/status auto-detects agent homes and supports --
   const customDir = path.join(tmpHome, "my-skills");
   const customIo = createMemoryIo();
   assert.equal(await runOrchesCli(["skill", "install", "--dir", customDir], { ...customIo, homeDir: tmpHome }), 0);
-  assert.equal(existsSync(path.join(customDir, "agents-anywhere", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(customDir, "afield", "SKILL.md")), true);
 });
 
 test("Orches CLI proxies Cloud /mcp using shared Connector full credentials, caches aamcp token, and re-provisions on 401", async (t) => {
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), "aa-orches-cloud-"));
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), "afield-orches-cloud-"));
   t.after(() => rmSync(dataDir, { recursive: true, force: true }));
   const mock = await startMockCloudMcpServer();
   t.after(() => mock.close());
@@ -514,7 +514,7 @@ test("Orches CLI proxies Cloud /mcp using shared Connector full credentials, cac
 });
 
 test("device-tier account falls back cleanly to Local MCP in auto mode and gives exit 3 with hint on --cloud", async (t) => {
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), "aa-orches-local-"));
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), "afield-orches-local-"));
   t.after(() => rmSync(dataDir, { recursive: true, force: true }));
   const mock = await startMockCloudMcpServer();
   t.after(() => mock.close());
@@ -554,13 +554,13 @@ test("device-tier account falls back cleanly to Local MCP in auto mode and gives
 });
 
 test("orches login defaults to --access-level full, logout --cache-only keeps connector login, and typos suggest commands", async (t) => {
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), "aa-orches-misc-"));
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), "afield-orches-misc-"));
   t.after(() => rmSync(dataDir, { recursive: true, force: true }));
   writeFileSync(path.join(dataDir, ORCHES_MCP_AUTH_FILE), JSON.stringify({ v: 1 }));
 
   let capturedDelegateArgv: readonly string[] | null = null;
   const loginIo = createMemoryIo();
-  const loginCode = await runOrchesCli(["--data-dir", dataDir, "login", "--server", "https://aa.test"], {
+  const loginCode = await runOrchesCli(["--data-dir", dataDir, "login", "--server", "https://afield.test"], {
     ...loginIo,
     delegateConnectorCli: async (argv) => {
       capturedDelegateArgv = argv;
@@ -573,7 +573,7 @@ test("orches login defaults to --access-level full, logout --cache-only keeps co
     dataDir,
     "login",
     "--server",
-    "https://aa.test",
+    "https://afield.test",
     "--access-level",
     "full",
   ]);

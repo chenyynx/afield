@@ -1,6 +1,6 @@
-# Agents Anywhere v3 — Android 客户端 (`android-v3`)
+# Afield v3 — Android 客户端 (`android-v3`)
 
-Agents Anywhere v3 Android 原生客户端，与 `ios-v3` 共享 **Liquid Glass 液态玻璃设计系统**、**MeshCall v0.5.1 + 第一方 AAP v0.1 + Commit-Reveal 8 位 SAS 端到端加密协议**，以及 **纯 Next.js 移动端静态导出嵌入包（`AA_MOBILE_EMBED=1` + `aa.native/3` 双向桥接）**。
+Afield v3 Android 原生客户端，与 `ios-v3` 共享 **Liquid Glass 液态玻璃设计系统**、**MeshCall v0.5.1 + 第一方 AAP v0.1 + Commit-Reveal 8 位 SAS 端到端加密协议**，以及 **纯 Next.js 移动端静态导出嵌入包（`AFIELD_MOBILE_EMBED=1` + `afield.native/3` 双向桥接）**。
 
 > 完整架构设计与三端契约见：[docs/v3/android-v3-architecture.md](../docs/v3/android-v3-architecture.md)
 
@@ -8,7 +8,7 @@ Agents Anywhere v3 Android 原生客户端，与 `ios-v3` 共享 **Liquid Glass 
 
 | 目录 / 模块 | 职责 |
 | --- | --- |
-| `core/` | 纯 JVM Kotlin 核心库（无 Android 依赖，可独立 `./gradlew :core:test`）：OIDC/Local/QR 认证、`ControlPlaneClient`、`DeviceTunnelPool`（严格 E2EE 防降级 + 7 服务白名单 + `aa-client-user-name`）、`AapAgentsClient`/`AapSessionsClient`、Commit-Reveal 8 位 Crockford Base32 SAS 配对、设备共享 REST 与协作者逻辑、`SessionMerge`、`SubscriptionUsageStore`、`PushCoordinator`、`LocalCache`、`aa.native/3` 协议与 `BridgeTransportDispatcher`（含终端双向流 `term.*`） |
+| `core/` | 纯 JVM Kotlin 核心库（无 Android 依赖，可独立 `./gradlew :core:test`）：OIDC/Local/QR 认证、`ControlPlaneClient`、`DeviceTunnelPool`（严格 E2EE 防降级 + 7 服务白名单 + `afield-client-user-name`）、`AapAgentsClient`/`AapSessionsClient`、Commit-Reveal 8 位 Crockford Base32 SAS 配对、设备共享 REST 与协作者逻辑、`SessionMerge`、`SubscriptionUsageStore`、`PushCoordinator`、`LocalCache`、`afield.native/3` 协议与 `BridgeTransportDispatcher`（含终端双向流 `term.*`） |
 | `core/.../generated/` | 由 `scripts/sync-contracts.sh` 从 `server-v3/generated/` 与 `connector-v3/generated/` 自动生成的强类型 Kotlin MeshCall 客户端（严禁手改） |
 | `app/` | Jetpack Compose + Kyant Backdrop 液态玻璃原生外壳（`SidebarDrawer`、登录、SAS 配对、设备共享接受/管理、新建对话、设置、对话顶栏/审批 Dock/Composer + `@` 引用、辅助懒加载 Sheet WebView + 终端扩展键栏、设备页/云盘通用原生液态玻璃外壳与原生浮层接管） |
 | `scripts/` | `sync-contracts.sh`（契约代码生成与 `--check` 校验）、`sync-web-embed.sh`（将 `web-v3/out-mobile/` 同步至 `app/src/main/assets/web-embed/`）、`preflight-release.sh`（发布前 6 阶段检查） |
@@ -62,10 +62,10 @@ Release 构建（`:app:assembleRelease` / `:app:bundleRelease`）**严禁静默�
 | Keystore 密码 | `ANDROID_KEYSTORE_PASSWORD` | `-Paa.keystorePassword` | Keystore 密码 |
 | Key Alias | `ANDROID_KEY_ALIAS` | `-Paa.keyAlias` | 签名密钥别名 |
 | Key 密码 | `ANDROID_KEY_PASSWORD` | `-Paa.keyPassword` | 私钥密码 |
-| 允许未签名 Dry-Run | `AA_ALLOW_UNSIGNED_RELEASE=1` | `-Paa.allowUnsignedRelease=true` | 仅限未配置任何正式签名变量时的 CI dry-run；缺签名且未显式允许时构建直接失败 |
-| 版本名 | `AA_ANDROID_VERSION_NAME` | `-Paa.versionName` | 默认 `3.0.0-alpha.1` |
-| 版本号 | `AA_ANDROID_VERSION_CODE` | `-Paa.versionCode` | 正整数（默认 `1`），供 CI 按发版递增或基于 semver/run_number 注入 |
-| JPush AppKey | `AA_JPUSH_APP_KEY` | `-Paa.jpushAppKey` | 可选；未配置时推送自动降级为 NoOp |
+| 允许未签名 Dry-Run | `AFIELD_ALLOW_UNSIGNED_RELEASE=1` | `-Paa.allowUnsignedRelease=true` | 仅限未配置任何正式签名变量时的 CI dry-run；缺签名且未显式允许时构建直接失败 |
+| 版本名 | `AFIELD_ANDROID_VERSION_NAME` | `-Paa.versionName` | 默认 `3.0.0-alpha.1` |
+| 版本号 | `AFIELD_ANDROID_VERSION_CODE` | `-Paa.versionCode` | 正整数（默认 `1`），供 CI 按发版递增或基于 semver/run_number 注入 |
+| JPush AppKey | `AFIELD_JPUSH_APP_KEY` | `-Paa.jpushAppKey` | 可选；未配置时推送自动降级为 NoOp |
 | MeshCall JVM 源码目录 | `MESHCALL_JVM_DIR` | `-Paa.meshcallJvmDir` | Linux CI 检出 `meshcall-jvm` 0.5.1 的路径 |
 
 > `.gitignore` 已屏蔽 `local.properties`、`keystore.properties`、`*.jks`、`*.keystore`、`*.p12`，`preflight-release.sh` 也会拦截任何被误跟踪的密钥文件。
@@ -89,9 +89,9 @@ export MESHCALL_JVM_DIR=/path/to/meshcall-jvm
   ANDROID_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" \
   ANDROID_KEY_ALIAS="$ANDROID_KEY_ALIAS" \
   ANDROID_KEY_PASSWORD="$ANDROID_KEY_PASSWORD" \
-  AA_ANDROID_VERSION_NAME="3.0.0" \
-  AA_ANDROID_VERSION_CODE="30000" \
-  AA_JPUSH_APP_KEY="${AA_JPUSH_APP_KEY:-}" \
+  AFIELD_ANDROID_VERSION_NAME="3.0.0" \
+  AFIELD_ANDROID_VERSION_CODE="30000" \
+  AFIELD_JPUSH_APP_KEY="${AFIELD_JPUSH_APP_KEY:-}" \
   ./gradlew :app:assembleRelease :app:bundleRelease)
 ```
 
@@ -105,7 +105,7 @@ export MESHCALL_JVM_DIR=/path/to/meshcall-jvm
 
 - 应用启动时**绝不**在 `Application.onCreate()` 初始化极光 SDK。
 - 仅在用户显式同意隐私政策、登录成功、且控制面 `GET /push/config` 返回 `android_route == "jpush"` 时，才通过 `AndroidJPushTokenProvider` 延迟初始化并上报 `PUT /push/token`（`platform: "android"`）。
-- 构建带 JPush Key 的包时，通过 `AA_JPUSH_APP_KEY` 或 `-Paa.jpushAppKey=<your-app-key>` 传入（未配置时自动降级为 NoOp）。
+- 构建带 JPush Key 的包时，通过 `AFIELD_JPUSH_APP_KEY` 或 `-Paa.jpushAppKey=<your-app-key>` 传入（未配置时自动降级为 NoOp）。
 
 ## 安全边界
 

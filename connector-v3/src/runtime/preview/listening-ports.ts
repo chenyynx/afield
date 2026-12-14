@@ -95,7 +95,7 @@ const NOISE_PROCESS_NAMES = new Set([
   "lghub_age",
   "raycast",
   "1password",
-  // Internal Agents Anywhere / tunneling / ADB / non-HTTP DB daemons
+  // Internal Afield / tunneling / ADB / non-HTTP DB daemons
   "adb",
   "meshcall-router",
   "meshcall-router.exe",

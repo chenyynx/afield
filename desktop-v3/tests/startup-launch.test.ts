@@ -17,18 +17,18 @@ import {
 } from "../src/main/startup-launch.js";
 
 test("hasSilentLaunchArg recognizes --hidden, --silent, and --background flags", () => {
-  assert.equal(hasSilentLaunchArg(["/app/Agents Anywhere"]), false);
-  assert.equal(hasSilentLaunchArg(["/app/Agents Anywhere", "--hidden"]), true);
-  assert.equal(hasSilentLaunchArg(["/app/Agents Anywhere", "--silent"]), true);
-  assert.equal(hasSilentLaunchArg(["/app/Agents Anywhere", "--background"]), true);
-  assert.equal(hasSilentLaunchArg(["/app/Agents Anywhere", "--hidden=true"]), false);
+  assert.equal(hasSilentLaunchArg(["/app/Afield"]), false);
+  assert.equal(hasSilentLaunchArg(["/app/Afield", "--hidden"]), true);
+  assert.equal(hasSilentLaunchArg(["/app/Afield", "--silent"]), true);
+  assert.equal(hasSilentLaunchArg(["/app/Afield", "--background"]), true);
+  assert.equal(hasSilentLaunchArg(["/app/Afield", "--hidden=true"]), false);
 });
 
 test("shouldStartSilently handles flags, deep links, and macOS login-item launches", () => {
   // Normal launch opens window.
   assert.equal(
     shouldStartSilently({
-      argv: ["/app/Agents Anywhere"],
+      argv: ["/app/Afield"],
       deepLink: null,
       wasOpenedAtLogin: false,
       silentLaunch: true,
@@ -38,7 +38,7 @@ test("shouldStartSilently handles flags, deep links, and macOS login-item launch
   // Explicit --hidden / --silent / --background starts silently.
   assert.equal(
     shouldStartSilently({
-      argv: ["/app/Agents Anywhere", "--hidden"],
+      argv: ["/app/Afield", "--hidden"],
       deepLink: null,
       wasOpenedAtLogin: false,
       silentLaunch: false,
@@ -48,7 +48,7 @@ test("shouldStartSilently handles flags, deep links, and macOS login-item launch
   // Deep link always overrides silent flag or login-item launch.
   assert.equal(
     shouldStartSilently({
-      argv: ["/app/Agents Anywhere", "--hidden"],
+      argv: ["/app/Afield", "--hidden"],
       deepLink: "/settings",
       wasOpenedAtLogin: true,
       silentLaunch: true,
@@ -58,7 +58,7 @@ test("shouldStartSilently handles flags, deep links, and macOS login-item launch
   // macOS login item respects silentLaunch preference.
   assert.equal(
     shouldStartSilently({
-      argv: ["/app/Agents Anywhere"],
+      argv: ["/app/Afield"],
       deepLink: null,
       wasOpenedAtLogin: true,
       silentLaunch: true,
@@ -67,7 +67,7 @@ test("shouldStartSilently handles flags, deep links, and macOS login-item launch
   );
   assert.equal(
     shouldStartSilently({
-      argv: ["/app/Agents Anywhere"],
+      argv: ["/app/Afield"],
       deepLink: null,
       wasOpenedAtLogin: true,
       silentLaunch: false,
@@ -77,10 +77,10 @@ test("shouldStartSilently handles flags, deep links, and macOS login-item launch
 });
 
 test("shouldShowWindowOnSecondInstance stays quiet for silent invocations without deep links", () => {
-  assert.equal(shouldShowWindowOnSecondInstance(["/app/Agents Anywhere"], null), true);
-  assert.equal(shouldShowWindowOnSecondInstance(["/app/Agents Anywhere", "--hidden"], null), false);
-  assert.equal(shouldShowWindowOnSecondInstance(["/app/Agents Anywhere", "--background"], null), false);
-  assert.equal(shouldShowWindowOnSecondInstance(["/app/Agents Anywhere", "--hidden"], "/settings"), true);
+  assert.equal(shouldShowWindowOnSecondInstance(["/app/Afield"], null), true);
+  assert.equal(shouldShowWindowOnSecondInstance(["/app/Afield", "--hidden"], null), false);
+  assert.equal(shouldShowWindowOnSecondInstance(["/app/Afield", "--background"], null), false);
+  assert.equal(shouldShowWindowOnSecondInstance(["/app/Afield", "--hidden"], "/settings"), true);
 });
 
 test("applyOsLoginItem and readOsLoginItemState handle darwin, win32, linux, and unpackaged dev builds", () => {
@@ -125,7 +125,7 @@ test("applyOsLoginItem and readOsLoginItemState handle darwin, win32, linux, and
     readOsLoginItemState(fakeApi, {
       platform: "linux",
       isPackaged: true,
-      execPath: "/usr/bin/agents-anywhere",
+      execPath: "/usr/bin/afield",
     }),
     { supported: false, effectiveOpenAtLogin: null, wasOpenedAtLogin: false, requiresApproval: false },
   );
@@ -135,7 +135,7 @@ test("applyOsLoginItem and readOsLoginItemState handle darwin, win32, linux, and
     applyOsLoginItem(fakeApi, {
       platform: "darwin",
       isPackaged: true,
-      execPath: "/Applications/Agents Anywhere.app/Contents/MacOS/Agents Anywhere",
+      execPath: "/Applications/Afield.app/Contents/MacOS/Afield",
       openAtLogin: true,
       silentLaunch: true,
     }),
@@ -146,7 +146,7 @@ test("applyOsLoginItem and readOsLoginItemState handle darwin, win32, linux, and
     readOsLoginItemState(fakeApi, {
       platform: "darwin",
       isPackaged: true,
-      execPath: "/Applications/Agents Anywhere.app/Contents/MacOS/Agents Anywhere",
+      execPath: "/Applications/Afield.app/Contents/MacOS/Afield",
     }),
     { supported: true, effectiveOpenAtLogin: true, wasOpenedAtLogin: true, requiresApproval: false },
   );
@@ -158,14 +158,14 @@ test("applyOsLoginItem and readOsLoginItemState handle darwin, win32, linux, and
     readOsLoginItemState(approvalApi, {
       platform: "darwin",
       isPackaged: true,
-      execPath: "/Applications/Agents Anywhere.app/Contents/MacOS/Agents Anywhere",
+      execPath: "/Applications/Afield.app/Contents/MacOS/Afield",
     }),
     { supported: true, effectiveOpenAtLogin: true, wasOpenedAtLogin: false, requiresApproval: true },
   );
 
   // Packaged Windows: registers --hidden when silentLaunch=true, clears both variants on disable.
   calls.length = 0;
-  const winExec = "C:\\Program Files\\Agents Anywhere\\Agents Anywhere.exe";
+  const winExec = "C:\\Program Files\\Afield\\Afield.exe";
   applyOsLoginItem(fakeApi, {
     platform: "win32",
     isPackaged: true,
@@ -204,7 +204,7 @@ test("applyOsLoginItem and readOsLoginItemState handle darwin, win32, linux, and
 });
 
 test("SettingsStore persists openAtLogin and silentLaunch and strips runtime-only flags", (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-desktop-startup-settings-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-desktop-startup-settings-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "desktop-settings.json");
 

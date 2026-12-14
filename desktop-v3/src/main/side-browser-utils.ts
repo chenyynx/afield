@@ -4,7 +4,7 @@
 
 import type { SideBrowserBounds, SideBrowserViewportPreset } from "../shared/bridge.js";
 
-export const SIDE_BROWSER_PARTITION = "persist:aa-side-browser";
+export const SIDE_BROWSER_PARTITION = "persist:afield-side-browser";
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
 const PORT_SHORTHAND_RE = /^:(\d{1,5})(\/.*)?$/u;

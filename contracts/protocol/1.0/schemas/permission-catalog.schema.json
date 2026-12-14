@@ -46,7 +46,7 @@
       "type": "object"
     }
   },
-  "$id": "urn:agents-anywhere:protocol:1.0:permission-catalog",
+  "$id": "urn:afield:protocol:1.0:permission-catalog",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
     "permissions": {

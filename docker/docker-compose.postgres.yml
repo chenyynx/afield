@@ -1,17 +1,17 @@
-name: agents-anywhere
+name: afield
 
 services:
   postgres-next:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: agents_anywhere
-      POSTGRES_USER: agents_anywhere
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agents_anywhere_dev_password}
+      POSTGRES_DB: afield
+      POSTGRES_USER: afield
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-afield_dev_password}
     volumes:
-      - agents-anywhere-pg-next:/var/lib/postgresql/data
+      - afield-pg-next:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U agents_anywhere -d agents_anywhere"]
+      test: ["CMD-SHELL", "pg_isready -U afield -d afield"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -32,7 +32,7 @@ services:
       - --maxmemory-policy
       - noeviction
     volumes:
-      - agents-anywhere-redis-next:/data
+      - afield-redis-next:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -44,17 +44,17 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       target: server
-    image: agents-anywhere-server:postgres
+    image: afield-server:postgres
     depends_on:
       postgres-next:
         condition: service_healthy
     environment:
-      AGENT_SERVER_DB_URL: postgresql+asyncpg://agents_anywhere:${POSTGRES_PASSWORD:-agents_anywhere_dev_password}@postgres-next:5432/agents_anywhere
+      AGENT_SERVER_DB_URL: postgresql+asyncpg://afield:${POSTGRES_PASSWORD:-afield_dev_password}@postgres-next:5432/afield
       AGENT_SERVER_MIGRATION_LOCK_TIMEOUT: ${AGENT_SERVER_MIGRATION_LOCK_TIMEOUT:-120}
     command: ["sh", "-c", "cd /app/server && uv run --no-sync python -m agent_server.infra.db.migrations upgrade"]
 
   server-next:
-    image: agents-anywhere-server:postgres
+    image: afield-server:postgres
     restart: unless-stopped
     depends_on:
       migrate-next:
@@ -62,7 +62,7 @@ services:
       redis-next:
         condition: service_healthy
     environment:
-      AGENT_SERVER_DB_URL: postgresql+asyncpg://agents_anywhere:${POSTGRES_PASSWORD:-agents_anywhere_dev_password}@postgres-next:5432/agents_anywhere
+      AGENT_SERVER_DB_URL: postgresql+asyncpg://afield:${POSTGRES_PASSWORD:-afield_dev_password}@postgres-next:5432/afield
       AGENT_SERVER_DB_POOL_SIZE: ${AGENT_SERVER_DB_POOL_SIZE:-10}
       AGENT_SERVER_DB_MAX_OVERFLOW: ${AGENT_SERVER_DB_MAX_OVERFLOW:-20}
       AGENT_SERVER_DB_POOL_TIMEOUT: ${AGENT_SERVER_DB_POOL_TIMEOUT:-30}
@@ -74,13 +74,13 @@ services:
       AGENT_SERVER_FILES_LOCAL_ROOT: /data/agent-server.files
       AGENT_SERVER_SECRET: ${AGENT_SERVER_SECRET:-change-me-before-production}
       AGENT_SERVER_PUBLIC_ORIGIN: ${AGENT_SERVER_PUBLIC_ORIGIN:-}
-      AGENT_SERVER_CORS_ORIGINS: ${AGENT_SERVER_CORS_ORIGINS:-http://127.0.0.1:${AGENTS_ANYWHERE_WEB_PORT:-5174},http://localhost:${AGENTS_ANYWHERE_WEB_PORT:-5174}}
+      AGENT_SERVER_CORS_ORIGINS: ${AGENT_SERVER_CORS_ORIGINS:-http://127.0.0.1:${AFIELD_WEB_PORT:-5174},http://localhost:${AFIELD_WEB_PORT:-5174}}
     volumes:
-      - agents-anywhere-files-next:/data
+      - afield-files-next:/data
     ports:
-      - "${AGENTS_ANYWHERE_WEB_PORT:-5174}:8000"
+      - "${AFIELD_WEB_PORT:-5174}:8000"
 
 volumes:
-  agents-anywhere-pg-next:
-  agents-anywhere-redis-next:
-  agents-anywhere-files-next:
+  afield-pg-next:
+  afield-redis-next:
+  afield-files-next:

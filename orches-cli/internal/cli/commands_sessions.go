@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/config"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/format"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/mcp"
+	"github.com/chenyynx/afield/orches-cli/internal/config"
+	"github.com/chenyynx/afield/orches-cli/internal/format"
+	"github.com/chenyynx/afield/orches-cli/internal/mcp"
 )
 
 const maxWaitSliceSec = 55

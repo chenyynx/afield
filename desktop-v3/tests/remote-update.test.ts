@@ -84,7 +84,7 @@ function createFakeAutoUpdater() {
 }
 
 test("DesktopUpdateService remote flow: startRemoteUpdate checks+downloads silently, cancel aborts Track 1, and silent install passes silent=true", async () => {
-  const dir = makeTempDir("aa-dsk-remote-upd-");
+  const dir = makeTempDir("afield-dsk-remote-upd-");
   const fake = createFakeAutoUpdater();
   const states: DesktopUpdateState[] = [];
   let beforeQuitCalled = 0;
@@ -148,7 +148,7 @@ test("DesktopUpdateService remote flow: startRemoteUpdate checks+downloads silen
 });
 
 test("DesktopUpdateService refuses interactive installer launch when install({ silent: true }) is called on unsigned/installer-only build", async () => {
-  const dir = makeTempDir("aa-dsk-remote-unsigned-");
+  const dir = makeTempDir("afield-dsk-remote-unsigned-");
   let openInstallerCalled = 0;
 
   const svc = new DesktopUpdateService({

@@ -34,7 +34,7 @@ describe("context menu dispatcher", () => {
   afterEach(() => {
     closeWebContextMenu()
     if (typeof window !== "undefined") {
-      delete window.aaDesktop
+      delete window.afieldDesktop
     }
   })
 
@@ -75,12 +75,12 @@ describe("context menu dispatcher", () => {
     ])
   })
 
-  it("dispatches through window.aaDesktop.showContextMenu on Desktop and invokes selected handler", async () => {
+  it("dispatches through window.afieldDesktop.showContextMenu on Desktop and invokes selected handler", async () => {
     const showContextMenu = vi.fn(async () => "rename")
     const onRename = vi.fn()
     const onDelete = vi.fn()
-    ;(globalThis as unknown as { window: { aaDesktop?: Partial<DesktopBridge> } }).window = {
-      aaDesktop: { showContextMenu },
+    ;(globalThis as unknown as { window: { afieldDesktop?: Partial<DesktopBridge> } }).window = {
+      afieldDesktop: { showContextMenu },
     }
 
     const { event, wasPrevented, wasStopped } = makeMouseEvent(100, 150)
@@ -102,7 +102,7 @@ describe("context menu dispatcher", () => {
   })
 
   it("falls back to WebContextMenuHost on plain browsers and keeps openDesktopContextMenu non-intercepting", () => {
-    ;(globalThis as unknown as { window: { aaDesktop?: Partial<DesktopBridge> } }).window = {}
+    ;(globalThis as unknown as { window: { afieldDesktop?: Partial<DesktopBridge> } }).window = {}
 
     const web = makeMouseEvent(80, 90)
     expect(openContextMenu(web.event, [{ id: "pin", label: "置顶" }])).toBe(true)

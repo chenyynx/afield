@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/config"
+	"github.com/chenyynx/afield/orches-cli/internal/config"
 )
 
 // LocalAdminUser mirrors connector-v3 LocalAdmin user metadata.
@@ -20,7 +20,7 @@ type LocalAdminUser struct {
 	Name  string `json:"name,omitempty"`
 }
 
-// LocalAdminStatus mirrors `aa.v3.LocalAdmin/status`.
+// LocalAdminStatus mirrors `afield.v1.LocalAdmin/status`.
 type LocalAdminStatus struct {
 	PID              int             `json:"pid"`
 	ConnectorVersion string          `json:"connector_version"`
@@ -51,7 +51,7 @@ func (s *LocalAdminStatus) LocalMcpAllowed() bool {
 	return s.AllowMcp
 }
 
-// LocalAdminAuthStatus mirrors `aa.v3.LocalAdmin/auth_status`.
+// LocalAdminAuthStatus mirrors `afield.v1.LocalAdmin/auth_status`.
 type LocalAdminAuthStatus struct {
 	LoggedIn    bool            `json:"logged_in"`
 	ProfileID   string          `json:"profile_id"`
@@ -60,7 +60,7 @@ type LocalAdminAuthStatus struct {
 	User        *LocalAdminUser `json:"user"`
 }
 
-// LocalAdminAccessToken mirrors `aa.v3.LocalAdmin/get_access_token`.
+// LocalAdminAccessToken mirrors `afield.v1.LocalAdmin/get_access_token`.
 type LocalAdminAccessToken struct {
 	AccessToken string `json:"access_token"`
 	ServerURL   string `json:"server_url"`
@@ -68,7 +68,7 @@ type LocalAdminAccessToken struct {
 	AccessLevel string `json:"access_level"`
 }
 
-// LocalAdminLoginStart mirrors `aa.v3.LocalAdmin/login_start`.
+// LocalAdminLoginStart mirrors `afield.v1.LocalAdmin/login_start`.
 type LocalAdminLoginStart struct {
 	DeviceCode              string `json:"device_code"`
 	UserCode                string `json:"user_code"`
@@ -80,7 +80,7 @@ type LocalAdminLoginStart struct {
 	AccessLevel             string `json:"access_level"`
 }
 
-// LocalAdminLoginPoll mirrors `aa.v3.LocalAdmin/login_poll`.
+// LocalAdminLoginPoll mirrors `afield.v1.LocalAdmin/login_poll`.
 type LocalAdminLoginPoll struct {
 	State       string          `json:"state"`
 	Message     string          `json:"message,omitempty"`
@@ -89,13 +89,13 @@ type LocalAdminLoginPoll struct {
 	User        *LocalAdminUser `json:"user,omitempty"`
 }
 
-// LocalAdminLogoutResult mirrors `aa.v3.LocalAdmin/logout`.
+// LocalAdminLogoutResult mirrors `afield.v1.LocalAdmin/logout`.
 type LocalAdminLogoutResult struct {
 	LoggedOut bool `json:"logged_out"`
 	Unbound   bool `json:"unbound"`
 }
 
-// LocalAdminHTTP talks to a running Connector's LocalRouter over loopback HTTP (`/v1/call/aa.v3.LocalAdmin/*`).
+// LocalAdminHTTP talks to a running Connector's LocalRouter over loopback HTTP (`/v1/call/afield.v1.LocalAdmin/*`).
 // This avoids opening WebSockets and typically responds in ~2ms.
 type LocalAdminHTTP struct {
 	BaseURL    string
@@ -129,7 +129,7 @@ func (c *LocalAdminHTTP) call(ctx context.Context, method string, payload any, o
 	req, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodPost,
-		c.BaseURL+"/v1/call/aa.v3.LocalAdmin/"+method,
+		c.BaseURL+"/v1/call/afield.v1.LocalAdmin/"+method,
 		bytes.NewReader(body),
 	)
 	if err != nil {

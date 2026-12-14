@@ -1,6 +1,6 @@
 # 通用 Agent 能力端口与 ACP 增强
 
-这是 ACP 传输之上的 AA 通用协调契约；Pi、Cursor 等 Agent 的原生字段不得进入公共操作参数。新操作的请求模型源为 Server `core/runtime_workflows.py`，Connector 协调入口为 `runtimes/acp/application/agent_operations.py`。此目录仅保留协调约定说明，不提供已发布的 schema/manifest；组合 Agent 专属的旧生成产物已删除。
+这是 ACP 传输之上的 Afield 通用协调契约；Pi、Cursor 等 Agent 的原生字段不得进入公共操作参数。新操作的请求模型源为 Server `core/runtime_workflows.py`，Connector 协调入口为 `runtimes/acp/application/agent_operations.py`。此目录仅保留协调约定说明，不提供已发布的 schema/manifest；组合 Agent 专属的旧生成产物已删除。
 
 ## 身份与结果
 
@@ -20,9 +20,9 @@
 
 ## ACP 边界
 
-标准 session/list、session/load/resume、配置、权限及表单优先使用标准 ACP。AA 业务操作通过 `_aa/operate` 传递；`_aa/read_history` 只读获取原生投影，`_aa/observe` 只调用 Agent 明确开放的观察控制。
+标准 session/list、session/load/resume、配置、权限及表单优先使用标准 ACP。Afield 业务操作通过 `_aa/operate` 传递；`_aa/read_history` 只读获取原生投影，`_aa/observe` 只调用 Agent 明确开放的观察控制。
 
-可选 `_meta.aa.unavailableCapabilities` 为能力 ID 到原因的映射；禁止客户端因标准 prompt 方法存在便推定被关闭的写入能力可用。恢复和早期回执为独立协商能力，普通 ACP Agent 不必实现 Pi 的保证清单。
+可选 `_meta.afield.unavailableCapabilities` 为能力 ID 到原因的映射；禁止客户端因标准 prompt 方法存在便推定被关闭的写入能力可用。恢复和早期回执为独立协商能力，普通 ACP Agent 不必实现 Pi 的保证清单。
 
 原生发现条目中的 `_meta.aa` 可标记 readOnly 和 cooperative。cooperative 只代表存在协作控制通道，不证明支持远程发消息、审批或接管。未知扩展信息保持不透明。
 

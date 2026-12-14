@@ -32,7 +32,7 @@ function formatPublishedTime(iso: string, locale: "en" | "zh-CN"): string {
 }
 
 /**
- * Admin console card for editing and previewing the site-wide Markdown announcement (aligned with AA v2).
+ * Admin console card for editing and previewing the site-wide Markdown announcement (aligned with Afield v2).
  */
 export function ServiceAnnouncementCard() {
   const { t, locale } = useI18n()

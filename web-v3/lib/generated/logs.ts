@@ -168,7 +168,7 @@ export class LogsClient {
     options?: Omit<CallOptions, "instance">,
   ): Promise<LogsListResponse> {
     return this.rpc.unary<LogsServiceListRequest, LogsListResponse>(
-      "aa.v3.Logs",
+      "afield.v1.Logs",
       "list",
       {
         limit: limit,
@@ -191,7 +191,7 @@ export class LogsClient {
     options?: Omit<CallOptions, "instance">,
   ): RpcStream<LogEntry> {
     return this.rpc.serverStream<LogsServiceWatchRequest, LogEntry>(
-      "aa.v3.Logs",
+      "afield.v1.Logs",
       "watch",
       {
         tail: tail,

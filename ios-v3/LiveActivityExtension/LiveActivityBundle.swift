@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct AgentsAnywhereLiveActivityBundle: WidgetBundle {
+struct AfieldLiveActivityBundle: WidgetBundle {
     var body: some Widget {
         SessionLiveActivityWidget()
     }

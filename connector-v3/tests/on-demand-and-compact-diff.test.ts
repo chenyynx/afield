@@ -12,7 +12,7 @@ import {
   type SessionCapabilities,
   type SlotSummary,
   type Turn,
-} from "@anywhere-labs/aap";
+} from "@afield/aap";
 
 import {
   buildUnifiedDiffPatch,
@@ -98,7 +98,7 @@ test("compactToolDiffEntry handles 1500-line multi-hunk edit quickly and preserv
 
 test("MultiAgentAapHub slims sidebar lists, compacts diffs before tail budget, and serves commands/slots on demand", async (t) => {
   clearCompactDiffCache();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-hub-ondemand-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-hub-ondemand-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const stateDb = new StateDb(path.join(dir, "state.db"));

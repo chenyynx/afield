@@ -27,7 +27,7 @@ AgentMarkdownText
 
 ## 实施方案
 
-仅调整 `android/app/src/main/java/com/agentsanywhere/app/ui/screens/sessiondetail/AgentMarkdownText.kt`
+仅调整 `android/app/src/main/java/com/afield/app/ui/screens/sessiondetail/AgentMarkdownText.kt`
 中的 `MarkdownQuote`：
 
 1. 用普通 `Column` 承载引用内容，移除 `IntrinsicSize.Min` 和用于撑高竖线的子布局。

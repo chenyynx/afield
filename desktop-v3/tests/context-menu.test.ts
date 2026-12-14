@@ -83,7 +83,7 @@ test("sanitizeNativeContextMenuItems enforces depth limits and returns empty arr
 test("isSafeExternalHttpUrl permits only http/https URLs", () => {
   assert.equal(isSafeExternalHttpUrl("https://example.com/path"), true);
   assert.equal(isSafeExternalHttpUrl("http://127.0.0.1:3000"), true);
-  assert.equal(isSafeExternalHttpUrl("app://aa/sessions/1/2"), false);
+  assert.equal(isSafeExternalHttpUrl("app://afield/sessions/1/2"), false);
   assert.equal(isSafeExternalHttpUrl("javascript:alert(1)"), false);
   assert.equal(isSafeExternalHttpUrl("file:///etc/passwd"), false);
   assert.equal(isSafeExternalHttpUrl(""), false);
@@ -138,7 +138,7 @@ test("buildDefaultContextMenuSpec handles external links, images, selection, and
       y: 5,
       isEditable: false,
       selectionText: "",
-      linkURL: "app://aa/sessions/dev/sess",
+      linkURL: "app://afield/sessions/dev/sess",
       mediaType: "none",
       srcURL: "",
       editFlags: {},

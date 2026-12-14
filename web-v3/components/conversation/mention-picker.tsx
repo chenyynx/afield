@@ -633,7 +633,7 @@ export function MentionPicker({
       role="listbox"
       aria-label={t("composer.mentions")}
       data-slot="composer-mention-picker"
-      className="aa-dock-entry absolute inset-x-4 bottom-full z-30 -mb-px overflow-hidden rounded-t-2xl rounded-b-none border border-b-0 border-input bg-card/90 backdrop-blur-xl backdrop-saturate-150 sm:inset-x-6 dark:bg-card/90"
+      className="afield-dock-entry absolute inset-x-4 bottom-full z-30 -mb-px overflow-hidden rounded-t-2xl rounded-b-none border border-b-0 border-input bg-card/90 backdrop-blur-xl backdrop-saturate-150 sm:inset-x-6 dark:bg-card/90"
     >
       {/* Category tabs + keyboard hint */}
       <div className="flex items-center justify-between gap-2 border-b border-border/60 px-2.5 py-1.5 sm:px-3">

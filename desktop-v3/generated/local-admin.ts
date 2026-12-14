@@ -2081,7 +2081,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminStatus> {
     return this.rpc.unary<LocalAdminServiceStatusRequest, LocalAdminStatus>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "status",
       {},
       { idempotent: true, ...options, responseSchema: LocalAdminStatusSchema },
@@ -2095,7 +2095,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): RpcStream<LocalAdminStatus> {
     return this.rpc.serverStream<LocalAdminServiceWatchStatusRequest, LocalAdminStatus>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "watch_status",
       {},
       { idempotent: true, ...options, itemSchema: LocalAdminStatusSchema },
@@ -2110,7 +2110,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminShutdownResponse> {
     return this.rpc.unary<LocalAdminServiceShutdownRequest, LocalAdminShutdownResponse>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "shutdown",
       {
         reason: reason,
@@ -2126,7 +2126,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminAuthStatus> {
     return this.rpc.unary<LocalAdminServiceAuthStatusRequest, LocalAdminAuthStatus>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "auth_status",
       {},
       { idempotent: true, ...options, responseSchema: LocalAdminAuthStatusSchema },
@@ -2142,7 +2142,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminLoginStart> {
     return this.rpc.unary<LocalAdminServiceLoginStartRequest, LocalAdminLoginStart>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "login_start",
       {
         server_url: server_url,
@@ -2162,7 +2162,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminLoginHandoffStart> {
     return this.rpc.unary<LocalAdminServiceLoginHandoffStartRequest, LocalAdminLoginHandoffStart>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "login_handoff_start",
       {
         server_url: server_url,
@@ -2180,7 +2180,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminLoginState> {
     return this.rpc.unary<LocalAdminServiceLoginPollRequest, LocalAdminLoginState>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "login_poll",
       {},
       { ...options, responseSchema: LocalAdminLoginStateSchema },
@@ -2194,7 +2194,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminLoginCancelResponse> {
     return this.rpc.unary<LocalAdminServiceLoginCancelRequest, LocalAdminLoginCancelResponse>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "login_cancel",
       {},
       { idempotent: true, ...options, responseSchema: LocalAdminLoginCancelResponseSchema },
@@ -2208,7 +2208,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): RpcStream<LocalAdminLoginState> {
     return this.rpc.serverStream<LocalAdminServiceLoginWatchRequest, LocalAdminLoginState>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "login_watch",
       {},
       { idempotent: true, ...options, itemSchema: LocalAdminLoginStateSchema },
@@ -2223,7 +2223,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminAccessToken> {
     return this.rpc.unary<LocalAdminServiceGetAccessTokenRequest, LocalAdminAccessToken>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "get_access_token",
       {
         min_validity_seconds: min_validity_seconds,
@@ -2240,7 +2240,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminLogoutResponse> {
     return this.rpc.unary<LocalAdminServiceLogoutRequest, LocalAdminLogoutResponse>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "logout",
       {
         unbind: unbind,
@@ -2257,7 +2257,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminStatus> {
     return this.rpc.unary<LocalAdminServiceOnlineRequest, LocalAdminStatus>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "online",
       {
         mode: mode,
@@ -2273,7 +2273,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminStatus> {
     return this.rpc.unary<LocalAdminServiceOfflineRequest, LocalAdminStatus>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "offline",
       {},
       { idempotent: true, ...options, responseSchema: LocalAdminStatusSchema },
@@ -2288,7 +2288,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminStatus> {
     return this.rpc.unary<LocalAdminServiceSwitchModeRequest, LocalAdminStatus>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "switch_mode",
       {
         mode: mode,
@@ -2305,7 +2305,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminMcpResponse> {
     return this.rpc.unary<LocalAdminServiceSetMcpRequest, LocalAdminMcpResponse>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "set_mcp",
       {
         allow: allow,
@@ -2323,7 +2323,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminMcpResponse> {
     return this.rpc.unary<LocalAdminServiceSetMcpPolicyRequest, LocalAdminMcpResponse>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "set_mcp_policy",
       {
         allow_local_mcp: allow_local_mcp,
@@ -2340,7 +2340,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminLocalMcpConfig> {
     return this.rpc.unary<LocalAdminServiceGetLocalMcpRequest, LocalAdminLocalMcpConfig>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "get_local_mcp",
       {},
       { idempotent: true, ...options, responseSchema: LocalAdminLocalMcpConfigSchema },
@@ -2354,7 +2354,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminLocalMcpConfig> {
     return this.rpc.unary<LocalAdminServiceRotateLocalMcpTokenRequest, LocalAdminLocalMcpConfig>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "rotate_local_mcp_token",
       {},
       { ...options, responseSchema: LocalAdminLocalMcpConfigSchema },
@@ -2371,7 +2371,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminLocalTunnel> {
     return this.rpc.unary<LocalAdminServiceOpenLocalTunnelRequest, LocalAdminLocalTunnel>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "open_local_tunnel",
       {
         scopes: scopes,
@@ -2392,7 +2392,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminLocalToken> {
     return this.rpc.unary<LocalAdminServiceIssueLocalTokenRequest, LocalAdminLocalToken>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "issue_local_token",
       {
         scopes: scopes,
@@ -2411,7 +2411,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminPairingList> {
     return this.rpc.unary<LocalAdminServiceListPairingsRequest, LocalAdminPairingList>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "list_pairings",
       {
         include_terminal: include_terminal,
@@ -2427,7 +2427,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): RpcStream<LocalAdminPairingEvent> {
     return this.rpc.serverStream<LocalAdminServiceWatchPairingsRequest, LocalAdminPairingEvent>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "watch_pairings",
       {},
       { idempotent: true, ...options, itemSchema: LocalAdminPairingEventSchema },
@@ -2444,7 +2444,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminResolvePairingResponse> {
     return this.rpc.unary<LocalAdminServiceResolvePairingRequest, LocalAdminResolvePairingResponse>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "resolve_pairing",
       {
         pairing_id: pairing_id,
@@ -2462,7 +2462,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<PairedClientsListResponse> {
     return this.rpc.unary<LocalAdminServiceListClientsRequest, PairedClientsListResponse>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "list_clients",
       {},
       { idempotent: true, ...options, responseSchema: PairedClientsListResponseSchema },
@@ -2479,7 +2479,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<PairedClientInfo> {
     return this.rpc.unary<LocalAdminServiceAddClientRequest, PairedClientInfo>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "add_client",
       {
         client_pub_key: client_pub_key,
@@ -2498,7 +2498,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<RevokePairedClientResponse> {
     return this.rpc.unary<LocalAdminServiceRevokeClientRequest, RevokePairedClientResponse>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "revoke_client",
       {
         client_pub_key: client_pub_key,
@@ -2508,13 +2508,13 @@ export class LocalAdminClient {
   }
 
   /**
-   * Read this device's outbound proxy configuration for connecting to Agents Anywhere services (login, tunnel, cloud drive, previews). Never applies to Agents.
+   * Read this device's outbound proxy configuration for connecting to Afield services (login, tunnel, cloud drive, previews). Never applies to Agents.
    */
   public get_service_proxy(
     options?: CallOptions,
   ): Promise<ProxySettings> {
     return this.rpc.unary<LocalAdminServiceGetServiceProxyRequest, ProxySettings>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "get_service_proxy",
       {},
       { idempotent: true, ...options, responseSchema: ProxySettingsSchema },
@@ -2522,7 +2522,7 @@ export class LocalAdminClient {
   }
 
   /**
-   * Configure this device's outbound proxy for Agents Anywhere services (`system` | `direct` | `custom`). Immediately applied to control-plane requests and cloud tunnels without affecting Agent subprocesses.
+   * Configure this device's outbound proxy for Afield services (`system` | `direct` | `custom`). Immediately applied to control-plane requests and cloud tunnels without affecting Agent subprocesses.
    */
   public set_service_proxy(
     mode: "system" | "direct" | "custom",
@@ -2531,7 +2531,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<ProxySettings> {
     return this.rpc.unary<LocalAdminServiceSetServiceProxyRequest, ProxySettings>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "set_service_proxy",
       {
         mode: mode,
@@ -2543,14 +2543,14 @@ export class LocalAdminClient {
   }
 
   /**
-   * Report the attached Desktop host's update status and download progress so remote owners can monitor and control updates via aa.v3.Device.
+   * Report the attached Desktop host's update status and download progress so remote owners can monitor and control updates via afield.v1.Device.
    */
   public report_host_update_state(
     state: LocalAdminServiceReportHostUpdateStateRequestDeviceRemoteUpdateState,
     options?: CallOptions,
   ): Promise<DeviceRemoteUpdateState> {
     return this.rpc.unary<LocalAdminServiceReportHostUpdateStateRequest, DeviceRemoteUpdateState>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "report_host_update_state",
       {
         state: state,
@@ -2566,7 +2566,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): RpcStream<LocalAdminHostUpdateCommand> {
     return this.rpc.serverStream<LocalAdminServiceWatchHostUpdateCommandsRequest, LocalAdminHostUpdateCommand>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "watch_host_update_commands",
       {},
       { idempotent: true, ...options, itemSchema: LocalAdminHostUpdateCommandSchema },
@@ -2580,7 +2580,7 @@ export class LocalAdminClient {
     options?: CallOptions,
   ): Promise<LocalAdminClearCacheResponse> {
     return this.rpc.unary<LocalAdminServiceClearCacheRequest, LocalAdminClearCacheResponse>(
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "clear_cache",
       {},
       { idempotent: true, ...options, responseSchema: LocalAdminClearCacheResponseSchema },

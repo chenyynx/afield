@@ -35,11 +35,11 @@ export type DesktopV3InstallRecord = {
 
 /** Canonical shared local machine record path (`contracts/local-machine/2.0`). */
 export const machineStatePath = (home = os.userInfo().homedir): string =>
-  path.join(home, ".agents-anywhere", "connector-runtime.json");
+  path.join(home, ".afield", "connector-runtime.json");
 
 /** Canonical v3-exclusive Desktop installation discovery path (`docs/v3/desktop-install.md`). */
 export const desktopV3InstallPath = (home = os.userInfo().homedir): string =>
-  path.join(home, ".agents-anywhere", "desktop-v3.json");
+  path.join(home, ".afield", "desktop-v3.json");
 
 export function resolveDesktopExecutablePath(options: {
   platform: NodeJS.Platform;
@@ -151,9 +151,9 @@ function stripUpdatedAt(record: Record<string, unknown>): Record<string, unknown
 
 /**
  * Publishes Desktop installation metadata to:
- * 1. `~/.agents-anywhere/connector-runtime.json` (`contracts/local-machine/2.0`, preserving
+ * 1. `~/.afield/connector-runtime.json` (`contracts/local-machine/2.0`, preserving
  *    Connector IDs, runtime ownership, onboarding state, and unknown fields), and
- * 2. `~/.agents-anywhere/desktop-v3.json` (`docs/v3/desktop-install.md`, v3-exclusive
+ * 2. `~/.afield/desktop-v3.json` (`docs/v3/desktop-install.md`, v3-exclusive
  *    install & silent-launch capability record immune to legacy v2 overwrites).
  *
  * Unpackaged development launches (`packaged: false`) never overwrite a live packaged installation.
@@ -231,8 +231,8 @@ export class MachineStateStore {
   private async recordDesktopV3Install(desktop: DesktopInstallation): Promise<void> {
     const record: DesktopV3InstallRecord = {
       v: 1,
-      appId: desktop.appId ?? "dev.agentsanywhere.desktop.v3",
-      scheme: desktop.scheme ?? desktop.appId ?? "dev.agentsanywhere.desktop.v3",
+      appId: desktop.appId ?? "dev.afield.desktop.v3",
+      scheme: desktop.scheme ?? desktop.appId ?? "dev.afield.desktop.v3",
       version: desktop.version ?? "",
       platform: desktop.platform,
       packaged: desktop.packaged,

@@ -59,10 +59,10 @@ connector/connector/
 
   mesh/
     hub.py           Local Router ownership, per-role API keys, supervision
-    control.py       aa.local.v2.Control
-    logs.py          aa.local.v2.Logs
+    control.py       afield.local.v2.Control
+    logs.py          afield.local.v2.Logs
     events.py        Thread-safe ordered event fan-out with replay
-    host.py          anywhere-cli rpc: ready line, stdin lifetime
+    host.py          afield-cli rpc: ready line, stdin lifetime
 
   server/
     auth.py
@@ -128,7 +128,7 @@ a dedicated breaking move after all old root paths are gone and guarded.
 User-facing and desktop-control entry points:
 
 - CLI command parsing.
-- Desktop control service (`aa.local.v2.Control` over the local MeshCall Router).
+- Desktop control service (`afield.local.v2.Control` over the local MeshCall Router).
 - Pairing control exposed to local UI.
 - Start/stop/restart of the Connector process from the desktop's control channel.
 
@@ -154,7 +154,7 @@ operation state.
 
 ### `server/`
 
-Connector application layer for talking to Agents Anywhere Server:
+Connector application layer for talking to Afield Server:
 
 - connector auth
 - HTTP helpers

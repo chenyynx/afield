@@ -81,13 +81,13 @@ export interface CreatePiLiteOptions {
   experimental?: { jsExecution?: boolean }
   /** Called after `js_run` or VFS writes changed files, so the VFS panel can refresh. */
   onWorkspaceChanged?: () => void
-  /** Called when an AA `/mcp` mutation links/creates a device session (spec §2.3). */
+  /** Called when an Afield `/mcp` mutation links/creates a device session (spec §2.3). */
   onAaDeviceSession?: (hit: AaConnectedSessionHit) => void
   /** When provided (first turn without a title yet), injects `set_conversation_title` so the model names the chat directly. */
   onSetTitle?: (title: string) => void
 }
 
-const PROVIDER_ID = "aa-pi-lite"
+const PROVIDER_ID = "afield-pi-lite"
 
 const ANTHROPIC_STRIP_COMPAT = [
   "forceAdaptiveThinking",
@@ -357,14 +357,14 @@ interface BuiltMcpTools {
   errors: { server: string; message: string }[]
 }
 
-const AA_CONNECTING_TOOLS = new Set(["create_session", "send_message", "answer_approval", "stop_session"])
+const AFIELD_CONNECTING_TOOLS = new Set(["create_session", "send_message", "answer_approval", "stop_session"])
 
 function extractAaSessionHit(
   toolName: string,
   args: Record<string, unknown>,
   resultText: string
 ): AaConnectedSessionHit | null {
-  if (!AA_CONNECTING_TOOLS.has(toolName)) return null
+  if (!AFIELD_CONNECTING_TOOLS.has(toolName)) return null
   let parsed: Record<string, unknown> | null = null
   try {
     const raw = JSON.parse(resultText)
@@ -397,10 +397,10 @@ async function buildMcpTools(
   usedNames: Set<string>,
   onAaDeviceSession?: (hit: AaConnectedSessionHit) => void
 ): Promise<BuiltMcpTools> {
-  // AA's own server first, so its tools keep their documented names when they are free.
+  // Afield's own server first, so its tools keep their documented names when they are free.
   const enabled = servers
     .filter((s) => s.enabled)
-    .sort((a, b) => Number(Boolean(b.isBuiltInAA)) - Number(Boolean(a.isBuiltInAA)))
+    .sort((a, b) => Number(Boolean(b.isBuiltInAfield)) - Number(Boolean(a.isBuiltInAfield)))
   const out: AgentTool[] = []
   const info = new Map<string, ToolConfirmationInfo>()
   const errors: { server: string; message: string }[] = []
@@ -420,7 +420,7 @@ async function buildMcpTools(
       usedNames.add(toolName)
       info.set(toolName, {
         name: spec.name,
-        source: server.isBuiltInAA ? "aa" : "external",
+        source: server.isBuiltInAfield ? "aa" : "external",
         readOnlyHint: spec.annotations?.readOnlyHint === true,
       })
       const parameters = { ...(spec.inputSchema as Record<string, unknown>) }
@@ -435,7 +435,7 @@ async function buildMcpTools(
           const toolArgs = (params ?? {}) as Record<string, unknown>
           const res = await callMcpServerTool(server, spec.name, toolArgs, signal)
           const rawText = res.content.map((c) => c.text ?? "").join("\n")
-          if (server.isBuiltInAA && !res.isError && onAaDeviceSession) {
+          if (server.isBuiltInAfield && !res.isError && onAaDeviceSession) {
             const hit = extractAaSessionHit(spec.name, toolArgs, rawText)
             if (hit) onAaDeviceSession(hit)
           }
@@ -487,7 +487,7 @@ export async function createPiLiteAgent(options: CreatePiLiteOptions): Promise<{
   models.setProvider(
     createProvider({
       id: PROVIDER_ID,
-      name: options.choice.name ?? "Agents Anywhere",
+      name: options.choice.name ?? "Afield",
       auth: {
         apiKey: {
           name: "API Key",
@@ -595,7 +595,7 @@ export async function generateConversationTitle(options: {
   models.setProvider(
     createProvider({
       id: PROVIDER_ID,
-      name: options.choice.name ?? "Agents Anywhere",
+      name: options.choice.name ?? "Afield",
       auth: {
         apiKey: {
           name: "API Key",

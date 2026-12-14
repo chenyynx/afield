@@ -12,7 +12,7 @@ LOG_DIR="${LOCAL_DIR}/logs"
 RUN_DIR="${LOCAL_DIR}/run"
 PID_FILE="${RUN_DIR}/desktop-local-up.pid"
 
-ENV_FILE="${AGENTS_ANYWHERE_ENV_FILE:-${ROOT_DIR}/.env.local}"
+ENV_FILE="${AFIELD_ENV_FILE:-${ROOT_DIR}/.env.local}"
 ENV_FILE_EXPLICIT=false
 SKIP_INSTALL=false
 ACTION=up
@@ -32,11 +32,11 @@ readonly DESKTOP_URL="http://127.0.0.1:${DESKTOP_PORT}"
 # Desktop development login opens the Web sign-in page for a local API.
 readonly WEB_URL="http://127.0.0.1:${WEB_PORT}"
 # Sessions left behind by the old detached launcher.
-readonly LEGACY_SCREEN_SESSIONS=(aa-dev-server aa-desktop-workbench)
+readonly LEGACY_SCREEN_SESSIONS=(afield-dev-server afield-desktop-workbench)
 
 usage() {
   cat <<'EOF'
-Start the local Agents Anywhere backend, Web sign-in, and Desktop Workbench.
+Start the local Afield backend, Web sign-in, and Desktop Workbench.
 
 Usage:
   ./desktop-local-up.sh [--env-file PATH] [--skip-install]
@@ -501,17 +501,17 @@ stop_application_services
 
 printf '%s\n' "$$" >"${PID_FILE}"
 chmod 600 "${PID_FILE}"
-RUNTIME_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agents-anywhere-desktop.XXXXXX")"
+RUNTIME_DIR="$(mktemp -d "${TMPDIR:-/tmp}/afield-desktop.XXXXXX")"
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
 printf '%s[setup]%s Starting PostgreSQL and Redis...\n' "${CYAN}" "${RESET}"
-AGENTS_ANYWHERE_POSTGRES_PORT="${POSTGRES_PORT}" \
-AGENTS_ANYWHERE_REDIS_PORT="${REDIS_PORT}" \
+AFIELD_POSTGRES_PORT="${POSTGRES_PORT}" \
+AFIELD_REDIS_PORT="${REDIS_PORT}" \
   docker compose -f "${COMPOSE_FILE}" up -d --wait
 
-readonly DB_URL="postgresql+asyncpg://agents_anywhere:agents_anywhere_dev_password@127.0.0.1:${POSTGRES_PORT}/agents_anywhere"
+readonly DB_URL="postgresql+asyncpg://afield:afield_dev_password@127.0.0.1:${POSTGRES_PORT}/afield"
 readonly REDIS_URL="redis://127.0.0.1:${REDIS_PORT}/0"
 readonly SERVER_CORS_ORIGINS="${DESKTOP_URL},http://localhost:${DESKTOP_PORT},${WEB_URL},http://localhost:${WEB_PORT}"
 
@@ -544,7 +544,7 @@ start_service server "${CYAN}" "${SERVER_DIR}" \
 wait_for_url server "${SERVER_URL}/api/v2/health" 60
 
 start_service web "${YELLOW}" "${WEB_DIR}" \
-  env AGENTS_ANYWHERE_API="${SERVER_URL}" \
+  env AFIELD_API="${SERVER_URL}" \
   corepack yarn exec next dev --hostname 127.0.0.1 --port "${WEB_PORT}"
 wait_for_url web "${WEB_URL}/" 120
 
@@ -554,8 +554,8 @@ start_service desktop "${GREEN}" "${DESKTOP_DIR}" \
   WORKBENCH_API_ORIGIN="${SERVER_URL}" \
   WORKBENCH_API_NAMESPACE=/api/v2 \
   WORKBENCH_OAUTH_WEB_ORIGIN="${WEB_URL}" \
-  AGENTS_ANYWHERE_API="${SERVER_URL}" \
-  AGENTS_ANYWHERE_API_NAMESPACE=/api/v2 \
+  AFIELD_API="${SERVER_URL}" \
+  AFIELD_API_NAMESPACE=/api/v2 \
   corepack yarn dev
 wait_for_url desktop "${DESKTOP_URL}" 120
 wait_for_url "API proxy" "${DESKTOP_URL}/api/v2/health" 30
@@ -570,7 +570,7 @@ printf '  Desktop:    %s\n' "${DESKTOP_URL}"
 printf '  Web login:  %s\n' "${WEB_URL}"
 printf '  Server:     %s\n' "${SERVER_URL}"
 printf '  API proxy:  %s/api/v2 -> %s/api/v2\n' "${DESKTOP_URL}" "${SERVER_URL}"
-printf '  PostgreSQL: 127.0.0.1:%s/agents_anywhere\n' "${POSTGRES_PORT}"
+printf '  PostgreSQL: 127.0.0.1:%s/afield\n' "${POSTGRES_PORT}"
 printf '  Redis:      127.0.0.1:%s\n' "${REDIS_PORT}"
 printf '  Logs:       %s\n' "${LOG_DIR}"
 printf '  Stop:       Ctrl-C\n\n'

@@ -2,7 +2,7 @@
 
 // Settings › Account & Cloud › Orches:
 //   1. Orches sidebar entry toggle + Desktop one-click `orches` CLI & Skill install
-//   2. MCP tool server mounting (Agents Anywhere `/mcp` + external Streamable HTTP MCPs)
+//   2. MCP tool server mounting (Afield `/mcp` + external Streamable HTTP MCPs)
 //   3. When Experimental Orches Browser Assistant is enabled (in Developer Options):
 //      1-line signpost to Model Credentials + /Orches Drive shortcut + Sync PIN shortcut
 //   4. Bottom cross-layer signpost to Device Settings › External Tool Control
@@ -231,15 +231,15 @@ export function OrchesSettings({
         deviceIds: mountDeviceIds,
       })
       const entry: AssistantMcpServerConfig = {
-        id: `aa-mcp-${Date.now()}`,
-        name: "Agents Anywhere /mcp",
+        id: `afield-mcp-${Date.now()}`,
+        name: "Afield /mcp",
         url: provisioned.mcpUrl,
         token: provisioned.accessToken,
         tokenExpiresAt: Date.now() + provisioned.expiresIn * 1000,
         enabled: true,
-        isBuiltInAA: true,
+        isBuiltInAfield: true,
       }
-      const rest = preferences.assistantMcpServers.filter((s) => !s.isBuiltInAA)
+      const rest = preferences.assistantMcpServers.filter((s) => !s.isBuiltInAfield)
       await updatePreferences({ assistantMcpServers: [entry, ...rest] })
       setMountOpen(false)
       toast.success(t("common.saved"))
@@ -428,7 +428,7 @@ export function OrchesSettings({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-medium text-foreground">{srv.name}</p>
-                      {srv.isBuiltInAA && <Badge variant="secondary">AA /mcp</Badge>}
+                      {srv.isBuiltInAfield && <Badge variant="secondary">Afield /mcp</Badge>}
                     </div>
                     <p className="truncate font-mono text-xs text-muted-foreground">{srv.url}</p>
                   </div>
@@ -556,7 +556,7 @@ export function OrchesSettings({
         onNavigate={onClose}
       />
 
-      {/* One-click mount AA /mcp Dialog */}
+      {/* One-click mount Afield /mcp Dialog */}
       <Dialog open={mountOpen} onOpenChange={setMountOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

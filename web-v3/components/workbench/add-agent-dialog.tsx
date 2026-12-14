@@ -1,6 +1,6 @@
 "use client"
 
-// Adding a custom agent to a device (`aa.v3.Agents/add_custom`):
+// Adding a custom agent to a device (`afield.v1.Agents/add_custom`):
 // supports both ACP (adapted to AAP) and Native AAP over stdio, editable collision-free Agent ID,
 // command + args, write-only environment variables, and explicit enable toggle.
 import { useState } from "react"

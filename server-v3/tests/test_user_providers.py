@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from aa_control.infra.db import schema
+from afield_control.infra.db import schema
 
 
 async def _register_user(http_client: httpx.AsyncClient, email: str = "alice@example.com") -> tuple[str, dict[str, str]]:

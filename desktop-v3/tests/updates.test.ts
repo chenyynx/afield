@@ -122,19 +122,19 @@ test("parseGenericFeedYaml extracts version, path, and releaseDate", () => {
   const yaml = [
     "version: 3.0.0-alpha.2",
     "files:",
-    "  - url: AgentsAnywhere-3.0.0-alpha.2-arm64.zip",
-    "path: AgentsAnywhere-3.0.0-alpha.2-arm64.zip",
+    "  - url: Afield-3.0.0-alpha.2-arm64.zip",
+    "path: Afield-3.0.0-alpha.2-arm64.zip",
     "releaseDate: '2026-12-07T01:00:00.000Z'",
   ].join("\n");
   assert.deepEqual(parseGenericFeedYaml(yaml), {
     version: "3.0.0-alpha.2",
-    path: "AgentsAnywhere-3.0.0-alpha.2-arm64.zip",
+    path: "Afield-3.0.0-alpha.2-arm64.zip",
     releaseDate: "2026-12-07T01:00:00.000Z",
   });
 });
 
 test("seamless auto-update silently downloads on background check and stops connector before quitAndInstall", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-auto-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-auto-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const mock = createMockAutoUpdater({
@@ -191,7 +191,7 @@ test("seamless auto-update silently downloads on background check and stops conn
 });
 
 test("unsigned macOS Squirrel signature failure degrades cleanly into v2 installer download & open", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-fallback-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-fallback-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const mock = createMockAutoUpdater({
@@ -216,7 +216,7 @@ test("unsigned macOS Squirrel signature failure degrades cleanly into v2 install
       if (String(url) === "https://updates.example.com/v3/mac/latest") {
         return fakeResponse(binary, {
           contentType: "application/octet-stream",
-          url: "https://updates.example.com/v3/AgentsAnywhere-3.0.1.dmg",
+          url: "https://updates.example.com/v3/Afield-3.0.1.dmg",
         });
       }
       return fakeResponse("", { status: 404 });
@@ -242,7 +242,7 @@ test("unsigned macOS Squirrel signature failure degrades cleanly into v2 install
 });
 
 test("v2-compatible /healthz fallback detects newer server version and honors ignore persistence", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-healthz-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-healthz-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const fetcher: typeof fetch = async (input) => {
@@ -271,7 +271,7 @@ test("v2-compatible /healthz fallback detects newer server version and honors ig
   });
   t.after(() => svc.dispose());
 
-  const state = await svc.syncSession("https://v3.agents-anywhere.com");
+  const state = await svc.syncSession("https://afield.pipicore.cn");
   assert.equal(state.status, "available");
   assert.equal(state.source, "server");
   assert.equal(state.mode, "installer");
@@ -296,7 +296,7 @@ test("v2-compatible /healthz fallback detects newer server version and honors ig
 });
 
 test("check() probes /healthz before checkFeed so server-advertised feedUrl takes effect on the first check", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-order-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-order-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const requestedUrls: string[] = [];
@@ -314,7 +314,7 @@ test("check() probes /healthz before checkFeed so server-advertised feedUrl take
       );
     }
     if (url === "https://cdn.example.test/desktop-v3/latest-mac.yml") {
-      return fakeResponse("version: 3.0.5\npath: AgentsAnywhere-3.0.5.dmg\n");
+      return fakeResponse("version: 3.0.5\npath: Afield-3.0.5.dmg\n");
     }
     return fakeResponse("not found", { status: 404 });
   };
@@ -343,7 +343,7 @@ test("check() probes /healthz before checkFeed so server-advertised feedUrl take
 });
 
 test("install() invokes onQuitAndInstallFailed rollback when autoUpdater.quitAndInstall throws", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-rollback-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-rollback-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const mock = createMockAutoUpdater({ available: { version: "3.0.2" } });
@@ -386,7 +386,7 @@ test("install() invokes onQuitAndInstallFailed rollback when autoUpdater.quitAnd
 });
 
 test("checkNowIfOverdue() immediately checks after OS sleep advances wall clock past periodic due time", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-sleep-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-sleep-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   let fakeNow = 10_000_000;
@@ -429,13 +429,13 @@ test("checkNowIfOverdue() immediately checks after OS sleep advances wall clock 
 });
 
 test("cleans stale downloads on startup, ignores stale-version installer cache, and cancels cleanly on factory reset", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-cleanup-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-cleanup-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const downloadsDir = path.join(dir, "downloads");
   fs.mkdirSync(downloadsDir, { recursive: true });
-  const stalePart = path.join(downloadsDir, "AgentsAnywhere-3.0.0.dmg.part");
-  const staleOld = path.join(downloadsDir, "AgentsAnywhere-2.9.0.dmg");
+  const stalePart = path.join(downloadsDir, "Afield-3.0.0.dmg.part");
+  const staleOld = path.join(downloadsDir, "Afield-2.9.0.dmg");
   fs.writeFileSync(stalePart, "partial");
   fs.writeFileSync(staleOld, "old-installer");
 
@@ -456,14 +456,14 @@ test("cleans stale downloads on startup, ignores stale-version installer cache, 
     fetcher: async (input, init) => {
       const url = String(input);
       if (url.endsWith("latest-mac.yml")) {
-        return fakeResponse(`version: ${feedVersion}\npath: AgentsAnywhere-${feedVersion}.dmg\n`);
+        return fakeResponse(`version: ${feedVersion}\npath: Afield-${feedVersion}.dmg\n`);
       }
       if (url.endsWith(".dmg") || url === "https://updates.example.com/v3/mac/latest") {
         downloadRequests += 1;
         if (downloadRequests === 1) {
           return fakeResponse(new Uint8Array([1, 2, 3, 4]), {
             contentType: "application/octet-stream",
-            url: `https://updates.example.com/v3/AgentsAnywhere-${feedVersion}.dmg`,
+            url: `https://updates.example.com/v3/Afield-${feedVersion}.dmg`,
           });
         }
         // Second download hangs until aborted by cancelForFactoryReset().
@@ -507,7 +507,7 @@ test("cleans stale downloads on startup, ignores stale-version installer cache, 
 });
 
 test("primary generic feed 404 falls back cleanly to GitHub Releases in packaged autoUpdater mode", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-gh-auto-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-gh-auto-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const mock = createMockAutoUpdater({
@@ -520,8 +520,8 @@ test("primary generic feed 404 falls back cleanly to GitHub Releases in packaged
         tag: "v3.0.0-beta.5",
         releaseNotes: "Beta 5 fixes.",
         files: [
-          { url: "AgentsAnywhere-3.0.0-beta.5-mac-universal.zip" },
-          { url: "AgentsAnywhere-3.0.0-beta.5-mac-universal.dmg" },
+          { url: "Afield-3.0.0-beta.5-mac-universal.zip" },
+          { url: "Afield-3.0.0-beta.5-mac-universal.dmg" },
         ],
       };
     },
@@ -535,9 +535,9 @@ test("primary generic feed 404 falls back cleanly to GitHub Releases in packaged
     isPackaged: true,
     initialAutoDownload: false,
     config: {
-      feedUrl: "https://www.agents-anywhere.com/api/download/v3/update",
-      prereleaseFeedUrl: "https://www.agents-anywhere.com/api/download/v3/update/prerelease",
-      github: { owner: "anywhere-labs", repo: "Agents-Anywhere" },
+      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
+      prereleaseFeedUrl: "https://afield.pipicore.cn/api/download/v3/update/prerelease",
+      github: { owner: "chenyynx", repo: "Afield" },
     },
     fetcher: async (input) => {
       if (String(input).endsWith("/healthz")) {
@@ -551,7 +551,7 @@ test("primary generic feed 404 falls back cleanly to GitHub Releases in packaged
   });
   t.after(() => svc.dispose());
 
-  await svc.syncSession("https://v3.agents-anywhere.com/api/control");
+  await svc.syncSession("https://afield.pipicore.cn/api/control");
   const state = svc.getState();
   assert.equal(state.status, "available");
   assert.equal(state.mode, "auto");
@@ -562,7 +562,7 @@ test("primary generic feed 404 falls back cleanly to GitHub Releases in packaged
 });
 
 test("primary feed failure is NOT swallowed as fake upToDate when /healthz only returns matching serverVersion", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-no-swallow-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-no-swallow-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const svc = new DesktopUpdateService({
@@ -572,8 +572,8 @@ test("primary feed failure is NOT swallowed as fake upToDate when /healthz only 
     platform: "darwin",
     isPackaged: false,
     config: {
-      feedUrl: "https://www.agents-anywhere.com/api/download/v3/update",
-      prereleaseFeedUrl: "https://www.agents-anywhere.com/api/download/v3/update/prerelease",
+      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
+      prereleaseFeedUrl: "https://afield.pipicore.cn/api/download/v3/update/prerelease",
     },
     fetcher: async (input) => {
       if (String(input).endsWith("/healthz")) {
@@ -586,14 +586,14 @@ test("primary feed failure is NOT swallowed as fake upToDate when /healthz only 
   });
   t.after(() => svc.dispose());
 
-  const state = await svc.syncSession("https://v3.agents-anywhere.com/api/control");
+  const state = await svc.syncSession("https://afield.pipicore.cn/api/control");
   assert.equal(state.status, "error");
   assert.equal(state.error, "checkFailed");
   assert.match(state.errorDetail ?? "", /404/);
 });
 
 test("unpackaged GitHub Releases Atom fallback resolves beta-mac.yml and prefers .dmg installer", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-gh-atom-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-gh-atom-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   assert.equal(prereleaseChannelOf("3.0.0-beta.4"), "beta");
@@ -602,12 +602,12 @@ test("unpackaged GitHub Releases Atom fallback resolves beta-mac.yml and prefers
   const atomXml = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <entry>
-    <link rel="alternate" type="text/html" href="https://github.com/anywhere-labs/Agents-Anywhere/releases/tag/v3.0.0-beta.5"/>
+    <link rel="alternate" type="text/html" href="https://github.com/chenyynx/afield/releases/tag/v3.0.0-beta.5"/>
     <updated>2026-12-12T00:00:00Z</updated>
     <content type="html">&lt;p&gt;Fix updater &amp;amp; scrolling&lt;/p&gt;</content>
   </entry>
   <entry>
-    <link rel="alternate" type="text/html" href="https://github.com/anywhere-labs/Agents-Anywhere/releases/tag/v2.2.0"/>
+    <link rel="alternate" type="text/html" href="https://github.com/chenyynx/afield/releases/tag/v2.2.0"/>
     <updated>2026-11-15T00:00:00Z</updated>
   </entry>
 </feed>`;
@@ -622,29 +622,29 @@ test("unpackaged GitHub Releases Atom fallback resolves beta-mac.yml and prefers
     isPackaged: false,
     initialAutoDownload: false,
     config: {
-      feedUrl: "https://www.agents-anywhere.com/api/download/v3/update",
-      github: { owner: "anywhere-labs", repo: "Agents-Anywhere" },
+      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
+      github: { owner: "chenyynx", repo: "Afield" },
     },
     fetcher: async (input) => {
       const url = String(input);
       requestedUrls.push(url);
-      if (url === "https://www.agents-anywhere.com/api/download/v3/update/beta-mac.yml") {
+      if (url === "https://afield.pipicore.cn/api/download/v3/update/beta-mac.yml") {
         return fakeResponse("not found", { status: 404 });
       }
-      if (url === "https://github.com/anywhere-labs/Agents-Anywhere/releases.atom") {
+      if (url === "https://github.com/chenyynx/afield/releases.atom") {
         return fakeResponse(atomXml, { contentType: "application/atom+xml" });
       }
       if (
         url ===
-        "https://github.com/anywhere-labs/Agents-Anywhere/releases/download/v3.0.0-beta.5/beta-mac.yml"
+        "https://github.com/chenyynx/afield/releases/download/v3.0.0-beta.5/beta-mac.yml"
       ) {
         return fakeResponse(
           [
             "version: 3.0.0-beta.5",
             "files:",
-            "  - url: AgentsAnywhere-3.0.0-beta.5-mac-universal.zip",
-            "  - url: AgentsAnywhere-3.0.0-beta.5-mac-universal.dmg",
-            "path: AgentsAnywhere-3.0.0-beta.5-mac-universal.zip",
+            "  - url: Afield-3.0.0-beta.5-mac-universal.zip",
+            "  - url: Afield-3.0.0-beta.5-mac-universal.dmg",
+            "path: Afield-3.0.0-beta.5-mac-universal.zip",
             "releaseDate: '2026-12-12T00:00:00.000Z'",
           ].join("\n"),
           { contentType: "text/yaml" },
@@ -661,12 +661,12 @@ test("unpackaged GitHub Releases Atom fallback resolves beta-mac.yml and prefers
   assert.equal(checked.status, "available");
   assert.equal(checked.latestVersion, "3.0.0-beta.5");
   assert.equal(checked.releaseNotes, "Fix updater & scrolling");
-  assert.ok(requestedUrls.includes("https://www.agents-anywhere.com/api/download/v3/update/beta-mac.yml"));
-  assert.ok(requestedUrls.includes("https://github.com/anywhere-labs/Agents-Anywhere/releases.atom"));
+  assert.ok(requestedUrls.includes("https://afield.pipicore.cn/api/download/v3/update/beta-mac.yml"));
+  assert.ok(requestedUrls.includes("https://github.com/chenyynx/afield/releases.atom"));
 });
 
-test("stable channel treats X-AA-Update-Status: no-release and older GitHub v2 tag missing latest-mac.yml as upToDate", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-stable-empty-"));
+test("stable channel treats X-AFIELD-Update-Status: no-release and older GitHub v2 tag missing latest-mac.yml as upToDate", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-stable-empty-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   // Case 1: Primary generic feed explicitly signals no v3 stable release yet.
@@ -678,13 +678,13 @@ test("stable channel treats X-AA-Update-Status: no-release and older GitHub v2 t
     isPackaged: false,
     initialAllowPrerelease: false,
     config: {
-      feedUrl: "https://www.agents-anywhere.com/api/download/v3/update",
-      github: { owner: "anywhere-labs", repo: "Agents-Anywhere" },
+      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
+      github: { owner: "chenyynx", repo: "Afield" },
     },
     fetcher: async () =>
       fakeResponse('{"error":"no_stable_v3_release"}', {
         status: 404,
-        headers: { "x-aa-update-status": "no-release" },
+        headers: { "x-afield-update-status": "no-release" },
       }),
     openInstaller: async () => undefined,
     onState: () => undefined,
@@ -699,7 +699,7 @@ test("stable channel treats X-AA-Update-Status: no-release and older GitHub v2 t
         throw new Error("HttpError: 404 Not Found");
       }
       const err = new Error(
-        "Cannot find latest-mac.yml in the latest release artifacts (https://github.com/anywhere-labs/Agents-Anywhere/releases/download/v2.2.0/latest-mac.yml): HttpError: 404",
+        "Cannot find latest-mac.yml in the latest release artifacts (https://github.com/chenyynx/afield/releases/download/v2.2.0/latest-mac.yml): HttpError: 404",
       ) as Error & { code?: string };
       err.code = "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND";
       throw err;
@@ -713,8 +713,8 @@ test("stable channel treats X-AA-Update-Status: no-release and older GitHub v2 t
     isPackaged: true,
     initialAllowPrerelease: false,
     config: {
-      feedUrl: "https://www.agents-anywhere.com/api/download/v3/update",
-      github: { owner: "anywhere-labs", repo: "Agents-Anywhere" },
+      feedUrl: "https://afield.pipicore.cn/api/download/v3/update",
+      github: { owner: "chenyynx", repo: "Afield" },
     },
     fetcher: async () => fakeResponse("", { status: 404 }),
     openInstaller: async () => undefined,
@@ -726,7 +726,7 @@ test("stable channel treats X-AA-Update-Status: no-release and older GitHub v2 t
 });
 
 test("manual check upgrades in-flight background check dialogOpen and preserves already-ready state", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-updates-manual-race-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afield-updates-manual-race-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   let releaseCheck!: () => void;

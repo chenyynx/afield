@@ -138,12 +138,12 @@ describe("QuickJS sandbox engine", () => {
   })
 
   it("does not see the host's globalThis", async () => {
-    ;(globalThis as Record<string, unknown>).__aaSecret = "e2ee-private-key"
+    ;(globalThis as Record<string, unknown>).__afieldSecret = "e2ee-private-key"
     try {
-      const res = await run(`return [typeof __aaSecret, Object.getOwnPropertyNames(globalThis).includes("__aaSecret")]`)
+      const res = await run(`return [typeof __afieldSecret, Object.getOwnPropertyNames(globalThis).includes("__afieldSecret")]`)
       expect(res.value).toEqual(["undefined", false])
     } finally {
-      delete (globalThis as Record<string, unknown>).__aaSecret
+      delete (globalThis as Record<string, unknown>).__afieldSecret
     }
   })
 

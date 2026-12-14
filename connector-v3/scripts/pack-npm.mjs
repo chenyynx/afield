@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Stage a clean, self-contained npm package (`@agents-anywhere/connector`) into `connector-v3/dist-npm/`.
+ * Stage a clean, self-contained npm package (`@afield/connector`) into `connector-v3/dist-npm/`.
  *
  * Why a staging bundle instead of publishing `connector-v3/` directly:
- * - In the monorepo, `@anywhere-labs/aap*` are vendored tarballs (`file:../vendor/aap/*.tgz`) that are not
+ * - In the monorepo, `@afield/aap*` are vendored tarballs (`file:../vendor/aap/*.tgz`) that are not
  *   on the public npm registry yet.
  * - Bundling `connector-v3` + vendored AAP pure-JS code with esbuild while keeping real public npm packages
  *   (`meshcall`, `@anthropic-ai/claude-agent-sdk`, `zod`, `ws`, and optional `@lydell/node-pty`) external
- *   lets `npm install -g @agents-anywhere/connector` work out of the box on macOS, Linux, and Windows while
+ *   lets `npm install -g @afield/connector` work out of the box on macOS, Linux, and Windows while
  *   letting npm install only the user's native platform router & PTY binaries.
  *
  * Usage:
@@ -35,7 +35,7 @@ import { build as esbuild } from "esbuild";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONNECTOR_ROOT = path.resolve(HERE, "..");
 const REPO_ROOT = path.resolve(CONNECTOR_ROOT, "..");
-const NPM_PACKAGE_NAME = "@agents-anywhere/connector";
+const NPM_PACKAGE_NAME = "@afield/connector";
 
 function parseArgs(argv) {
   let outDir = path.join(CONNECTOR_ROOT, "dist-npm");
@@ -102,7 +102,7 @@ function resolveDepSpec(pkgPath, depName, fallback) {
 function npmReadme(version) {
   return `# ${NPM_PACKAGE_NAME}
 
-Agents Anywhere v3 Connector (\`aa-connector\`) and Orches orchestration CLI (\`orches\`).
+Afield v3 Connector (\`afield-connector\`) and Orches orchestration CLI (\`orches\`).
 
 ## Requirements
 
@@ -120,18 +120,18 @@ npm install -g ${NPM_PACKAGE_NAME}
 
 ## Quick Start
 
-### Connect this machine as a remote device (\`aa-connector\`)
+### Connect this machine as a remote device (\`afield-connector\`)
 
 \`\`\`bash
-# Sign in (defaults to https://v3.agents-anywhere.com; pass --server for self-hosted)
-aa-connector login
+# Sign in (defaults to https://afield.pipicore.cn; pass --server for self-hosted)
+afield-connector login
 
 # Start Connector daemon and bring device online
-aa-connector serve
-aa-connector online --mode encrypted   # or --mode normal
+afield-connector serve
+afield-connector online --mode encrypted   # or --mode normal
 
 # Pair with Web / Mobile interactively (for encrypted mode)
-aa-connector pair
+afield-connector pair
 \`\`\`
 
 ### Orchestrate coding agents across devices (\`orches\`)
@@ -145,7 +145,7 @@ orches skill install
 
 ## Documentation
 
-- Repository: <https://github.com/anywhere-labs/Agents-Anywhere>
+- Repository: <https://github.com/chenyynx/afield>
 - Version: \`${version}\`
 - License: Apache-2.0
 `;
@@ -171,7 +171,7 @@ async function main() {
   const claudeAdapterPkgPath = path.join(
     CONNECTOR_ROOT,
     "node_modules",
-    "@anywhere-labs",
+    "@afield",
     "aap-adapter-claude",
     "package.json",
   );
@@ -211,7 +211,7 @@ async function main() {
     legalComments: "none",
     logLevel: "warning",
     banner: {
-      js: 'import { createRequire as __aaNpmCreateRequire } from "node:module";\nconst require = __aaNpmCreateRequire(import.meta.url);',
+      js: 'import { createRequire as __afieldNpmCreateRequire } from "node:module";\nconst require = __afieldNpmCreateRequire(import.meta.url);',
     },
     external: [
       "meshcall",
@@ -227,7 +227,7 @@ async function main() {
     ],
   });
 
-  const aaConnectorBin = path.join(outDir, "bin", "aa-connector.mjs");
+  const aaConnectorBin = path.join(outDir, "bin", "afield-connector.mjs");
   writeFileSync(
     aaConnectorBin,
     `#!/usr/bin/env node
@@ -276,17 +276,17 @@ runOrchesCli(process.argv.slice(2), {
     name: NPM_PACKAGE_NAME,
     version: pkg.version,
     description:
-      "Agents Anywhere v3 Connector (aa-connector) and Orches orchestration CLI (orches)",
+      "Afield v3 Connector (afield-connector) and Orches orchestration CLI (orches)",
     license: "Apache-2.0",
-    homepage: "https://agents-anywhere.com",
+    homepage: "https://afield.pipicore.cn",
     repository: {
       type: "git",
-      url: "git+https://github.com/anywhere-labs/Agents-Anywhere.git",
+      url: "git+https://github.com/chenyynx/afield.git",
       directory: "connector-v3",
     },
-    bugs: "https://github.com/anywhere-labs/Agents-Anywhere/issues",
+    bugs: "https://github.com/chenyynx/afield/issues",
     keywords: [
-      "agents-anywhere",
+      "afield",
       "orches",
       "coding-agent",
       "claude-code",
@@ -296,7 +296,7 @@ runOrchesCli(process.argv.slice(2), {
     ],
     type: "module",
     bin: {
-      "aa-connector": "./bin/aa-connector.mjs",
+      "afield-connector": "./bin/afield-connector.mjs",
       orches: "./bin/orches.mjs",
     },
     files: ["bin", "dist", "README.md", "LICENSE"],
@@ -339,30 +339,30 @@ runOrchesCli(process.argv.slice(2), {
 
   if (!smoke) return;
 
-  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), "aa-npm-smoke-"));
+  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), "afield-npm-smoke-"));
   const tmpDataDir = path.join(tmpRoot, "data");
   try {
     console.log(`[pack-npm] smoke-testing isolated npm install in ${tmpRoot}`);
     writeFileSync(
       path.join(tmpRoot, "package.json"),
-      JSON.stringify({ name: "aa-npm-smoke", private: true }, null, 2),
+      JSON.stringify({ name: "afield-npm-smoke", private: true }, null, 2),
       "utf8",
     );
     run("npm", ["install", "--no-audit", "--no-fund", tarballPath], { cwd: tmpRoot });
 
     const binExt = process.platform === "win32" ? ".cmd" : "";
-    const installedConnector = path.join(tmpRoot, "node_modules", ".bin", `aa-connector${binExt}`);
+    const installedConnector = path.join(tmpRoot, "node_modules", ".bin", `afield-connector${binExt}`);
     const installedOrches = path.join(tmpRoot, "node_modules", ".bin", `orches${binExt}`);
 
     const cVer = runCapture(installedConnector, ["--version"], { cwd: tmpRoot });
     const oVer = runCapture(installedOrches, ["--version"], { cwd: tmpRoot });
     if (cVer !== pkg.version || oVer !== pkg.version) {
-      throw new Error(`Version mismatch: expected ${pkg.version}, got aa-connector=${cVer}, orches=${oVer}`);
+      throw new Error(`Version mismatch: expected ${pkg.version}, got afield-connector=${cVer}, orches=${oVer}`);
     }
 
     const cHelp = runCapture(installedConnector, ["--help"], { cwd: tmpRoot });
     if (!cHelp.includes("pair [list") || !cHelp.includes("--no-browser")) {
-      throw new Error("aa-connector --help output missing expected commands");
+      throw new Error("afield-connector --help output missing expected commands");
     }
 
     const statusJson = JSON.parse(
@@ -386,10 +386,10 @@ runOrchesCli(process.argv.slice(2), {
     const installedEntry = path.join(
       tmpRoot,
       "node_modules",
-      "@agents-anywhere",
+      "@afield",
       "connector",
       "bin",
-      "aa-connector.mjs",
+      "afield-connector.mjs",
     );
     await new Promise((resolve, reject) => {
       const child = spawn(
@@ -456,7 +456,7 @@ runOrchesCli(process.argv.slice(2), {
     });
 
     console.log(
-      `[pack-npm] smoke test passed: aa-connector@${cVer}, orches@${oVer}, status, skill & live serve --rpc OK`,
+      `[pack-npm] smoke test passed: afield-connector@${cVer}, orches@${oVer}, status, skill & live serve --rpc OK`,
     );
   } finally {
     rmSync(tmpRoot, { recursive: true, force: true });

@@ -21,7 +21,7 @@ import {
 /**
  * Asks before an action that cannot be taken back. Stays open while the
  * action runs; the caller closes it once the action succeeds.
- * In `aa.native/3` mobile embed mode, delegates to native `ui.confirm` instead of rendering a web modal.
+ * In `afield.native/3` mobile embed mode, delegates to native `ui.confirm` instead of rendering a web modal.
  */
 export function ConfirmDialog({
   open,

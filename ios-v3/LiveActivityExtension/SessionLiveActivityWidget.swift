@@ -1,8 +1,8 @@
-// iOS 26 Dynamic Island & Lock Screen Live Activity widget for Agents Anywhere v3.
+// iOS 26 Dynamic Island & Lock Screen Live Activity widget for Afield v3.
 // Reuses `NotificationAgentMarks`, `SVGPathParser`, and `NotificationDeviceColor` directly
-// from `AAClientCore` so Agent vector marks and 8-color device dots match the sidebar 1:1.
+// from `AfieldClientCore` so Agent vector marks and 8-color device dots match the sidebar 1:1.
 
-import AAClientCore
+import AfieldClientCore
 import ActivityKit
 import SwiftUI
 import WidgetKit

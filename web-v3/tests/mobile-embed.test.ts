@@ -61,7 +61,7 @@ function makeTestBridge() {
   return { bridge, sent }
 }
 
-describe("aa.native/3 bridge protocol & transport detection", () => {
+describe("afield.native/3 bridge protocol & transport detection", () => {
   it("detects iOS, Android WebMessageListener (preferred), Android JSI fallback, and iframe transports", () => {
     const iosWin = {
       webkit: { messageHandlers: { aa: { postMessage: () => {} } } },
@@ -69,13 +69,13 @@ describe("aa.native/3 bridge protocol & transport detection", () => {
     expect(detectBridgeTransport(iosWin)).toBe("ios")
 
     const androidBothWin = {
-      AndroidAAWebMsg: { postMessage: () => {} },
-      AndroidAA: { postMessage: () => {} },
+      AndroidAfieldWebMsg: { postMessage: () => {} },
+      AndroidAfield: { postMessage: () => {} },
     } as unknown as Window
     expect(detectBridgeTransport(androidBothWin)).toBe("android-webmsg")
 
     const androidJsiWin = {
-      AndroidAA: { postMessage: () => {} },
+      AndroidAfield: { postMessage: () => {} },
     } as unknown as Window
     expect(detectBridgeTransport(androidJsiWin)).toBe("android-jsi")
 
@@ -141,8 +141,8 @@ describe("aa.native/3 bridge protocol & transport detection", () => {
 
     const androidMessages: string[] = []
     const androidWin = {
-      AndroidAAWebMsg: { postMessage: (s: string) => androidMessages.push(s) },
-      AndroidAA: { postMessage: () => { throw new Error("should prefer WebMessageListener") } },
+      AndroidAfieldWebMsg: { postMessage: (s: string) => androidMessages.push(s) },
+      AndroidAfield: { postMessage: () => { throw new Error("should prefer WebMessageListener") } },
       addEventListener: () => {},
       removeEventListener: () => {},
     } as unknown as Window
@@ -366,14 +366,14 @@ describe("MobileTunnelAdapter (whitelisted RPC proxy + streams + term.* duplex)"
     const tunnel = createMobileTunnelAdapter(bridge)
     const device = { id: "dev_1", mode_hint: "encrypted" as const, presence: "online" as const }
 
-    expect(isAllowedBridgeService("aa.v3.Device")).toBe(true)
-    expect(isAllowedBridgeService("aa.v3.Control")).toBe(false)
-    expect(isAllowedBridgeService("aa.v3.LocalAdmin")).toBe(false)
-    expect(isAllowedBridgeService("aa.v3.DeviceAdmin")).toBe(false)
+    expect(isAllowedBridgeService("afield.v1.Device")).toBe(true)
+    expect(isAllowedBridgeService("afield.v1.Control")).toBe(false)
+    expect(isAllowedBridgeService("afield.v1.LocalAdmin")).toBe(false)
+    expect(isAllowedBridgeService("afield.v1.DeviceAdmin")).toBe(false)
 
     // Forbidden service rejected before even hitting the wire.
     await expect(
-      bridge.rpcUnary("dev_1", "aa.v3.LocalAdmin", "status", {})
+      bridge.rpcUnary("dev_1", "afield.v1.LocalAdmin", "status", {})
     ).rejects.toBeInstanceOf(PermissionDeniedError)
     expect(sent).toHaveLength(0)
 
@@ -384,7 +384,7 @@ describe("MobileTunnelAdapter (whitelisted RPC proxy + streams + term.* duplex)"
     expect(rpcMsg.type).toBe("rpc.unary")
     if (rpcMsg.type === "rpc.unary") {
       expect(rpcMsg.device_id).toBe("dev_1")
-      expect(rpcMsg.service).toBe("aa.v3.Device")
+      expect(rpcMsg.service).toBe("afield.v1.Device")
       expect(rpcMsg.method).toBe("info")
       bridge.receive({
         v: 3,
@@ -453,7 +453,7 @@ describe("MobileTunnelAdapter (whitelisted RPC proxy + streams + term.* duplex)"
     const openMsg = sent.find((m) => m.type === "rpc.stream.open")
     expect(openMsg).toBeDefined()
     if (openMsg?.type === "rpc.stream.open") {
-      expect(openMsg.service).toBe("aa.v3.Logs")
+      expect(openMsg.service).toBe("afield.v1.Logs")
       expect(openMsg.method).toBe("watch")
       bridge.receive({
         v: 3,
@@ -613,12 +613,12 @@ describe("MobileControlHttpAdapter (relative-path HTTP proxy)", () => {
           status: 200,
           headers: { "content-type": "application/json" },
           body_base64: "",
-          body_blob_url: "aa-app://blob/test-token-123",
+          body_blob_url: "afield-app://blob/test-token-123",
         })
       }
       const res = await reqPromise
       expect(res.ok).toBe(true)
-      expect(fetchSpy).toHaveBeenCalledWith("aa-app://blob/test-token-123", undefined)
+      expect(fetchSpy).toHaveBeenCalledWith("afield-app://blob/test-token-123", undefined)
       expect(JSON.parse(await res.text())).toEqual({ ok: true, items: 42 })
     } finally {
       fetchSpy.mockRestore()
@@ -808,9 +808,9 @@ describe("MobileNativeUiAdapter (native overlays & nav takeover)", () => {
     const unauthErr = StubMeshCallError.fromCode(StubErrorCode.UNAUTHENTICATED, "expired")
     expect(unauthErr).toBeInstanceOf(StubUnauthenticatedError)
 
-    expect(() => new StubRouter()).toThrow(/disabled in AA_MOBILE_EMBED/)
-    expect(() => new StubMesh()).toThrow(/disabled in AA_MOBILE_EMBED/)
-    expect(() => stubGenerateE2EKey()).toThrow(/disabled in AA_MOBILE_EMBED/)
+    expect(() => new StubRouter()).toThrow(/disabled in AFIELD_MOBILE_EMBED/)
+    expect(() => new StubMesh()).toThrow(/disabled in AFIELD_MOBILE_EMBED/)
+    expect(() => stubGenerateE2EKey()).toThrow(/disabled in AFIELD_MOBILE_EMBED/)
   })
 
   it("emits nav.open_session, nav.open_new_session, nav.open_device_settings, and nav.pair_device", () => {

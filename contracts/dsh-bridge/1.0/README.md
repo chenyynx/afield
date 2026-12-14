@@ -1,9 +1,9 @@
 # DSH Bridge Protocol 1.0
 
-> **Superseded by [2.0](../2.0/README.md).** 1.0 describes the hand-written JSON-RPC transport used in Agents Anywhere 2.0.x; the schemas and fixtures stay for reference and for old-Connector session identities.
+> **Superseded by [2.0](../2.0/README.md).** 1.0 describes the hand-written JSON-RPC transport used in Afield 2.0.x; the schemas and fixtures stay for reference and for old-Connector session identities.
 
 These schemas and fixtures define the line-level JSON-RPC contract shared by the
-Agents Anywhere Connector and `@agents-anywhere/dsh-bridge-next` (and the legacy bridge). Transport tests own
+Afield Connector and `@afield/dsh-bridge-next` (and the legacy bridge). Transport tests own
 UTF-8 framing, newline handling, and the 8 MiB frame limit.
 
 Protocol `1.x` may add optional fields and notifications. Runtime IDs, required
@@ -18,7 +18,7 @@ The Next plugin implements authenticated `initialize`, `ping`, `runtime.getConfi
 `session.createAndStart`, `session.startTurn` and `session.interrupt` are enabled.
 Sends require a stable `clientMessageId`. `session.respondInteraction` handles
 native `ask_user_question` requests via the existing platform inputRequest v1 form.
-AA image sends are available when the official Session Controller and attachment
+Afield image sends are available when the official Session Controller and attachment
 store are mounted. Native model and preset selection stay in the Host.
 Permission approval and plan-review responses remain unsupported.
 
@@ -34,7 +34,7 @@ When the Server refuses a complete snapshot for good (HTTP 413, another 4xx, or 
 Legacy native `payload` envelopes are not part of that schema and are no longer
 projected by Python. The plugin is the sole native-log projection owner.
 
-## AA image sends (additive 1.x)
+## Afield image sends (additive 1.x)
 
 `runtime.attachment.metadata.allowedMimeTypes` is exactly
 `["image/png", "image/jpeg", "image/webp", "image/gif"]`, matching official
@@ -57,7 +57,7 @@ are rejected. The selected DSH model must also support image input.
 ```
 
 The size and checksum above are illustrative; both must match the staged bytes.
-`content` may be empty when images are present. The Connector downloads AA files
+`content` may be empty when images are present. The Connector downloads Afield files
 through its existing authenticated attachment API and stages the complete batch
 under `<endpoint directory>/attachments/staging/<uploadId>`. `uploadId` is a
 random 32-character lowercase hex value, never a caller-supplied path. File bytes
@@ -70,13 +70,13 @@ to validate/normalize the entire batch before enqueueing a message. Official
 image count and byte limits remain authoritative. A failed attachment is never
 silently dropped to send only the text or remaining images.
 
-AA file references are recorded at `<endpoint directory>/attachments/receipts`,
+Afield file references are recorded at `<endpoint directory>/attachments/receipts`,
 keyed by native session and message identity. Live projection and history reads
-use the same receipt, so AA attachments survive refresh and Host restart.
+use the same receipt, so Afield attachments survive refresh and Host restart.
 Retries ignore transient upload IDs and do not enqueue a second message, even
 after staging cleanup. A receipt belongs only to its platform session namespace.
-DSH owns normalized image objects; native images without an AA receipt retain
-their existing native-reference placeholder and are not copied into AA storage.
+DSH owns normalized image objects; native images without an Afield receipt retain
+their existing native-reference placeholder and are not copied into Afield storage.
 
 ## Pagination
 
@@ -199,7 +199,7 @@ Authentication failure, socket failure and transport backpressure remain scoped
 to that connection; other connections and the listener continue serving.
 
 A session read, projection, attachment receipt or configuration failure affects
-only that session's sync. Open snapshots are aborted, previously accepted AA
+only that session's sync. Open snapshots are aborted, previously accepted Afield
 history is retained, and an explicit refresh or later native activity can retry.
 Failed model catalog reads do not disable messaging. Provider/catalog changes
 and explicit reads can retry the failed directory.

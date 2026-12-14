@@ -1,4 +1,4 @@
-// Framework-free client for one `aa.v3.Terminals` attach (docs/v3/terminal-proposal.md §3–§4).
+// Framework-free client for one `afield.v1.Terminals` attach (docs/v3/terminal-proposal.md §3–§4).
 //
 // Consumes output frames, tracks seq / generation / controller / size, stamps `generation` on input and resize and
 // applies the client-side control rules:

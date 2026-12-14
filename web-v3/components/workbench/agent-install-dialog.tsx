@@ -1,6 +1,6 @@
 "use client"
 
-// Installing a built-in catalog agent on a device (`aa.v3.Agents/install`):
+// Installing a built-in catalog agent on a device (`afield.v1.Agents/install`):
 // one-click execution (with full exit_code/error/output feedback) or copy command into device terminal.
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ChevronDownIcon, ChevronRightIcon, ExternalLinkIcon, LoaderCircleIcon, TerminalIcon } from "lucide-react"
@@ -24,7 +24,7 @@ const METHOD_NAMES: Record<string, string> = { npm: "npm", brew: "Homebrew", win
 const LAUNCHERS: Record<string, { name: string; href: string }> = {
   npx: { name: "Node.js", href: "https://nodejs.org" },
 }
-export const DSH_PLUGIN_PACKAGE = "@agents-anywhere/dsh-agent-bridge"
+export const DSH_PLUGIN_PACKAGE = "@afield/dsh-agent-bridge"
 export const DSH_PLUGIN_CLI_COMMAND = `dsh plugin --profile desktop add ${DSH_PLUGIN_PACKAGE}`
 const AUTO_RECHECK_COOLDOWN_MS = 1_500
 

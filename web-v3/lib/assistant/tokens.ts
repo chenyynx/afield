@@ -1,7 +1,7 @@
 // Tokens Anywhere OAuth 2.0 client:
-//   - RFC 8628 Device Authorization Grant (`aa-desktop`) for Desktop / offline local connection
+//   - RFC 8628 Device Authorization Grant (`afield-desktop`) for Desktop / offline local connection
 //   - OAuth 2.0 PKCE S256 + single-account managed Key reuse via `server-v3 /assistant/tokens`
-// Matches `anywhere-tokenhub/docs/oauth-provider-design.md` & `oauth-web-apps.md`.
+// Matches `afield-tokenhub/docs/oauth-provider-design.md` & `oauth-web-apps.md`.
 
 import {
   deleteAssistantTokens,
@@ -37,7 +37,7 @@ export const TOKENS_SITES = {
   com: "https://tokens-anywhere.com",
 } as const
 
-export const DEFAULT_DEVICE_CLIENT_ID = "aa-desktop"
+export const DEFAULT_DEVICE_CLIENT_ID = "afield-desktop"
 export const DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
 
 export function normalizeTokensOrigin(raw: string): string {
@@ -123,7 +123,7 @@ export class TokensAuthError extends Error {
   }
 }
 
-const PENDING_TOKENS_KEY = "aa.v3.tokens.pending"
+const PENDING_TOKENS_KEY = "afield.tokens.pending"
 const PENDING_TOKENS_TTL_MS = 15 * 60 * 1000
 
 interface PendingTokensFlow {
@@ -188,7 +188,7 @@ function randomBase64Url(numBytes = 32): string {
 
 export function tokensCallbackUri(): string {
   if (isDesktopApp()) {
-    return "dev.agentsanywhere.desktop.v3://oauth/tokens/callback"
+    return "dev.afield.desktop.v3://oauth/tokens/callback"
   }
   return `${window.location.origin}/oauth/tokens/callback`
 }
@@ -253,7 +253,7 @@ export async function revokeTokensGrant(tokensUrl: string, clientId: string, tok
 
 /**
  * Start an RFC 8628 Device Authorization Grant against a Tokens Anywhere site (`.cn`, `.com`, or custom).
- * Used directly by Desktop v3 via the `/api/remote` proxy (works offline from AA cloud).
+ * Used directly by Desktop v3 via the `/api/remote` proxy (works offline from Afield cloud).
  */
 export async function startTokensDeviceFlow(options: {
   tokensUrl: string

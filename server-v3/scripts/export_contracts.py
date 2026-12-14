@@ -1,4 +1,4 @@
-"""Export OpenAPI 3.1 schema and MeshCall ``aa.v3.Control`` contract snapshots (spec §8).
+"""Export OpenAPI 3.1 schema and MeshCall ``afield.v1.Control`` contract snapshots (spec §8).
 
 Run with ``MESHCALL_STRICT=1 uv run python scripts/export_contracts.py`` (or ``--check`` in CI).
 """
@@ -19,9 +19,9 @@ if str(ROOT) not in sys.path:
 
 from meshcall import get_service_contract, get_service_warnings, render_contract  # noqa: E402
 
-from aa_control.app import create_app  # noqa: E402
-from aa_control.core.config import ControlSettings  # noqa: E402
-from aa_control.rpc.control_service import ControlRpcService  # noqa: E402
+from afield_control.app import create_app  # noqa: E402
+from afield_control.core.config import ControlSettings  # noqa: E402
+from afield_control.rpc.control_service import ControlRpcService  # noqa: E402
 
 
 def build_artifacts() -> dict[Path, str]:
@@ -48,7 +48,7 @@ def build_artifacts() -> dict[Path, str]:
 
     out_dir = ROOT / "generated"
     return {
-        out_dir / "aa-v3-control.meshcall.json": meshcall_json,
+        out_dir / "afield-v1-control.meshcall.json": meshcall_json,
         out_dir / "openapi.json": openapi_json,
     }
 

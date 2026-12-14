@@ -1,7 +1,7 @@
 export const enHelp = {
   "shell.navHelp": "Help",
   "signIn.helpLink": "Help & Documentation",
-  "signIn.helpFooterPrompt": "New to Agents Anywhere?",
+  "signIn.helpFooterPrompt": "New to Afield?",
   "signIn.helpFooterLink": "Read the user guide",
   "help.brandSuffix": "Help",
   "help.backToWorkbench": "Back to workbench",
@@ -39,7 +39,7 @@ export const enHelp = {
   "help.page.orches": "Orches & @ mentions",
   "help.page.sharing": "Sharing & troubleshooting",
   "help.learnMore": "Learn more…",
-  "help.footerNote": "Agents Anywhere Help Center",
+  "help.footerNote": "Afield Help Center",
 } as const
 
 export type HelpMessages = Record<keyof typeof enHelp, string>

@@ -106,7 +106,7 @@ import { useLocalPrefs } from "@/lib/workbench/local-prefs"
 const CHIP =
   "h-9 max-w-full min-w-0 gap-2 rounded-full border-border-strong bg-transparent px-3.5 text-sm font-normal"
 
-const PANEL_WIDTH_KEY_PREFIX = "aa.orches.panel.width"
+const PANEL_WIDTH_KEY_PREFIX = "afield.orches.panel.width"
 const PANEL_WIDTH: PanelWidthSpec = {
   key: PANEL_WIDTH_KEY_PREFIX,
   initial: 420,
@@ -114,7 +114,7 @@ const PANEL_WIDTH: PanelWidthSpec = {
   max: () => 820,
 }
 const MIN_THREAD = 500
-const PANEL_OPEN_KEY_PREFIX = "aa.orches.panel.open"
+const PANEL_OPEN_KEY_PREFIX = "afield.orches.panel.open"
 
 const FORMAT_OPTIONS: readonly { value: ModelFormat; label: string }[] = [
   { value: "anthropic-messages", label: "Anthropic Messages" },

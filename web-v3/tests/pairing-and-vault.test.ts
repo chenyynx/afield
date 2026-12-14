@@ -23,7 +23,7 @@ import {
 import { vault } from "@/lib/storage/idb"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const vectorsPath = path.resolve(here, "../../contracts/aa-v3/sas-vectors.json")
+const vectorsPath = path.resolve(here, "../../contracts/afield-v1/sas-vectors.json")
 
 interface SasVector {
   name: string
@@ -42,7 +42,7 @@ const sasVectorsFile = JSON.parse(readFileSync(vectorsPath, "utf8")) as {
   vectors: SasVector[]
 }
 
-describe("Commit-Reveal SAS pairing vectors (contracts/aa-v3/sas-vectors.json)", () => {
+describe("Commit-Reveal SAS pairing vectors (contracts/afield-v1/sas-vectors.json)", () => {
   it("matches every cross-language commit and 8-char Crockford Base32 SAS code bit-for-bit", async () => {
     expect(sasVectorsFile.vectors.length).toBeGreaterThanOrEqual(4)
     for (const vec of sasVectorsFile.vectors) {
@@ -103,10 +103,10 @@ describe("Browser IndexedDB local vault", () => {
     expect(id1.publicKey).toBe(id2.publicKey)
     expect(id1.privateKey).toBe(id2.privateKey)
 
-    const accountId = "https://aa.local::u1"
+    const accountId = "https://afield.local::u1"
     await vault.saveAccountSession({
       accountId,
-      serverUrl: "https://aa.local",
+      serverUrl: "https://afield.local",
       authMode: "local",
       accessToken: "tok-1",
       refreshToken: "ref-1",
@@ -128,10 +128,10 @@ describe("Browser IndexedDB local vault", () => {
     expect(accounts.some((a) => a.accountId === accountId)).toBe(true)
 
     // Never persist or restore plan/entitlements in IndexedDB across reloads.
-    const entAccountId = "https://aa.local::u-ent-no-cache"
+    const entAccountId = "https://afield.local::u-ent-no-cache"
     await vault.saveAccountSession({
       accountId: entAccountId,
-      serverUrl: "https://aa.local",
+      serverUrl: "https://afield.local",
       authMode: "oidc",
       accessToken: "tok-ent",
       refreshToken: "ref-ent",
@@ -143,7 +143,7 @@ describe("Browser IndexedDB local vault", () => {
         role: "member",
         created_at: "2026-11-22T00:00:00Z",
         plan: "pro",
-        entitlements: { "aa.max_devices": 99, "aa.drive_quota_mb": 4096 },
+        entitlements: { "afield.max_devices": 99, "afield.drive_quota_mb": 4096 },
         active_context: null,
       },
       lastUsedAt: Date.now(),
@@ -194,7 +194,7 @@ describe("Browser IndexedDB local vault", () => {
 })
 
 describe("SAS pairing trust pin & downgrade protection", () => {
-  const accountId = "https://aa.local::u-pin"
+  const accountId = "https://afield.local::u-pin"
   const plaintextControl = {
     openTunnel: async () => ({
       router_url: "wss://router.invalid",

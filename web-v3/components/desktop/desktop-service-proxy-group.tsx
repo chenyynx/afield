@@ -1,6 +1,6 @@
 "use client"
 
-// Desktop Agents Anywhere service proxy settings (login, tunnel, Cloud Drive, updates — never Agents),
+// Desktop Afield service proxy settings (login, tunnel, Cloud Drive, updates — never Agents),
 // hosted under Settings › This App › General on Desktop. Accessible offline and before sign-in.
 
 import { useEffect, useState } from "react"

@@ -4,11 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src data: blob:; connect-src 'self' data: blob:;" />
-  <title>Agents Anywhere Mobile Embed</title>
+  <title>Afield Mobile Embed</title>
   <style>
     :root {
-      --aa-inset-top: 0px;
-      --aa-inset-bottom: 0px;
+      --afield-inset-top: 0px;
+      --afield-inset-bottom: 0px;
       --bg: #ffffff;
       --fg: #000000;
       --muted: rgba(60, 60, 67, 0.65);
@@ -30,7 +30,7 @@
       user-select: none; -webkit-user-select: none;
     }
     main {
-      padding: calc(var(--aa-inset-top) + 16px) 16px calc(var(--aa-inset-bottom) + 24px);
+      padding: calc(var(--afield-inset-top) + 16px) 16px calc(var(--afield-inset-bottom) + 24px);
       max-width: 780px; margin: 0 auto;
     }
     .card {
@@ -45,18 +45,18 @@
 <body>
   <main id="root">
     <div class="card">
-      <div class="meta">aa.native/3 · Android Embed Shell</div>
-      <div class="body" id="status">等待 Next.js 移动端静态导出包（AA_MOBILE_EMBED=1）接入…</div>
+      <div class="meta">afield.native/3 · Android Embed Shell</div>
+      <div class="body" id="status">等待 Next.js 移动端静态导出包（AFIELD_MOBILE_EMBED=1）接入…</div>
     </div>
   </main>
   <script>
     (function () {
       function post(obj) {
         var payload = JSON.stringify(obj);
-        if (window.AndroidAAWebMsg && typeof window.AndroidAAWebMsg.postMessage === "function") {
-          window.AndroidAAWebMsg.postMessage(payload);
-        } else if (window.AndroidAA && typeof window.AndroidAA.postMessage === "function") {
-          window.AndroidAA.postMessage(payload);
+        if (window.AndroidAfieldWebMsg && typeof window.AndroidAfieldWebMsg.postMessage === "function") {
+          window.AndroidAfieldWebMsg.postMessage(payload);
+        } else if (window.AndroidAfield && typeof window.AndroidAfield.postMessage === "function") {
+          window.AndroidAfield.postMessage(payload);
         }
       }
       function applyMessage(msg) {
@@ -69,8 +69,8 @@
         if (msg.type === "chrome.theme") {
           root.classList.toggle("dark", msg.scheme === "dark");
           if (msg.insets) {
-            root.style.setProperty("--aa-inset-top", (msg.insets.top || 0) + "px");
-            root.style.setProperty("--aa-inset-bottom", (msg.insets.bottom || 0) + "px");
+            root.style.setProperty("--afield-inset-top", (msg.insets.top || 0) + "px");
+            root.style.setProperty("--afield-inset-bottom", (msg.insets.bottom || 0) + "px");
           }
         } else if (msg.type === "chrome.route") {
           var el = document.getElementById("status");
@@ -83,7 +83,7 @@
           window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
         }
       }
-      window.aa = { receive: applyMessage };
+      window.afield = { receive: applyMessage };
       window.addEventListener("scroll", function () {
         var el = document.scrollingElement || document.documentElement;
         var dist = Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight);
@@ -93,7 +93,7 @@
         v: 3,
         type: "ready",
         version: "3.0.0-placeholder",
-        protocol: "aa.native/3",
+        protocol: "afield.native/3",
         capabilities: ["batch", "chrome.theme", "chrome.route", "aap.snapshot", "scroll"]
       });
     })();

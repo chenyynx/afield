@@ -1,8 +1,8 @@
 # Claude session process lifecycle
 
 The Connector owns at most one live Claude SDK connection (and its CLI process)
-per active AA session. A completed model reply is not the end of that connection:
-subsequent user turns reuse it while it remains open. Different AA sessions do
+per active Afield session. A completed model reply is not the end of that connection:
+subsequent user turns reuse it while it remains open. Different Afield sessions do
 not share a CLI process, even when they use the same project directory. An
 inactive historical session is not reopened merely because it exists.
 
@@ -23,7 +23,7 @@ permission changes do not force-close a connection with active background
 work; the next turn can use the new selection after that work completes.
 
 Observed `CronCreate` and `CronList` jobs keep the process alive regardless of
-the idle timeout. The SDK's `ScheduleWakeup` result and Stop hook also tell AA
+the idle timeout. The SDK's `ScheduleWakeup` result and Stop hook also tell Afield
 when to keep the process alive for a dynamic `/loop` wakeup. That protection
 ends when Claude reports cancellation or no remaining wakeups, or when the
 observed deadline and a short grace period pass. Only Cron task IDs go into
@@ -37,8 +37,8 @@ individually retracted may require closing it. After process loss, ordinary
 turns can resume from the native session ID. Startup reconnects only sessions
 registered with observed Cron jobs.
 
-On a resumed connection, AA matches the first user reply by its native
+On a resumed connection, Afield matches the first user reply by its native
 message ID. If Claude also injects a task notification from the previous
 process, the prompt hook identifies the actual user input. If that turn ends
-without a reply or tool work, AA reports an error and leaves the next action
+without a reply or tool work, Afield reports an error and leaves the next action
 to the user. In-flight background work is not automatically replayed.

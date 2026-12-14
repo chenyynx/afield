@@ -1,5 +1,5 @@
 // Cross-client multi-device session merger strictly implementing all 5 rules in
-// contracts/aa-v3/1.0/README.md and verified against contracts/aa-v3/1.0/fixtures/session-merge.json.
+// contracts/afield-v1/1.0/README.md and verified against contracts/afield-v1/1.0/fixtures/session-merge.json.
 
 import type { AapSession, SessionsWatchEvent } from "@/lib/aap/web-client"
 import { isInitialTitle } from "@/lib/workbench/title"

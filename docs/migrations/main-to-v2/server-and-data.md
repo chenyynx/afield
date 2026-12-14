@@ -27,7 +27,7 @@ Redis 是可丢弃的协调状态。不要开启 Redis persistence 来替代 Pos
 | 进程本地默认值 | `AGENT_SERVER_INSTANCE_ID` 和 Redis prefix/timeouts | 显式配置时要使用唯一 instance id。 |
 | SQLite 旁边的本地文件目录 | `AGENT_SERVER_FILES_BACKEND=local|s3` 加后端配置 | 文件 payload 要和数据库行分开迁移。 |
 
-Server origin 仍然是配置里的 public origin。客户端不要把 `/api/v2` 放进 `AGENTS_ANYWHERE_API`、`NEXT_PUBLIC_AGENTS_ANYWHERE_API` 或 Connector `serverUrl`；URL helper 会追加 namespace。
+Server origin 仍然是配置里的 public origin。客户端不要把 `/api/v2` 放进 `AFIELD_API`、`NEXT_PUBLIC_AFIELD_API` 或 Connector `serverUrl`；URL helper 会追加 namespace。
 
 ## 数据库 revision 链
 

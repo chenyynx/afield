@@ -16,7 +16,7 @@ import {
 import { fallbackPageHtml } from "../src/main/fallback-page.js";
 
 function makeWebRoot(t: test.TestContext): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-web-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-web-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const write = (rel: string, content: string) => {
     const full = path.join(dir, rel);
@@ -82,7 +82,7 @@ test("serveStatic sets security headers, immutable cache for _next/static, and f
   assert.equal(page.status, 200);
   assert.equal(page.headers.get("cache-control"), "no-cache");
   assert.equal(page.headers.get("content-security-policy"), APP_CSP);
-  // Regression guard: meshcall's Ajv2020 schema compiler requires 'unsafe-eval' on trusted app://aa/
+  // Regression guard: meshcall's Ajv2020 schema compiler requires 'unsafe-eval' on trusted app://afield/
   assert.match(APP_CSP, /'unsafe-eval'/);
   // Regression guard: inline PDF Blob iframes require `frame-src` allowing `blob:` while object-src remains 'none'.
   assert.match(APP_CSP, /frame-src 'self' app: blob:/);
@@ -90,27 +90,27 @@ test("serveStatic sets security headers, immutable cache for _next/static, and f
   assert.equal(await page.text(), "<h1>Static Device Claim</h1>");
 
   // Empty dir (before web-v3 exists) serves diagnostic fallback HTML on `/`.
-  const emptyDir = mkdtempSync(path.join(os.tmpdir(), "aa-dsk-empty-"));
+  const emptyDir = mkdtempSync(path.join(os.tmpdir(), "afield-dsk-empty-"));
   t.after(() => rmSync(emptyDir, { recursive: true, force: true }));
   const fallback = await serveStatic(emptyDir, "/", fallbackPageHtml());
   assert.equal(fallback.status, 200);
   assert.equal(fallback.headers.get("content-security-policy"), APP_CSP);
-  assert.match(await fallback.text(), /window\.aaDesktop/);
+  assert.match(await fallback.text(), /window\.afieldDesktop/);
   assert.equal((await serveStatic(emptyDir, "/missing", fallbackPageHtml())).status, 404);
 });
 
 test("controlProxyTarget and proxyRequest forward control-plane calls and strip hop/cookie headers", async () => {
   assert.equal(
-    controlProxyTarget(new URL("app://aa/api/control/devices?limit=5"), "https://aa.example.test/"),
-    "https://aa.example.test/devices?limit=5",
+    controlProxyTarget(new URL("app://afield/api/control/devices?limit=5"), "https://afield.example.test/"),
+    "https://afield.example.test/devices?limit=5",
   );
   assert.equal(
-    controlProxyTarget(new URL("app://aa/api/remote?url=https%3A%2F%2Fother.test%2Fauth%2Fme"), ""),
+    controlProxyTarget(new URL("app://afield/api/remote?url=https%3A%2F%2Fother.test%2Fauth%2Fme"), ""),
     "https://other.test/auth/me",
   );
   assert.equal(
     controlProxyTarget(
-      new URL("app://aa/api/remote?url=https%3A%2F%2Fallowed.test%2Fauth%2Fme"),
+      new URL("app://afield/api/remote?url=https%3A%2F%2Fallowed.test%2Fauth%2Fme"),
       "",
       { isAllowedRemoteOrigin: (origin) => origin === "https://allowed.test" },
     ),
@@ -119,33 +119,33 @@ test("controlProxyTarget and proxyRequest forward control-plane calls and strip 
   assert.throws(
     () =>
       controlProxyTarget(
-        new URL("app://aa/api/remote?url=http%3A%2F%2F127.0.0.1%3A11434%2Fapi%2Ftags"),
-        "https://aa.example.test",
-        { isAllowedRemoteOrigin: (origin) => origin === "https://aa.example.test" },
+        new URL("app://afield/api/remote?url=http%3A%2F%2F127.0.0.1%3A11434%2Fapi%2Ftags"),
+        "https://afield.example.test",
+        { isAllowedRemoteOrigin: (origin) => origin === "https://afield.example.test" },
       ),
     /not allowed/,
   );
   assert.equal(isLoopbackOrLinkLocalHost("127.0.0.1"), true);
   assert.equal(isLoopbackOrLinkLocalHost("localhost"), true);
   assert.equal(isLoopbackOrLinkLocalHost("169.254.169.254"), true);
-  assert.equal(isLoopbackOrLinkLocalHost("aa.example.test"), false);
-  assert.equal(controlProxyTarget(new URL("app://aa/settings"), "https://aa.example.test"), null);
-  assert.throws(() => controlProxyTarget(new URL("app://aa/api/control/me"), ""), /not set/);
-  assert.throws(() => controlProxyTarget(new URL("app://aa/api/remote?url=file:///etc/passwd"), ""), /invalid proxy target/);
+  assert.equal(isLoopbackOrLinkLocalHost("afield.example.test"), false);
+  assert.equal(controlProxyTarget(new URL("app://afield/settings"), "https://afield.example.test"), null);
+  assert.throws(() => controlProxyTarget(new URL("app://afield/api/control/me"), ""), /not set/);
+  assert.throws(() => controlProxyTarget(new URL("app://afield/api/remote?url=file:///etc/passwd"), ""), /invalid proxy target/);
 
   let seenUrl = "";
   let seenHeaders: Headers | undefined;
-  const req = new Request("app://aa/api/control/auth/me", {
+  const req = new Request("app://afield/api/control/auth/me", {
     method: "POST",
     headers: {
       authorization: "Bearer tok-123",
       cookie: "secret=1",
-      origin: "app://aa",
+      origin: "app://afield",
       "x-custom": "ok",
     },
     body: JSON.stringify({ hello: "world" }),
   });
-  const res = await proxyRequest(req, "https://aa.example.test/auth/me", async (input, init) => {
+  const res = await proxyRequest(req, "https://afield.example.test/auth/me", async (input, init) => {
     seenUrl = input;
     seenHeaders = new Headers(init.headers);
     return new Response(JSON.stringify({ ok: true }), {
@@ -153,7 +153,7 @@ test("controlProxyTarget and proxyRequest forward control-plane calls and strip 
       headers: { "content-type": "application/json", "set-cookie": "bad=1", "x-upstream": "yes" },
     });
   });
-  assert.equal(seenUrl, "https://aa.example.test/auth/me");
+  assert.equal(seenUrl, "https://afield.example.test/auth/me");
   assert.equal(seenHeaders?.get("authorization"), "Bearer tok-123");
   assert.equal(seenHeaders?.get("x-custom"), "ok");
   assert.equal(seenHeaders?.get("cookie"), null);
@@ -162,7 +162,7 @@ test("controlProxyTarget and proxyRequest forward control-plane calls and strip 
   assert.equal(res.headers.get("set-cookie"), null);
   assert.equal(res.headers.get("x-upstream"), "yes");
 
-  const down = await proxyRequest(new Request("app://aa/api/control/health"), "https://down.test/health", async () => {
+  const down = await proxyRequest(new Request("app://afield/api/control/health"), "https://down.test/health", async () => {
     throw new Error("ECONNREFUSED");
   });
   assert.equal(down.status, 502);
@@ -174,10 +174,10 @@ test("proxyRequest aborts upstream SSE fetch when request signal aborts or respo
   // 1. Renderer aborts request.signal directly.
   const reqAbort = new AbortController();
   let upstreamSignal1: AbortSignal | null = null;
-  const req1 = new Request("app://aa/api/remote?url=https%3A%2F%2Faa.example.test%2Fassistant%2Fevents", {
+  const req1 = new Request("app://afield/api/remote?url=https%3A%2F%2Faa.example.test%2Fassistant%2Fevents", {
     signal: reqAbort.signal,
   });
-  const res1 = await proxyRequest(req1, "https://aa.example.test/assistant/events", async (_input, init) => {
+  const res1 = await proxyRequest(req1, "https://afield.example.test/assistant/events", async (_input, init) => {
     upstreamSignal1 = init.signal ?? null;
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -198,8 +198,8 @@ test("proxyRequest aborts upstream SSE fetch when request signal aborts or respo
   // 2. Renderer cancels the returned streaming response body (e.g. tab/effect cleanup).
   let upstreamSignal2: AbortSignal | null = null;
   let upstreamCancelled = false;
-  const req2 = new Request("app://aa/api/remote?url=https%3A%2F%2Faa.example.test%2Fassistant%2Fevents");
-  const res2 = await proxyRequest(req2, "https://aa.example.test/assistant/events", async (_input, init) => {
+  const req2 = new Request("app://afield/api/remote?url=https%3A%2F%2Faa.example.test%2Fassistant%2Fevents");
+  const res2 = await proxyRequest(req2, "https://afield.example.test/assistant/events", async (_input, init) => {
     upstreamSignal2 = init.signal ?? null;
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -229,7 +229,7 @@ test("proxyRequest returns 504 on stalled headers without cutting off streaming 
   // 1. Stalled before headers -> aborts upstream and returns 504 control_timeout.
   let aborted = false;
   const resTimeout = await proxyRequest(
-    new Request("app://aa/api/control/health"),
+    new Request("app://afield/api/control/health"),
     "https://slow.test/health",
     (_input, init) =>
       new Promise((_resolve, reject) => {
@@ -247,7 +247,7 @@ test("proxyRequest returns 504 on stalled headers without cutting off streaming 
 
   // 2. Headers arrive quickly -> stream can stay open longer than headersTimeoutMs.
   const resStream = await proxyRequest(
-    new Request("app://aa/api/control/assistant/events"),
+    new Request("app://afield/api/control/assistant/events"),
     "https://sse.test/assistant/events",
     async () => {
       const stream = new ReadableStream<Uint8Array>({

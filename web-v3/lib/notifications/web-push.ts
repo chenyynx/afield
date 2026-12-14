@@ -8,7 +8,7 @@ import {
 import { isDesktopApp } from "@/lib/platform/desktop"
 
 export const SERVICE_WORKER_URL = "/sw.js"
-export const SW_NAVIGATE_MESSAGE_TYPE = "aa-notification-navigate"
+export const SW_NAVIGATE_MESSAGE_TYPE = "afield-notification-navigate"
 
 export type BrowserNotificationPermission = "default" | "granted" | "denied" | "unsupported"
 

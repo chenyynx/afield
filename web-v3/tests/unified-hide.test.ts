@@ -150,7 +150,7 @@ describe("Unified Hide visibility rules", () => {
     expect(findHiddenParentProject("dev-1", sessions[0]!, records)).toBeNull()
   })
 
-  it("maps aa/archived & aa/hidden from AAP sessions and patches session metadata optimistically", () => {
+  it("maps afield/archived & afield/hidden from AAP sessions and patches session metadata optimistically", () => {
     const aapSession = {
       id: "codex:ses_hide_1",
       title: "Hidden chat",
@@ -160,8 +160,8 @@ describe("Unified Hide visibility rules", () => {
       created_at: "2026-12-12T00:00:00Z",
       updated_at: "2026-12-12T01:00:00Z",
       ext: {
-        "aa/archived": true,
-        "aa/pinned": false,
+        "afield/archived": true,
+        "afield/pinned": false,
       },
     } as unknown as AapSession
 

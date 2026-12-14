@@ -8,7 +8,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 
-from aa_control.infra.db.schema import metadata
+from afield_control.infra.db.schema import metadata
 
 SERVER_ROOT = Path(__file__).resolve().parents[1]
 

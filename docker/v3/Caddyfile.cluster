@@ -1,4 +1,4 @@
-# Agents Anywhere v3 3-Node HA Cluster Reverse Proxy (Caddy 2)
+# Afield v3 3-Node HA Cluster Reverse Proxy (Caddy 2)
 # Companion to compose.cluster.yml: load-balances across control-{1,2,3} and router-{1,2,3}.
 {
 	on_demand_tls {
@@ -6,7 +6,7 @@
 	}
 }
 
-{$AA_DOMAIN} {
+{$AFIELD_DOMAIN} {
 	handle /api/control/internal/* {
 		respond 404
 	}
@@ -64,7 +64,7 @@
 	}
 
 	# Bundled Cloud Drive S3 (RustFS, path-style) aligned with 2 GiB server-v3 upload limit
-	handle /{$AA_S3_BUCKET:aa-drive}/* {
+	handle /{$AFIELD_S3_BUCKET:afield-drive}/* {
 		@s3_preflight method OPTIONS
 		handle @s3_preflight {
 			header Access-Control-Allow-Origin "*"
@@ -95,18 +95,18 @@ https:// {
 		on_demand
 	}
 
-	@preview host *.{$AA_PREVIEW_DOMAIN:preview.localhost}
+	@preview host *.{$AFIELD_PREVIEW_DOMAIN:preview.localhost}
 	handle @preview {
-		handle /__aa/auth {
+		handle /__afield/auth {
 			reverse_proxy control-1:8080 control-2:8080 control-3:8080 {
-				header_up X-AA-Frps-Secret {$AA_PREVIEW_FRP_PLUGIN_SECRET}
+				header_up X-AFIELD-Frps-Secret {$AFIELD_PREVIEW_FRP_PLUGIN_SECRET}
 			}
 		}
 
 		handle {
 			forward_auth control-1:8080 control-2:8080 control-3:8080 {
 				uri /internal/previews/check
-				header_up X-AA-Frps-Secret {$AA_PREVIEW_FRP_PLUGIN_SECRET}
+				header_up X-AFIELD-Frps-Secret {$AFIELD_PREVIEW_FRP_PLUGIN_SECRET}
 				header_up -Upgrade
 				header_up -Connection
 				copy_headers X-Robots-Tag

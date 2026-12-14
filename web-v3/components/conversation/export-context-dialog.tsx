@@ -426,7 +426,7 @@ export function ExportContextDialog({
             </section>
 
             {/* Collapsible Markdown preview */}
-            <details className="aa-disclosure group/preview rounded-2xl border border-border/70 bg-card/60 px-3.5 py-2.5">
+            <details className="afield-disclosure group/preview rounded-2xl border border-border/70 bg-card/60 px-3.5 py-2.5">
               <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground select-none transition-colors hover:text-foreground">
                 <ChevronRightIcon className="size-3.5 shrink-0 transition-transform duration-150 group-open/preview:rotate-90" />
                 <span className="min-w-0 truncate">

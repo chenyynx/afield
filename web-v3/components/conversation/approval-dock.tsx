@@ -622,7 +622,7 @@ function ApprovalDockCard({
 
       <section
         aria-live="polite"
-        className={cn("aa-dock-entry relative overflow-hidden rounded-card", SHEET_SURFACE)}
+        className={cn("afield-dock-entry relative overflow-hidden rounded-card", SHEET_SURFACE)}
       >
         {/* Full-width compact header */}
         <header className="flex items-center justify-between gap-2.5 border-b border-border/60 px-4 py-3">

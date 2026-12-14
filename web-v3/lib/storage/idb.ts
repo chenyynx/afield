@@ -1,4 +1,4 @@
-// Local browser vault persisted in IndexedDB (`aa-v3-vault`).
+// Local browser vault persisted in IndexedDB (`afield-v1-vault`).
 // Stores:
 //   - browser-local client_id and X25519 static keypair (never shared across browsers)
 //   - multi-account sessions (access/refresh tokens, serverUrl, authMode, user snapshot)
@@ -22,7 +22,7 @@ import type {
   UserView,
 } from "@/lib/types/v3"
 
-const DB_NAME = "aa-v3-vault"
+const DB_NAME = "afield-v1-vault"
 const DB_VERSION = 2
 
 const STORES = [
@@ -139,7 +139,7 @@ export interface AssistantMcpServerConfig {
   url: string
   token?: string
   enabled: boolean
-  isBuiltInAA?: boolean
+  isBuiltInAfield?: boolean
   grantId?: string
   tokenExpiresAt?: number
 }
@@ -212,7 +212,7 @@ export interface ControlledDeviceCredential {
 export interface AssistantExperimentalPrefs {
   /** `js_run`: QuickJS-WASM sandbox with a confined workspace bridge. */
   jsExecution: boolean
-  /** Register this tab's assistant as a temporary online instance (`aa.v3.Sessions`). */
+  /** Register this tab's assistant as a temporary online instance (`afield.v1.Sessions`). */
   controlledMode: boolean
 }
 
@@ -232,7 +232,7 @@ export interface UserPreferences {
   assistantByokModels?: SavedByokModel[]
   assistantTokensModelConfigs?: Record<string, TokensModelConfig>
   assistantApprovalMode?: "ask" | "auto" | "read_only"
-  /** Whether Orches attaches this Desktop machine's built-in local MCP server (undefined = default on when available and no cloud AA /mcp is enabled). */
+  /** Whether Orches attaches this Desktop machine's built-in local MCP server (undefined = default on when available and no cloud Afield /mcp is enabled). */
   assistantLocalMcpEnabled?: boolean
   assistantMcpServers: AssistantMcpServerConfig[]
   assistantExperimental: AssistantExperimentalPrefs

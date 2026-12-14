@@ -16,7 +16,7 @@ import path from "node:path";
 
 import { installSqliteWarningFilter } from "../../common/warnings.js";
 import {
-  AA_MANAGED_PROVIDER_KEY,
+  AFIELD_MANAGED_PROVIDER_KEY,
   activeLaunchEnvForApp,
   aiSdkNpmForFormat,
   buildGooseCustomProviderJson,
@@ -393,7 +393,7 @@ export class CcSwitchStore {
     this.settingsPath = path.join(dir, "settings.json");
     this.liveStatePath = path.join(dir, "live-state.json");
     this.codexStashPath = path.join(dir, "codex-login-stash.json");
-    this.aaStashPath = path.join(dir, "aa-provider-stash.json");
+    this.aaStashPath = path.join(dir, "afield-provider-stash.json");
     this.homeDirOpt = options.homeDir;
     this.platformOpt = options.platform;
     this.envOpt = options.env;
@@ -986,7 +986,7 @@ export class CcSwitchStore {
   #applyGooseLive(target: ActiveProviderPayload | undefined): void {
     const dir = this.#gooseConfigDir();
     const configPath = path.join(dir, "config.yaml");
-    const customPath = path.join(dir, "custom_providers", `${AA_MANAGED_PROVIDER_KEY}.json`);
+    const customPath = path.join(dir, "custom_providers", `${AFIELD_MANAGED_PROVIDER_KEY}.json`);
     if (!target && !existsSync(configPath) && !existsSync(customPath)) return;
     const existingText = existsSync(configPath) ? readFileSync(configPath, "utf8") : "";
     const prevStash = asRecord(this.#readAaStash().goose) as GooseStash | undefined;
@@ -1880,7 +1880,7 @@ function targetOf(app: CcSwitchApp, row: ProviderRow): Target {
     };
   }
 
-  // Canonical AA format (`minimax`, `kimi`, `qwen`, `goose`, `copilot`)
+  // Canonical Afield format (`minimax`, `kimi`, `qwen`, `goose`, `copilot`)
   const caps = providerCapabilitiesForApp(app);
   const baseUrl = typeof config.baseUrl === "string" && config.baseUrl.trim() ? config.baseUrl.trim() : undefined;
   const apiKey = typeof config.apiKey === "string" && config.apiKey.trim() ? config.apiKey.trim() : undefined;
@@ -1901,7 +1901,7 @@ function targetOf(app: CcSwitchApp, row: ProviderRow): Target {
   };
 }
 
-/** A provider as CC Switch / AA writes a new custom one. */
+/** A provider as CC Switch / Afield writes a new custom one. */
 function newSettings(
   app: CcSwitchApp,
   name: string,
@@ -2187,7 +2187,7 @@ function changedSettings(
     };
   }
 
-  // Canonical AA format (`minimax`, `kimi`, `qwen`, `goose`, `copilot`)
+  // Canonical Afield format (`minimax`, `kimi`, `qwen`, `goose`, `copilot`)
   const caps = providerCapabilitiesForApp(app);
   const prevModels = Array.isArray(config.models)
     ? config.models.filter((m): m is string => typeof m === "string" && m.trim() !== "")

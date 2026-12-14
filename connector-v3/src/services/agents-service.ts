@@ -1,7 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 
 import { MeshCallError, mutates, query, service, stream, z, type RpcContext } from "meshcall";
-import { AapError } from "@anywhere-labs/aap";
+import { AapError } from "@afield/aap";
 
 import { defaultResolveCaller, mcpForbiddenError, type CallerIdentity } from "../common/caller.js";
 import { inheritedEnv } from "../common/child-env.js";
@@ -256,7 +256,7 @@ export const SignInResultSchema = z
     url: z.string().optional(),
     user_code: z.string().optional(),
     instructions: z.string().optional(),
-    /** `terminal`: run this in a terminal on the device (`aa.v3.Terminals/create`). */
+    /** `terminal`: run this in a terminal on the device (`afield.v1.Terminals/create`). */
     terminal: z.object({ command: z.string(), args: z.array(z.string()) }).optional(),
   })
   .meta({ id: "SignInResult" });
@@ -630,7 +630,7 @@ function awaitWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<
 
 // ── Service ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-@service("aa.v3.Agents", {
+@service("afield.v1.Agents", {
   targeted: true,
   description:
     "Device-level agent operations: installation scan, local agent settings (`state.db`), enable / disable / restart of agent processes, custom agents (ACP or native AAP), install and sign-in, CC Switch providers and subscription usage. Never exposes environment values or provider keys.",
@@ -718,7 +718,7 @@ export class AgentsService {
   /** Clients only: MCP and the control plane never reach agent operations. Client calls are device activity. */
   private assertAllowed(ctx: RpcContext): CallerIdentity {
     const caller = this.resolveCaller(ctx);
-    if (caller.kind === "mcp" || caller.kind === "control_plane") throw mcpForbiddenError("aa.v3.Agents");
+    if (caller.kind === "mcp" || caller.kind === "control_plane") throw mcpForbiddenError("afield.v1.Agents");
     this.hub.noteActivity();
     return caller;
   }
@@ -1577,7 +1577,7 @@ export class AgentsService {
 
   @mutates({
     description:
-      "Sign in to an agent. With a method id of the agent (from aap.v1.Agents/get_agents) it authenticates through the agent; with 'aa:program' (or when the agent offers none and the catalog knows its login command) it returns the terminal command to run on the device.",
+      "Sign in to an agent. With a method id of the agent (from aap.v1.Agents/get_agents) it authenticates through the agent; with 'afield:program' (or when the agent offers none and the catalog knows its login command) it returns the terminal command to run on the device.",
     input: {
       agent_id: z.string().min(1),
       method_id: z.string().min(1).optional(),
@@ -1589,7 +1589,7 @@ export class AgentsService {
     this.assertAllowed(ctx);
     this.requireKnown(agent_id);
     const catalogAgent = findCatalogAgent(this.catalog, agent_id);
-    const wantsProgram = method_id === "aa:program" || (method_id === undefined && catalogAgent?.login !== undefined);
+    const wantsProgram = method_id === "afield:program" || (method_id === undefined && catalogAgent?.login !== undefined);
     try {
       if (wantsProgram) {
         if (!catalogAgent?.login) throw invalid(`${agent_id} has no sign-in command`, "no_login_command");
@@ -1984,7 +1984,7 @@ export class AgentsService {
     const app = this.requireProviderApp(agent_id);
     try {
       const switched = this.ccSwitch.switch(app, provider_id);
-      // Clear any legacy AA-only override so managed processes also read the switched live config.
+      // Clear any legacy Afield-only override so managed processes also read the switched live config.
       const custom = this.customAgent(agent_id);
       if (custom && custom.providerId !== null) {
         this.stateDb.upsertCustomAgent({ ...custom, providerId: null });

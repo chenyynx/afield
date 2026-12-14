@@ -105,7 +105,7 @@ export function buildFactoryResetBackupPayload(args: {
       name: s.name,
       url: s.url,
       enabled: s.enabled,
-      isBuiltInAA: s.isBuiltInAA,
+      isBuiltInAfield: s.isBuiltInAfield,
     })),
   }
 

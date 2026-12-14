@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/config"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/format"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/mcp"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/skill"
-	"github.com/anywhere-labs/agents-anywhere/orches-cli/internal/version"
+	"github.com/chenyynx/afield/orches-cli/internal/config"
+	"github.com/chenyynx/afield/orches-cli/internal/format"
+	"github.com/chenyynx/afield/orches-cli/internal/mcp"
+	"github.com/chenyynx/afield/orches-cli/internal/skill"
+	"github.com/chenyynx/afield/orches-cli/internal/version"
 )
 
 // IO configures streams and overrides for Run (making CLI 100% testable in-process).
@@ -319,7 +319,7 @@ func (a *App) cmdLogin(ctx context.Context, p *parsedArgs) int {
 			Code:     "connector_not_running",
 			Message:  "Local Connector is not running, so 'orches login' cannot start device sign-in.",
 			ExitCode: mcp.ExitAuth,
-			Hint:     "Start Agents Anywhere Desktop or run 'aa-connector login --access-level full'.",
+			Hint:     "Start Afield Desktop or run 'afield-connector login --access-level full'.",
 		})
 	}
 	serverURL, _ := p.lastVal("server")
@@ -427,7 +427,7 @@ func (a *App) cmdLogout(ctx context.Context, p *parsedArgs) int {
 			Code:     "connector_not_running",
 			Message:  "Cleared MCP cache, but Local Connector is not running to complete full sign-out.",
 			ExitCode: mcp.ExitAuth,
-			Hint:     "Run 'orches logout --cache-only' or sign out via Agents Anywhere Desktop.",
+			Hint:     "Run 'orches logout --cache-only' or sign out via Afield Desktop.",
 		})
 	}
 	res, err := admin.Logout(ctx, p.has("unbind"))
@@ -441,7 +441,7 @@ func (a *App) cmdLogout(ctx context.Context, p *parsedArgs) int {
 			"unbound":           res.Unbound,
 		})
 	}
-	a.writeOut("Signed out of Agents Anywhere and cleared cached MCP token.\n")
+	a.writeOut("Signed out of Afield and cleared cached MCP token.\n")
 	return mcp.ExitOK
 }
 
@@ -618,7 +618,7 @@ func nilOrString(s string) any {
 }
 
 func mainHelpText() string {
-	return fmt.Sprintf(`orches v%s — Native Go Agents Anywhere Orchestration CLI
+	return fmt.Sprintf(`orches v%s — Native Go Afield Orchestration CLI
 
 Usage: orches [global flags] <command> [args...]
 
@@ -632,7 +632,7 @@ Global flags:
   -r, --raw                Raw text output (files read / term read)
   --cloud                  Force Cloud /mcp (cross-device; requires full login)
   --local                  Force Local Connector MCP (127.0.0.1 loopback)
-  --data-dir <dir>         Override Connector data directory (~/.agents-anywhere/connector-v3)
+  --data-dir <dir>         Override Connector data directory (~/.afield/connector-v3)
   --scopes <s1,s2,...>     Override Cloud MCP scopes
   --endpoint <url>         Direct MCP endpoint override (pair with --token)
   -v, --version            Print version
@@ -643,7 +643,7 @@ Setup & Account:
   login [--server URL]          Sign in with full access via local Connector
   logout [--cache-only]         Clear cached MCP token (or sign out Connector)
   use [<device>|--clear]        Show, set, or clear the default device
-  skill [status|print|install]  Inspect, print, or install the agents-anywhere agent Skill
+  skill [status|print|install]  Inspect, print, or install the afield agent Skill
   completion <zsh|bash|fish>    Print shell tab-completion script
 
 Orchestration Commands:
@@ -710,7 +710,7 @@ Subcommands:
 		return `Usage: orches skill <status|print|install> [flags]
 
 Subcommands:
-  status                             Check where the agents-anywhere Skill is installed
+  status                             Check where the afield Skill is installed
   print [--ref skill|tools]          Print SKILL.md or references/tools.md
   install [--target all|agents|claude|codex|cursor|opencode] [--dir PATH] [--dry-run]
 `

@@ -132,7 +132,7 @@ describe("Cross-platform user message & approval origin attribution", () => {
     ).toBeNull()
   })
 
-  it("maps aa/author_platform on user items and object-shaped aa/resolved_by on tool approvals", () => {
+  it("maps afield/author_platform on user items and object-shaped afield/resolved_by on tool approvals", () => {
     const cap = { supported: true, available: true }
     const turn: AapTurn = {
       id: "turn-1",
@@ -148,8 +148,8 @@ describe("Cross-platform user message & approval origin attribution", () => {
           client_msg_id: "cmsg-1",
           parts: [{ type: "text", text: "from mobile browser" }],
           ext: {
-            "aa/author_label": "user:u_1/client:cli_1",
-            "aa/author_platform": "web_mobile",
+            "afield/author_label": "user:u_1/client:cli_1",
+            "afield/author_platform": "web_mobile",
           },
         },
         {
@@ -160,7 +160,7 @@ describe("Cross-platform user message & approval origin attribution", () => {
           kind: "execute",
           status: "completed",
           ext: {
-            "aa/resolved_by": {
+            "afield/resolved_by": {
               device_id: "user:u_1/client:cli_2",
               label: "user:u_1/client:cli_2",
               platform: "ios",
@@ -235,13 +235,13 @@ describe("Cross-platform user message & approval origin attribution", () => {
 })
 
 describe("Side-browser URL sync & port-forward helpers", () => {
-  it("strips ephemeral auth query parameters and unwraps /__aa/auth redirects", () => {
+  it("strips ephemeral auth query parameters and unwraps /__afield/auth redirects", () => {
     expect(
-      stripEphemeralPreviewAuth("https://abc.preview.example.com/app?aa_preview_code=secret&foo=bar#top")
+      stripEphemeralPreviewAuth("https://abc.preview.example.com/app?afield_preview_code=secret&foo=bar#top")
     ).toBe("https://abc.preview.example.com/app?foo=bar#top")
     expect(
       stripEphemeralPreviewAuth(
-        "https://abc.preview.example.com/__aa/auth?code=one-time&next=%2Fdashboard%3Ftab%3D2"
+        "https://abc.preview.example.com/__afield/auth?code=one-time&next=%2Fdashboard%3Ftab%3D2"
       )
     ).toBe("https://abc.preview.example.com/dashboard?tab=2")
     expect(stripEphemeralPreviewAuth("about:blank")).toBeUndefined()

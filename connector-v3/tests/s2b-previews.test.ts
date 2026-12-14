@@ -30,7 +30,7 @@ import { LogStore } from "../src/storage/log-store.js";
 const INSTANCE_ID = "prev-s2b-1";
 
 function makeTempDir(t: test.TestContext): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-s2b-prev-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-s2b-prev-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -61,10 +61,10 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
       const id = `pv_${seq}`;
       return {
         preview_id: id,
-        url: `https://${id}.aa-preview.test`,
+        url: `https://${id}.afield-preview.test`,
         subdomain: id,
-        frp_server_addr: "frp.aa-preview.test:7000",
-        frp_tls_config: { enable: true, server_name: "frp.aa-preview.test" },
+        frp_server_addr: "frp.afield-preview.test:7000",
+        frp_tls_config: { enable: true, server_name: "frp.afield-preview.test" },
         preview_ticket: `ticket_${id}`,
         visibility: input.visibility,
         expires_at: new Date(Date.now() + (input.ttl_minutes ?? 60) * 60_000).toISOString(),
@@ -107,7 +107,7 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
   const svc = new PreviewsService({ previews: manager });
   assert.equal(contractWarnings(PreviewsService).length, 0);
   const contractJson = renderContract([svc]);
-  assert.ok(contractJson.includes('"aa.v3.Previews"'));
+  assert.ok(contractJson.includes('"afield.v1.Previews"'));
   assert.ok(contractJson.includes('"PreviewInfo"'));
   assert.ok(contractJson.includes('"PreviewEvent"'));
 
@@ -126,7 +126,7 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
 
   // Start watching BEFORE opening to verify initial snapshot + live events
   const watchStream = clientMesh.serverStream<Record<string, never>, PreviewEvent>(
-    "aa.v3.Previews",
+    "afield.v1.Previews",
     "watch",
     {},
     { instance: INSTANCE_ID },
@@ -148,7 +148,7 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
     },
     PreviewInfo
   >(
-    "aa.v3.Previews",
+    "afield.v1.Previews",
     "open",
     {
       local_port: 3000,
@@ -160,7 +160,7 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
     { instance: INSTANCE_ID },
   );
   assert.equal(opened.preview_id, "pv_1");
-  assert.equal(opened.url, "https://pv_1.aa-preview.test");
+  assert.equal(opened.url, "https://pv_1.afield-preview.test");
   assert.equal(opened.status, "active");
   assert.equal(opened.visibility, "private");
   assert.equal(opened.title, "Next.js Dev");
@@ -174,7 +174,7 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
 
   // List active previews
   const listed = await clientMesh.unary<Record<string, never>, { previews: PreviewInfo[] }>(
-    "aa.v3.Previews",
+    "afield.v1.Previews",
     "list",
     {},
     { instance: INSTANCE_ID },
@@ -187,7 +187,7 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
     { preview_id: string; visibility?: "private" | "public"; title?: string },
     PreviewInfo
   >(
-    "aa.v3.Previews",
+    "afield.v1.Previews",
     "update",
     { preview_id: "pv_1", visibility: "public", title: "Public Demo" },
     { instance: INSTANCE_ID },
@@ -205,7 +205,7 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
   await assert.rejects(
     () =>
       clientMesh.unary(
-        "aa.v3.Previews",
+        "afield.v1.Previews",
         "open",
         { local_port: 8080 },
         { instance: INSTANCE_ID },
@@ -221,7 +221,7 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
   const closedRes = await clientMesh.unary<
     { preview_id: string },
     { preview_id: string; closed: boolean }
-  >("aa.v3.Previews", "close", { preview_id: "pv_1" }, { instance: INSTANCE_ID });
+  >("afield.v1.Previews", "close", { preview_id: "pv_1" }, { instance: INSTANCE_ID });
   assert.equal(closedRes.closed, true);
   assert.ok(stoppedIds.includes("pv_1"));
   assert.ok(closedSlots.includes("pv_1"));
@@ -233,7 +233,7 @@ test("PreviewsService open/list/update/close/watch + rollback & crash notificati
 
   // Open pv_3 and trigger unexpected frpc exit -> watch receives error event
   const pv3 = await clientMesh.unary<{ local_port: number }, PreviewInfo>(
-    "aa.v3.Previews",
+    "afield.v1.Previews",
     "open",
     { local_port: 5173 },
     { instance: INSTANCE_ID },
@@ -364,7 +364,7 @@ test("DefaultFrpcRunner writes 0600 frpc.toml with TLS/ticket/subdomain/localAdd
 });
 
 test("DefaultFrpcRunner reports actionable ENOENT message and logs spawn failures to LogStore", async (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "aa-preview-enoent-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "afield-preview-enoent-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
   const logStore = new LogStore(dir, { stderrEcho: false, asyncWrite: false });
@@ -390,7 +390,7 @@ test("DefaultFrpcRunner reports actionable ENOENT message and logs spawn failure
       err instanceof PreviewError &&
       err.code === "frpc_failed" &&
       err.message.includes("frpc binary not found") &&
-      err.message.includes("AA_FRPC_BIN"),
+      err.message.includes("AFIELD_FRPC_BIN"),
   );
 
   const frpcLogs = logStore.list({ source: "frpc" }).entries;

@@ -1,5 +1,5 @@
-// Browser OAuth 2.1 / OIDC PKCE S256 client for consuming `anywhere-auth` or any standard OIDC IdP.
-// AA v3 is strictly an OAuth/OIDC client — it does NOT provide IdP/OAuth provider services.
+// Browser OAuth 2.1 / OIDC PKCE S256 client for consuming `afield-auth` or any standard OIDC IdP.
+// Afield v3 is strictly an OAuth/OIDC client — it does NOT provide IdP/OAuth provider services.
 
 import { ControlApiError, fetchAuthConfig, fetchMe, normalizeServerUrl } from "@/lib/api/control-http"
 import { sha256Base64Url } from "@/lib/crypto/webcrypto"
@@ -8,9 +8,9 @@ import type { StoredAccountSession } from "@/lib/storage/idb"
 import type { OidcPublicConfig } from "@/lib/types/v3"
 import { SessionExpiredError } from "@/lib/auth/session"
 
-const PENDING_OIDC_KEY = "aa.v3.oidc.pending"
+const PENDING_OIDC_KEY = "afield.oidc.pending"
 const PENDING_OIDC_TTL_MS = 15 * 60_000
-const AUTO_OIDC_ATTEMPT_KEY = "aa.v3.oidc.auto_attempted"
+const AUTO_OIDC_ATTEMPT_KEY = "afield.oidc.auto_attempted"
 const AUTO_OIDC_COOLDOWN_MS = 30_000
 
 interface PendingOidcFlow {
@@ -74,7 +74,7 @@ async function pkceChallenge(verifier: string): Promise<string> {
 
 export function oidcCallbackUri(): string {
   if (isDesktopApp()) {
-    return "dev.agentsanywhere.desktop.v3://auth/oidc/callback"
+    return "dev.afield.desktop.v3://auth/oidc/callback"
   }
   return `${window.location.origin}/auth/oidc/callback`
 }
@@ -253,7 +253,7 @@ export async function refreshOidcSession(
 /**
  * When an unauthenticated Web user arrives at an authorization route (`/claim`, `/oauth/authorize`)
  * on an OIDC-backed control plane, skip the single-button `/sign-in` interstitial and jump straight
- * to the unified login provider (`account.agents-anywhere.com`).
+ * to the unified login provider (`account.afield.pipicore.cn`).
  *
  * Uses a short-lived one-shot sessionStorage guard per `returnTo` so pressing browser Back or
  * cancelling at the IdP never causes a redirect loop — it falls back cleanly to `/sign-in`.

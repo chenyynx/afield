@@ -4,8 +4,8 @@
  *
  * - Session ids are composite, `<agent_id>:<child session id>` (split on the FIRST `:`); calls are routed to the
  *   agent's own handler (an `AcpAgentAdapter` or a native AAP child) with the child id.
- * - The workbench overlay (`aa/pinned`, `aa/sort_key`, `aa/unread`) comes from `state.db` `sessions_meta`; the
- *   sidecar overlay (`aa/author_device_id`, `aa/author_label`, `aa/resolved_by`) from `session_sidecar_items`.
+ * - The workbench overlay (`afield/pinned`, `afield/sort_key`, `afield/unread`) comes from `state.db` `sessions_meta`; the
+ *   sidecar overlay (`afield/author_device_id`, `afield/author_label`, `afield/resolved_by`) from `session_sidecar_items`.
  *   Neither ever holds a message body. Hydrated timelines live only in the child process' memory.
  * - Session lists are stale-while-revalidate: `sessions_meta` + `cached_sessions` + what the live children know.
  *   Lists refresh when an agent is ready, after a turn ends, every 10 minutes for RUNNING agents only (a sleeping
@@ -57,7 +57,7 @@ import {
   type TimelineSlice,
   type Turn,
   type WatchEvent,
-} from "@anywhere-labs/aap";
+} from "@afield/aap";
 
 import { getCurrentCaller, type CallerIdentity } from "../../common/caller.js";
 import {
@@ -203,27 +203,27 @@ function withSelectionValue(sel: Selection, value: SelectionValue): Selection {
 
 // ── Types ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const AA_EXT = {
-  pinned: "aa/pinned",
-  sortKey: "aa/sort_key",
-  unread: "aa/unread",
-  layout: "aa/layout",
+export const AFIELD_EXT = {
+  pinned: "afield/pinned",
+  sortKey: "afield/sort_key",
+  unread: "afield/unread",
+  layout: "afield/layout",
   /** Moved out of the main list by the user; the conversation stays fully usable. */
-  archived: "aa/archived",
+  archived: "afield/archived",
   /**
-   * Set by AA itself, never by a user action: a hidden conversation stays in every list it is sent to and each client
+   * Set by Afield itself, never by a user action: a hidden conversation stays in every list it is sent to and each client
    * drops it. No event marks the change.
    */
-  hidden: "aa/hidden",
-  authorDeviceId: "aa/author_device_id",
-  authorLabel: "aa/author_label",
-  authorPlatform: "aa/author_platform",
-  authorUserId: "aa/author_user_id",
-  authorName: "aa/author_name",
-  resolvedBy: "aa/resolved_by",
-  sleeping: "aa/sleeping",
-  processStatus: "aa/process_status",
-  restartRequired: "aa/restart_required",
+  hidden: "afield/hidden",
+  authorDeviceId: "afield/author_device_id",
+  authorLabel: "afield/author_label",
+  authorPlatform: "afield/author_platform",
+  authorUserId: "afield/author_user_id",
+  authorName: "afield/author_name",
+  resolvedBy: "afield/resolved_by",
+  sleeping: "afield/sleeping",
+  processStatus: "afield/process_status",
+  restartRequired: "afield/restart_required",
 } as const;
 
 /** Cached in `cache.db` `agent_caps`: what is known without starting the agent. */
@@ -573,7 +573,7 @@ export class MultiAgentAapHub implements AapHandler {
     return this.stateDb.getSettings().defaultCwd ?? os.homedir();
   }
 
-  /** Root directory under AA's user directory where no-project temporary conversations get their cwd. */
+  /** Root directory under Afield's user directory where no-project temporary conversations get their cwd. */
   scratchRootDir(): string {
     return resolveScratchWorkspacesDir(this.dataDir);
   }
@@ -621,7 +621,7 @@ export class MultiAgentAapHub implements AapHandler {
   /**
    * Resolves a raw `cwd` into the single canonical project path it belongs to, or `null` when it is temporary/scratch.
    * Agent worktrees (`<repo>/.claude/worktrees/<name>`) resolve to their parent `<repo>`, while OS temp directories,
-   * AA scratch workspaces, and agent scratch folders resolve to `null`.
+   * Afield scratch workspaces, and agent scratch folders resolve to `null`.
    */
   resolveProjectCwd(agentId: string, cwd: string): string | null {
     return resolveCanonicalProjectCwd(cwd, {
@@ -662,7 +662,7 @@ export class MultiAgentAapHub implements AapHandler {
     );
   }
 
-  /** Emit a runtime update on `aa.v3.Agents/watch` when non-process settings (such as `scratch_dirs`) change. */
+  /** Emit a runtime update on `afield.v1.Agents/watch` when non-process settings (such as `scratch_dirs`) change. */
   notifyAgentChanged(agentId: string): void {
     this.runtimeBus.emit(agentId);
   }
@@ -679,7 +679,7 @@ export class MultiAgentAapHub implements AapHandler {
     return this.runtimes.get(agentId)?.lastDescriptor ?? undefined;
   }
 
-  /** Enabled agents' runtime information (for `aa.v3.Agents/list`). */
+  /** Enabled agents' runtime information (for `afield.v1.Agents/list`). */
   listRuntimeInfo(): AgentRuntimeInfo[] {
     return this.knownAgentIds().map((id) => this.runtimeInfo(id));
   }
@@ -834,7 +834,7 @@ export class MultiAgentAapHub implements AapHandler {
     }));
     const login = findCatalogAgent(this.catalog, rt.id)?.login;
     if (!login) return own;
-    return [...own, { id: "aa:program", name: [this.agentName(rt.id), ...login].join(" "), kind: "terminal" as const }];
+    return [...own, { id: "afield:program", name: [this.agentName(rt.id), ...login].join(" "), kind: "terminal" as const }];
   }
 
   private handlerOf(rt: AgentRuntime): AapHandler {
@@ -861,7 +861,7 @@ export class MultiAgentAapHub implements AapHandler {
     return this.sleeping;
   }
 
-  /** A client of `aa.v3.Agents` called: that is client activity (the service already refused control-plane callers). */
+  /** A client of `afield.v1.Agents` called: that is client activity (the service already refused control-plane callers). */
   noteActivity(): void {
     this.lastActivityAt = this.now();
     if (this.sleeping) this.wake();
@@ -1230,7 +1230,7 @@ export class MultiAgentAapHub implements AapHandler {
     });
   }
 
-  /** Called by `aa.v3.Agents` when a setting or live provider config changed: caps cache and scan are stale, launch settings may need a restart. */
+  /** Called by `afield.v1.Agents` when a setting or live provider config changed: caps cache and scan are stale, launch settings may need a restart. */
   async onAgentSettingsChanged(
     agentId: string,
     options: { restartIfRunning?: boolean; force?: boolean } = {},
@@ -1406,9 +1406,9 @@ export class MultiAgentAapHub implements AapHandler {
       ...(errorMessage !== undefined ? { error_message: errorMessage } : {}),
       ext: {
         ...(base.ext ?? {}),
-        [AA_EXT.processStatus]: status,
-        [AA_EXT.sleeping]: this.sleeping,
-        [AA_EXT.restartRequired]: rt.process.restartRequired,
+        [AFIELD_EXT.processStatus]: status,
+        [AFIELD_EXT.sleeping]: this.sleeping,
+        [AFIELD_EXT.restartRequired]: rt.process.restartRequired,
       },
     };
   }
@@ -1453,12 +1453,12 @@ export class MultiAgentAapHub implements AapHandler {
       ...(forkedFrom ? { forked_from: forkedFrom } : {}),
       ext: {
         ...(s.ext ?? {}),
-        [AA_EXT.pinned]: meta?.pinned ?? false,
-        [AA_EXT.sortKey]: meta?.sort_key ?? "",
-        [AA_EXT.unread]: meta?.unread ?? false,
-        [AA_EXT.layout]: meta?.layout ?? null,
-        [AA_EXT.archived]: meta?.archived ?? false,
-        [AA_EXT.hidden]: meta?.hidden ?? false,
+        [AFIELD_EXT.pinned]: meta?.pinned ?? false,
+        [AFIELD_EXT.sortKey]: meta?.sort_key ?? "",
+        [AFIELD_EXT.unread]: meta?.unread ?? false,
+        [AFIELD_EXT.layout]: meta?.layout ?? null,
+        [AFIELD_EXT.archived]: meta?.archived ?? false,
+        [AFIELD_EXT.hidden]: meta?.hidden ?? false,
       },
     };
   }
@@ -1481,12 +1481,12 @@ export class MultiAgentAapHub implements AapHandler {
       actions: [],
       ...(meta.forked_from ? { forked_from: { session_id: meta.forked_from } } : {}),
       ext: {
-        [AA_EXT.pinned]: meta.pinned,
-        [AA_EXT.sortKey]: meta.sort_key,
-        [AA_EXT.unread]: meta.unread,
-        [AA_EXT.layout]: meta.layout,
-        [AA_EXT.archived]: meta.archived,
-        [AA_EXT.hidden]: meta.hidden,
+        [AFIELD_EXT.pinned]: meta.pinned,
+        [AFIELD_EXT.sortKey]: meta.sort_key,
+        [AFIELD_EXT.unread]: meta.unread,
+        [AFIELD_EXT.layout]: meta.layout,
+        [AFIELD_EXT.archived]: meta.archived,
+        [AFIELD_EXT.hidden]: meta.hidden,
       },
     };
   }
@@ -1525,7 +1525,7 @@ export class MultiAgentAapHub implements AapHandler {
     this.metaBus.emit({ composite, session: null });
   }
 
-  /** `aa.v3.Device` changed pinned / order / unread: push the new overlay to every watcher. */
+  /** `afield.v1.Device` changed pinned / order / unread: push the new overlay to every watcher. */
   notifySessionMetaChanged(sessionId: string): void {
     const meta = this.stateDb.getSessionMeta(sessionId);
     if (!meta) return;
@@ -1765,11 +1765,11 @@ export class MultiAgentAapHub implements AapHandler {
           ...item,
           ext: {
             ...(item.ext ?? {}),
-            ...(author.deviceId ? { [AA_EXT.authorDeviceId]: author.deviceId } : {}),
-            ...(author.label ? { [AA_EXT.authorLabel]: author.label } : {}),
-            ...(author.platform ? { [AA_EXT.authorPlatform]: author.platform } : {}),
-            ...(author.userId ? { [AA_EXT.authorUserId]: author.userId } : {}),
-            ...(author.userName ? { [AA_EXT.authorName]: author.userName } : {}),
+            ...(author.deviceId ? { [AFIELD_EXT.authorDeviceId]: author.deviceId } : {}),
+            ...(author.label ? { [AFIELD_EXT.authorLabel]: author.label } : {}),
+            ...(author.platform ? { [AFIELD_EXT.authorPlatform]: author.platform } : {}),
+            ...(author.userId ? { [AFIELD_EXT.authorUserId]: author.userId } : {}),
+            ...(author.userName ? { [AFIELD_EXT.authorName]: author.userName } : {}),
           },
         };
       }
@@ -1782,7 +1782,7 @@ export class MultiAgentAapHub implements AapHandler {
       return {
         ...item,
         ...(diffsChanged && compactedDiffs !== undefined ? { diffs: compactedDiffs } : {}),
-        ...(resolved ? { ext: { ...(item.ext ?? {}), [AA_EXT.resolvedBy]: resolved } } : {}),
+        ...(resolved ? { ext: { ...(item.ext ?? {}), [AFIELD_EXT.resolvedBy]: resolved } } : {}),
       };
     }
     return item;
@@ -2125,7 +2125,7 @@ export class MultiAgentAapHub implements AapHandler {
     rt.aligned.add(childId);
     rt.childSessions.set(childId, initialSession);
     this.persistChildSession(agentId, initialSession, false, { insertAt: "start" });
-    // Explicit API / CLI names belong to AA. Record them before the first send, without naming the native thread.
+    // Explicit API / CLI names belong to Afield. Record them before the first send, without naming the native thread.
     if (title?.trim() && this.stateDb.canAutoTitleSession(composite)) {
       this.stateDb.setSessionCustomTitle(composite, title);
     }
@@ -2202,7 +2202,7 @@ export class MultiAgentAapHub implements AapHandler {
     const trimmed = params.title.trim();
     if (!trimmed) throw new AapError("invalid_argument", "Session title cannot be empty");
     const { agentId, childId } = this.parseSessionId(params.session_id);
-    // `also_agent: false` renames in AA only: the device keeps its own title and AA stores a custom one.
+    // `also_agent: false` renames in Afield only: the device keeps its own title and Afield stores a custom one.
     const alsoAgent = params.also_agent !== false;
     const applyLocalTitle = (fallbackCwd = os.homedir()): { session: Session } => {
       let meta = this.stateDb.getSessionMeta(params.session_id);
@@ -2257,7 +2257,7 @@ export class MultiAgentAapHub implements AapHandler {
   }
 
   /**
-   * Deleting a conversation is not something AA offers: a conversation belongs to the agent that owns it, and AA's own
+   * Deleting a conversation is not something Afield offers: a conversation belongs to the agent that owns it, and Afield's own
    * list is a view over it. Clients hide instead by setting `hidden` on the metadata, which never touches the agent.
    */
   async deleteSession(_params: { session_id: ID }, _ctx: CallOptions): Promise<{ ok: true }> {
@@ -2265,7 +2265,7 @@ export class MultiAgentAapHub implements AapHandler {
   }
 
   /**
-   * Move a conversation into (or out of) the archived group. By default this only changes AA's metadata; with
+   * Move a conversation into (or out of) the archived group. By default this only changes Afield's metadata; with
    * `also_agent` the agent's own archive action runs too (when the agent advertises one).
    */
   async archiveSession(params: {
@@ -2287,7 +2287,7 @@ export class MultiAgentAapHub implements AapHandler {
 
   /**
    * Run the agent's own `archive` session action when the live session advertises one. Returns whether it ran; an
-   * agent that does not offer it (or is not running) is left alone and only AA's metadata changes.
+   * agent that does not offer it (or is not running) is left alone and only Afield's metadata changes.
    */
   private async runArchiveActionOnAgent(meta: NonNullable<ReturnType<StateDb["getSessionMeta"]>>): Promise<boolean> {
     const rt = this.runtimes.get(meta.agent_id);
@@ -2561,7 +2561,7 @@ export class MultiAgentAapHub implements AapHandler {
       const sentNow = new Date(this.now()).toISOString();
       this.ensureMeta(rt, params.session_id, childId);
       // Record caller identity & source platform BEFORE `handler.send` so live `turn_upsert`/`item_upsert`
-      // events emitted during send already carry `aa/author_platform` & `aa/author_label` for every watcher.
+      // events emitted during send already carry `afield/author_platform` & `afield/author_label` for every watcher.
       this.recordSidecar(params.session_id, {
         itemKey: `msg:${params.client_msg_id}`,
         kind: "user_message",

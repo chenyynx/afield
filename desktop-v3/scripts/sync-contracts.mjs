@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Generate or verify `desktop-v3/generated/local-admin.ts` directly from
- * `../connector-v3/generated/aa-v3-connector.meshcall.json` (spec §8).
+ * `../connector-v3/generated/afield-v1-connector.meshcall.json` (spec §8).
  */
 
 import { spawnSync } from "node:child_process";
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
-const contractPath = path.resolve(rootDir, "..", "connector-v3", "generated", "aa-v3-connector.meshcall.json");
+const contractPath = path.resolve(rootDir, "..", "connector-v3", "generated", "afield-v1-connector.meshcall.json");
 const outPath = path.join(rootDir, "generated", "local-admin.ts");
 
 function resolveMeshcallBin() {
@@ -36,7 +36,7 @@ function generateInto(targetFile) {
       "generate",
       contractPath,
       "--service",
-      "aa.v3.LocalAdmin",
+      "afield.v1.LocalAdmin",
       "--class-name",
       "LocalAdminClient",
       "--language",
@@ -62,7 +62,7 @@ if (mode === "generate") {
   generateInto(outPath);
   process.stdout.write(`Generated ${path.relative(rootDir, outPath)} from connector-v3 contract.\n`);
 } else {
-  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "aa-desktop-v3-contracts-"));
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "afield-desktop-v3-contracts-"));
   try {
     const tmpFile = path.join(tmpDir, "local-admin.ts");
     generateInto(tmpFile);

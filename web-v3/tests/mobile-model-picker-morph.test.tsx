@@ -54,16 +54,16 @@ describe("mobile model picker height morph helpers", () => {
 describe("mobile model picker morph CSS & wiring contracts", () => {
   it("pins top-anchored positioners to bottom while morphing and honors prefers-reduced-motion", () => {
     const css = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8")
-    expect(css).toContain('[data-aa-morph-anchor="top"]')
-    expect(css).toContain("bottom: var(--aa-morph-bottom) !important")
+    expect(css).toContain('[data-afield-morph-anchor="top"]')
+    expect(css).toContain("bottom: var(--afield-morph-bottom) !important")
     expect(css).toContain("top: auto !important")
     expect(css).toContain("transform: none !important")
-    expect(css).toContain("@keyframes aa-picker-slide-forward")
-    expect(css).toContain("@keyframes aa-picker-slide-back")
-    expect(css).toContain(".aa-picker-view-forward")
-    expect(css).toContain(".aa-picker-view-back")
+    expect(css).toContain("@keyframes afield-picker-slide-forward")
+    expect(css).toContain("@keyframes afield-picker-slide-back")
+    expect(css).toContain(".afield-picker-view-forward")
+    expect(css).toContain(".afield-picker-view-back")
     expect(css).toMatch(
-      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.aa-picker-view-forward[\s\S]*?animation:\s*none/
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.afield-picker-view-forward[\s\S]*?animation:\s*none/
     )
   })
 
@@ -71,8 +71,8 @@ describe("mobile model picker morph CSS & wiring contracts", () => {
     const src = fs.readFileSync(path.join(ROOT, "components/conversation/config-pickers.tsx"), "utf8")
     expect(src).toContain('data-slot="picker-mobile-subview"')
     expect(src).toContain('data-slot="picker-mobile-root"')
-    expect(src).toContain("aa-picker-view-forward")
-    expect(src).toContain("aa-picker-view-back")
+    expect(src).toContain("afield-picker-view-forward")
+    expect(src).toContain("afield-picker-view-back")
     expect(src).toContain("aaMorphAnchor")
   })
 

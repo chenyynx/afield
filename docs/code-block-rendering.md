@@ -14,7 +14,7 @@ Web 和 Desktop renderer 使用 shadcn Code Block 的本地适配组件、统一
 | --- | --- |
 | `registry/base-nova/ui/code-block.tsx` | `226b3c2e6114a8e1adaf5d594276ce0bcc92da80a6c85dfdc20478eccfbf7657` |
 
-保留 shadcn 的容器、标题、操作、内容和行组件边界，本地变体恢复 AA 的尺寸与布局。复制按钮接入 `copyText`、国际化、错误提示和弹窗焦点边界。行号、增删样式保留基础接口，业务 Diff 仍由现有解析与行号逻辑负责。
+保留 shadcn 的容器、标题、操作、内容和行组件边界，本地变体恢复 Afield 的尺寸与布局。复制按钮接入 `copyText`、国际化、错误提示和弹窗焦点边界。行号、增删样式保留基础接口，业务 Diff 仍由现有解析与行号逻辑负责。
 
 ## 内容与业务约定
 
@@ -28,7 +28,7 @@ Web 和 Desktop renderer 使用 shadcn Code Block 的本地适配组件、统一
 
 高亮继续通过 `lib/code-highlight.tsx` 调用 highlight.js，保留原来的语言表、别名和 CSS 主题。语言只注册一次，没有新增高亮依赖、CDN 或 WASM 请求。主题切换由 CSS 完成。
 
-主题仅对浅色属性色和暗色注释色做可读性修正，避免这些文字在 AA 的背景上对比度不足；不改变语言规则。
+主题仅对浅色属性色和暗色注释色做可读性修正，避免这些文字在 Afield 的背景上对比度不足；不改变语言规则。
 
 高亮内容与复制按钮的状态独立。`SourceCodeContent` 与内部高亮组件使用 React 记忆化，仅在代码或语言变化时重新分词。复制反馈、无关父组件更新不再重新执行整块高亮；本次不实现行级增量分词。
 

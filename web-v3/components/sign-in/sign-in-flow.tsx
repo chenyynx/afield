@@ -14,7 +14,7 @@ import { PasswordInput } from "@/components/auth/password-input"
 import { DesktopServerChoice } from "@/components/desktop/desktop-server-choice"
 import { Field, Notice } from "@/components/field"
 import { useI18n } from "@/components/i18n-provider"
-import { AnywhereIcon } from "@/components/sign-in/anywhere-icon"
+import { AfieldIcon } from "@/components/sign-in/afield-icon"
 import { Spinner } from "@/components/spinner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -590,7 +590,7 @@ export function SignInFlowBody({ controller }: { controller: SignInController })
                 {submitting ? (
                   <Spinner className="size-4 text-primary-foreground" />
                 ) : (
-                  <AnywhereIcon className="size-4" />
+                  <AfieldIcon className="size-4" />
                 )}
                 <span>
                   {t("signIn.oidcButton", {

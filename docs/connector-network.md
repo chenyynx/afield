@@ -7,7 +7,7 @@ Connector 连接服务器时有三类连接：接口请求（认证、上传会�
 优先级从高到低：
 
 1. 服务器在本机（`localhost`、`127.0.0.1`、`::1`）：始终直连。
-2. `AA_CONNECTOR_PROXY` 环境变量。Desktop 和 DSH 插件的「Connector 网络」设置就是通过它生效的。
+2. `AFIELD_CONNECTOR_PROXY` 环境变量。Desktop 和 DSH 插件的「Connector 网络」设置就是通过它生效的。
 3. `connector.json` 的 `proxy` 字段，供不经过 Desktop 或插件运行的 Connector 使用。
 4. 未设置时跟随系统，顺序是：
    1. `NO_PROXY` 覆盖了服务器地址：直连。
@@ -35,13 +35,13 @@ Connector 连接服务器时有三类连接：接口请求（认证、上传会�
 Connector 启动和路径变化时会写一行日志，`source` 说明路径是由哪项设置决定的：
 
 ```text
-connector egress server=https://web.agents-anywhere.com proxy=http://127.0.0.1:7890 source=system-proxy
+connector egress server=https://afield.pipicore.cn proxy=http://127.0.0.1:7890 source=system-proxy
 ```
 
 | source | 含义 |
 | --- | --- |
 | `loopback` | 服务器在本机 |
-| `env`、`env-direct` | `AA_CONNECTOR_PROXY` 指定了代理、直连 |
+| `env`、`env-direct` | `AFIELD_CONNECTOR_PROXY` 指定了代理、直连 |
 | `config`、`config-direct` | `connector.json` 指定了代理、直连 |
 | `no-proxy` | `NO_PROXY` 覆盖了服务器 |
 | `env-proxy` | 来自代理环境变量 |

@@ -382,8 +382,8 @@ export class DefaultFrpcRunner implements FrpcRunner {
   constructor(options: DefaultFrpcRunnerOptions = {}) {
     this.baseTempDir = options.dataDir
       ? path.join(path.resolve(options.dataDir), "previews")
-      : path.join(os.tmpdir(), "aa-connector-v3-previews");
-    const envFrpc = process.env.AA_FRPC_BIN?.trim();
+      : path.join(os.tmpdir(), "afield-connector-v3-previews");
+    const envFrpc = process.env.AFIELD_FRPC_BIN?.trim();
     this.frpcBinary = options.frpcBinary ?? (envFrpc || "frpc");
     this.extraArgs = options.extraArgs ?? [];
     this.logStore = options.logStore;
@@ -441,7 +441,7 @@ export class DefaultFrpcRunner implements FrpcRunner {
     const formatSpawnError = (err: unknown): string => {
       const e = err as NodeJS.ErrnoException;
       if (e?.code === "ENOENT") {
-        return `frpc binary not found (${this.frpcBinary}). Install frpc on PATH or set AA_FRPC_BIN to its path.`;
+        return `frpc binary not found (${this.frpcBinary}). Install frpc on PATH or set AFIELD_FRPC_BIN to its path.`;
       }
       if (e?.code === "EACCES") {
         return `frpc binary is not executable (${this.frpcBinary}): ${e.message}`;

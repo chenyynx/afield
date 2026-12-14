@@ -1,4 +1,4 @@
-// `TerminalTransport` over the MeshCall `aa.v3.Terminals.attach` duplex (Web, Desktop).
+// `TerminalTransport` over the MeshCall `afield.v1.Terminals.attach` duplex (Web, Desktop).
 
 import { MeshCallError, UnauthenticatedError, type RpcDuplex } from "meshcall/web"
 

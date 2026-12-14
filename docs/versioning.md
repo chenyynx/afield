@@ -1,6 +1,6 @@
 # 版本号规则
 
-Agents Anywhere 的产品版本使用 `MAJOR.MINOR.PATCH`，三段各有明确含义：
+Afield 的产品版本使用 `MAJOR.MINOR.PATCH`，三段各有明确含义：
 
 | 段 | 示例 | 含义 | 兼容性承诺 |
 | --- | --- | --- | --- |
@@ -57,7 +57,7 @@ Agents Anywhere 的产品版本使用 `MAJOR.MINOR.PATCH`，三段各有明确�
 | Server | `server/pyproject.toml`、`server/agent_server/app.py` | `version`（两处都要改；`/health` 返回 `app.py` 中的值） |
 | Desktop | `desktop-workbench/package.json`、`desktop-workbench/renderer/package.json` | `version` |
 | Android | `android/app/build.gradle.kts` | `versionName`、`versionCode` |
-| iOS | `ios/Agents Anywhere/Agents Anywhere.xcodeproj/project.pbxproj` | `MARKETING_VERSION` |
+| iOS | `ios/Afield/Afield.xcodeproj/project.pbxproj` | `MARKETING_VERSION` |
 | Web | `web-next/package.json` | `version`（`src/lib/demo-api.ts` 中的演示版本号也要同步） |
 | Connector | `connector/pyproject.toml` | `version` |
 | DSH 插件 | `dsh-bridge-next/package.json` | `version` |

@@ -26,27 +26,27 @@ import {
 } from "../contracts/timeline-types.js";
 import type { ProfileRecord, StateDb } from "../storage/state-db.js";
 
-export const LOCAL_ADMIN_SERVICE = "aa.v3.LocalAdmin";
-export const DEVICE_ADMIN_SERVICE = "aa.v3.DeviceAdmin";
+export const LOCAL_ADMIN_SERVICE = "afield.v1.LocalAdmin";
+export const DEVICE_ADMIN_SERVICE = "afield.v1.DeviceAdmin";
 
 export const BUSINESS_SERVICES: ReadonlySet<string> = new Set([
   AAP_MESHCALL_AGENTS_SERVICE,
   AAP_MESHCALL_SESSIONS_SERVICE,
-  "aa.v3.Agents",
-  "aa.v3.Terminals",
-  "aa.v3.Device",
-  "aa.v3.Logs",
-  "aa.v3.Previews",
+  "afield.v1.Agents",
+  "afield.v1.Terminals",
+  "afield.v1.Device",
+  "afield.v1.Logs",
+  "afield.v1.Previews",
 ]);
 
 /** Business services that always reject MCP and control-plane direct calls even in normal mode. */
 export const DIRECT_CALL_FORBIDDEN_SERVICES: ReadonlySet<string> = new Set([
-  "aa.v3.Agents",
-  "aa.v3.Logs",
-  "aa.v3.Previews",
+  "afield.v1.Agents",
+  "afield.v1.Logs",
+  "afield.v1.Previews",
 ]);
 
-/** Read-only `aa.v3.Device` methods permitted for MCP in normal mode. */
+/** Read-only `afield.v1.Device` methods permitted for MCP in normal mode. */
 export const DEVICE_READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   "info",
   "status",
@@ -62,13 +62,13 @@ export const DEVICE_READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   "git_diff",
 ]);
 
-/** Explicit mutating `aa.v3.Device` methods permitted for MCP when `allowMcp` is enabled (never for `control_plane`). */
+/** Explicit mutating `afield.v1.Device` methods permitted for MCP when `allowMcp` is enabled (never for `control_plane`). */
 export const MCP_DEVICE_WRITE_METHODS: ReadonlySet<string> = new Set([
   "fs_write",
   "push_drive_file",
 ]);
 
-/** Explicit `aa.v3.Terminals` methods permitted for MCP when `allowMcp` is enabled (never for `control_plane`). */
+/** Explicit `afield.v1.Terminals` methods permitted for MCP when `allowMcp` is enabled (never for `control_plane`). */
 export const MCP_TERMINAL_METHODS: ReadonlySet<string> = new Set([
   "list",
   "create",
@@ -82,13 +82,13 @@ export const MCP_TERMINAL_METHODS: ReadonlySet<string> = new Set([
 export const CONTROL_PLANE_SUMMARY_METHODS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   [AAP_MESHCALL_SESSIONS_SERVICE, new Set(["get_sessions"])],
   [AAP_MESHCALL_AGENTS_SERVICE, new Set(["get_agents"])],
-  ["aa.v3.Device", new Set(["info", "list_projects"])],
+  ["afield.v1.Device", new Set(["info", "list_projects"])],
 ]);
 
 /**
  * Exact collaborator method-level allowlist enforced by Connector `DeviceGate` in BOTH `normal`
  * and `encrypted` modes (mirrors `server-v3` `COLLABORATOR_TUNNEL_SERVICE_METHODS` 1:1).
- * `aa.v3.Logs` is intentionally omitted (owner-only).
+ * `afield.v1.Logs` is intentionally omitted (owner-only).
  */
 export const COLLABORATOR_ALLOWED_METHODS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   [
@@ -124,7 +124,7 @@ export const COLLABORATOR_ALLOWED_METHODS: ReadonlyMap<string, ReadonlySet<strin
     ]),
   ],
   [
-    "aa.v3.Device",
+    "afield.v1.Device",
     new Set([
       "info",
       "list_projects",
@@ -152,9 +152,9 @@ export const COLLABORATOR_ALLOWED_METHODS: ReadonlyMap<string, ReadonlySet<strin
       "watch",
     ]),
   ],
-  ["aa.v3.Agents", new Set(["list", "watch", "refresh_sessions"])],
-  ["aa.v3.Terminals", new Set(["*"])],
-  ["aa.v3.Previews", new Set(["list", "list_ports", "open", "update", "close", "watch"])],
+  ["afield.v1.Agents", new Set(["list", "watch", "refresh_sessions"])],
+  ["afield.v1.Terminals", new Set(["*"])],
+  ["afield.v1.Previews", new Set(["list", "list_ports", "open", "update", "close", "watch"])],
 ]);
 
 export function isCollaboratorMethodAllowed(serviceName: string, methodName: string): boolean {
@@ -225,23 +225,23 @@ function isLocalAdminPrincipal(principal: string | null): boolean {
 
 /**
  * Enforces `LocalMesh` vs `RemoteMesh` physical separation and device security policy
- * per AA v3 architecture spec §1.1, §1.2, and §1.9.
+ * per Afield v3 architecture spec §1.1, §1.2, and §1.9.
  *
- * - `LocalMesh`: `aa.v3.LocalAdmin` requires local admin credentials (never a tunnel);
- *   the 7 business services (`aap.v1.Agents`, `aap.v1.Sessions`, `aa.v3.{Agents,Terminals,Device,Logs,Previews}`)
- *   are available locally without pairing; `aa.v3.DeviceAdmin` is refused.
+ * - `LocalMesh`: `afield.v1.LocalAdmin` requires local admin credentials (never a tunnel);
+ *   the 7 business services (`aap.v1.Agents`, `aap.v1.Sessions`, `afield.{Agents,Terminals,Device,Logs,Previews}`)
+ *   are available locally without pairing; `afield.v1.DeviceAdmin` is refused.
  * - `RemoteMesh`:
- *   - `aa.v3.LocalAdmin` is always refused.
- *   - `aa.v3.DeviceAdmin` is allowed only for non-tunnel control-plane callers in both modes.
+ *   - `afield.v1.LocalAdmin` is always refused.
+ *   - `afield.v1.DeviceAdmin` is allowed only for non-tunnel control-plane callers in both modes.
  *   - Business 7 services:
  *     - `encrypted` mode: requires sealed `Noise_IK` E2E tunnel (`ctx.tunnel?.sealed && ctx.e2e?.peerKey`)
  *       whose `peerKey` is currently present in `StateDb.getPairedClient`. Every in-flight call/stream
  *       is raced against a per-peer revocation signal so `revokeClient` immediately aborts active work.
- *     - `normal` mode: accepts client tunnels; rejects direct non-tunnel calls to `aa.v3.Agents`,
+ *     - `normal` mode: accepts client tunnels; rejects direct non-tunnel calls to `afield.v1.Agents`,
  *       `Logs`, `Previews`, stream-only `Terminals`, and admin `Device` methods with `mcpForbiddenError`;
  *       gates MCP calls (including files, Drive push, one-shot shell, and non-stream terminal ops) on
  *       `binding.allowMcp === true`; permits control-plane read-only summary methods
- *       (`aap.v1.Sessions/get_sessions`, `aap.v1.Agents/get_agents`, `aa.v3.Device/info`, `aa.v3.Device/list_projects`).
+ *       (`aap.v1.Sessions/get_sessions`, `aap.v1.Agents/get_agents`, `afield.v1.Device/info`, `afield.v1.Device/list_projects`).
  */
 export class DeviceGate {
   private readonly stateDb: StateDb;
@@ -434,7 +434,7 @@ export class DeviceGate {
       };
     }
 
-    if (ctx.tokenPrincipal?.startsWith("mcp:") || ctx.metadata["aa-caller"] === "mcp") {
+    if (ctx.tokenPrincipal?.startsWith("mcp:") || ctx.metadata["afield-caller"] === "mcp") {
       const principal = ctx.tokenPrincipal ?? "mcp";
       const clientPlatform = declaredPlatform ?? "mcp";
       return {
@@ -658,7 +658,7 @@ export class DeviceGate {
 
       return runWithCaller(caller, async () => {
         if (ctx.service === DEVICE_ADMIN_SERVICE) {
-          throw new PermissionDeniedError("aa.v3.DeviceAdmin is only available on RemoteMesh", {
+          throw new PermissionDeniedError("afield.v1.DeviceAdmin is only available on RemoteMesh", {
             retryable: false,
             details: { reason: "remote_only_service", service: ctx.service },
           });
@@ -666,7 +666,7 @@ export class DeviceGate {
 
         if (ctx.service === LOCAL_ADMIN_SERVICE) {
           if (caller.kind !== "local_admin" || ctx.tunnel !== null) {
-            throw new PermissionDeniedError("aa.v3.LocalAdmin requires local admin credentials", {
+            throw new PermissionDeniedError("afield.v1.LocalAdmin requires local admin credentials", {
               retryable: false,
               details: { reason: "local_admin_required", service: ctx.service },
             });
@@ -694,7 +694,7 @@ export class DeviceGate {
 
       return runWithCaller(caller, async () => {
         if (ctx.service === LOCAL_ADMIN_SERVICE) {
-          throw new PermissionDeniedError("aa.v3.LocalAdmin is only available on LocalMesh", {
+          throw new PermissionDeniedError("afield.v1.LocalAdmin is only available on LocalMesh", {
             retryable: false,
             details: { reason: "local_only_service", service: ctx.service },
           });
@@ -702,7 +702,7 @@ export class DeviceGate {
 
         if (ctx.service === DEVICE_ADMIN_SERVICE) {
           if (ctx.tunnel !== null) {
-            throw new PermissionDeniedError("aa.v3.DeviceAdmin does not accept client tunnels", {
+            throw new PermissionDeniedError("afield.v1.DeviceAdmin does not accept client tunnels", {
               retryable: false,
               details: { reason: "tunnel_forbidden", service: ctx.service },
             });
@@ -784,10 +784,10 @@ export class DeviceGate {
             const mcpMethodAllowed =
               ctx.service === AAP_MESHCALL_AGENTS_SERVICE ||
               ctx.service === AAP_MESHCALL_SESSIONS_SERVICE ||
-              (ctx.service === "aa.v3.Device" &&
+              (ctx.service === "afield.v1.Device" &&
                 (DEVICE_READ_ONLY_METHODS.has(ctx.method) ||
                   MCP_DEVICE_WRITE_METHODS.has(ctx.method))) ||
-              (ctx.service === "aa.v3.Terminals" && MCP_TERMINAL_METHODS.has(ctx.method));
+              (ctx.service === "afield.v1.Terminals" && MCP_TERMINAL_METHODS.has(ctx.method));
 
             if (!mcpMethodAllowed) {
               throw mcpForbiddenError(ctx.service);

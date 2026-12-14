@@ -1,16 +1,16 @@
-# AA v3 移动端嵌入式 WebView 桥接协议（`aa.native/3`）
+# Afield v3 移动端嵌入式 WebView 桥接协议（`afield.native/3`）
 
 > 状态：**v3 跨端唯一协议真相** · 2026-12-11
-> 适用端：`web-v3`（纯 Next.js 16 静态导出 `AA_MOBILE_EMBED=1`，输出 `web-v3/out-mobile/`）、`ios-v3`（`AAClientCore/Bridge/NativeWebBridge.swift` + `WKWebView`）、`android-v3`（`:core` + `WebViewAssetLoader` + `WebMessageListener` / `@JavascriptInterface`）。
-> 取代旧版 `aa.render/2`（`docs/v3/mobile-bridge.md` 与 Vite `web-v3/embed/`）。
+> 适用端：`web-v3`（纯 Next.js 16 静态导出 `AFIELD_MOBILE_EMBED=1`，输出 `web-v3/out-mobile/`）、`ios-v3`（`AfieldClientCore/Bridge/NativeWebBridge.swift` + `WKWebView`）、`android-v3`（`:core` + `WebViewAssetLoader` + `WebMessageListener` / `@JavascriptInterface`）。
+> 取代旧版 `afield.render/2`（`docs/v3/mobile-bridge.md` 与 Vite `web-v3/embed/`）。
 
 ---
 
 ## 1. 定位与边界
 
 - **单一状态主脑（原生持凭证，WebView 零网零私钥）**：
-  - 所有账号 Access/Refresh Token、设备 X25519 私钥、TrustStore 公钥钉扎、`Noise_IK` E2E 握手、Commit-Reveal SAS 配对与 MeshCall 隧道池全部驻留在原生层（iOS `AAClientCore` + Keychain / Android `:core` + AndroidKeyStore）。
-  - WebView **绝不持有真 Token、绝不碰 IndexedDB 私钥、绝不直连 WebSocket 或 Control Server**，静态资源运行在严格 CSP（`connect-src 'none'`）下；所有设备 RPC、控制面相对路径 HTTP 与原生浮层交互均经 `aa.native/3` 双向通道完成。
+  - 所有账号 Access/Refresh Token、设备 X25519 私钥、TrustStore 公钥钉扎、`Noise_IK` E2E 握手、Commit-Reveal SAS 配对与 MeshCall 隧道池全部驻留在原生层（iOS `AfieldClientCore` + Keychain / Android `:core` + AndroidKeyStore）。
+  - WebView **绝不持有真 Token、绝不碰 IndexedDB 私钥、绝不直连 WebSocket 或 Control Server**，静态资源运行在严格 CSP（`connect-src 'none'`）下；所有设备 RPC、控制面相对路径 HTTP 与原生浮层交互均经 `afield.native/3` 双向通道完成。
 - **双通道设计**：
   - **通道一（高频推流与原生外壳同步）**：主题与安全区（`chrome.theme`）、语言（`chrome.locale`）、零白屏 SPA 路由切换（`chrome.route`）、声明式原生顶栏按钮（`chrome.actions` / `chrome.action_trigger`）、原始 **AAP v0.1** 对话流透传（`aap.*`）、终端双向帧与扩展键（`term.*`）、滚动状态（`scroll` / `scroll_state`）、触感与剪贴板（`haptic` / `copy`）、原生导航（`nav.*`）。
   - **通道二（受控传输代理与原生浮层接管）**：白名单 RPC 代理（`rpc.unary` / `rpc.stream.*`）、仅相对路径 HTTP 代理（`http.request` / `http.response`）以及全套原生浮层接管（`ui.confirm` / `ui.menu` / `ui.prompt` / `ui.toast` / `ui.image_viewer` / `ui.result`）。
@@ -23,26 +23,26 @@ Web 端（`web-v3/lib/mobile-embed/bridge.ts`）按以下优先级自动探测�
 
 | 优先级 | 宿主平台 | Web → 原生 | 原生 → Web | 静态资源载体 |
 | --- | --- | --- | --- | --- |
-| 1 | **iOS (`WKWebView`)** | `window.webkit.messageHandlers.aa.postMessage(obj)`（原生 JS 对象，不二次 `JSON.stringify`） | `evaluateJavaScript("window.aa && window.aa.receive(<json>);")`（转义 `U+2028` / `U+2029`） | `WKURLSchemeHandler` 托管 `aa-app://app/`，入口 `aa-app://app/index.html` |
-| 2 | **Android（首选：`WebMessageListener`）** | `window.AndroidAAWebMsg.postMessage(JSON.stringify(obj))`（`WebViewCompat.addWebMessageListener` 注册对象名 `AndroidAAWebMsg`） | `evaluateJavascript("window.aa && window.aa.receive(<json>);", null)`（主线程）或经 `JavaScriptReplyProxy` 触发 `window.AndroidAAWebMsg.onmessage`（支持 string / parsed object） | `WebViewAssetLoader`（见 §8 路径约束） |
-| 3 | **Android（回退：`@JavascriptInterface`）** | `window.AndroidAA.postMessage(JSON.stringify(obj))`（`@JavascriptInterface` 注册对象名 `AndroidAA`） | `evaluateJavascript("window.aa && window.aa.receive(<json>);", null)`（主线程） | `WebViewAssetLoader` |
-| 4 | **浏览器调试 Harness（`iframe`）** | `window.parent.postMessage(obj, "*")` | `window.postMessage(obj, "*")` 或直接调用 `window.aa.receive(obj)` | `next dev` `/embed` 或本地静态服务器 `out-mobile/` |
+| 1 | **iOS (`WKWebView`)** | `window.webkit.messageHandlers.afield.postMessage(obj)`（原生 JS 对象，不二次 `JSON.stringify`） | `evaluateJavaScript("window.afield && window.afield.receive(<json>);")`（转义 `U+2028` / `U+2029`） | `WKURLSchemeHandler` 托管 `afield-app://app/`，入口 `afield-app://app/index.html` |
+| 2 | **Android（首选：`WebMessageListener`）** | `window.AndroidAfieldWebMsg.postMessage(JSON.stringify(obj))`（`WebViewCompat.addWebMessageListener` 注册对象名 `AndroidAfieldWebMsg`） | `evaluateJavascript("window.afield && window.afield.receive(<json>);", null)`（主线程）或经 `JavaScriptReplyProxy` 触发 `window.AndroidAfieldWebMsg.onmessage`（支持 string / parsed object） | `WebViewAssetLoader`（见 §8 路径约束） |
+| 3 | **Android（回退：`@JavascriptInterface`）** | `window.AndroidAfield.postMessage(JSON.stringify(obj))`（`@JavascriptInterface` 注册对象名 `AndroidAfield`） | `evaluateJavascript("window.afield && window.afield.receive(<json>);", null)`（主线程） | `WebViewAssetLoader` |
+| 4 | **浏览器调试 Harness（`iframe`）** | `window.parent.postMessage(obj, "*")` | `window.postMessage(obj, "*")` 或直接调用 `window.afield.receive(obj)` | `next dev` `/embed` 或本地静态服务器 `out-mobile/` |
 
 > [!NOTE]
-> **Android 双通路兼容建议**：Android 宿主优先通过 `WebViewCompat.addWebMessageListener(webView, "AndroidAAWebMsg", allowedOrigins, listener)` 接入（避免 `@JavascriptInterface` 在旧 WebView 上的线程与序列化开销），同时可保留 `addJavascriptInterface(bridge, "AndroidAA")` 作为低版本回退；Web 端会自动探测并仅选用命中优先级最高的那一条，**不会重复发送**。
+> **Android 双通路兼容建议**：Android 宿主优先通过 `WebViewCompat.addWebMessageListener(webView, "AndroidAfieldWebMsg", allowedOrigins, listener)` 接入（避免 `@JavascriptInterface` 在旧 WebView 上的线程与序列化开销），同时可保留 `addJavascriptInterface(bridge, "AndroidAfield")` 作为低版本回退；Web 端会自动探测并仅选用命中优先级最高的那一条，**不会重复发送**。
 
 ### 2.1 首帧注入脚本（零闪白约定）
 
 宿主在页面首帧绘制前（iOS `WKUserScript(.atDocumentStart)` / Android `WebViewCompat.addDocumentStartJavaScript`）注入：
 - `document.documentElement.classList.toggle("dark", isDark)` 与 `style.colorScheme`；
 - `document.documentElement.dataset.mobileEmbed = "true"`；
-- `window.aaNative = true`；
-- 初始 `--aa-inset-top`、`--aa-inset-bottom`、`--aa-inset-left`、`--aa-inset-right`（单位 `px`）。
+- `window.afieldNative = true`；
+- 初始 `--afield-inset-top`、`--afield-inset-bottom`、`--afield-inset-left`、`--afield-inset-right`（单位 `px`）。
 
 ### 2.2 信封格式、握手与 16ms 合批
 
 - **版本标记**：所有消息均携带 `"v": 3` 与 `"type": string`，字段名统一使用 `snake_case`，二进制字节流使用标准 Base64（`body_base64` / `data_base64`）。
-- **`ready` 握手**：Web 端挂载 `window.aa = { receive }` 后立即发送 `ready`；原生层在收到 `ready` 前将所有出站消息缓存在 `BridgeOutboundQueue` 中，收到 `ready` 时一次性冲刷。
+- **`ready` 握手**：Web 端挂载 `window.afield = { receive }` 后立即发送 `ready`；原生层在收到 `ready` 前将所有出站消息缓存在 `BridgeOutboundQueue` 中，收到 `ready` 时一次性冲刷。
 - **16ms 按帧合批**：收到 `ready` 后，原生层将约 16ms 窗口内的多条出站消息合批为单条 `batch` 信封（单条消息可直接发送不包 `batch`）：
 
 ```json
@@ -56,7 +56,7 @@ Web 端（`web-v3/lib/mobile-embed/bridge.ts`）按以下优先级自动探测�
 }
 ```
 
-- Web 端 `window.aa.receive(msg)` 会忽略 `v !== 3` 的非法帧，递归展平 `type === "batch"`，并保证按顺序同步派发给订阅方。
+- Web 端 `window.afield.receive(msg)` 会忽略 `v !== 3` 的非法帧，递归展平 `type === "batch"`，并保证按顺序同步派发给订阅方。
 
 ---
 
@@ -65,7 +65,7 @@ Web 端（`web-v3/lib/mobile-embed/bridge.ts`）按以下优先级自动探测�
 | `type` | 字段 | 说明 |
 | --- | --- | --- |
 | `batch` | `messages: NativeToWebMessage[]` | 16ms 合批信封，Web 端按序展平处理 |
-| `chrome.theme` | `scheme: "light" \| "dark"`, `insets: { top, bottom, left, right }`, `font_scale: number`, `reduce_motion: boolean`, `high_contrast: boolean` | 同步明暗主题、原生顶栏/底栏/键盘遮挡安全区（映射 `--aa-inset-*` px）、系统字体缩放、减弱动态效果、增强对比度 |
+| `chrome.theme` | `scheme: "light" \| "dark"`, `insets: { top, bottom, left, right }`, `font_scale: number`, `reduce_motion: boolean`, `high_contrast: boolean` | 同步明暗主题、原生顶栏/底栏/键盘遮挡安全区（映射 `--afield-inset-*` px）、系统字体缩放、减弱动态效果、增强对比度 |
 | `chrome.locale` | `locale: "zh-CN" \| "en"` | 同步界面语言并更新 `<html lang>` |
 | `chrome.route` | `kind: "chat" \| "device" \| "drive" \| "panel"`, `device_id?`, `session_id?`, `tab?`, `path?`, `slot_id?`, `terminal_id?`, `readonly?`, `encrypted?`, `paired?`, `me?` | 无白屏 SPA 视图切换。`panel` 的 `tab` 支持 `"files" \| "diff" \| "terminal" \| "file" \| "subagent" \| "blank"`；`device` 的 `tab` 支持 `"overview" \| "conversations" \| "terminals" \| "files" \| "previews" \| "logs"`（`agents` 映射至 `overview`，`sessions` 映射至 `conversations`），`paired: false` 表示加密设备未配对；`drive` 的 `path` 为云盘路径（默认 `"/"`），也支持 `tab: "files" \| "transfers"` |
 | `chrome.action_trigger` | `action_id: string` | 用户点击原生液态玻璃顶栏按钮（由 Web 先前通过 `chrome.actions` 声明）时回发 |
@@ -88,7 +88,7 @@ Web 端（`web-v3/lib/mobile-embed/bridge.ts`）按以下优先级自动探测�
 
 | `type` | 字段 | 说明 |
 | --- | --- | --- |
-| `ready` | `version: string`, `protocol: "aa.native/3"`, `capabilities: string[]` | 握手就绪信号；原生收到后冲刷排队消息 |
+| `ready` | `version: string`, `protocol: "afield.native/3"`, `capabilities: string[]` | 握手就绪信号；原生收到后冲刷排队消息 |
 | `scroll_state` | `at_bottom: boolean`, `distance: number` | 当前文档距底部像素与是否贴底，原生用于显隐「回到底部」玻璃胶囊 |
 | `haptic` | `kind: "light" \| "medium" \| "selection" \| "success" \| "warning" \| "error"` | 触发原生触感反馈 |
 | `copy` | `text: string` | 写入系统剪贴板并触发成功触感 |
@@ -98,7 +98,7 @@ Web 端（`web-v3/lib/mobile-embed/bridge.ts`）按以下优先级自动探测�
 | `aap.open_slot` | `device_id: string`, `session_id: string`, `slot_id: string` | 点击子 Agent / 计划 / 清单 Slot 入口，通知原生打开辅助 Sheet |
 | `nav.open_file` | `device_id: string`, `path: string`, `line?: number` | 打开设备文件（代码/文本进辅助 Panel Sheet；PDF/Office 由原生下载后调 iOS `QLPreviewController` / Android `Intent.ACTION_VIEW`） |
 | `nav.open_panel` | `tab: string`, `path?: string`, `slot_id?: string`, `terminal_id?: string` | 请求原生打开对话侧栏 Sheet 并定位到指定标签 |
-| `nav.open_preview` | `url: string` | 打开端口预览 URL（iOS `SFSafariViewController` / Android Chrome Custom Tabs，隔离 `__Host-aa_preview` Cookie） |
+| `nav.open_preview` | `url: string` | 打开端口预览 URL（iOS `SFSafariViewController` / Android Chrome Custom Tabs，隔离 `__Host-afield_preview` Cookie） |
 | `nav.open_link` | `url: string` | 打开外部 http(s) 链接（系统浏览器容器） |
 | `nav.open_drive` | `ref?: string`, `path?: string` | 跳转到原生云盘视图（`drive:/…` 引用传 `ref`，普通目录传 `path`；原生解析 `ref ?? path ?? "/"`） |
 | `nav.open_session` | `device_id: string`, `session_id: string` | 从设备页打开指定会话，原生切换至对应对话视图 |
@@ -165,13 +165,13 @@ export interface NativeMenuOption {
 `rpc.unary` 与 `rpc.stream.open` **仅放行以下 7 个设备业务服务**，Web 端与原生端均执行严格白名单校验：
 1. `aap.v1.Agents`
 2. `aap.v1.Sessions`
-3. `aa.v3.Agents`
-4. `aa.v3.Device`
-5. `aa.v3.Terminals`
-6. `aa.v3.Logs`
-7. `aa.v3.Previews`
+3. `afield.v1.Agents`
+4. `afield.v1.Device`
+5. `afield.v1.Terminals`
+6. `afield.v1.Logs`
+7. `afield.v1.Previews`
 
-任何对 `aa.v3.Control`、`aa.v3.LocalAdmin`、`aa.v3.DeviceAdmin` 或未注册服务的调用一律返回 `error_code: "permission_denied"`。
+任何对 `afield.v1.Control`、`afield.v1.LocalAdmin`、`afield.v1.DeviceAdmin` 或未注册服务的调用一律返回 `error_code: "permission_denied"`。
 
 ### 6.2 HTTP 相对路径守卫
 
@@ -189,7 +189,7 @@ export interface NativeMenuOption {
 
 ## 7. 消除「网页套壳感」的布局与样式契约
 
-1. **文档级单滚动器**：`/embed` 根容器严禁使用 `h-dvh overflow-hidden` 锁死外层滚动，统一使用文档主滚动器，靠 `--aa-inset-top`、`--aa-inset-bottom`、`--aa-inset-left`、`--aa-inset-right` 避让原生液态玻璃顶栏与底部控件，保证 120Hz 原生弹性与 Scroll Edge 玻璃穿透。
+1. **文档级单滚动器**：`/embed` 根容器严禁使用 `h-dvh overflow-hidden` 锁死外层滚动，统一使用文档主滚动器，靠 `--afield-inset-top`、`--afield-inset-bottom`、`--afield-inset-left`、`--afield-inset-right` 避让原生液态玻璃顶栏与底部控件，保证 120Hz 原生弹性与 Scroll Edge 玻璃穿透。
 2. **透明底色 + 系统字体**：`html[data-mobile-embed="true"]` 下 `html, body` 背景为 `transparent`，覆盖 `--font-sans` / `--font-display` 为系统字体（iOS `-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC"` / Android `Roboto, "Noto Sans CJK SC"`），不下载额外 WebFont。
 3. **触摸去 Web 痕迹**：关闭 `-webkit-tap-highlight-color`、`-webkit-touch-callout`，非正文区域 `user-select: none`（对话正文、代码块、日志保留选中复制），在 `@media (hover: none)` 下避免 `:hover` 粘滞，表单输入强制 `font-size: max(16px, 1em)` 防止 iOS 自动放大视口。
 4. **原生浮层接管**：`sonner` `toast` → `ui.toast`，`ConfirmDialog` → `ui.confirm`，右键及三点菜单 → `ui.menu`，简单重命名/新建文件夹 → `ui.prompt`，图片大图 → `ui.image_viewer`，外链/端口预览 → `nav.open_link` / `nav.open_preview`，PDF/Office → `nav.open_file`。
@@ -202,7 +202,7 @@ export interface NativeMenuOption {
 
 ```bash
 cd web-v3
-AA_MOBILE_EMBED=1 corepack yarn mobile:build
+AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build
 ```
 
 脚本 `web-v3/scripts/export-mobile-embed.mjs` 从 Next.js 静态导出（`distDir: ".next-mobile"`）中**仅提取 `/embed` 及其依赖的 `_next/static/` 资源**（剔除 `/admin`、`/orches`、`QuickJS-WASM`、`Pi-Agent-Core` 等无关页面与字体子集）输出到 `web-v3/out-mobile/`：
@@ -220,8 +220,8 @@ web-v3/out-mobile/
 ### 原生端托管要求
 
 - **iOS (`StaticBundleSchemeHandler.swift`)**：
-  - 将 `web-v3/out-mobile/` 拷入 App Bundle `WebBundle/`，以 `aa-app://app/` 托管，入口 `aa-app://app/index.html`。
-  - CSP：`default-src 'self' aa-app:; img-src 'self' aa-app: data: blob:; font-src 'self' aa-app: data:; style-src 'self' aa-app: 'unsafe-inline'; script-src 'self' aa-app: 'unsafe-inline'; connect-src 'none';`（`BridgeMeshRpc` 不调用 Ajv `new Function`，无需 `'unsafe-eval'`）。
+  - 将 `web-v3/out-mobile/` 拷入 App Bundle `WebBundle/`，以 `afield-app://app/` 托管，入口 `afield-app://app/index.html`。
+  - CSP：`default-src 'self' afield-app:; img-src 'self' afield-app: data: blob:; font-src 'self' afield-app: data:; style-src 'self' afield-app: 'unsafe-inline'; script-src 'self' afield-app: 'unsafe-inline'; connect-src 'none';`（`BridgeMeshRpc` 不调用 Ajv `new Function`，无需 `'unsafe-eval'`）。
 - **Android (`WebViewAssetLoader`)**：
   - 将 `web-v3/out-mobile/` 拷入 `app/src/main/assets/web-embed/`。
   - 推荐注册自定义 `PathHandler` 将根路径 `/` 直接映射到 `assets/web-embed/`（加载 `https://appassets.androidplatform.net/index.html`），确保 `/_next/static/...` 绝对路径零改造命中；若入口保持 `/assets/web-embed/index.html`，需同时将 `/_next/` 映射到 `assets/web-embed/_next/`。

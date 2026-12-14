@@ -5,8 +5,8 @@
  *   written atomically, holds a single random user `local` (PBKDF2-SHA256 hash) and **no anonymous user**.
  * - The `local` user can register the LocalAdmin + 7 business services and call them plus the Router's
  *   Auth / Tunnel / Registry built-ins, so the host itself can mint scoped tokens and local tunnels.
- * - Admin tokens (principal `local_admin`) may call `aa.v3.LocalAdmin`; client tokens / tunnels
- *   (principal `local_client[:x]`) never can, and can never reach `aa.v3.DeviceAdmin`.
+ * - Admin tokens (principal `local_admin`) may call `afield.v1.LocalAdmin`; client tokens / tunnels
+ *   (principal `local_client[:x]`) never can, and can never reach `afield.v1.DeviceAdmin`.
  */
 
 import { pbkdf2Sync, randomBytes } from "node:crypto";
@@ -178,7 +178,7 @@ export class LocalRouterHost {
 
     let router: LocalRouter | undefined;
     try {
-      // Disable circuit breaking on the single-instance local router (`aa.v3.LocalAdmin` etc.):
+      // Disable circuit breaking on the single-instance local router (`afield.v1.LocalAdmin` etc.):
       // meshcall-router v0.5.0 requires threshold >= 1, so Int32 max effectively disables tripping.
       // Scope the env override strictly to `LocalRouter.start` so it does not leak to other children.
       const prevThreshold = process.env.MESHCALL_ROUTER_BREAKER_THRESHOLD;
@@ -225,7 +225,7 @@ export class LocalRouterHost {
   }
 
   /**
-   * Token (principal `local_admin`) that may call `aa.v3.LocalAdmin` plus the business services.
+   * Token (principal `local_admin`) that may call `afield.v1.LocalAdmin` plus the business services.
    * Note: meshcall@0.5.0 refuses `meshcall.router.v1.*` built-ins as token scopes
    * ("scopes require unique, concrete business service names"), so tokens cannot carry Registry access;
    * only the `local` router user (see `localServerCredentials()`) can call `meshcall.router.v1.Registry`.

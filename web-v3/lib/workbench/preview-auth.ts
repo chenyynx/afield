@@ -3,7 +3,7 @@
  *
  * - `public` previews open directly at `preview.url`.
  * - `private` previews exchange a single-use 60s auth code via `POST /previews/{id}/auth-code`
- *   so the preview gateway (`/__aa/auth?code=...`) sets the host-only `__Host-aa_preview` cookie
+ *   so the preview gateway (`/__afield/auth?code=...`) sets the host-only `__Host-afield_preview` cookie
  *   and redirects seamlessly to `nextPath`, avoiding a 401 gate in both external tabs and iframes.
  */
 
