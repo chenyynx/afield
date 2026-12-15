@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated struct V2SessionCatalogs: Hashable {
     let model: V2ModelCatalog
@@ -19,22 +20,6 @@ nonisolated enum V2SessionConnectionState: Hashable {
     case reconnecting
     case offline
     case failed(String)
-}
-
-/// One SubAgent card the session projection keeps beside the loaded window
-/// because it has not reached a terminal phase yet (ios-capsule-activity-window
-/// §2). The capsule's visibility must not depend on how much of the timeline the
-/// client happens to hold, so an active card is carried whole — it is never
-/// pinned into `V2SessionData.items`, which stays a bounded pagination window.
-///
-/// `confirmedAt` is when this client last read a version of the card (any
-/// source: initial page, history page, live frame, recovery replay). It is the
-/// evidence used for ageing the entry out. The API's single-item read exists
-/// for deferred tool summaries (`GET …/timeline/items/{item_id}`), not as a
-/// general card reconciliation source, so it does not feed this timestamp.
-struct V2ActiveAgentCard: Hashable {
-    let item: V2TimelineItem
-    let confirmedAt: Date
 }
 
 nonisolated struct V2SessionData: Hashable {

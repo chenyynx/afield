@@ -1,6 +1,6 @@
 import Foundation
-import Observation
 import AfieldData
+import Observation
 
 struct CatalogOption: Identifiable, Equatable {
     let id: String
@@ -197,12 +197,5 @@ final class ConversationSettings {
         guard catalog.permissions.contains(where: { $0.id == id && $0.isEnabled && $0.selectionID != nil }) else { return false }
         permissionID = id
         return true
-    }
-}
-
-extension V2RuntimeCapabilitySnapshot {
-    func allows(_ id: V2CapabilityID) -> Bool {
-        guard let value = capability(id: id) else { return false }
-        return value.supported && value.available && value.allowed
     }
 }

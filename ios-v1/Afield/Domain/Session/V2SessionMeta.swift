@@ -1,63 +1,6 @@
 import Foundation
 import AfieldData
 
-nonisolated enum V2ConnectorPresence: String, Codable, Hashable {
-    case online
-    case offline
-    case unknown
-
-    init(from decoder: Decoder) throws {
-        let value = try decoder.singleValueContainer().decode(String.self)
-        self = Self(rawValue: value) ?? .unknown
-    }
-}
-
-nonisolated struct V2SessionMeta: Codable, Identifiable, Hashable {
-    let id: V2SessionID
-    let connectorId: V2ConnectorID
-    var projectId: String? = nil
-    let runtime: V2RuntimeID
-    var runtimeId: V2RuntimeID? = nil
-    var runtimeType: String? = nil
-    var runtimeName: String? = nil
-    var runtimeTypeDisplayName: String? = nil
-    let externalSessionId: String?
-    let title: String?
-    let cwd: String?
-    var status: V2RuntimeStatus
-    /// Live background agents/commands; a turn that ends above zero is not final.
-    var backgroundTasks: Int? = nil
-    let takeover: Bool
-    let connectorStatus: V2ConnectorPresence
-    let pinned: Bool
-    let pinnedAt: String?
-    let archived: Bool
-    let archivedAt: String?
-    let userArchived: Bool
-    let sourceAvailability: String
-    let sourceAvailabilityReason: String?
-    let sourceAvailabilityUpdatedAt: String?
-    let sourceObservationOrigin: String?
-    let archiveSource: String?
-    var unread: Bool
-    var lastReadSeq: Int
-    let latestTurnEndSeq: Int
-    /// The Runtime turn id of the last ended turn. Optional and additive:
-    /// older servers omit it and the footer falls back to the runtime-state
-    /// rule; a matching row `source.turnId` is the durable turn boundary.
-    var latestTurnId: V2TurnID? = nil
-    let lastSyncedAt: String?
-    let sourceObservedAt: String?
-    let lastActivityAt: String?
-    let lastItemAt: String?
-    let lastItemOrderSeq: Int?
-    let sortAt: String?
-    let updatedSeq: Int
-    var createdAt: String? = nil
-
-    var effectiveRuntimeId: V2RuntimeID { runtimeId ?? runtime }
-}
-
 nonisolated struct V2SessionListResponse: Decodable, Hashable {
     let sessions: [V2SessionMeta]
     var hasMore: Bool

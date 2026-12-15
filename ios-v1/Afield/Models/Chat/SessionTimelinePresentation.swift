@@ -1,6 +1,6 @@
 import Foundation
-import Observation
 import AfieldData
+import Observation
 
 /// Preferences shared by the model (ClientCore) and the app target. The key
 /// lives here so the hidden-presentation gate and the Settings toggle cannot

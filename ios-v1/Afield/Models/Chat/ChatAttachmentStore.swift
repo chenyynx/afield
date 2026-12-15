@@ -1,6 +1,6 @@
 import Foundation
-import Observation
 import AfieldData
+import Observation
 
 struct ChatMessageAttachment: Identifiable, Equatable {
     let id: String

@@ -12,11 +12,13 @@ macOS CI without compiling the app target.
   Lossless leaf types that already exist in `AfieldClientCore` (`AAPSelection`,
   `AAPUsageSummary`, `AAPCapabilityState`, `AAPContentPart`, `AAPLoadState`,
   `AAPQueuedMessage`, `AAPFormField` / `AAPSelectChoice` / `AAPChecklistEntry`, ...) are reused.
-- `Sources/AfieldData/Models/` — standalone copies of the v2 client model
-  shapes (`V2SessionMeta`, `V2SessionSnapshot`, `V2TimelineItem`, `V2Approval`,
+- `Sources/AfieldData/Models/` — the canonical v2 client model definitions
+  (`V2SessionMeta`, `V2SessionSnapshot`, `V2TimelineItem`, `V2Approval`,
   `V2RuntimeNotice`, `V2RuntimeCapabilitySnapshot`, `V2RuntimeState`,
-  `V2ContextUsage`, ...) that the mapper targets. Slice A moves the app onto
-  these definitions.
+  `V2ContextUsage`, the shared `JSONValue`, ...) that the mapper targets.
+  The app layer aliases these types (`V2SharedModelAliases.swift`) instead of
+  keeping duplicate definitions, so decoding, mapping and presentation share
+  one model.
 - `Sources/AfieldData/Mapping/AapSnapshotMapper.swift` — deterministic
   snapshot/session/interaction/slot/capability/usage mapping.
 - `Sources/AfieldData/Diagnostics/` — `afield.v1.Logs` device log source

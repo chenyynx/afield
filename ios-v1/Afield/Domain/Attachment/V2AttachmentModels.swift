@@ -31,25 +31,7 @@ nonisolated struct V2AttachmentDownload: Decodable, Hashable {
     let serverTime: String
 }
 
-nonisolated struct V2AttachmentContent: Hashable {
-    let fileId: V2AttachmentID?
-    let name: String?
-    let mediaType: String?
-    let size: Int?
-    let openUrl: String?
-    let downloadUrl: String?
-    let raw: JSONValue
-
-    nonisolated init(rawContent: JSONValue) {
-        fileId = rawContent["fileId"]?.stringValue ?? rawContent["id"]?.stringValue
-        name = rawContent["name"]?.stringValue
-        mediaType = rawContent["mediaType"]?.stringValue ?? rawContent["mimeType"]?.stringValue
-        size = rawContent["size"]?.v2IntValue
-        openUrl = rawContent["openUrl"]?.stringValue
-        downloadUrl = rawContent["downloadUrl"]?.stringValue
-        raw = rawContent
-    }
-
+extension V2AttachmentContent {
     /// Original image pixel dimensions reported by the server (`width`/`height`
     /// in the attachment payload, EXIF orientation corrected) — never a display
     /// size; each surface maps them to its own clamped layout. Only positive
