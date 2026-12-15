@@ -664,7 +664,7 @@ public struct ControlHealthResponse: Decodable, Sendable, Hashable {
     }
 }
 
-public struct PublicAnnouncementView: Decodable, Sendable, Hashable {
+public struct ControlAnnouncementView: Decodable, Sendable, Hashable {
     public var markdown: String
     public var publishedAt: String
 
@@ -674,8 +674,8 @@ public struct PublicAnnouncementView: Decodable, Sendable, Hashable {
     }
 }
 
-public struct PublicAnnouncementResponse: Decodable, Sendable, Hashable {
-    public var announcement: PublicAnnouncementView?
+public struct ControlAnnouncementResponse: Decodable, Sendable, Hashable {
+    public var announcement: ControlAnnouncementView?
     public var readAt: String?
 
     enum CodingKeys: String, CodingKey {

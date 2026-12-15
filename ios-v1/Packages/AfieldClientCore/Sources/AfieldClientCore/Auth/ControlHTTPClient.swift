@@ -425,8 +425,8 @@ public struct ControlHTTPClient: Sendable {
         try await requestJSON(method: "GET", path: "/healthz", as: ControlHealthResponse.self)
     }
 
-    public func publicAnnouncement() async throws -> PublicAnnouncementResponse {
-        try await requestJSON(method: "GET", path: "/announcement", as: PublicAnnouncementResponse.self)
+    public func publicAnnouncement() async throws -> ControlAnnouncementResponse {
+        try await requestJSON(method: "GET", path: "/announcement", as: ControlAnnouncementResponse.self)
     }
 
     // MARK: - Push
