@@ -158,6 +158,37 @@ nonisolated final class TimelineDatabase {
             }
             try db.execute(sql: "UPDATE session_meta SET content_written_at = last_access")
         }
+        migrator.registerMigration("v5_local_state_only") { db in
+            // G1: the raw AAP snapshot cache owns conversation content; mapped
+            // timeline rows are stale duplicates. Keep only the local state
+            // half of each saved archive (drafts, queue, previews, SubAgent
+            // activity) and recompute the cacheable byte columns.
+            try db.execute(sql: "DELETE FROM timeline_items")
+            let ids = try String.fetchAll(db, sql: "SELECT session_id FROM session_meta")
+            for id in ids {
+                let data = try Data.fetchOne(db, sql: """
+                    SELECT state_blob FROM session_meta WHERE session_id = ?
+                    """, arguments: [id])
+                if let data,
+                   var archive = try? JSONDecoder().decode(V2SessionArchive.self, from: data) {
+                    archive = archive.localStateOnly()
+                    if let encoded = try? JSONEncoder().encode(archive) {
+                        try db.execute(sql: """
+                            UPDATE session_meta
+                            SET state_blob = ?, cursor = '', has_older = 0, has_newer = 0
+                            WHERE session_id = ?
+                            """, arguments: [encoded, id])
+                    }
+                } else {
+                    try db.execute(sql: """
+                        UPDATE session_meta
+                        SET state_blob = NULL, cursor = '', has_older = 0, has_newer = 0
+                        WHERE session_id = ?
+                        """, arguments: [id])
+                }
+                try Self.updateCacheBytes(db, sessionID: id)
+            }
+        }
         return migrator
     }
 

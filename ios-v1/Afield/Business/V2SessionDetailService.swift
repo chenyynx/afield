@@ -43,6 +43,13 @@ struct V2SessionDetailService {
         )
     }
 
+    /// Raw-snapshot seed for offline/cold-open restore (G1 offline content
+    /// owner). Nil when no cached snapshot exists for the session.
+    func cachedSnapshot(sessionId: V2SessionID) async -> AapOfflineSnapshot? {
+        guard let aap else { return nil }
+        return await aap.offlineSnapshot(sessionID: sessionId)
+    }
+
     /// The workspace's branch diff for the Changes sheet. Unwraps the RPC
     /// envelope once, so every caller sees either a payload or an error.
     func changes(

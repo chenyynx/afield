@@ -11,19 +11,30 @@ public struct CachedAAPSnapshot: Codable, Sendable, Hashable {
     /// Complete raw AAP v0.1 `Snapshot` JSON handed straight to WebView when offline (`aap.cached`).
     public var snapshot: JSONValue
     public var savedAt: Date
+    /// Document slot texts fetched separately from the snapshot (plan/approval
+    /// documents). Optional for files written before the field existed.
+    public var slotDocuments: [String: String]?
 
     enum CodingKeys: String, CodingKey {
         case deviceID = "device_id"
         case sessionID = "session_id"
         case snapshot
         case savedAt = "saved_at"
+        case slotDocuments = "slot_documents"
     }
 
-    public init(deviceID: String, sessionID: String, snapshot: JSONValue, savedAt: Date = Date()) {
+    public init(
+        deviceID: String,
+        sessionID: String,
+        snapshot: JSONValue,
+        savedAt: Date = Date(),
+        slotDocuments: [String: String]? = nil
+    ) {
         self.deviceID = deviceID
         self.sessionID = sessionID
         self.snapshot = snapshot
         self.savedAt = savedAt
+        self.slotDocuments = slotDocuments
     }
 
     public var metadata: AAPSnapshotMetadata? {

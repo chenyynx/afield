@@ -13,19 +13,23 @@ public struct AapOfflineSnapshot: Sendable, Equatable {
     public let savedAt: Date
     public let raw: AapSnapshot
     public let mapped: V2SessionSnapshot
+    /// Document slot texts cached beside the snapshot (plan/approval bodies).
+    public let slotDocuments: [String: String]
 
     public init(
         deviceID: String,
         sessionID: String,
         savedAt: Date,
         raw: AapSnapshot,
-        mapped: V2SessionSnapshot
+        mapped: V2SessionSnapshot,
+        slotDocuments: [String: String] = [:]
     ) {
         self.deviceID = deviceID
         self.sessionID = sessionID
         self.savedAt = savedAt
         self.raw = raw
         self.mapped = mapped
+        self.slotDocuments = slotDocuments
     }
 }
 
@@ -36,12 +40,16 @@ public struct AapOfflineSnapshot: Sendable, Equatable {
 ///
 /// The cache wraps `AfieldClientCore.LocalCache.forScope(serverURL:accountID:)`
 /// so snapshots are isolated per server origin and account and share the
-/// device-removal/prune lifecycle already wired for slices.
+/// device-removal/prune lifecycle already wired for slices. Mutations are
+/// serialized through an internal gate so a save cannot land after a
+/// delete/clear that was requested later.
 public actor AapOfflineSnapshotCache {
     public nonisolated let scope: LocalCacheScope
     public nonisolated let directory: URL
     private var retention: LocalCacheRetentionPolicy
     private var cache: LocalCache
+    private var busy = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
 
     public init(
         scope: LocalCacheScope,
@@ -70,6 +78,25 @@ public actor AapOfflineSnapshotCache {
 
     public func currentRetention() -> LocalCacheRetentionPolicy { retention }
 
+    private func acquire() async {
+        if !busy {
+            busy = true
+            return
+        }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            waiters.append(continuation)
+        }
+    }
+
+    private func release() {
+        if waiters.isEmpty {
+            busy = false
+        } else {
+            let next = waiters.removeFirst()
+            next.resume()
+        }
+    }
+
     // MARK: - Writes
 
     /// Stores one raw AAP snapshot JSON payload. `protecting` carries composite
@@ -79,13 +106,17 @@ public actor AapOfflineSnapshotCache {
         sessionID: String,
         snapshot: JSONValue,
         savedAt: Date = Date(),
-        protecting: Set<String> = []
+        protecting: Set<String> = [],
+        slotDocuments: [String: String] = [:]
     ) async {
+        await acquire()
+        defer { release() }
         let cached = CachedAAPSnapshot(
             deviceID: deviceID,
             sessionID: sessionID,
             snapshot: snapshot.meshValue,
-            savedAt: savedAt
+            savedAt: savedAt,
+            slotDocuments: slotDocuments.isEmpty ? nil : slotDocuments
         )
         await cache.saveConversationSnapshot(cached, protecting: protecting)
     }
@@ -95,7 +126,8 @@ public actor AapOfflineSnapshotCache {
         snapshot: AapSnapshot,
         deviceID: String,
         savedAt: Date = Date(),
-        protecting: Set<String> = []
+        protecting: Set<String> = [],
+        slotDocuments: [String: String] = [:]
     ) async {
         guard let value = try? JSONValue(encoding: snapshot) else { return }
         await save(
@@ -103,14 +135,78 @@ public actor AapOfflineSnapshotCache {
             sessionID: snapshot.session.id,
             snapshot: value,
             savedAt: savedAt,
-            protecting: protecting
+            protecting: protecting,
+            slotDocuments: slotDocuments
         )
+    }
+
+    /// Stores a snapshot while keeping older turns from the existing cached
+    /// snapshot of the same epoch. A bounded 20-turn `get_snapshot`/watch
+    /// snapshot must not discard history the reader already paged in; a new
+    /// epoch (rewind/rewrite) or a complete timeline (`has_more == false`)
+    /// replaces the cached turns outright.
+    public func savePreservingHistory(
+        deviceID: String,
+        sessionID: String,
+        snapshot: JSONValue,
+        savedAt: Date = Date(),
+        protecting: Set<String> = [],
+        slotDocuments: [String: String] = [:]
+    ) async {
+        await acquire()
+        defer { release() }
+        let existing = await cache.conversationSnapshot(deviceID: deviceID, sessionID: sessionID)
+        let payload = Self.mergePreservingHistory(
+            newRaw: snapshot,
+            existingRaw: existing.map { JSONValue(mesh: $0.snapshot) }
+        ) ?? snapshot
+        // Keep document texts the caller did not re-fetch, but drop slots the
+        // fresh snapshot no longer lists (deleted plan/approval documents).
+        var docs = (existing?.slotDocuments ?? [:]).merging(slotDocuments) { _, new in new }
+        if let fresh = try? snapshot.decode(as: AapSnapshot.self) {
+            let documentSlotIDs = Set(fresh.slots.filter { $0.kind == "document" }.map(\.id))
+            docs = docs.filter { documentSlotIDs.contains($0.key) }
+        }
+        let storedDocs = docs.isEmpty ? nil : docs
+        let cached = CachedAAPSnapshot(
+            deviceID: deviceID,
+            sessionID: sessionID,
+            snapshot: payload.meshValue,
+            savedAt: savedAt,
+            slotDocuments: storedDocs
+        )
+        await cache.saveConversationSnapshot(cached, protecting: protecting)
+    }
+
+    /// Returns the merged snapshot JSON when older cached turns should be kept,
+    /// or nil when the incoming snapshot replaces the cache as-is.
+    private static func mergePreservingHistory(
+        newRaw: JSONValue,
+        existingRaw: JSONValue?
+    ) -> JSONValue? {
+        guard let existingRaw,
+              let fresh = try? newRaw.decode(as: AapSnapshot.self),
+              let cached = try? existingRaw.decode(as: AapSnapshot.self),
+              fresh.epoch == cached.epoch,
+              fresh.hasMore,
+              let oldestNewSeq = fresh.turns.map(\.seq).min() else { return nil }
+        let freshIDs = Set(fresh.turns.map(\.id))
+        let older = cached.turns.filter { $0.seq < oldestNewSeq && !freshIDs.contains($0.id) }
+        guard !older.isEmpty else { return nil }
+        var merged = fresh
+        let combined = older + fresh.turns
+        merged.turns = combined.enumerated().sorted { lhs, rhs in
+            if lhs.element.seq != rhs.element.seq { return lhs.element.seq < rhs.element.seq }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+        merged.hasMore = cached.hasMore
+        return try? JSONValue(encoding: merged)
     }
 
     // MARK: - Reads
 
     public func cachedSnapshot(deviceID: String, sessionID: String) async -> CachedAAPSnapshot? {
-        await cache.conversationSnapshot(deviceID: deviceID, sessionID: sessionID)
+        return await cache.conversationSnapshot(deviceID: deviceID, sessionID: sessionID)
     }
 
     /// Newest cached snapshot for `sessionID` on any device. Fallback for when
@@ -195,10 +291,12 @@ public actor AapOfflineSnapshotCache {
         guard let raw = try? JSONValue(mesh: cached.snapshot).decode(as: AapSnapshot.self) else {
             return nil
         }
+        let docs = cached.slotDocuments ?? [:]
+        let effectiveDocs = docs.merging(slotDocuments) { _, explicit in explicit }
         let mapped = AapSnapshotMapper().map(
             snapshot: raw,
             context: context,
-            slotDocuments: slotDocuments,
+            slotDocuments: effectiveDocs,
             now: now
         )
         return AapOfflineSnapshot(
@@ -206,34 +304,43 @@ public actor AapOfflineSnapshotCache {
             sessionID: cached.sessionID,
             savedAt: cached.savedAt,
             raw: raw,
-            mapped: mapped
+            mapped: mapped,
+            slotDocuments: effectiveDocs
         )
     }
 
     // MARK: - Usage and cleanup
 
     public func usage() async -> LocalCacheUsage {
-        await cache.conversationSnapshotUsage()
+        return await cache.conversationSnapshotUsage()
     }
 
     /// Evicts snapshots over the current retention budget. The snapshot just
     /// written and the newest one are always kept by `LocalCache`.
     @discardableResult
     public func prune(protecting: Set<String> = []) async -> Int {
-        await cache.pruneConversationSnapshots(protecting: protecting)
+        await acquire()
+        defer { release() }
+        return await cache.pruneConversationSnapshots(protecting: protecting)
     }
 
     public func delete(deviceID: String) async {
+        await acquire()
+        defer { release() }
         await cache.deleteConversationSnapshots(deviceID: deviceID)
     }
 
     public func delete(deviceID: String, sessionID: String) async {
+        await acquire()
+        defer { release() }
         await cache.deleteConversationSnapshots(keys: [Self.key(deviceID: deviceID, sessionID: sessionID)])
     }
 
     /// Removes every snapshot; keys in `protecting` (pinned sessions for the
     /// Settings "Clear cache" action) stay.
     public func clear(protecting: Set<String> = []) async {
+        await acquire()
+        defer { release() }
         if protecting.isEmpty {
             await cache.clearConversationSnapshots()
             return

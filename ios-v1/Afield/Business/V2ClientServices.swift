@@ -1,4 +1,5 @@
 import AfieldClientCore
+import AfieldData
 import Foundation
 
 @MainActor
@@ -10,6 +11,8 @@ final class V2ClientServices {
     var onConnectivityChange: ((V2NetworkStatus) -> Void)?
     let localStore: V2LocalStore
     let localCache: LocalCacheService
+    let snapshotCache: AapOfflineSnapshotCache
+    let snapshotProtection: AapSnapshotProtection
     let scope: V2ClientScope
     /// Shared v1 Control-plane device list (`list_devices` + `watch_devices`).
     let deviceDirectory: ControlDeviceDirectory
@@ -49,6 +52,20 @@ final class V2ClientServices {
         self.api = api
         let clientScope = V2ClientScope(serverURL: api.serverURL, accountID: accountID)
         scope = clientScope
+        // G1: the raw AAP snapshot cache is the single offline content owner.
+        // Its budget follows the Settings limit (Automatic resolves against
+        // free space) and is refreshed at launch, in the background and when
+        // the user changes the limit.
+        let snapshotRetention = LocalCachePolicy.snapshotRetention(
+            freeBytes: LocalCachePolicy.deviceFreeBytes()
+        )
+        let snapshotCache = AapOfflineSnapshotCache(
+            scope: LocalCacheScope(serverURL: clientScope.serverURL, accountID: accountID),
+            retention: snapshotRetention
+        )
+        self.snapshotCache = snapshotCache
+        let snapshotProtection = AapSnapshotProtection()
+        self.snapshotProtection = snapshotProtection
         deviceDirectory = ControlDeviceDirectory(
             source: ControlPlaneDeviceSource(client: runtime.control)
         )
@@ -85,7 +102,12 @@ final class V2ClientServices {
         let dashboardV1 = DashboardV1Service(runtime: runtime, accountID: accountID)
         self.dashboardV1 = dashboardV1
         dashboardRepository = dashboardRepo
-        let aapSessionService = AapSessionService(runtime: runtime) { [dashboardRepo] sessionID in
+        snapshotProtection.dashboard = dashboardRepo
+        let aapSessionService = AapSessionService(
+            runtime: runtime,
+            snapshots: snapshotCache,
+            protection: snapshotProtection
+        ) { [dashboardRepo] sessionID in
             dashboardRepo.aapMappingContext(sessionID: sessionID)
         }
         aapSession = aapSessionService
@@ -119,8 +141,12 @@ final class V2ClientServices {
         attachmentImageLoader = AttachmentImageLoader(cache: attachmentImageCache, service: attachments)
         interactions = V2RuntimeInteractionService(runtimeAPI: api.runtime, aap: aapSessionService)
         sessionRepository = V2SessionRepository(scope: scope, detail: sessionDetail, interactions: interactions, policy: policy, localStore: localStore)
+        snapshotProtection.sessions = sessionRepository
         localCache = LocalCacheService(store: localStore, images: attachmentImageCache,
-                                       sessions: sessionRepository)
+                                       sessions: sessionRepository,
+                                       snapshots: snapshotCache,
+                                       protection: snapshotProtection,
+                                       aapSession: aapSessionService)
         var deviceManagementService = V2DeviceManagementService(
             connectorAPI: api.connectors,
             devices: V1DeviceController(runtime: runtime, accountID: accountID)
@@ -213,9 +239,8 @@ final class V2ClientServices {
         if case .session(let id) = selection { await sessionRepository.restoreCachedSession(id: id) }
         // Off the launch path: eviction can delete many rows, and the
         // restored selection must be on screen first.
-        let protected = Self.protectedSessions(selection)
-        Task { [sessionRepository] in
-            await sessionRepository.enforceCacheLimit(protecting: protected)
+        Task { [weak self] in
+            await self?.enforceCacheLimits(selection: selection)
         }
     }
 
@@ -224,7 +249,28 @@ final class V2ClientServices {
     /// dirty session are kept).
     func backgroundCacheMaintenance(selection: ChatShellSelection) async {
         await flushCache()
-        await sessionRepository.enforceCacheLimit(protecting: Self.protectedSessions(selection))
+        await enforceCacheLimits(selection: selection)
+    }
+
+    /// Applies the user's cache limit to both cache owners: the raw AAP
+    /// snapshot cache (conversation content) and the local state store
+    /// (previews/SubAgent activity; drafts and queue are never evicted).
+    private func enforceCacheLimits(selection: ChatShellSelection) async {
+        let freeBytes = await Task.detached(priority: .utility) {
+            LocalCachePolicy.deviceFreeBytes()
+        }.value
+        let limit = LocalCachePolicy.effectiveLimit(freeBytes: freeBytes)
+        await snapshotCache.updateRetention(
+            LocalCachePolicy.snapshotRetention(freeBytes: freeBytes)
+        )
+        await snapshotCache.prune(protecting: snapshotProtection.keys(pinnedOnly: false))
+        let snapshotUsage = await snapshotCache.usage()
+        let snapshotBytes = snapshotUsage.bytes
+        let protected = Self.protectedSessions(selection)
+        await sessionRepository.enforceCacheLimit(
+            protecting: protected,
+            limitBytes: max(0, limit - snapshotBytes)
+        )
     }
 
     private static func protectedSessions(_ selection: ChatShellSelection) -> Set<V2SessionID> {
@@ -239,15 +285,32 @@ final class V2ClientServices {
         await newSession.flushDraft()
         await dashboardRepository.flushCache()
         await sessionRepository.flushCache()
+        await aapSession.flushPendingSnapshots()
     }
 
     func shutdown(removingCache: Bool = false) {
         let directory = deviceDirectory
         Task { await directory.stop() }
         let aapService = aapSession
-        Task { await aapService.reset() }
         let v1Dashboard = dashboardV1
         Task { await v1Dashboard.stop() }
+        let scope = scope
+        let removing = removingCache
+        let snapshots = snapshotCache
+        Task {
+            // Reset first so cancelled snapshot writes cannot recreate files
+            // after the sign-out clear. Clearing through the snapshot cache
+            // actor is ordered behind any in-flight save; the scope clear then
+            // removes the remaining slices and snapshot directory.
+            await aapService.reset()
+            if removing {
+                await snapshots.clear()
+                await AfieldClientCore.LocalCache.forScope(
+                    serverURL: scope.serverURL,
+                    accountID: scope.accountID
+                ).clear()
+            }
+        }
         onSelectPage = nil; onCreationBound = nil
         newSession.onStaged = nil; newSession.onBound = nil; newSession.onFailed = nil; newSession.onProjectResolved = nil
         // Both teardown paths are account boundaries — sign-out

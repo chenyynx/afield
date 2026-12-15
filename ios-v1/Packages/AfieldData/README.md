@@ -30,6 +30,14 @@ macOS CI without compiling the app target.
   (`LogsClientDeviceLogsSource`), paging/live model (`DeviceLogsModel`), and
   `DeviceLogEntry` formatting. The local `ClientDiagnosticsLog` stays in the
   app; device logs are read explicitly over the device tunnel.
+- `Sources/AfieldData/Cache/` — `AapOfflineSnapshotCache` (actor): the
+  scope-local owner of raw AAP conversation snapshots in
+  `AfieldClientCore.LocalCache.forScope(serverURL:accountID:)`. Saves raw
+  snapshot JSON (`get_snapshot` / watch `snapshot` frames, or a re-encoded
+  bridge state after watch upserts/history merges), looks up by device or
+  session id, maps cached snapshots through `AapSnapshotMapper` into
+  `AapOfflineSnapshot` restore seeds, and handles retention, usage, prune,
+  delete and protected clear.
 - `Sources/AfieldData/Transport/` — AAP read transport
   (`AapSessionTransport`, `AapsClientSessionBackend`) and pure client reducer
   (`AapSessionViewState`); write actions (`AapSessionActions`) and

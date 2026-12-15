@@ -87,9 +87,9 @@ nonisolated struct V2SessionArchive: Codable {
     var liveState: V2RuntimeState? = nil
     var liveStateSavedAt: Date? = nil
     var items: [JSONValue]
-    let cursor: String
+    var cursor: String
     var hasOlderItems: Bool
-    let hasNewerItems: Bool
+    var hasNewerItems: Bool
     let draft: String
     let draftAttachments: [ChatAttachment]
     let pending: [Pending]
@@ -255,6 +255,25 @@ extension V2SessionArchive {
     nonisolated func withoutItems() -> V2SessionArchive {
         var copy = self
         copy.items = []
+        return copy
+    }
+
+    /// The local-only half of the archive: user work (draft, pending, queue,
+    /// notifications, interrupted turns), attachment previews and the SubAgent
+    /// activity cache. Timeline content, cursor and runtime state belong to
+    /// the raw AAP snapshot cache (the single offline content owner), so the
+    /// GRDB state blob never keeps a second mapped copy of them.
+    nonisolated func localStateOnly() -> V2SessionArchive {
+        var copy = self
+        copy.items = []
+        copy.state = nil
+        copy.liveState = nil
+        copy.liveStateSavedAt = nil
+        copy.cursor = ""
+        copy.hasOlderItems = false
+        copy.hasNewerItems = false
+        copy.excludesAgentChildren = nil
+        copy.deferredActivity = nil
         return copy
     }
 

@@ -2,17 +2,6 @@ import Foundation
 import os
 import AfieldData
 
-/// What a local archive says about the runtime state a cold open would need.
-nonisolated enum V2SavedOpenState {
-    /// No local archive: the open reads a network snapshot whose `state`
-    /// field arrives with the content itself.
-    case noArchive
-    /// A local archive exists but saved no idle runtime state (written before
-    /// the field existed, or saved while the session was running).
-    case missing
-    case saved(V2RuntimeState)
-}
-
 /// Serial, bounded disk I/O off the main actor. Account invalidation closes this
 /// handle before deleting it, so an in-flight save cannot recreate signed-out data.
 actor V2LocalStore {
@@ -38,6 +27,7 @@ actor V2LocalStore {
     /// Sessions whose legacy JSON files are known to be gone, so a save does
     /// not stat them again.
     private var retiredLegacyJSON: Set<String> = []
+    private var didSanitizeLegacyJSON = false
     private static let log = Logger(subsystem: "com.afield.app", category: "timeline-store")
 
     init(directory: URL, maximumSessions: Int = 8,
@@ -123,120 +113,76 @@ actor V2LocalStore {
         try? database.clearDashboard()
     }
 
-    /// What a local archive can tell an open about the footer's runtime state
-    /// before its rows are read.
-    func savedOpenState(_ id: String) -> V2SavedOpenState {
-        guard valid else { return .noArchive }
-        if let database = timelineStore(),
-           let blob = try? database.savedStateBlob(sessionID: id) {
-            if let archive = try? JSONDecoder().decode(
-                V2SessionArchive.self, from: blob),
-               let state = archive.state {
-                return .saved(state)
-            }
-            return .missing
-        }
-        // The JSON-fallback archives are the legacy ones the state field
-        // postdates; deciding from the file's presence avoids decoding a
-        // whole item payload just to answer this.
-        let hasJSONArchive = FileManager.default.fileExists(
-            atPath: url(sessionKey(id)).path)
-            || FileManager.default.fileExists(atPath: url(stateKey(id)).path)
-        return hasJSONArchive ? .missing : .noArchive
-    }
-
     func session(_ id: String) -> V2SessionArchive? {
         read(sessionKey(id), as: V2SessionArchive.self)
             ?? read(stateKey(id), as: V2SessionArchive.self)
     }
-    /// Decodes the archived timeline here, off the main actor; a malformed item
-    /// is skipped instead of discarding the whole session. The SubAgent
-    /// activity cache is decoded here too, so restoring a few hundred child
-    /// rows never blocks the main actor.
-    func restoreSession(_ id: String,
-                        window: Int = V2SessionCachePolicy.defaultOpeningWindow,
-                        byteBudget: Int = .max) -> V2SessionRestore? {
+
+    /// Restores the session's local-only state (draft, pending/queued sends,
+    /// notifications, previews, SubAgent activity cache). Conversation content
+    /// comes from the raw AAP snapshot cache (the single offline content
+    /// owner), never from mapped timeline rows in this store.
+    func restoreSession(_ id: String) -> V2SessionRestore? {
         guard valid else { return nil }
-        // P2 read path: the row store is the source when it holds this
-        // session. A missing/malformed database row falls back to the JSON
-        // archive, which also lazily imports that archive into the store.
-        if let database = timelineStore(),
-           let stored = try? database.read(sessionID: id, limit: max(1, window),
-                                           byteBudget: byteBudget),
-           let state = stored.meta.stateBlob,
-           let decodedArchive = try? JSONDecoder().decode(V2SessionArchive.self, from: state) {
-            // A failed database write must not beat a newer JSON archive.
-            // The fence is the last successful content write, not
-            // `last_access`: a read touches that one (the LRU timestamp), so
-            // it cannot prove the database holds the newest archive — and the
-            // safety net is written right after a failure, often within
-            // seconds of the last touch. A row written before the write stamp
-            // existed falls back to its last access. This branch never
-            // deletes the JSON either: only a successful upsert retires it
-            // (saveSession/saveSessionChanges or the import below), so a
-            // restore cannot throw away the only copy of the newest draft,
-            // queue or rows (2026-12-07).
+        if let database = timelineStore() {
+            // A failed database write leaves a safety-net JSON newer than the
+            // database row. Import that state only when it is actually newer;
+            // legacy archives written before the row store exist take the
+            // same one-time state-only import path.
             let jsonModified = try? url(sessionKey(id))
                 .resourceValues(forKeys: [.contentModificationDateKey])
                 .contentModificationDate
-            let databaseIsCurrent: Bool
-            if let jsonModified {
-                databaseIsCurrent = jsonModified.timeIntervalSince1970 <= stored.meta.writeStamp
-            } else {
-                databaseIsCurrent = true
+            let writeStamp = (try? database.writeStamp(sessionID: id)) ?? 0
+            let jsonIsNewer = jsonModified.map {
+                $0.timeIntervalSince1970 > writeStamp
+            } ?? false
+            if jsonIsNewer, let archive = session(id) {
+                let state = archive.localStateOnly()
+                if importState(state, into: database) { retireLegacyJSON(id) }
+                return restoreResult(state)
             }
-            if databaseIsCurrent {
-                var archive = decodedArchive
-                archive.hasOlderItems = archive.hasOlderItems || stored.meta.hasOlderItems
-                let items = decodeRows(stored.rows)
-                let activity = (archive.subAgentActivity ?? [:]).mapValues { values in
-                    values.compactMap { try? V2TimelineItem(json: $0) }
-                }
-                let localOlder: Bool
-                if let first = items.first?.orderSeq {
-                    localOlder = (try? database.hasOlderRows(sessionID: id,
-                                                             beforeOrderSeq: first)) ?? false
-                } else {
-                    localOlder = false
-                }
+            if let blob = try? database.savedStateBlob(sessionID: id),
+               let archive = try? JSONDecoder().decode(V2SessionArchive.self, from: blob) {
                 // An offline read must still refresh the LRU timestamp.
                 try? database.touch(sessionID: id, at: Date().timeIntervalSince1970)
-                return V2SessionRestore(archive: archive, items: items,
-                    subAgentActivity: activity, localHasOlderRows: localOlder,
-                    payloadBytes: stored.rows.reduce(0) { $0 + $1.payload.count },
-                    rowGeneration: rowGeneration(id))
+                return restoreResult(archive.localStateOnly())
             }
+            if let archive = session(id) {
+                let state = archive.localStateOnly()
+                if importState(state, into: database) { retireLegacyJSON(id) }
+                return restoreResult(state)
+            }
+            return nil
         }
-
         guard let archive = session(id) else { return nil }
+        return restoreResult(archive.localStateOnly())
+    }
+
+    /// Returns whether the state landed in the database; the JSON copy is the
+    /// only remaining safety net when this fails and must not be deleted.
+    @discardableResult
+    private func importState(_ archive: V2SessionArchive, into database: TimelineDatabase) -> Bool {
+        do {
+            try database.upsert(archive.timelineSnapshot())
+            return true
+        } catch {
+            Self.log.error("timeline state import failed: \(String(describing: error), privacy: .public)")
+            return false
+        }
+    }
+
+    private func restoreResult(_ archive: V2SessionArchive) -> V2SessionRestore {
         let activity = (archive.subAgentActivity ?? [:]).mapValues { values in
             values.compactMap { try? V2TimelineItem(json: $0) }
         }
-        // Lazy, idempotent migration: an archive written before the row store
-        // existed is imported on its first open, then the next open reads the
-        // database. No startup scan and no extra blocking on the launch path.
-        let database = timelineStore()
-        var importedGeneration: Int?
-        if let database {
-            do {
-                try database.upsert(archive.timelineSnapshot())
-                importedGeneration = rowGeneration(id)
-                // The rows and the state now live in the database; the JSON
-                // copy would only take space and could shadow later saves.
-                retireLegacyJSON(id)
-            } catch {
-                Self.log.error("timeline lazy import failed: \(String(describing: error), privacy: .public)")
-            }
-        }
-        // The JSON archive is the older store: bound its opening read the same
-        // way the row store bounds a database read.
-        let windowed = max(1, window)
-        let items = archive.items.compactMap { try? V2TimelineItem(json: $0) }
-        return V2SessionRestore(archive: archive,
-            items: Array(items.suffix(windowed)),
+        return V2SessionRestore(
+            archive: archive,
+            items: [],
             subAgentActivity: activity,
-            localHasOlderRows: database != nil && items.count > windowed,
-            rowGeneration: importedGeneration)
+            localHasOlderRows: false,
+            payloadBytes: 0,
+            rowGeneration: nil
+        )
     }
     /// Older rows for the paging path. `nil` means the row store is not
     /// available; an empty page means the store has no older row.
@@ -362,20 +308,54 @@ actor V2LocalStore {
     @discardableResult
     func clearCache(keepingPinned: Bool = true) -> LocalCacheUsage {
         guard let database = timelineStore() else {
-            // The row store is off: the legacy JSON cache is still the only
-            // cache, so clearing it must work from Settings too.
-            if let files = try? FileManager.default.contentsOfDirectory(at: directory,
-                                                                        includingPropertiesForKeys: nil) {
-                for file in files where file.lastPathComponent.hasPrefix("session-")
-                    || file.lastPathComponent.hasPrefix("state-") {
-                    try? FileManager.default.removeItem(at: file)
-                }
-            }
+            // The row store is off: strip cacheable state from the JSON
+            // fallback files while keeping drafts, queue and pinned sessions.
+            stripLegacyJSONCacheableState(keepingPinned: keepingPinned)
             return cacheUsage()
         }
         let cleared = (try? database.clearCache(keepingPinned: keepingPinned)) ?? []
         retireDroppedRows(cleared, database: database)
+        stripLegacyJSONCacheableState(keepingPinned: keepingPinned)
         return cacheUsage()
+    }
+
+    /// Rewrites every legacy JSON session/state file to its local-only half,
+    /// dropping any mapped timeline content left by pre-G1 builds (including
+    /// files for sessions that never got a `session_meta` row).
+    private func sanitizeLegacyJSONFiles() {
+        guard !didSanitizeLegacyJSON else { return }
+        didSanitizeLegacyJSON = true
+        forEachLegacyJSONFile { key, archive in
+            write(archive.localStateOnly(), key: key)
+        }
+    }
+
+    /// Settings "Clear cache" on legacy JSON files without a database row:
+    /// drops previews/SubAgent activity but keeps drafts and queued sends.
+    private func stripLegacyJSONCacheableState(keepingPinned: Bool) {
+        forEachLegacyJSONFile { key, archive in
+            if keepingPinned, archive.session.pinned { return }
+            var stripped = archive.localStateOnly()
+            stripped.previews = nil
+            stripped.subAgentActivity = nil
+            write(stripped, key: key)
+        }
+    }
+
+    private func forEachLegacyJSONFile(_ body: (String, V2SessionArchive) -> Void) {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else { return }
+        for file in files {
+            let name = file.lastPathComponent
+            guard name.hasSuffix(".json"),
+                  name.hasPrefix("session-") || name.hasPrefix("state-") else { continue }
+            let key = String(name.dropLast(".json".count))
+            guard let archive = read(key, as: V2SessionArchive.self) else { continue }
+            body(key, archive)
+        }
     }
 
     /// Enforces the user's cache limit (Automatic resolves against free
@@ -475,69 +455,63 @@ actor V2LocalStore {
         return Int64(size)
     }
 
-    /// A full save: every row of the archive's window plus its state. Used
-    /// by tests and by callers without row-diff bookkeeping. With the row
-    /// store available nothing is written to JSON any more; the JSON archive
-    /// is only the fallback when the database cannot open.
+    /// A full save of the local-only state half. Timeline content is owned by
+    /// the raw AAP snapshot cache; nothing here writes `timeline_items`. With
+    /// the database unavailable the same state-only archive is written as a
+    /// JSON fallback.
     @discardableResult
     func saveSession(_ value: V2SessionArchive) -> Bool {
         guard valid, !removedSessions.contains(value.session.id) else { return false }
-        let value = boundedActivity(value)
+        let archive = boundedActivity(value).localStateOnly()
         if let database = timelineStore() {
-            do { try database.upsert(value.timelineSnapshot()) }
+            do { try database.upsert(archive.timelineSnapshot()) }
             catch {
-                Self.log.error("timeline write failed: \(String(describing: error), privacy: .public)")
-                return writeSafetyNet(value)
+                Self.log.error("timeline state write failed: \(String(describing: error), privacy: .public)")
+                return writeSafetyNet(archive)
             }
-            retireLegacyJSON(value.session.id)
+            retireLegacyJSON(archive.session.id)
             return true
         }
-        return saveJSON(value)
+        return saveJSON(archive)
     }
 
-    /// The row-diff save: writes the changed rows, deletes the rows proven
-    /// gone and replaces the state half, all in one transaction. Returns nil
-    /// when nothing was written, so the caller keeps its dirty marks and
-    /// retries. A session removed (or a store closed) since the save was
-    /// built answers "written": there is nothing left to retry.
+    /// Writes the session's local-only state half (drafts, pending/queued
+    /// sends, notifications, previews, SubAgent activity). Returns nil when
+    /// the write failed, so the caller keeps its dirty marks and retries. A
+    /// session removed (or a store closed) since the save was built answers
+    /// "written": there is nothing left to retry.
     func saveSessionChanges(_ save: V2SessionSave) -> V2SessionSaveResult? {
         let id = save.archive.session.id
         guard valid, !removedSessions.contains(id) else {
             return V2SessionSaveResult(generation: rowGeneration(id), wroteAllRows: true)
         }
-        let archive = boundedActivity(save.archive)
+        let archive = boundedActivity(save.archive).localStateOnly()
         if let database = timelineStore() {
             let generation = rowGeneration(id)
-            let full = save.baseGeneration != generation
-            var snapshot = full
-                ? archive.timelineSnapshot()
-                : archive.deltaTimelineSnapshot(changedRows: save.changedRows,
-                                                deletedRowIDs: save.deletedRowIDs)
+            var snapshot = archive.timelineSnapshot()
             snapshot.lastOpened = save.lastOpened
             do { try database.upsert(snapshot) }
             catch {
-                Self.log.error("timeline row-diff write failed: \(String(describing: error), privacy: .public)")
+                Self.log.error("timeline state write failed: \(String(describing: error), privacy: .public)")
                 // The caller keeps its dirty marks and retries; meanwhile
-                // the whole archive (drafts and queue included) is on disk.
+                // the whole local state (drafts and queue included) is on disk.
                 _ = writeSafetyNet(archive)
                 return nil
             }
             retireLegacyJSON(id)
-            return V2SessionSaveResult(generation: generation, wroteAllRows: full)
+            return V2SessionSaveResult(generation: generation, wroteAllRows: true)
         }
         return saveJSON(archive)
             ? V2SessionSaveResult(generation: rowGeneration(id), wroteAllRows: true) : nil
     }
 
-    /// A database write failed (disk full, I/O error): keep the whole
-    /// archive as a JSON file so a kill before the retry loses nothing. The
-    /// read path already prefers a JSON archive newer than the database row
-    /// and imports it; the next successful database write retires it. The row
-    /// generation moves on, so that write is a full window, never a diff
-    /// against rows that may not have landed.
+    /// A database write failed (disk full, I/O error): keep the local state
+    /// as a JSON file so a kill before the retry loses nothing. The read path
+    /// already prefers a JSON archive newer than the database row and imports
+    /// it; the next successful database write retires it.
     private func writeSafetyNet(_ value: V2SessionArchive) -> Bool {
         bumpRowGeneration(value.session.id)
-        return saveJSON(value)
+        return saveJSON(value.localStateOnly())
     }
 
     /// The activity cache's byte budget needs encoded sizes, so it is
@@ -553,9 +527,10 @@ actor V2LocalStore {
         return value
     }
 
-    /// The JSON fallback for a store whose database cannot open: the whole
-    /// archive in one file, as before the row store.
+    /// The JSON fallback for a store whose database cannot open: the local
+    /// state half in one file (content stays in the snapshot cache).
     private func saveJSON(_ value: V2SessionArchive) -> Bool {
+        let value = value.localStateOnly()
         let key = sessionKey(value.session.id)
         // Rewriting an existing archive cannot exceed the session count; only a
         // new file or a byte-limit check needs the directory scan.
@@ -601,6 +576,7 @@ actor V2LocalStore {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 timelineDatabase = try TimelineDatabase(
                     path: directory.appendingPathComponent("timeline.sqlite").path)
+                sanitizeLegacyJSONFiles()
             } catch {
                 timelineDatabase = nil
                 // Do not latch a failed open: a full disk or a transient lock

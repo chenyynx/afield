@@ -287,6 +287,22 @@ private func makeSlot(
         ])
     }
 
+    @Test func snapshotWithRawReencodesForBackendsWithoutRawSupport() async throws {
+        let snapshot = try AapFixtures.snapshot("snapshot_idle.json")
+        let backend = FakeAapSessionBackend(snapshotResult: .success(snapshot))
+        let transport = AapSessionTransport(backend: backend)
+
+        let result = try await transport.snapshotWithRaw(
+            sessionID: "session-raw",
+            maxTurns: 7,
+            includeCommands: true,
+            slotKinds: nil
+        )
+        #expect(result.snapshot == snapshot)
+        let decoded = try result.raw.decode(as: AapSnapshot.self)
+        #expect(decoded == snapshot)
+    }
+
     @Test func watchForwardsParametersYieldsEventsAndFinishes() async throws {
         let pair = makeAapWatchStream()
         let backend = FakeAapSessionBackend(watchResult: .success(pair.stream))
