@@ -1,0 +1,145 @@
+name: iOS v1 unsigned IPA
+
+# Builds an unsigned device IPA for on-device re-signing (KSign and similar
+# tools) so the iOS app can be installed on a real phone without a local Mac
+# or Apple Developer signing setup. Mirrors the Simulator build in ci.yml,
+# adds the Release-only web-v1 mobile embed, and packages Payload/Afield.app.
+#
+# Bundle ID stays at the project default (com.afield.app). Changing the bundle
+# id is a signing-time option in KSign, not something re-signing always does;
+# `bundle_id` exists only for cases where the build itself must already carry
+# a different PRODUCT_BUNDLE_IDENTIFIER (for example, matching the
+# BGTaskSchedulerPermittedIdentifiers prefix to a signing target's id).
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "Optional PRODUCT_BUNDLE_IDENTIFIER override (empty = project default com.afield.app)"
+        type: string
+        default: ""
+      release_tag:
+        description: "GitHub Release tag to update with the IPA (empty = artifact only)"
+        type: string
+        default: "ios-v1-unsigned"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa-v1-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 22.23.2
+  GO_VERSION: "1.24"
+  YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
+
+jobs:
+  ipa:
+    name: iOS v1 unsigned IPA
+    # Same macOS 26 Intel image as ci.yml (avoids the arm64 queue).
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Set up Go for MeshCall contract bootstrap
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Bootstrap MeshCall Swift SDK (v0.5.1)
+        run: ./ios-v1/scripts/bootstrap.sh --clone
+      - name: Install web-v1 dependencies
+        uses: ./.github/actions/setup-yarn
+        with:
+          project: web-v1
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Build web-v1 mobile embed
+        working-directory: web-v1
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build
+      - name: Build Release for device (unsigned)
+        env:
+          BUNDLE_ID_INPUT: ${{ inputs.bundle_id }}
+        run: |
+          set -o pipefail
+          BUNDLE_ID_ARG=""
+          if [ -n "$BUNDLE_ID_INPUT" ]; then
+            BUNDLE_ID_ARG="PRODUCT_BUNDLE_IDENTIFIER=$BUNDLE_ID_INPUT"
+            echo "bundle id override: $BUNDLE_ID_INPUT"
+          fi
+          xcodebuild \
+            -project ios-v1/Afield.xcodeproj \
+            -scheme Afield \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/AfieldDeviceDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            ${BUNDLE_ID_ARG} \
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 120 || {
+            echo "::group::Compiler diagnostics"
+            grep -nE ": (fatal )?error: " "$RUNNER_TEMP/xcodebuild.log" | head -n 200 || true
+            echo "::endgroup::"
+            exit 1
+          }
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          PRODUCTS="$RUNNER_TEMP/AfieldDeviceDerivedData/Build/Products/Release-iphoneos"
+          echo "Products:"
+          ls -la "$PRODUCTS"
+          APP="$PRODUCTS/Afield.app"
+          test -d "$APP"
+          rm -rf "$RUNNER_TEMP/afield-ipa"
+          mkdir -p "$RUNNER_TEMP/afield-ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/afield-ipa/Payload/Afield.app"
+          PLIST="$RUNNER_TEMP/afield-ipa/Payload/Afield.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :BGTaskSchedulerPermittedIdentifiers" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST"
+          echo "PlugIns:"
+          ls -la "$RUNNER_TEMP/afield-ipa/Payload/Afield.app/PlugIns" || true
+          test -f "$RUNNER_TEMP/afield-ipa/Payload/Afield.app/WebBundle/index.html"
+          (cd "$RUNNER_TEMP/afield-ipa" && zip -qr "$GITHUB_WORKSPACE/afield-ios-unsigned.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/afield-ios-unsigned.ipa"
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: afield-ios-v1-unsigned-ipa
+          path: afield-ios-unsigned.ipa
+          if-no-files-found: error
+      - name: Upload dSYM
+        uses: actions/upload-artifact@v4
+        with:
+          name: afield-ios-v1-dsym
+          path: ${{ runner.temp }}/AfieldDeviceDerivedData/Build/Products/Release-iphoneos/*.dSYM
+          if-no-files-found: warn
+      - name: Publish unsigned IPA to GitHub Release
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          SHA: ${{ github.sha }}
+          SHA_SHORT: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          SLUG=$(printf '%s' "$REF_NAME" | tr '/' '-')
+          NAME="Afield-iOS-${SLUG}-b${{ github.run_number }}-${SHA_SHORT:0:7}.ipa"
+          cp afield-ios-unsigned.ipa "$NAME"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" \
+              --target "$SHA" \
+              --title "Afield iOS v1 unsigned builds" \
+              --notes "Unsigned device builds of the Afield iOS app (latest: $REF_NAME b${{ github.run_number }}). Built from ${SHA_SHORT:0:7}. Re-sign on-device with KSign or another signing tool; the IPA itself is unsigned." \
+              --prerelease
+          gh release upload "$TAG" "$NAME" --clobber
