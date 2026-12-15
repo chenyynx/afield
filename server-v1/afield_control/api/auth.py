@@ -18,6 +18,8 @@ from afield_control.api.deps import (
 from afield_control.core.models import (
     AuthConfigResponse,
     AuthTokenResponse,
+    BindEmailRequest,
+    ChangePasswordRequest,
     ClientPlatform,
     ClientRouterTokenRequest,
     ClientRouterTokenResponse,
@@ -27,6 +29,8 @@ from afield_control.core.models import (
     DeviceAuthPreviewResponse,
     DeviceAuthStartRequest,
     DeviceAuthStartResponse,
+    EmailCodeRequest,
+    EmailCodeResponse,
     LoginRequest,
     LogoutRequest,
     MobileLoginConfirmRequest,
@@ -39,6 +43,8 @@ from afield_control.core.models import (
     OkResponse,
     RefreshRequest,
     RegisterRequest,
+    UpdateAvatarRequest,
+    UpdateProfileRequest,
     UserView,
 )
 from afield_control.services.auth_service import AuthenticatedUserSession, AuthService
@@ -115,6 +121,65 @@ async def me(
 ) -> UserView:
     response.headers.update(_NO_STORE_HEADERS)
     return await auth.get_me(session, force=force)
+
+
+# ---------------------------------------------------------------------------
+# Account self-service (profile / email / avatar / password)
+# ---------------------------------------------------------------------------
+
+
+@router.put("/auth/me/profile", response_model=UserView)
+async def update_profile(
+    payload: UpdateProfileRequest,
+    session: Annotated[AuthenticatedUserSession, Depends(require_full_user_session)],
+    auth: Annotated[AuthService, Depends(get_auth_service)],
+) -> UserView:
+    return await auth.update_profile(session=session, display_name=payload.display_name)
+
+
+@router.put("/auth/me/email", response_model=UserView)
+async def bind_email(
+    payload: BindEmailRequest,
+    session: Annotated[AuthenticatedUserSession, Depends(require_full_user_session)],
+    auth: Annotated[AuthService, Depends(get_auth_service)],
+) -> UserView:
+    return await auth.bind_email(session=session, email=payload.email, code=payload.code)
+
+
+@router.post("/auth/email-code", response_model=EmailCodeResponse)
+async def send_email_code(
+    payload: EmailCodeRequest,
+    session: Annotated[AuthenticatedUserSession, Depends(require_full_user_session)],
+    auth: Annotated[AuthService, Depends(get_auth_service)],
+) -> EmailCodeResponse:
+    return await auth.send_email_code(session=session, email=payload.email, purpose=payload.purpose)
+
+
+@router.put("/auth/me/avatar", response_model=UserView)
+async def update_avatar(
+    payload: UpdateAvatarRequest,
+    session: Annotated[AuthenticatedUserSession, Depends(require_full_user_session)],
+    auth: Annotated[AuthService, Depends(get_auth_service)],
+) -> UserView:
+    return await auth.update_avatar(session=session, avatar=payload.avatar)
+
+
+@router.delete("/auth/me/avatar", response_model=UserView)
+async def clear_avatar(
+    session: Annotated[AuthenticatedUserSession, Depends(require_full_user_session)],
+    auth: Annotated[AuthService, Depends(get_auth_service)],
+) -> UserView:
+    return await auth.clear_avatar(session=session)
+
+
+@router.post("/auth/change-password", response_model=OkResponse)
+async def change_password(
+    payload: ChangePasswordRequest,
+    session: Annotated[AuthenticatedUserSession, Depends(require_full_user_session)],
+    auth: Annotated[AuthService, Depends(get_auth_service)],
+) -> OkResponse:
+    await auth.change_password(session=session, new_password=payload.new_password)
+    return OkResponse(ok=True)
 
 
 # ---------------------------------------------------------------------------
