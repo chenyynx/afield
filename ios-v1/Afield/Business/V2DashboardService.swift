@@ -6,6 +6,8 @@ struct V2DashboardData: Hashable {
     let connectors: [V2Connector]
     let projects: [V2Project]
     let sessions: [V2SessionMeta]
+    let authoritativeSessionDeviceIDs: Set<String>
+    let authoritativeProjectDeviceIDs: Set<String>
 }
 
 struct V2DashboardService {
@@ -43,10 +45,18 @@ struct V2DashboardService {
             return V2DashboardData(
                 connectors: connectors,
                 projects: snapshot.projects,
-                sessions: snapshot.sessions
+                sessions: snapshot.sessions,
+                authoritativeSessionDeviceIDs: snapshot.authoritativeSessionDeviceIDs,
+                authoritativeProjectDeviceIDs: snapshot.authoritativeProjectDeviceIDs
             )
         }
-        return V2DashboardData(connectors: connectors, projects: [], sessions: [])
+        return V2DashboardData(
+            connectors: connectors,
+            projects: [],
+            sessions: [],
+            authoritativeSessionDeviceIDs: Set(connectors.map(\.id)),
+            authoritativeProjectDeviceIDs: Set(connectors.map(\.id))
+        )
     }
 
     func markRead(sessionIds: [V2SessionID]) async throws -> [V2SessionMeta] {

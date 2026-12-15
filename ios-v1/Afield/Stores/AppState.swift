@@ -771,7 +771,9 @@ final class AppState {
                 guard !Task.isCancelled, self.dashboardV1UpdatesToken == v1Token else { return }
                 services.dashboardRepository.applyLive(
                     projects: snapshot.projects,
-                    sessions: snapshot.sessions
+                    sessions: snapshot.sessions,
+                    authoritativeSessionDeviceIDs: snapshot.authoritativeSessionDeviceIDs,
+                    authoritativeProjectDeviceIDs: snapshot.authoritativeProjectDeviceIDs
                 )
             }
             if self.dashboardV1UpdatesToken == v1Token {

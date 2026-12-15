@@ -90,7 +90,20 @@ final class V2DashboardRepository {
         do {
             let data = try await service.load(cachedProjects: projects, cachedSessions: sessions)
             guard isValid, revision == generation, !Task.isCancelled else { return }
-            apply(connectors: data.connectors, projects: data.projects, sessions: data.sessions)
+            let validConnectorIDs = Set(data.connectors.map(\.id))
+            apply(
+                connectors: data.connectors,
+                projects: keepingHeldProjects(
+                    data.projects,
+                    authoritative: data.authoritativeProjectDeviceIDs,
+                    validConnectorIDs: validConnectorIDs
+                ),
+                sessions: keepingHeldSessions(
+                    data.sessions,
+                    authoritative: data.authoritativeSessionDeviceIDs,
+                    validConnectorIDs: validConnectorIDs
+                )
+            )
         } catch {
             if isValid, revision == generation, !Task.isCancelled { self.error = error.localizedDescription }
         }
@@ -122,10 +135,58 @@ final class V2DashboardRepository {
 
     /// Applies a live v1 dashboard snapshot without re-reading the device
     /// directory. Keeps the same merge/read-coordinator/library ingest path as
-    /// a pull-to-refresh.
-    func applyLive(projects incomingProjects: [V2Project], sessions incomingSessions: [V2SessionMeta]) {
+    /// a pull-to-refresh. Rows for devices the v1 store has no loaded data
+    /// for yet are preserved: an early empty snapshot must not clear the
+    /// restored/held list.
+    func applyLive(
+        projects incomingProjects: [V2Project],
+        sessions incomingSessions: [V2SessionMeta],
+        authoritativeSessionDeviceIDs: Set<String>,
+        authoritativeProjectDeviceIDs: Set<String>
+    ) {
         guard isValid else { return }
-        apply(connectors: connectors, projects: incomingProjects, sessions: incomingSessions)
+        let validConnectorIDs = Set(connectors.map(\.id))
+        apply(
+            connectors: connectors,
+            projects: keepingHeldProjects(
+                incomingProjects,
+                authoritative: authoritativeProjectDeviceIDs,
+                validConnectorIDs: validConnectorIDs
+            ),
+            sessions: keepingHeldSessions(
+                incomingSessions,
+                authoritative: authoritativeSessionDeviceIDs,
+                validConnectorIDs: validConnectorIDs
+            )
+        )
+    }
+
+    private func keepingHeldSessions(
+        _ incoming: [V2SessionMeta],
+        authoritative: Set<String>,
+        validConnectorIDs: Set<String>
+    ) -> [V2SessionMeta] {
+        let incomingIDs = Set(incoming.map(\.id))
+        let kept = sessions.filter {
+            validConnectorIDs.contains($0.connectorId)
+                && !authoritative.contains($0.connectorId)
+                && !incomingIDs.contains($0.id)
+        }
+        return kept.isEmpty ? incoming : incoming + kept
+    }
+
+    private func keepingHeldProjects(
+        _ incoming: [V2Project],
+        authoritative: Set<String>,
+        validConnectorIDs: Set<String>
+    ) -> [V2Project] {
+        let incomingIDs = Set(incoming.map(\.id))
+        let kept = projects.filter {
+            validConnectorIDs.contains($0.connectorId)
+                && !authoritative.contains($0.connectorId)
+                && !incomingIDs.contains($0.id)
+        }
+        return kept.isEmpty ? incoming : incoming + kept
     }
 
     func sessionMeta(id: V2SessionID) -> V2SessionMeta? {
@@ -148,6 +209,16 @@ final class V2DashboardRepository {
             incoming: incoming,
             validConnectorIDs: Set(connectors.map(\.id)),
             reconcile: reconcile)
+        if !sessions.isEmpty, merged.isEmpty {
+            ClientDiagnosticsLog.shared.record(
+                kind: "dashboard.sessions.cleared",
+                detail: [
+                    "held": String(sessions.count),
+                    "incoming": String(incoming.count),
+                    "connectors": String(connectors.count),
+                ],
+                dedupe: true)
+        }
 #if AFIELD_TIMELINE_PROBE
         let probeMerge = CFAbsoluteTimeGetCurrent()
 #endif
