@@ -150,6 +150,14 @@ iOS v1 依赖 Xcode 26/27 SDK（原生 Liquid Glass），因此由具备 Apple D
    - `Afield`、`AfieldNotificationService`、`AfieldLiveActivity` 与 `AfieldClientCore` 均已自带 `PrivacyInfo.xcprivacy`（`CA92.1` + `C617.1`，无广告追踪）。
    - 出口加密合规：应用实现 `Noise_IK` + `AES-GCM` 端到端加密，首次提交 TestFlight 时请按实际合规要求在 App Store Connect 填写申报。
 
+### 真机验收用的无签名 IPA（CI）
+
+没有本机 Mac 或不走 TestFlight 时，用 [`.github/workflows/ios-ipa-v1.yml`](../../.github/workflows/ios-ipa-v1.yml)（手动 `workflow_dispatch`）在 GitHub macOS runner 上构建无签名真机 IPA：
+
+- 产物：Artifact `afield-ios-v1-unsigned-ipa`（带 dSYM），并更新 GitHub Release（默认 tag `ios-v1-unsigned`，文件名带分支、构建号 `b<run_number>` 与短 SHA）。
+- Bundle ID 默认保持项目值 `com.afield.app`；修改 Bundle ID 是重签工具（KSign 等）的签名选项。仅当构建本身需要另一个 `PRODUCT_BUNDLE_IDENTIFIER`（例如让 `BGTaskSchedulerPermittedIdentifiers` 的前缀与签名目标一致）时，才传 `bundle_id` 输入。
+- Release 构建强制要求 `web-v1/out-mobile` 嵌入包，workflow 会先安装 `web-v1` 依赖并执行 `AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build`。
+
 ### 生产环境 `server-v1` APNs 推送配置（启用离线通知与灵动岛后台更新）
 
 若希望 iOS 客户端在退到后台/锁屏时收到离线推送并自动刷新灵动岛，部署 `server-v1` 时在 `docker/v1/.env` 配置以下环境变量（与 App Store 分发 Bundle ID 保持一致）：
