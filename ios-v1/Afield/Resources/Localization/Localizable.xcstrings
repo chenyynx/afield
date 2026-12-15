@@ -3842,6 +3842,23 @@
         }
       }
     },
+    "Continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
     "Continue in Browser": {
       "extractionState": "manual",
       "localizations": {
@@ -4877,6 +4894,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "输入服务器地址，再通过服务器的网页登录。"
+          }
+        }
+      }
+    },
+    "Enter your server address, then sign in with your email and password.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your server address, then sign in with your email and password."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入服务器地址，然后使用邮箱和密码登录。"
           }
         }
       }
@@ -7565,6 +7599,23 @@
         }
       }
     },
+    "Sign in with email and password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with email and password"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用邮箱和密码登录"
+          }
+        }
+      }
+    },
     "Sign in was cancelled. You can try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -8853,6 +8904,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "此选项当前不可用。"
+          }
+        }
+      }
+    },
+    "This server uses single sign-on and does not support password login.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server uses single sign-on and does not support password login."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该服务器使用单点登录，不支持密码登录。"
           }
         }
       }
