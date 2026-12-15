@@ -1,3 +1,4 @@
+import AfieldClientCore
 import AfieldData
 import Foundation
 import Observation
