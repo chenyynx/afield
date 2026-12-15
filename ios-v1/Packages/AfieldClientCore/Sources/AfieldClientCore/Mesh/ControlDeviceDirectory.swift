@@ -121,16 +121,20 @@ public actor ControlDeviceDirectory {
     private var loopTask: Task<Void, Never>?
     private var loopID: UUID?
 
+    /// `sleep` is optional instead of a defaulted async closure literal:
+    /// Xcode 26 debug builds miscompile defaulted async closure arguments into
+    /// client objects with a different async context size, corrupting the task
+    /// allocator ("freed pointer was not the last allocation").
     public init(
         source: any ControlDeviceSource,
         retry: RetryPolicy = RetryPolicy(),
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { duration in
-            try await Task<Never, Never>.sleep(for: duration)
-        }
+        sleep: (@Sendable (Duration) async throws -> Void)? = nil
     ) {
         self.source = source
         self.retry = retry
-        self.sleep = sleep
+        self.sleep = sleep ?? { duration in
+            try await Task<Never, Never>.sleep(for: duration)
+        }
     }
 
     /// One consumer stream. Calling again replaces the previous continuation
