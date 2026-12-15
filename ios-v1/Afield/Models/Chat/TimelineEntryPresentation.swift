@@ -285,6 +285,7 @@ extension V2TimelineItemStatus {
         }
     }
 }
+
 extension JSONValue {
     nonisolated var formattedJSON: String {
         if case let .string(text) = self { return text }

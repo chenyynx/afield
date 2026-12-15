@@ -1,6 +1,6 @@
+import AfieldData
 import CryptoKit
 import Foundation
-import AfieldData
 
 /// Disk-backed LRU cache for full-resolution attachment image bytes.
 ///
