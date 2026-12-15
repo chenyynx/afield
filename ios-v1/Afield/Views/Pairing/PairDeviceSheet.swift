@@ -1,3 +1,4 @@
+import AfieldClientCore
 import SwiftUI
 import UIKit
 
@@ -6,14 +7,13 @@ struct PairDeviceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var path: [Step] = []
-    @State private var name = String(localized: "New device")
     @State private var code = ""
-    @State private var credential: V2ConnectorCreateResponse?
+    @State private var preview: DeviceAuthPreviewResponse?
     @State private var isWorking = false
-    @State private var creationUncertain = false
+    @State private var claimed = false
     @State private var error: String?
     @State private var copied = false
-    private enum Step: Hashable { case connectionMethod, desktop, cliConfirm, name, cliMethod, pairCode, token }
+    private enum Step: Hashable { case connectionMethod, desktop, cliConfirm, cliLogin }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -23,13 +23,20 @@ struct PairDeviceSheet: View {
         .appSheetPresentation(.compact)
         .disabled(isWorking)
         .interactiveDismissDisabled(isWorking)
-        .onChange(of: path) { _, _ in error = nil; copied = false }
+        .onChange(of: path) { _, next in
+            error = nil
+            copied = false
+            preview = nil
+            if !next.contains(.cliLogin) {
+                code = ""
+                claimed = false
+            }
+        }
     }
 
     private func page(_ step: Step) -> some View {
         Group {
-            if step == .name { nameForm }
-            else if step == .pairCode { pairCodeForm }
+            if step == .cliLogin { cliLoginPage }
             else { instructionsPage(step) }
         }
         .frame(maxWidth: .infinity)
@@ -46,11 +53,6 @@ struct PairDeviceSheet: View {
             }
             SheetCloseToolbar(disabled: isWorking) { dismiss() }
         }
-        .onAppear {
-            if step == .token, let credential {
-                appState.nativeChatServices?.agentSetup.watch(credential.connector)
-            }
-        }
     }
 
     private func instructionsPage(_ step: Step) -> some View {
@@ -58,7 +60,6 @@ struct PairDeviceSheet: View {
             VStack(alignment: .leading, spacing: 22) {
                 if step == .desktop { desktopInstructions }
                 else if step == .cliConfirm { cliConfirmation }
-                else if step != .connectionMethod { cliInstructions(step) }
                 else {
                     Text(String(localized: "选择设备的连接方式")).font(.title2.bold())
                     Text(String(localized: "dashboard.pairDevice.connectionDescription")).foregroundStyle(.secondary)
@@ -76,73 +77,64 @@ struct PairDeviceSheet: View {
         }
     }
 
-    private var nameForm: some View {
-        Form {
-            Section {
-                TextField(String(localized: "dashboard.pairDevice.namePlaceholder"), text: $name)
-                    .textFieldStyle(.plain).autocorrectionDisabled()
-                    .submitLabel(.continue).onSubmit(continuePairing)
-            } header: {
-                Text(String(localized: "设备名称")).textCase(nil)
-            } footer: {
-                Text(String(localized: "dashboard.pairDevice.nameDescription"))
-            }
-            Section {
-                AppGlassButton(String(localized: "继续"), systemImage: "arrow.right", style: .prominent,
-                    isLoading: isWorking, action: continuePairing)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isWorking || !canConnect || creationUncertain)
-            }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-            if creationUncertain {
-                Text(String(localized: "服务器是否已创建设备尚未确认。请先关闭此页并刷新设备列表，确认结果后再创建。"))
+    @ViewBuilder private var cliLoginPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if claimed {
+                    Label(String(localized: "设备已批准登录"), appSymbol: "checkmark.circle")
+                        .font(.title2.bold())
+                    Text(String(localized: "设备上线后会出现在设备列表中。若尚未上线，请在设备上运行 afield-connector online。"))
+                        .foregroundStyle(.secondary)
+                    AppGlassButton(String(localized: "完成"), systemImage: "checkmark", style: .prominent) {
+                        dismiss()
+                    }
+                } else if let preview {
+                    previewSection(preview)
+                } else {
+                    Text(String(localized: "在目标设备上运行以下命令，然后输入命令行显示的 8 位配对码。"))
+                        .foregroundStyle(.secondary)
+                    commandBlock(V2PairingCommand.login(server: appState.serverURL))
+                    PairingCodeField(code: $code)
+                    AppGlassButton(String(localized: "继续"), systemImage: "arrow.right", style: .prominent, isLoading: isWorking) {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        Task { await loadPreview() }
+                    }
+                    .disabled(!hasCompleteCode || isWorking || !canConnect)
+                }
+                if !canConnect {
+                    Text(String(localized: "连接恢复后可以继续，已填写的内容会保留。"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+            }.padding(22).frame(maxWidth: 560)
+        }
+    }
+
+    private func previewSection(_ preview: DeviceAuthPreviewResponse) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(String(localized: "确认要登录的设备"), appSymbol: "desktopcomputer")
+                .font(.title2.bold())
+            VStack(alignment: .leading, spacing: 6) {
+                if let label = preview.clientLabel?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty {
+                    Text(label).font(.headline)
+                }
+                if let platform = preview.platform?.trimmingCharacters(in: .whitespacesAndNewlines), !platform.isEmpty {
+                    Text(platform).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Text(accessLevelText(preview.accessLevel))
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            pairingMessages
-        }
-        .scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively)
-        .frame(maxWidth: 560).frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder private var pairCodeForm: some View {
-        if let credential, let server = appState.serverURL {
-            Form {
-                if !isReady(credential) {
-                    Section {
-                        Text(String(localized: "先在目标设备运行以下命令，再填写 CLI 显示的配对码。"))
-                            .foregroundStyle(.secondary)
-                        commandBlock(V2PairingCommand.pair(server: server))
-                    } header: {
-                        Text(credential.connector.name).textCase(nil)
-                    }.listRowBackground(Color.clear)
-                    Section {
-                        OneTimeCodeField(code: $code, title: String(localized: "dashboard.pairDevice.codeLabel"))
-                    }
-                    Section {
-                        AppGlassButton(String(localized: "连接设备"), systemImage: "link", style: .prominent, isLoading: isWorking) {
-                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                            Task { await claim(credential) }
-                        }.disabled(code.count != 6 || isWorking || !canConnect)
-                    }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-                }
-                pairingStatus(credential)
-                pairingMessages
+            AppGlassButton(String(localized: "批准登录"), systemImage: "checkmark.shield", style: .prominent, isLoading: isWorking) {
+                Task { await approve() }
             }
-            .scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively)
-            .frame(maxWidth: 560).frame(maxWidth: .infinity)
+            .disabled(isWorking || !canConnect)
+            AppGlassButton(String(localized: "重新输入")) {
+                self.preview = nil
+                code = ""
+                error = nil
+            }
+            .disabled(isWorking)
         }
-    }
-
-    @ViewBuilder private var pairingMessages: some View {
-        if !canConnect {
-            Text(String(localized: "连接恢复后可以继续，已填写的内容会保留。"))
-                .font(.footnote).foregroundStyle(.secondary)
-        }
-        if let error { Text(error).font(.footnote).foregroundStyle(.red) }
-    }
-
-    private func continuePairing() {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        Task { await Task.yield(); await prepare() }
     }
 
     private func title(for step: Step) -> String {
@@ -150,10 +142,7 @@ struct PairDeviceSheet: View {
         case .connectionMethod: String(localized: "添加设备")
         case .desktop: String(localized: "桌面应用")
         case .cliConfirm: String(localized: "命令行")
-        case .name: String(localized: "dashboard.pairDevice.nameTitle")
-        case .cliMethod: String(localized: "选择配对方式")
-        case .pairCode: String(localized: "dashboard.pairDevice.codeStepTitle")
-        case .token: String(localized: "dashboard.pairDevice.commandStepTitle")
+        case .cliLogin: String(localized: "连接设备")
         }
     }
 
@@ -175,60 +164,10 @@ struct PairDeviceSheet: View {
             Text(String(localized: "如果使用 Windows 或 macOS，桌面程序的连接和日常使用更方便。"))
                 .foregroundStyle(.secondary)
             AppGlassButton(String(localized: "继续使用命令行"), style: .prominent) {
-                path.append(.name)
+                path.append(.cliLogin)
             }
             AppGlassButton(String(localized: "使用桌面程序")) {
                 path.append(.desktop)
-            }
-        }
-    }
-
-    @ViewBuilder private func cliInstructions(_ step: Step) -> some View {
-        if let credential, let server = appState.serverURL {
-            Text(credential.connector.name).font(.title2.bold())
-            if !isReady(credential) {
-                if step == .cliMethod {
-                    Text(String(localized: "Choose how to connect \(credential.connector.name) to your account.")).foregroundStyle(.secondary)
-                    AppGlassButton(String(localized: "使用配对码"), systemImage: "number", style: .prominent) {
-                        path.append(.pairCode)
-                    }
-                    Text(String(localized: "在设备上运行命令，将生成的六位配对码填回这里。"))
-                        .font(.footnote).foregroundStyle(.secondary)
-                    AppGlassButton(String(localized: "使用 Token"), systemImage: "key") {
-                        path.append(.token)
-                    }
-                    Text(String(localized: "dashboard.pairDevice.tokenDescription"))
-                        .font(.footnote).foregroundStyle(.secondary)
-                } else {
-                    Text(String(localized: "Run this command in the terminal on \(credential.connector.name) to connect it to your account automatically."))
-                        .foregroundStyle(.secondary)
-                    commandBlock(V2PairingCommand.start(server: server, credential: credential))
-                }
-            }
-            pairingStatus(credential)
-        }
-        if !canConnect { Text(String(localized: "连接恢复后可以继续，已填写的内容会保留。"))
-            .font(.footnote).foregroundStyle(.secondary) }
-    }
-
-    private func isReady(_ credential: V2ConnectorCreateResponse) -> Bool {
-        appState.nativeChatServices?.agentSetup.requests.first(where: { $0.id == credential.connector.id })?.ready == true
-    }
-
-    @ViewBuilder private func pairingStatus(_ credential: V2ConnectorCreateResponse) -> some View {
-        if let setup = appState.nativeChatServices?.agentSetup,
-           let request = setup.requests.first(where: { $0.id == credential.connector.id }) {
-            if request.ready {
-                Label(String(localized: "设备已连接"), appSymbol: "checkmark.circle").font(.headline)
-                Text(String(localized: "\(credential.connector.name) is online. You can now choose which agents to configure and start on this device, or finish without adding any."))
-                    .font(.footnote).foregroundStyle(.secondary)
-                AppGlassButton(String(localized: "配置 Agent"), style: .prominent) { setup.configure(request.id); dismiss() }
-                AppGlassButton(String(localized: "稍后配置")) { setup.finish(request.id); dismiss() }
-            } else {
-                HStack {
-                    if request.error == nil { ProgressView() }
-                    Text(request.error ?? String(localized: "等待设备连接…"))
-                }.font(.subheadline)
             }
         }
     }
@@ -243,36 +182,43 @@ struct PairDeviceSheet: View {
             }
         }.onChange(of: command) { _, _ in copied = false }
     }
+
     private var canConnect: Bool { appState.nativeChatServices?.dashboardRepository.canWrite == true }
-    private func prepare() async {
-        guard !isWorking, !creationUncertain, canConnect else { return }
-        let submittedPath = path
-        isWorking = true; error = nil
-        defer { isWorking = false }
-        do {
-            if let previous = credential, let services = appState.nativeChatServices {
-                if name.trimmingCharacters(in: .whitespacesAndNewlines) != previous.connector.name {
-                    let connector = try await services.deviceManagement.renameConnector(connectorId: previous.connector.id, name: name)
-                    guard appState.nativeChatServices === services else { throw CancellationError() }
-                    appState.updateConnector(connector)
-                    credential = .init(connector: connector, connectorToken: previous.connectorToken, tokenPrefix: previous.tokenPrefix)
-                }
-            } else { credential = try await appState.createDevicePairing(name: name) }
-            if path == submittedPath { path.append(.cliMethod) }
-        } catch {
-            creationUncertain = credential == nil && !V2ClientFailure.isDefiniteWriteRejection(error)
-            self.error = error.localizedDescription
-        }
+    private var hasCompleteCode: Bool { SASProtocol.normalizeCode(code) != nil }
+
+    private func accessLevelText(_ level: String) -> String {
+        level == "full"
+            ? String(localized: "完全访问权限")
+            : String(localized: "设备访问权限")
     }
-    private func claim(_ credential: V2ConnectorCreateResponse) async {
-        guard !isWorking, canConnect else { return }
+
+    private func loadPreview() async {
+        guard !isWorking, canConnect, let formatted = SASProtocol.formatCode(code) else { return }
         isWorking = true; error = nil
         defer { isWorking = false }
         do {
-            let connector = try await appState.claimDevicePairing(code: code, name: credential.connector.name,
-                connectorId: credential.connector.id, connectorToken: credential.connectorToken)
-            appState.nativeChatServices?.agentSetup.watch(connector)
-            code = ""
+            let response = try await appState.previewDeviceAuthorization(code: formatted)
+            switch response.status {
+            case "pending":
+                preview = response
+            case "claimed":
+                error = String(localized: "该配对码已被使用。")
+            case "expired":
+                error = String(localized: "配对码已过期，请在设备上重新运行命令。")
+            default:
+                error = String(localized: "配对码不可用，请在设备上重新运行命令。")
+            }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func approve() async {
+        guard !isWorking, canConnect, let formatted = SASProtocol.formatCode(code) else { return }
+        isWorking = true; error = nil
+        defer { isWorking = false }
+        do {
+            _ = try await appState.claimDeviceAuthorization(code: formatted)
+            claimed = true
+            preview = nil
         } catch { self.error = error.localizedDescription }
     }
 }

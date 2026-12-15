@@ -1,9 +1,24 @@
 import Foundation
 
-enum V2PairingCommand {
-    static func start(server: URL, credential: V2ConnectorCreateResponse) -> String {
-        "uvx afield-cli start --server-url \(quote(server.absoluteString)) --connector-id \(quote(credential.connector.id)) --connector-token \(quote(credential.connectorToken))"
+nonisolated enum V2PairingCommand {
+    /// v1 connector login command. Mirrors web-v1 `formatCliLoginCommand`:
+    /// self-hosted servers strip the `/api/control` suffix, official cloud
+    /// hosts omit `--server` (the connector defaults to the cloud control plane).
+    static func login(server: URL?) -> String {
+        guard let server else { return "afield-connector login" }
+        var cleaned = server.absoluteString.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = cleaned.range(of: #"/api/control/?$"#, options: [.regularExpression, .caseInsensitive]) {
+            cleaned.removeSubrange(range)
+        }
+        while cleaned.hasSuffix("/") { cleaned.removeLast() }
+        if let components = URLComponents(string: cleaned),
+           components.path.isEmpty || components.path == "/",
+           let host = components.host?.lowercased(),
+           officialCloudHosts.contains(host) {
+            return "afield-connector login"
+        }
+        return "afield-connector login --server \(cleaned)"
     }
-    static func pair(server: URL) -> String { "uvx afield-cli pair \(quote(server.absoluteString))" }
-    private static func quote(_ value: String) -> String { "'" + value.replacingOccurrences(of: "'", with: "'\"'\"'") + "'" }
+
+    private static let officialCloudHosts: Set<String> = ["afield.pipicore.cn"]
 }

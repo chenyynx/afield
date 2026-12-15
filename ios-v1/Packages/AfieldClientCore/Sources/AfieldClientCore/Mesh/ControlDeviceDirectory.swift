@@ -141,6 +141,9 @@ public actor ControlDeviceDirectory {
     /// (used after a stop/start cycle across background transitions). The
     /// buffer keeps only the newest event: updates are full snapshots.
     public func updates() -> AsyncStream<DeviceDirectoryEvent> {
+        // Finish any previous consumer stream so a cancelled for-await loop
+        // wakes up instead of staying suspended after a re-attach.
+        continuation?.finish()
         let id = UUID()
         var captured: AsyncStream<DeviceDirectoryEvent>.Continuation!
         let stream = AsyncStream<DeviceDirectoryEvent>(bufferingPolicy: .bufferingNewest(1)) { continuation in

@@ -613,6 +613,48 @@ struct AuthSessionTests {
         #expect(restoredSnapshot.user?.email == "new@example.test")
     }
 
+    @Test func deviceAuthorizationPreviewAndClaimUseUserSession() async throws {
+        defer { StubURLProtocol.reset() }
+        let (session, _) = makeSession { request in
+            switch (request.method, request.path) {
+            case ("POST", "/api/control/auth/login"):
+                return .init(json: tokenJSON(accessToken: "at1", refreshToken: "rt1"))
+            case ("GET", "/api/control/auth/device/preview"):
+                #expect(request.header("Authorization") == "Bearer at1")
+                let query = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first(where: { $0.name == "user_code" })?.value
+                #expect(query == "ABCD-EFGH")
+                return .init(json: [
+                    "user_code": "ABCD-EFGH",
+                    "access_level": "device",
+                    "client_label": "Build Mac",
+                    "platform": "macos",
+                    "expires_at": "2026-12-15T00:10:00Z",
+                    "status": "pending",
+                ])
+            case ("POST", "/api/control/auth/device/claim"):
+                #expect(request.header("Authorization") == "Bearer at1")
+                #expect(request.json()["user_code"] as? String == "ABCD-EFGH")
+                return .init(json: ["ok": true, "access_level": "device"])
+            default:
+                Issue.record("unexpected request \(request.method) \(request.path)")
+                return .init(status: 500, json: ["detail": "unexpected"])
+            }
+        }
+
+        _ = try await session.signInLocal(serverURL: controlBase, email: "a@b.test", password: "pw")
+        let preview = try await session.previewDeviceAuthorization(userCode: "ABCD-EFGH")
+        #expect(preview.userCode == "ABCD-EFGH")
+        #expect(preview.accessLevel == "device")
+        #expect(preview.clientLabel == "Build Mac")
+        #expect(preview.platform == "macos")
+        #expect(preview.status == "pending")
+
+        let claim = try await session.claimDeviceAuthorization(userCode: "ABCD-EFGH")
+        #expect(claim.ok)
+        #expect(claim.accessLevel == "device")
+    }
+
     @Test func controlHTTPClientHealthAndAnnouncementDecodeSnakeCase() async throws {
         defer { StubURLProtocol.reset() }
         let urlSession = makeStubSession { request in

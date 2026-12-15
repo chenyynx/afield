@@ -328,9 +328,12 @@ final class AppState {
                     let accountChanged = me?.userId != profile.userId
                     if accountChanged {
                         // Old-account records must not point at sessions the
-                        // new account does not own.
+                        // new account does not own; drop the previous
+                        // account's control connection and pooled tunnels too.
                         NotificationService.shared.reset()
                         lastCreationBind = nil
+                        let runtime = v1Runtime
+                        Task { await runtime.closeConnections() }
                         if let url = serverURL {
                             chatSelection = preferredSelection(
                                 restoration.selection(in: .init(serverURL: url, accountID: profile.userId)))
@@ -1073,79 +1076,21 @@ final class AppState {
         accountError = nil
     }
 
-    /// Creates durable connector credentials for a new device pairing attempt.
-    func createDevicePairing(name: String) async throws -> V2ConnectorCreateResponse {
-        guard let services = makeV2Services() else {
-            throw V2BusinessError.signedInServerUnavailable
-        }
-        let response = try await services.devicePairing.createDevice(name: name)
-        guard cachedServices === services else { throw CancellationError() }
-        updateConnector(response.connector)
+    /// Looks up a pending CLI/Desktop device-login code so the user can
+    /// confirm which machine is asking to sign in.
+    func previewDeviceAuthorization(code: String) async throws -> DeviceAuthPreviewResponse {
+        let formatted = SASProtocol.formatCode(code) ?? code
+        return try await v1Runtime.auth.previewDeviceAuthorization(userCode: formatted)
+    }
+
+    /// Approves a pending device-login code. The device then polls, signs in
+    /// and appears in the device directory through its own watch upsert.
+    @discardableResult
+    func claimDeviceAuthorization(code: String) async throws -> DeviceAuthClaimResponse {
+        let formatted = SASProtocol.formatCode(code) ?? code
+        let response = try await v1Runtime.auth.claimDeviceAuthorization(userCode: formatted)
+        await refreshDashboard()
         return response
-    }
-
-    /// Claims a one-time code and updates the in-memory dashboard projection.
-    func claimDevicePairing(
-        code: String,
-        name: String,
-        connectorId: V2ConnectorID,
-        connectorToken: String
-    ) async throws -> V2Connector {
-        guard let services = makeV2Services(), let serverURL else {
-            throw V2BusinessError.signedInServerUnavailable
-        }
-        let connector = try await services.devicePairing.claimPairing(
-            code: code,
-            name: name,
-            serverURL: serverURL,
-            connectorId: connectorId,
-            connectorToken: connectorToken
-        )
-        guard cachedServices === services else { throw CancellationError() }
-        updateConnector(connector)
-        return connector
-    }
-
-    /// Reads effective connector presence while a pairing flow waits for the device.
-    func devicePairingConnector(connectorId: V2ConnectorID) async throws -> V2Connector {
-        guard let services = makeV2Services() else {
-            throw V2BusinessError.signedInServerUnavailable
-        }
-        let connector = try await services.devicePairing.connector(connectorId: connectorId)
-        guard cachedServices === services else { throw CancellationError() }
-        updateConnector(connector)
-        return connector
-    }
-
-    /// Requests fresh Agent discovery from an online paired device.
-    func discoverDevicePairingRuntimes(connectorId: V2ConnectorID) async throws -> [V2DeviceRuntime] {
-        guard let services = makeV2Services() else {
-            throw V2BusinessError.signedInServerUnavailable
-        }
-        return try await services.devicePairing.discoverRuntimes(connectorId: connectorId)
-    }
-
-    func devicePairingRuntimeConfigSchema(runtime: V2DeviceRuntime) throws -> V2RuntimeConfigSchema {
-        guard let services = makeV2Services() else {
-            throw V2BusinessError.signedInServerUnavailable
-        }
-        return try services.deviceManagement.configSchema(runtime: runtime)
-    }
-
-    /// Performs authenticated network I/O to save configuration and start a paired runtime.
-    func configureAndStartDevicePairingRuntime(
-        connectorId: V2ConnectorID,
-        runtimeId: V2RuntimeID,
-        config: [String: JSONValue]
-    ) async throws -> V2DeviceRuntime {
-        guard let services = makeV2Services() else {
-            throw V2BusinessError.signedInServerUnavailable
-        }
-        return try await services.deviceManagement.configureAndStartRuntime(
-            connectorId: connectorId,
-            runtimeId: runtimeId,
-            config: config
-        )
     }
 
     var deviceManagementService: V2DeviceManagementService? {
