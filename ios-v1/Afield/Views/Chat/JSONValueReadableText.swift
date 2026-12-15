@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 extension JSONValue {
     /// A stable, human-readable rendering of an arbitrary JSON value (sorted

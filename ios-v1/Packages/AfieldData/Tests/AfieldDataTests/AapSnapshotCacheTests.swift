@@ -19,7 +19,7 @@ import Testing
         let cached = CachedAAPSnapshot(
             deviceID: AapFixtures.deviceID,
             sessionID: direct.session.id,
-            snapshot: rawJSON,
+            snapshot: rawJSON.meshValue,
             savedAt: Date(timeIntervalSince1970: 1_790_000_000)
         )
         await cache.saveConversationSnapshot(cached)

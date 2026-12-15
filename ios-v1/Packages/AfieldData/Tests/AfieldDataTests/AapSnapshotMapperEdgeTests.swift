@@ -498,7 +498,7 @@ import Testing
 
         #expect(mapper.mapUsage(source.session) == nil)
         let state = try #require(snapshot.state)
-        if case let .double(cost)? = state.metadata["usage"]?["cost_usd"] {
+        if case let .number(cost)? = state.metadata["usage"]?["cost_usd"] {
             #expect(cost == 0.5)
         } else {
             Issue.record("expected numeric cost_usd in usage metadata")

@@ -141,7 +141,7 @@ public struct AapsClientSessionActionsBackend: AapSessionActionsBackend {
         sessionID: String,
         values: [String: JSONValue]
     ) async throws -> [AAPSelection] {
-        try await client.setSelections(sessionID: sessionID, values: values)
+        try await client.setSelections(sessionID: sessionID, values: values.mapValues(\.meshValue))
     }
 
     public func interact(
@@ -154,7 +154,7 @@ public struct AapsClientSessionActionsBackend: AapSessionActionsBackend {
             sessionID: sessionID,
             interactionID: interactionID,
             actionID: actionID,
-            input: input
+            input: input?.meshValue
         )
     }
 
@@ -163,7 +163,7 @@ public struct AapsClientSessionActionsBackend: AapSessionActionsBackend {
         actionID: String,
         input: String?
     ) async throws -> JSONValue {
-        try await client.runAction(sessionID: sessionID, actionID: actionID, input: input)
+        JSONValue(mesh: try await client.runAction(sessionID: sessionID, actionID: actionID, input: input))
     }
 
     public func runCommand(
@@ -208,7 +208,7 @@ public struct AapsClientSessionActionsBackend: AapSessionActionsBackend {
             agent: agent,
             cwd: cwd,
             title: title,
-            selections: selections,
+            selections: selections?.mapValues(\.meshValue),
             initialSendParts: initialSendParts,
             initialClientMsgID: initialClientMsgID
         )

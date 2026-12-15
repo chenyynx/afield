@@ -155,7 +155,7 @@ private func makeWatchEvent(_ type: String, _ fields: [String: JSONValue] = [:])
 private func makeThinkingItem(id: String, seq: Int, text: String = "text") -> AapTimelineItem {
     AapTimelineItem(raw: .object([
         "id": .string(id),
-        "seq": .int(Int64(seq)),
+        "seq": .number(Double(seq)),
         "type": .string("thinking"),
         "text": .string(text),
     ]))

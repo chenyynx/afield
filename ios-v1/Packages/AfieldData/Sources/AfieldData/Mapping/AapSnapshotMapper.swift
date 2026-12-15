@@ -540,8 +540,8 @@ public struct AapSnapshotMapper: Sendable {
         let mapped = mapPayload(item, payload: payload, turn: turn)
         var source: [String: JSONValue] = [
             "turnId": .string(turn.id),
-            "turnSeq": .int(Int64(turn.seq)),
-            "itemSeq": .int(Int64(item.seq)),
+            "turnSeq": .number(Double(turn.seq)),
+            "itemSeq": .number(Double(item.seq)),
             "itemType": .string(item.type),
             "rawType": .string(item.type),
         ]
@@ -565,10 +565,10 @@ public struct AapSnapshotMapper: Sendable {
             "status": .string(mapped.status),
             "content": mapped.content,
             "source": .object(source),
-            "orderSeq": .int(Int64(orderSeq)),
-            "revision": .int(1),
+            "orderSeq": .number(Double(orderSeq)),
+            "revision": .number(1),
             "contentHash": .string(StableContentHash.hash(mapped.content)),
-            "updatedSeq": .int(Int64(orderSeq)),
+            "updatedSeq": .number(Double(orderSeq)),
             "createdAt": .string(createdAt),
             "updatedAt": .string(updatedAt),
         ]
@@ -688,8 +688,8 @@ public struct AapSnapshotMapper: Sendable {
                     "path": .string(path),
                 ]
                 if let label { raw["label"] = .string(label) }
-                if let startLine { raw["start_line"] = .int(Int64(startLine)) }
-                if let endLine { raw["end_line"] = .int(Int64(endLine)) }
+                if let startLine { raw["start_line"] = .number(Double(startLine)) }
+                if let endLine { raw["end_line"] = .number(Double(endLine)) }
                 otherParts.append(.object(raw))
                 var attachment: [String: JSONValue] = ["path": .string(path)]
                 if let label { attachment["name"] = .string(label) }
@@ -701,15 +701,15 @@ public struct AapSnapshotMapper: Sendable {
                 ]
                 if let mediaType { raw["media_type"] = .string(mediaType) }
                 if let name { raw["name"] = .string(name) }
-                if let sizeBytes { raw["size_bytes"] = .int(Int64(sizeBytes)) }
+                if let sizeBytes { raw["size_bytes"] = .number(Double(sizeBytes)) }
                 otherParts.append(.object(raw))
                 var attachment: [String: JSONValue] = ["path": .string(path)]
                 if let name { attachment["name"] = .string(name) }
                 if let mediaType { attachment["mediaType"] = .string(mediaType) }
-                if let sizeBytes { attachment["size"] = .int(Int64(sizeBytes)) }
+                if let sizeBytes { attachment["size"] = .number(Double(sizeBytes)) }
                 attachments.append(.object(attachment))
             case let .unknown(raw):
-                otherParts.append(raw)
+                otherParts.append(JSONValue(mesh: raw))
             }
         }
         var content: [String: JSONValue] = [
@@ -1119,7 +1119,7 @@ public struct AapSnapshotMapper: Sendable {
         }
         var uiSchema: [String: JSONValue] = [
             "component": .string("inputRequest"),
-            "version": .int(1),
+            "version": .number(1),
             "questions": .array(questions),
         ]
         if actions.contains(where: {
@@ -1237,10 +1237,10 @@ public struct AapSnapshotMapper: Sendable {
             "role": .string("assistant"),
             "content": contentValue,
             "source": .object(source),
-            "orderSeq": .int(Int64(orderSeq)),
-            "revision": .int(1),
+            "orderSeq": .number(Double(orderSeq)),
+            "revision": .number(1),
             "contentHash": .string(StableContentHash.hash(contentValue)),
-            "updatedSeq": .int(Int64(orderSeq)),
+            "updatedSeq": .number(Double(orderSeq)),
             "createdAt": .string(updatedAt),
             "updatedAt": .string(updatedAt),
         ]

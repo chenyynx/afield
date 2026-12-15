@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated struct V2AttachmentReference: Codable, Identifiable, Hashable {
     let fileId: V2AttachmentID
@@ -63,27 +64,6 @@ nonisolated struct V2AttachmentContent: Hashable {
 nonisolated struct V2AttachmentUploadResponse: Decodable, Hashable {
     let attachments: [V2AttachmentReference]
     let serverTime: String
-}
-
-private extension JSONValue {
-    nonisolated var v2IntValue: Int? {
-        switch self {
-        case let .number(value):
-            return Int(value)
-        case let .string(value):
-            return Int(value)
-        default:
-            return nil
-        }
-    }
-
-    /// Positive whole number for image pixel dimensions. Strings, booleans,
-    /// fractional, zero and negative values do not qualify.
-    nonisolated var v2PositivePixelValue: Int? {
-        guard case let .number(value) = self, value.isFinite, value > 0,
-              let int = Int(exactly: value) else { return nil }
-        return int
-    }
 }
 
 /// create-and-start returns timeline attachment metadata, not the upload DTO.
