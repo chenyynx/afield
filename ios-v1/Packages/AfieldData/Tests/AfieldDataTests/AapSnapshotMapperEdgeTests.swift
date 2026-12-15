@@ -601,4 +601,18 @@ import Testing
         #expect(item.source["clientMessageId"]?.stringValue == "client-1")
         #expect(item.displayText == "look at this\n\nlet x = 1")
     }
+
+    @Test func runningSessionHeaderWithoutRunningTurnDoesNotClaimRunning() throws {
+        // The watch stream around a send can deliver session headers
+        // idle → running → idle before the turn_upsert carrying the running
+        // turn. A bare running header must not flip the runtime state while
+        // no turn is running.
+        let source = try AapFixtures.decodeJSON(
+            AapSnapshot.self,
+            from: snapshotJSON(status: "running", turns: "[]")
+        )
+        let snapshot = mapper.map(snapshot: source, context: AapFixtures.context)
+        #expect(snapshot.session.status == .idle)
+        #expect(snapshot.state?.status == .idle)
+    }
 }

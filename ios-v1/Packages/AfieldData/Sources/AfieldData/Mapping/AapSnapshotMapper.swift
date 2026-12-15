@@ -182,7 +182,13 @@ public struct AapSnapshotMapper: Sendable {
             if turns.contains(where: { $0.status == "running" }) { return .running }
             return .idle
         case "running":
-            return .running
+            // A session header can say "running" before the turn_upsert that
+            // creates its running turn arrives (send watch burst: header
+            // running, stale header idle, turn_upsert running). Only a running
+            // turn makes the runtime actually in flight; trusting the bare
+            // header flipped the composer send→stop→send→stop and counted a
+            // false turn end during every send.
+            return turns.contains(where: { $0.status == "running" }) ? .running : .idle
         case "waiting_interaction":
             if interactions.contains(where: { $0.role == "permission" || $0.role == "plan_approval" }) {
                 return .waitingApproval
