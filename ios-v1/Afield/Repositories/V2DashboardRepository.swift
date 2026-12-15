@@ -8,6 +8,7 @@ nonisolated enum V2DashboardMutation: Sendable {
     case upsertSessions([V2SessionMeta])
     case removeSession(String)
     case upsertConnector(V2Connector)
+    case replaceConnectors([V2Connector])
     case removeConnector(String)
     case upsertProject(V2Project)
     case replaceProjects([V2Project])
@@ -222,6 +223,21 @@ final class V2DashboardRepository {
         connectors.removeAll { $0.id == connector.id }; connectors.append(connector)
         changed()
         onMutation?(.upsertConnector(connector))
+    }
+
+    /// Replaces the connector list from the v1 Control device directory. The
+    /// project/session lists stay untouched; device removals go through
+    /// `removeConnector` first so their rows are pruned with them.
+    func applyConnectors(_ values: [V2Connector]) {
+        guard isValid else { return }
+        let connectorsChanged = connectors != values
+        if connectorsChanged { generation += 1; connectors = values }
+        let stateChanged = !hasLoaded || !isFresh || error != nil
+        if !hasLoaded { hasLoaded = true }
+        if !isFresh { isFresh = true }
+        if error != nil { error = nil }
+        if connectorsChanged || stateChanged { changed(persist: connectorsChanged) }
+        if connectorsChanged { onMutation?(.replaceConnectors(values)) }
     }
     func removeConnector(_ id: String) {
         guard isValid else { return }

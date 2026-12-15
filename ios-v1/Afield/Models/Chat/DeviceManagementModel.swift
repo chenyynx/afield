@@ -120,24 +120,6 @@ final class DeviceManagementModel {
         }
     }
 
-    /// Rotates the Connector credential and disconnects the current desktop process.
-    func revokeConnector(
-        connectorId: V2ConnectorID,
-        service: V2DeviceManagementService
-    ) async -> V2ConnectorRevokeResponse? {
-        guard !isDeviceActionRunning else { return nil }
-        isDeviceActionRunning = true
-        defer { isDeviceActionRunning = false }
-        do {
-            let response = try await service.revokeConnector(connectorId: connectorId)
-            errorMessage = nil
-            return response
-        } catch {
-            errorMessage = error.localizedDescription
-            return nil
-        }
-    }
-
     /// Permanently deletes the device and its server-owned metadata.
     func deleteConnector(
         connectorId: V2ConnectorID,

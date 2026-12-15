@@ -92,6 +92,11 @@ actor V2LocalStore {
         _ = try? database.upsertDashboardConnector(connector)
     }
 
+    func replaceDashboardConnectors(_ connectors: [V2Connector]) {
+        guard valid, let database = timelineStore() else { return }
+        _ = try? database.replaceDashboardConnectors(connectors)
+    }
+
     func removeDashboardConnector(id: String) {
         guard valid, let database = timelineStore() else { return }
         _ = try? database.removeDashboardConnector(id: id)

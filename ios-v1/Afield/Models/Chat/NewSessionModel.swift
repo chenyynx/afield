@@ -187,6 +187,7 @@ final class NewSessionModel {
     func resolveHome() async {
         let device = connectorID
         guard isValid, connector?.status == .online, network.availability != .offline,
+              connector?.capabilities.readsWorkspaceFiles == true,
               !resolvedHomes.contains(device) else { return }
         let task: Task<String, Error>
         let ownsTask = homeTasks[device] == nil
@@ -289,7 +290,8 @@ final class NewSessionModel {
 
     func loadInventory(_ deviceID: String) async {
         guard isValid, network.availability != .offline,
-              connectors.contains(where: { $0.id == deviceID && $0.status == .online }) else { return }
+              let deviceConnector = connectors.first(where: { $0.id == deviceID && $0.status == .online }),
+              deviceConnector.capabilities.managesAgentRuntimes else { return }
         if let existing = inventoryTasks[deviceID] {
             if let result = try? await existing.value, isValid { setInventory(result, for: deviceID) }
             return

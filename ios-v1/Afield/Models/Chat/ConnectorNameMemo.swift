@@ -24,6 +24,17 @@ nonisolated enum ConnectorNameMemo {
         UserDefaults.standard.removeObject(forKey: key)
     }
 
+    /// A removed device must not keep resolving its old name from the memo.
+    static func remove(_ connectorID: V2ConnectorID) {
+        guard var stored = UserDefaults.standard.dictionary(forKey: key) as? [String: String],
+              stored.removeValue(forKey: connectorID) != nil else { return }
+        if stored.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else {
+            UserDefaults.standard.set(stored, forKey: key)
+        }
+    }
+
     /// Records every named connector. No write when nothing changed: this runs
     /// on every dashboard publish.
     static func remember(_ connectors: [V2Connector]) {

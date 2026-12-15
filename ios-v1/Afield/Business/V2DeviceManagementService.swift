@@ -1,7 +1,9 @@
+import AfieldClientCore
 import Foundation
 
 struct V2DeviceManagementService {
     let connectorAPI: any V2ConnectorAPIProtocol
+    let devices: V1DeviceController
 
     func runtimes(connectorId: V2ConnectorID) async throws -> [V2DeviceRuntime] {
         try await connectorAPI.listRuntimes(connectorId: connectorId).runtimes
@@ -14,18 +16,15 @@ struct V2DeviceManagementService {
     func renameConnector(connectorId: V2ConnectorID, name: String) async throws -> V2Connector {
         let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedName.isEmpty else { throw V2BusinessError.emptyDeviceName }
-        return try await connectorAPI.updateConnector(
-            connectorId: connectorId,
-            request: V2ConnectorUpdateRequest(name: normalizedName)
-        ).connector
-    }
-
-    func revokeConnector(connectorId: V2ConnectorID) async throws -> V2ConnectorRevokeResponse {
-        try await connectorAPI.revokeConnector(connectorId: connectorId)
+        return try await devices.rename(deviceID: connectorId, name: normalizedName)
     }
 
     func deleteConnector(connectorId: V2ConnectorID) async throws {
-        try await connectorAPI.deleteConnector(connectorId: connectorId)
+        try await devices.delete(deviceID: connectorId)
+    }
+
+    func setConnectorColor(connectorId: V2ConnectorID, color: String?) async throws -> V2Connector {
+        try await devices.setColor(deviceID: connectorId, color: color)
     }
 
     func saveRuntimeConfig(

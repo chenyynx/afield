@@ -106,6 +106,8 @@ final class DashboardLibrary {
             await store.removeDashboardSession(id: id)
         case let .upsertConnector(value):
             await store.upsertDashboardConnector(value)
+        case let .replaceConnectors(values):
+            await store.replaceDashboardConnectors(values)
         case let .removeConnector(id):
             await store.removeDashboardConnector(id: id)
         case let .upsertProject(value):

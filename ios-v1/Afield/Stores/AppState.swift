@@ -74,7 +74,6 @@ final class AppState {
     @ObservationIgnored private var loginConfigs: [URL: AuthConfigResponse] = [:]
     /// `local` or `oidc` for the signed-in server; drives capability gating (e.g. password settings).
     private(set) var serverAuthMode: String?
-    @ObservationIgnored private let dashboardClientId = "ios-dashboard-\(UUID().uuidString)"
     @ObservationIgnored private var lastDashboardRefreshAt: Date?
     @ObservationIgnored private var dashboardUpdatesTask: Task<Void, Never>?
     /// Local-database dashboard source: snapshots are merged on the store's
@@ -704,17 +703,20 @@ final class AppState {
 #endif
     }
 
-    /// Opens the dashboard WebSocket and continuously replaces the global Connector and Session projections.
+    /// Starts the v1 Control-plane device directory: a list snapshot plus the
+    /// live `watch_devices` stream that keeps presence and device metadata
+    /// current. Replaces the legacy `/api/v2` dashboard WebSocket.
     func startDashboardUpdates() {
         guard dashboardUpdatesTask == nil, !isInBackground, route == .signedIn else { return }
         guard let services = makeV2Services() else { return }
         guard services.connectivity.status.availability != .offline else { return }
 
         let token = UUID()
+        let directory = services.deviceDirectory
         dashboardUpdatesToken = token
         dashboardUpdatesTask = Task { [weak self] in
             guard let self else { return }
-            // Path availability is a scheduling hint: hold the socket until the
+            // Path availability is a scheduling hint: hold the stream until the
             // monitor reports (bounded), and skip the attempt entirely while
             // the path is known to be down. A later connectivity change
             // restarts this task.
@@ -727,14 +729,100 @@ final class AppState {
                 }
                 return
             }
-            await receiveDashboardUpdates(services: services)
+            let stream = await directory.updates()
+            await directory.start()
+            for await event in stream {
+                guard !Task.isCancelled, self.dashboardUpdatesToken == token else { return }
+                switch event {
+                case let .changed(update):
+                    await self.applyDeviceDirectoryUpdate(update, services: services)
+                case let .failed(message):
+                    ClientDiagnosticsLog.shared.record(
+                        kind: "device.watch.error",
+                        detail: ["message": message],
+                        dedupe: true)
+                }
+            }
+            if self.dashboardUpdatesToken == token {
+                self.dashboardUpdatesTask = nil
+                self.dashboardUpdatesToken = nil
+            }
         }
     }
 
+    /// Detaches the UI consumer. The directory's watch loop keeps running for
+    /// this services lifetime (bounded buffer, refreshed on re-attach) and is
+    /// stopped by `V2ClientServices` teardown at sign-out / scope switch, so a
+    /// fast background→foreground flip can never cancel the new consumer.
     private func cancelDashboardUpdates() {
         dashboardUpdatesTask?.cancel()
         dashboardUpdatesTask = nil
         dashboardUpdatesToken = nil
+    }
+
+    /// Applies one v1 device directory update: syncs tunnel mode hints and
+    /// trust name hints, prunes removed devices (tunnel + caches + dashboard
+    /// rows), and publishes the mapped connector list.
+    private func applyDeviceDirectoryUpdate(
+        _ update: DeviceDirectoryUpdate,
+        services: V2ClientServices
+    ) async {
+        guard cachedServices === services else { return }
+        let records = update.devices
+        await v1Runtime.pool.updateModeHints(records)
+        v1Runtime.trust.syncDeviceNameHints(from: records)
+        switch update.change {
+        case let .snapshot(removedDeviceIDs):
+            await handleDeviceRemovals(removedDeviceIDs, services: services)
+            let cache = coreLocalCache(for: services)
+            await cache.pruneSessionSlices(keeping: Set(records.map(\.id)))
+        case let .upsert(previous, device):
+            let transition = DeviceSync.classifyDeviceUpsertTransition(
+                previous: previous,
+                next: device,
+                hasTrust: v1Runtime.trust.record(for: device.id) != nil,
+                isActivatedEncrypted: false
+            )
+            if transition.wentOffline || transition.switchedToEncryptedUnpaired || transition.switchedToNormal {
+                await v1Runtime.pool.invalidate(deviceID: device.id)
+            }
+            if transition.switchedToEncryptedUnpaired {
+                await handleDeviceRemovals([device.id], services: services)
+            }
+        case let .removed(deviceID, _):
+            await handleDeviceRemovals([deviceID], services: services)
+        }
+        let connectors = records.map {
+            DeviceConnectorMapper.connector(from: $0, accountID: services.scope.accountID)
+        }
+        services.dashboardRepository.applyConnectors(connectors)
+    }
+
+    /// Drops every local trace of devices removed from the account: live
+    /// sessions, dashboard rows (connector + projects + sessions), name memo,
+    /// pooled tunnel and the core per-device cache slice/snapshots.
+    private func handleDeviceRemovals(_ ids: [String], services: V2ClientServices) async {
+        let unique = Array(Set(ids))
+        guard !unique.isEmpty else { return }
+        let removed = Set(unique)
+        let sessionIDs = sessions.filter { removed.contains($0.connectorId) }.map(\.id)
+        if !sessionIDs.isEmpty {
+            services.sessionRepository.remove(sessionIds: sessionIDs)
+        }
+        for id in unique {
+            services.dashboardRepository.removeConnector(id)
+            ConnectorNameMemo.remove(id)
+            await v1Runtime.pool.invalidate(deviceID: id)
+            let cache = coreLocalCache(for: services)
+            await cache.deleteSessionSlice(deviceID: id)
+        }
+    }
+
+    private func coreLocalCache(for services: V2ClientServices) -> AfieldClientCore.LocalCache {
+        AfieldClientCore.LocalCache.forScope(
+            serverURL: services.scope.serverURL,
+            accountID: services.scope.accountID
+        )
     }
 
     func renameSession(sessionId: V2SessionID, title: String) async -> Bool {
@@ -1077,8 +1165,18 @@ final class AppState {
     }
 
     func removeConnector(connectorId: V2ConnectorID) {
-        cachedServices?.sessionRepository.remove(sessionIds: sessions.filter { $0.connectorId == connectorId }.map(\.id))
+        let sessionIDs = sessions.filter { $0.connectorId == connectorId }.map(\.id)
+        if !sessionIDs.isEmpty {
+            cachedServices?.sessionRepository.remove(sessionIds: sessionIDs)
+        }
         cachedServices?.dashboardRepository.removeConnector(connectorId)
+        ConnectorNameMemo.remove(connectorId)
+        let runtime = v1Runtime
+        let cache = cachedServices.map { coreLocalCache(for: $0) }
+        Task {
+            await runtime.pool.invalidate(deviceID: connectorId)
+            await cache?.deleteSessionSlice(deviceID: connectorId)
+        }
     }
 
     func updateSessions(_ updated: [V2SessionMeta]) {
@@ -1181,92 +1279,6 @@ final class AppState {
             await refreshDashboard()
             startDashboardUpdates()
         }
-    }
-
-    /// Receives server-pushed dashboard snapshots and reconnects after transient failures.
-    private func receiveDashboardUpdates(services: V2ClientServices) async {
-        var attempt = 0
-        while !Task.isCancelled {
-            do {
-                let updates = try await services.dashboard.updates(clientId: dashboardClientId)
-                var loggedConnect = false
-                for try await snapshot in updates {
-                    if Task.isCancelled || cachedServices !== services { return }
-                    if !loggedConnect {
-                        loggedConnect = true
-                        ClientDiagnosticsLog.shared.record(
-                            kind: "dashboard.ws.connect",
-                            detail: ["attempt": String(attempt)],
-                            dedupe: false)
-                    }
-                    attempt = 0
-                    applyDashboardSnapshot(snapshot)
-                }
-                if loggedConnect {
-                    ClientDiagnosticsLog.shared.record(
-                        kind: "dashboard.ws.disconnect",
-                        detail: ["reason": "closed"],
-                        dedupe: false)
-                }
-            } catch {
-                if Task.isCancelled { return }
-                let failure = V2ClientFailure(error)
-                guard cachedServices === services else { return }
-                ClientDiagnosticsLog.shared.record(
-                    kind: "dashboard.ws.disconnect",
-                    detail: ["reason": failure.message],
-                    dedupe: false)
-                dashboardError = failure.message
-                if !failure.permitsAutomaticReconnect { return }
-            }
-
-            do {
-                try await Task.sleep(for: .seconds(min(1 << min(attempt, 4), 15)))
-                attempt += 1
-            } catch {
-                return
-            }
-        }
-    }
-
-    private func applyDashboardSnapshot(_ snapshot: V2DashboardSnapshot) {
-#if AFIELD_TIMELINE_PROBE
-        let probeStart = CFAbsoluteTimeGetCurrent()
-#endif
-        if let library = activeDashboardLibrary {
-            cachedServices?.dashboardRepository.noteLibrarySnapshot()
-            // The read coordinator only accepts authoritative metadata: update
-            // its watermarks here, on the main actor, before the rows go to
-            // the store. Publish-time reconcile is read-only (`project`).
-            let services = cachedServices
-            let sessions = snapshot.sessions.map { services?.sessionReads.ingest($0) ?? $0 }
-            enqueueDashboardIngest(
-                DashboardIngestInput(connectors: snapshot.connectors,
-                                     projects: snapshot.projects,
-                                     sessions: sessions),
-                library: library)
-        } else {
-            cachedServices?.dashboardRepository.apply(snapshot)
-        }
-#if AFIELD_TIMELINE_PROBE
-        let probeApply = CFAbsoluteTimeGetCurrent()
-#endif
-        NotificationService.shared.handle(snapshot: snapshot)
-#if AFIELD_TIMELINE_PROBE
-        let probeTotal = (CFAbsoluteTimeGetCurrent() - probeStart) * 1000
-        if probeTotal >= 3 {
-            ClientDiagnosticsLog.shared.record(
-                kind: "dashboard.snapshot.slow",
-                detail: [
-                    "ms": String(format: "%.1f", probeTotal),
-                    "apply": String(format: "%.1f", (probeApply - probeStart) * 1000),
-                    "notify": String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - probeApply) * 1000),
-                    "sessions": String(snapshot.sessions.count),
-                    "library": DashboardLibraryPreferences.isEnabled ? "1" : "0",
-                ],
-                dedupe: false)
-        }
-#endif
     }
 
     /// Single-flight dashboard ingest: one store transaction at a time; only
@@ -1549,7 +1561,7 @@ final class AppState {
             serverURL: serverURL,
             tokenProvider: tokenProvider
         )
-        let services = V2ClientServices(api: api, accountID: accountID, auth: v1Runtime.auth)
+        let services = V2ClientServices(api: api, accountID: accountID, runtime: v1Runtime)
         cachedServices = services
         services.dashboardRepository.reconcile = { [weak services] in services?.sessionReads.ingest($0) ?? $0 }
         services.dashboardRepository.onChange = { [weak self, weak services] in
