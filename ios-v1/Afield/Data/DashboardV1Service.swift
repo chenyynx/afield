@@ -1,0 +1,515 @@
+import AfieldClientCore
+import AfieldData
+import Foundation
+import MeshCall
+
+/// Full dashboard rows emitted by the v1 session/project store.
+nonisolated struct DashboardV1Snapshot: Sendable, Equatable {
+    let projects: [V2Project]
+    let sessions: [V2SessionMeta]
+}
+
+/// v1 dashboard read/write bridge: direct device-tunnel sessions + projects,
+/// Control-plane fallback for offline/encrypted devices, per-device live
+/// `watch_sessions`/`Device/watch` streams, and project/session mutations.
+actor DashboardV1Service {
+    private struct DeviceWatch {
+        var sessions: Task<Void, Never>?
+        var projects: Task<Void, Never>?
+    }
+
+    private struct RefreshTarget: Sendable {
+        let id: String
+        let online: Bool
+        let deviceOS: String?
+    }
+
+    private enum FetchOutcome: Sendable {
+        case direct(sessions: [AAPSession], projects: [ProjectsListResponseProjectRecord])
+        case control(status: String, value: SessionListPayload?)
+        case failed
+    }
+
+    private let runtime: V1SessionRuntime
+    private let accountID: String
+    private var cache = DashboardV1SessionCache()
+    private var connectorsByID: [String: V2Connector] = [:]
+    private var deviceOrder: [String] = []
+    private var staleProjects: [String: [V2Project]] = [:]
+    private var staleSessions: [String: [V2SessionMeta]] = [:]
+    private var watches: [String: DeviceWatch] = [:]
+    private var continuation: AsyncStream<DashboardV1Snapshot>.Continuation?
+    private var continuationID: UUID?
+    private var lastEmitted: DashboardV1Snapshot?
+
+    init(runtime: V1SessionRuntime, accountID: String) {
+        self.runtime = runtime
+        self.accountID = accountID
+    }
+
+    // MARK: - Reads
+
+    /// One-shot refresh for every known device. Devices that are offline or
+    /// whose tunnel read fails keep the cached rows passed by the repository,
+    /// so a dashboard snapshot never wipes an unreachable device's list.
+    func refresh(
+        connectors: [V2Connector],
+        cachedProjects: [V2Project],
+        cachedSessions: [V2SessionMeta]
+    ) async -> DashboardV1Snapshot {
+        updateConnectorSnapshot(connectors)
+        let validIDs = Set(deviceOrder)
+        cache.retainDevices(validIDs)
+        staleProjects = staleProjects.filter { validIDs.contains($0.key) }
+        staleSessions = staleSessions.filter { validIDs.contains($0.key) }
+
+        let cachedProjectsByDevice = Dictionary(grouping: cachedProjects, by: \.connectorId)
+        let cachedSessionsByDevice = Dictionary(grouping: cachedSessions, by: \.connectorId)
+
+        let targets = connectors.map {
+            RefreshTarget(id: $0.id, online: $0.status == .online, deviceOS: $0.deviceOs)
+        }
+        let runtime = self.runtime
+        let outcomes = await withTaskGroup(of: (String, FetchOutcome).self) { group in
+            for target in targets {
+                group.addTask {
+                    (target.id, await Self.fetch(runtime: runtime, target: target))
+                }
+            }
+            var result: [String: FetchOutcome] = [:]
+            for await (id, outcome) in group { result[id] = outcome }
+            return result
+        }
+
+        for connector in connectors {
+            let id = connector.id
+            let cachedP = cachedProjectsByDevice[id] ?? []
+            let cachedS = cachedSessionsByDevice[id] ?? []
+            let hasCached = !cachedP.isEmpty || !cachedS.isEmpty
+            if hasCached {
+                staleProjects[id] = cachedP
+                staleSessions[id] = cachedS
+            } else {
+                staleProjects.removeValue(forKey: id)
+                staleSessions.removeValue(forKey: id)
+            }
+            guard let outcome = outcomes[id] else { continue }
+            switch outcome {
+            case let .direct(sessions, projects):
+                _ = cache.applyDirect(deviceID: id, sessions: sessions, projects: projects)
+                staleProjects.removeValue(forKey: id)
+                staleSessions.removeValue(forKey: id)
+            case let .control(status, value):
+                switch status {
+                case "ok":
+                    _ = cache.applyControl(deviceID: id, status: status, value: value)
+                    staleSessions.removeValue(forKey: id)
+                case "offline", "timeout":
+                    _ = cache.applyControl(
+                        deviceID: id,
+                        status: status,
+                        value: hasCached ? nil : value
+                    )
+                default:
+                    _ = cache.applyControl(deviceID: id, status: status, value: nil)
+                }
+            case .failed:
+                break
+            }
+        }
+        let snapshot = currentSnapshot()
+        return snapshot
+    }
+
+    private static func fetch(runtime: V1SessionRuntime, target: RefreshTarget) async -> FetchOutcome {
+        if target.online {
+            do {
+                let sessionsClient = try await runtime.pool.aapSessions(for: target.id)
+                let deviceClient = try await runtime.pool.deviceClient(for: target.id)
+                async let sessionsTask = sessionsClient.getSessions()
+                async let projectsTask = deviceClient.listProjects(includeArchived: true)
+                let sessions = try await sessionsTask
+                let projects = try await projectsTask
+                return .direct(sessions: sessions.sessions, projects: projects.projects)
+            } catch is CancellationError {
+                return .failed
+            } catch {
+                // Fall through to the Control-plane digest/placeholder.
+            }
+            if Task.isCancelled { return .failed }
+        }
+        do {
+            let results = try await runtime.control.listSessionsOnce(
+                deviceIDs: [target.id],
+                limitPerDevice: nil
+            )
+            if let result = results.first(where: { $0.deviceID == target.id }) {
+                return .control(status: result.status, value: result.value)
+            }
+            return .failed
+        } catch is CancellationError {
+            return .failed
+        } catch {
+            return .failed
+        }
+    }
+
+    /// One consumer stream of full snapshots. Re-attaching yields the current
+    /// merged snapshot immediately so foregrounding catches up without waiting
+    /// for the next change; detaching suspends the per-device watch loops.
+    func updates() -> AsyncStream<DashboardV1Snapshot> {
+        continuation?.finish()
+        let id = UUID()
+        var captured: AsyncStream<DashboardV1Snapshot>.Continuation!
+        let stream = AsyncStream<DashboardV1Snapshot>(bufferingPolicy: .bufferingNewest(1)) { cont in
+            captured = cont
+        }
+        continuation = captured
+        continuationID = id
+        captured.onTermination = { [weak self] _ in
+            Task { await self?.detachContinuation(id) }
+        }
+        startWatchersIfAttached()
+        if !deviceOrder.isEmpty {
+            let snapshot = currentSnapshot()
+            lastEmitted = snapshot
+            captured.yield(snapshot)
+        }
+        return stream
+    }
+
+    private func detachContinuation(_ id: UUID) {
+        guard continuationID == id else { return }
+        continuation = nil
+        continuationID = nil
+        stopAllWatchers()
+    }
+
+    /// Seeds the offline fallback rows from the local dashboard cache so a
+    /// live watch snapshot that lands before the first full refresh cannot
+    /// drop a cached device that has not been reached yet.
+    func seedCached(projects: [V2Project], sessions: [V2SessionMeta]) {
+        for (id, values) in Dictionary(grouping: projects, by: \.connectorId) {
+            staleProjects[id] = values
+        }
+        for (id, values) in Dictionary(grouping: sessions, by: \.connectorId) {
+            staleSessions[id] = values
+        }
+    }
+
+    func setDevices(_ connectors: [V2Connector]) {
+        updateConnectorSnapshot(connectors)
+        let validIDs = Set(deviceOrder)
+        cache.retainDevices(validIDs)
+        staleProjects = staleProjects.filter { validIDs.contains($0.key) }
+        staleSessions = staleSessions.filter { validIDs.contains($0.key) }
+        for id in Array(watches.keys) {
+            let online = validIDs.contains(id) && connectorsByID[id]?.status == .online
+            if !online { stopWatchers(for: id) }
+        }
+        startWatchersIfAttached()
+    }
+
+    func stop() {
+        continuation?.finish()
+        continuation = nil
+        continuationID = nil
+        stopAllWatchers()
+        lastEmitted = nil
+    }
+
+    // MARK: - Live streams
+
+    private func updateConnectorSnapshot(_ connectors: [V2Connector]) {
+        connectorsByID = Dictionary(uniqueKeysWithValues: connectors.map { ($0.id, $0) })
+        deviceOrder = connectors.map(\.id)
+    }
+
+    private func startWatchersIfAttached() {
+        guard continuation != nil else { return }
+        for id in deviceOrder where connectorsByID[id]?.status == .online {
+            startWatchers(for: id)
+        }
+    }
+
+    private func startWatchers(for deviceID: String) {
+        guard watches[deviceID] == nil else { return }
+        let runtime = self.runtime
+        let sessionsTask = Task { [weak self] in
+            var attempt = 0
+            while !Task.isCancelled {
+                let started = ContinuousClock.now
+                do {
+                    let client = try await runtime.pool.aapSessions(for: deviceID)
+                    let stream = try await Self.sessionEvents(client)
+                    for try await event in stream {
+                        guard !Task.isCancelled else { break }
+                        await self?.receiveSessionEvent(deviceID: deviceID, event: event)
+                    }
+                } catch is CancellationError {
+                    break
+                } catch {
+                    if Task.isCancelled { break }
+                }
+                if Task.isCancelled { break }
+                if ContinuousClock.now - started >= .seconds(5) { attempt = 0 }
+                let delay = Self.retryDelay(attempt)
+                attempt += 1
+                do { try await Task.sleep(for: delay) } catch { break }
+            }
+        }
+        let projectsTask = Task { [weak self] in
+            var attempt = 0
+            while !Task.isCancelled {
+                let started = ContinuousClock.now
+                do {
+                    let client = try await runtime.pool.deviceClient(for: deviceID)
+                    let stream = try await Self.deviceEvents(client)
+                    for try await event in stream {
+                        guard !Task.isCancelled else { break }
+                        await self?.receiveDeviceEvent(deviceID: deviceID, event: event)
+                    }
+                } catch is CancellationError {
+                    break
+                } catch {
+                    if Task.isCancelled { break }
+                }
+                if Task.isCancelled { break }
+                if ContinuousClock.now - started >= .seconds(5) { attempt = 0 }
+                let delay = Self.retryDelay(attempt)
+                attempt += 1
+                do { try await Task.sleep(for: delay) } catch { break }
+            }
+        }
+        watches[deviceID] = DeviceWatch(sessions: sessionsTask, projects: projectsTask)
+    }
+
+    private func stopWatchers(for deviceID: String) {
+        guard let watch = watches.removeValue(forKey: deviceID) else { return }
+        watch.sessions?.cancel()
+        watch.projects?.cancel()
+    }
+
+    private func stopAllWatchers() {
+        for id in Array(watches.keys) { stopWatchers(for: id) }
+    }
+
+    private func receiveSessionEvent(deviceID: String, event: AAPSessionsWatchEvent) {
+        let hadStale = staleSessions[deviceID] != nil
+        if event.type == "sessions_snapshot" { staleSessions.removeValue(forKey: deviceID) }
+        let changed = cache.applyWatchEvent(deviceID: deviceID, event: event)
+        if changed || hadStale { emitSnapshot() }
+    }
+
+    private func receiveDeviceEvent(deviceID: String, event: DeviceWatchEvent) {
+        guard event.type == "snapshot" || event.type == "projects_updated",
+              let projects = event.projects else { return }
+        let hadStale = staleProjects[deviceID] != nil
+        if event.type == "snapshot" || event.type == "projects_updated" {
+            staleProjects.removeValue(forKey: deviceID)
+        }
+        let changed = cache.applyProjects(deviceID: deviceID, projects: projects)
+        if changed || hadStale { emitSnapshot() }
+    }
+
+    private static func retryDelay(_ attempt: Int) -> Duration {
+        let base = 1 << min(attempt, 4)
+        return .seconds(min(base, 15))
+    }
+
+    private static func sessionEvents(
+        _ client: AAPSessionsClient
+    ) async throws -> AsyncThrowingStream<AAPSessionsWatchEvent, any Error> {
+        let stream = try await client.watchSessions(summaryOnly: true)
+        return AsyncThrowingStream<AAPSessionsWatchEvent, any Error> { continuation in
+            let task = Task {
+                do {
+                    for try await event in stream {
+                        try Task.checkCancellation()
+                        continuation.yield(event)
+                    }
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    if Task.isCancelled { continuation.finish() }
+                    else { continuation.finish(throwing: error) }
+                }
+            }
+            continuation.onTermination = { @Sendable _ in
+                task.cancel()
+                Task { await stream.cancel() }
+            }
+        }
+    }
+
+    private static func deviceEvents(
+        _ client: DeviceClient
+    ) async throws -> AsyncThrowingStream<DeviceWatchEvent, any Error> {
+        let stream = try await client.watch()
+        return AsyncThrowingStream<DeviceWatchEvent, any Error> { continuation in
+            let task = Task {
+                do {
+                    for try await event in stream {
+                        try Task.checkCancellation()
+                        continuation.yield(event)
+                    }
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    if Task.isCancelled { continuation.finish() }
+                    else { continuation.finish(throwing: error) }
+                }
+            }
+            continuation.onTermination = { @Sendable _ in
+                task.cancel()
+                Task { await stream.cancel() }
+            }
+        }
+    }
+
+    // MARK: - Snapshot
+
+    private func currentSnapshot() -> DashboardV1Snapshot {
+        var projects: [V2Project] = []
+        var sessions: [V2SessionMeta] = []
+        for id in deviceOrder {
+            guard let connector = connectorsByID[id] else { continue }
+            let mapped = cache.mapped(
+                deviceID: id,
+                connectorStatus: connector.status,
+                accountID: accountID,
+                deviceOS: connector.deviceOs
+            )
+            if !mapped.projects.isEmpty {
+                projects.append(contentsOf: mapped.projects)
+            } else if let stale = staleProjects[id] {
+                projects.append(contentsOf: stale)
+            }
+            if !mapped.sessions.isEmpty {
+                sessions.append(contentsOf: mapped.sessions)
+            } else if let stale = staleSessions[id] {
+                sessions.append(contentsOf: stale.map {
+                    $0.connectorStatus == connector.status
+                        ? $0
+                        : $0.v1Patched(connectorStatus: connector.status)
+                })
+            }
+        }
+        return DashboardV1Snapshot(projects: projects, sessions: sessions)
+    }
+
+    private func emitSnapshot() {
+        guard let continuation else { return }
+        let snapshot = currentSnapshot()
+        if snapshot == lastEmitted { return }
+        lastEmitted = snapshot
+        continuation.yield(snapshot)
+    }
+
+    // MARK: - Writes
+
+    func setSessionPinned(
+        sessionID: String,
+        connectorID: String,
+        pinned: Bool
+    ) async throws -> WorkbenchSessionMeta {
+        do {
+            let client = try await runtime.pool.deviceClient(for: connectorID)
+            return try await client.setSessionPinned(sessionID: sessionID, pinned: pinned)
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    func setSessionArchived(
+        sessionID: String,
+        connectorID: String,
+        archived: Bool
+    ) async throws -> WorkbenchSessionMeta {
+        do {
+            let client = try await runtime.pool.deviceClient(for: connectorID)
+            return try await client.setSessionArchived(
+                sessionID: sessionID,
+                archived: archived,
+                alsoAgent: false
+            )
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    func markSessionRead(
+        sessionID: String,
+        connectorID: String,
+        unread: Bool? = false
+    ) async throws -> WorkbenchSessionMeta {
+        do {
+            let client = try await runtime.pool.deviceClient(for: connectorID)
+            return try await client.markSessionRead(sessionID: sessionID, unread: unread)
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    func listProjectRecords(connectorID: String) async throws -> [ProjectsListResponseProjectRecord] {
+        do {
+            let client = try await runtime.pool.deviceClient(for: connectorID)
+            return try await client.listProjects(includeArchived: true).projects
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    func ensureProject(
+        connectorID: String,
+        cwd: String,
+        name: String?
+    ) async throws -> ProjectRecord {
+        do {
+            let client = try await runtime.pool.deviceClient(for: connectorID)
+            return try await client.ensureProject(cwd: cwd, name: name)
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    func updateProject(
+        connectorID: String,
+        id: String,
+        name: String?,
+        pinned: Bool?,
+        archived: Bool?
+    ) async throws -> ProjectRecord {
+        do {
+            let client = try await runtime.pool.deviceClient(for: connectorID)
+            return try await client.updateProject(
+                id: id,
+                name: name,
+                pinned: pinned,
+                archived: archived
+            )
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    func deleteProject(connectorID: String, id: String) async throws -> Bool {
+        do {
+            let client = try await runtime.pool.deviceClient(for: connectorID)
+            return try await client.deleteProject(id: id).deleted
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    private static func map(_ error: Error) -> Error {
+        if error is CancellationError { return error }
+        let message = ControlDeviceError(error).message
+        if !message.isEmpty {
+            return V2ClientFailure(kind: .rejected, message: message)
+        }
+        return V2ClientFailure(error)
+    }
+}

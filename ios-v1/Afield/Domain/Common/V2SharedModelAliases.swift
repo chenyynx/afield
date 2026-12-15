@@ -17,6 +17,9 @@ typealias V2AttachmentID = AfieldData.V2AttachmentID
 
 typealias V2ConnectorPresence = AfieldData.V2ConnectorPresence
 typealias V2SessionMeta = AfieldData.V2SessionMeta
+typealias V2Project = AfieldData.V2Project
+typealias V2ProjectSessionCounts = AfieldData.V2ProjectSessionCounts
+typealias ProjectWorkspacePath = AfieldData.ProjectWorkspacePath
 
 typealias V2TimelineItemType = AfieldData.V2TimelineItemType
 typealias V2TimelineItemStatus = AfieldData.V2TimelineItemStatus

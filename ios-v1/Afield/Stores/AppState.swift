@@ -97,6 +97,8 @@ final class AppState {
     /// bounded wait is still finishing, and a new task can be registered
     /// before the old continuation runs (P1-3).
     @ObservationIgnored private var dashboardUpdatesToken: UUID?
+    @ObservationIgnored private var dashboardV1UpdatesTask: Task<Void, Never>?
+    @ObservationIgnored private var dashboardV1UpdatesToken: UUID?
     /// Keychain is the durable source; view bodies and task identities read
     /// this copy instead of performing a Security framework round trip each time.
     @ObservationIgnored private var cachedServices: V2ClientServices?
@@ -751,6 +753,32 @@ final class AppState {
                 self.dashboardUpdatesToken = nil
             }
         }
+
+        let v1Token = UUID()
+        let dashboardV1 = services.dashboardV1
+        dashboardV1UpdatesToken = v1Token
+        dashboardV1UpdatesTask = Task { [weak self] in
+            guard let self else { return }
+            guard await services.connectivity.waitUntilOnline() else {
+                if self.cachedServices === services, self.dashboardV1UpdatesToken == v1Token {
+                    self.dashboardV1UpdatesTask = nil
+                    self.dashboardV1UpdatesToken = nil
+                }
+                return
+            }
+            let stream = await dashboardV1.updates()
+            for await snapshot in stream {
+                guard !Task.isCancelled, self.dashboardV1UpdatesToken == v1Token else { return }
+                services.dashboardRepository.applyLive(
+                    projects: snapshot.projects,
+                    sessions: snapshot.sessions
+                )
+            }
+            if self.dashboardV1UpdatesToken == v1Token {
+                self.dashboardV1UpdatesTask = nil
+                self.dashboardV1UpdatesToken = nil
+            }
+        }
     }
 
     /// Detaches the UI consumer. The directory's watch loop keeps running for
@@ -761,6 +789,9 @@ final class AppState {
         dashboardUpdatesTask?.cancel()
         dashboardUpdatesTask = nil
         dashboardUpdatesToken = nil
+        dashboardV1UpdatesTask?.cancel()
+        dashboardV1UpdatesTask = nil
+        dashboardV1UpdatesToken = nil
     }
 
     /// Applies one v1 device directory update: syncs tunnel mode hints and
@@ -799,6 +830,7 @@ final class AppState {
             DeviceConnectorMapper.connector(from: $0, accountID: services.scope.accountID)
         }
         services.dashboardRepository.applyConnectors(connectors)
+        await services.dashboardV1.setDevices(connectors)
     }
 
     /// Drops every local trace of devices removed from the account: live
@@ -1564,12 +1596,13 @@ final class AppState {
         services.agentSetup.setActive(!isInBackground)
         services.sessionReads.setActive(!isInBackground)
         services.sessionReads.onChange = { [weak self, weak services] id in
-            guard let self, let services, self.cachedServices === services,
-                  let index = self.sessions.firstIndex(where: { $0.id == id }) else { return }
-            let updated = services.sessionReads.project(self.sessions[index])
-            if self.sessions[index] != updated {
-                services.dashboardRepository.upsert([updated])
+            guard let self, let services, self.cachedServices === services else { return }
+            guard let updated = services.sessionReads.projectedMeta(for: id)
+                ?? self.sessions.first(where: { $0.id == id }) else { return }
+            if let current = self.sessions.first(where: { $0.id == id }), current == updated {
+                return
             }
+            services.dashboardRepository.upsertReadProjection([updated])
         }
         services.sessionReads.setVisibleSession(visibleSessionID?.hasPrefix("local:") == true ? nil : visibleSessionID)
         if isInBackground {

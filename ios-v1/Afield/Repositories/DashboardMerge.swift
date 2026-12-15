@@ -43,8 +43,10 @@ nonisolated enum DashboardMerge {
     static func merge(_ current: V2SessionMeta?, _ incoming: V2SessionMeta,
                       reconcile: (V2SessionMeta) -> V2SessionMeta) -> V2SessionMeta {
         var value = current.map { $0.updatedSeq > incoming.updatedSeq ? $0 : incoming } ?? incoming
-        value.lastReadSeq = max(current?.lastReadSeq ?? 0, incoming.lastReadSeq)
-        if value.lastReadSeq >= value.latestTurnEndSeq { value.unread = false }
+        if incoming.takeoverSupported != false {
+            value.lastReadSeq = max(current?.lastReadSeq ?? 0, incoming.lastReadSeq)
+            if value.lastReadSeq >= value.latestTurnEndSeq { value.unread = false }
+        }
         return reconcile(value)
     }
 

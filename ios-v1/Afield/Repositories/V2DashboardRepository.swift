@@ -1,3 +1,4 @@
+import AfieldClientCore
 import AfieldData
 import Foundation
 import Observation
@@ -55,7 +56,11 @@ final class V2DashboardRepository {
     func restoreCache() async {
         guard let localStore, let value = await localStore.dashboard(), isValid, !hasLoaded else { return }
         connectors = value.connectors; projects = value.projects; sessions = value.sessions.map(reconcile)
-        hasLoaded = true; isFresh = false; onChange?()
+        hasLoaded = true; isFresh = false
+        if let v1 = service.v1 {
+            await v1.seedCached(projects: projects, sessions: sessions)
+        }
+        onChange?()
     }
     func flushCache() async {
         persistenceTask?.cancel(); persistenceTask = nil
@@ -83,7 +88,7 @@ final class V2DashboardRepository {
         isLoading = true; error = nil; changed(persist: false)
         defer { isLoading = false; changed(persist: false) }
         do {
-            let data = try await service.load()
+            let data = try await service.load(cachedProjects: projects, cachedSessions: sessions)
             guard isValid, revision == generation, !Task.isCancelled else { return }
             apply(connectors: data.connectors, projects: data.projects, sessions: data.sessions)
         } catch {
@@ -113,6 +118,18 @@ final class V2DashboardRepository {
         if !hasLoaded { hasLoaded = true }
         if !isFresh { isFresh = true }
         if error != nil { error = nil }
+    }
+
+    /// Applies a live v1 dashboard snapshot without re-reading the device
+    /// directory. Keeps the same merge/read-coordinator/library ingest path as
+    /// a pull-to-refresh.
+    func applyLive(projects incomingProjects: [V2Project], sessions incomingSessions: [V2SessionMeta]) {
+        guard isValid else { return }
+        apply(connectors: connectors, projects: incomingProjects, sessions: incomingSessions)
+    }
+
+    func sessionMeta(id: V2SessionID) -> V2SessionMeta? {
+        sessions.first { $0.id == id }
     }
 
     private func apply(connectors: [V2Connector], projects: [V2Project], sessions incoming: [V2SessionMeta]) {
@@ -171,6 +188,43 @@ final class V2DashboardRepository {
         let requestID = UUID()
         let task = Task { [weak self] () -> Bool in
             guard let self else { return false }
+            if self.service.v1 != nil {
+                var mappedByConnector: [String: [V2Project]] = [:]
+                var succeeded: Set<V2ConnectorID> = []
+                let mapper = AapDashboardMapper()
+                for connector in self.connectors where connector.status == .online {
+                    do {
+                        let records = try await self.service.listProjectRecords(connectorID: connector.id)
+                        mappedByConnector[connector.id] = records.filter { !$0.archived }.map {
+                            mapper.mapProject(
+                                $0,
+                                connectorID: connector.id,
+                                accountID: self.service.accountID,
+                                sessions: self.sessions
+                            )
+                        }
+                        succeeded.insert(connector.id)
+                    } catch is CancellationError {
+                        return false
+                    } catch {
+                        continue
+                    }
+                }
+                guard self.isValid, self.projectGeneration == revision, !Task.isCancelled else { return false }
+                if !succeeded.isEmpty {
+                    let kept = self.projects.filter { !succeeded.contains($0.connectorId) }
+                    let refreshed = self.connectors.filter { succeeded.contains($0.id) }.flatMap {
+                        mappedByConnector[$0.id] ?? []
+                    }
+                    self.generation += 1
+                    self.projects = kept + refreshed
+                    self.error = nil
+                    self.changed()
+                    self.onMutation?(.replaceProjects(self.projects))
+                    return true
+                }
+                return false
+            }
             do {
                 let response = try await service.projectAPI.list()
                 guard isValid, projectGeneration == revision, !Task.isCancelled else { return false }
@@ -212,6 +266,31 @@ final class V2DashboardRepository {
         generation += 1; mergeSessions(values); changed(); refreshMissingProjects()
         onMutation?(.upsertSessions(values))
     }
+
+    /// Applies a locally projected read state without treating it as new
+    /// authoritative device metadata (the read coordinator keeps the
+    /// authoritative `unread`/ack state and re-projects on failure/revert).
+    func upsertReadProjection(_ values: [V2SessionMeta]) {
+        guard isValid, !values.isEmpty else { return }
+        generation += 1
+        sessions = DashboardMerge.upsert(held: sessions, incoming: values, reconcile: { $0 })
+        changed()
+        onMutation?(.upsertSessions(values))
+    }
+
+    func setSessionPinned(sessionId: V2SessionID, pinned: Bool) async throws -> V2SessionMeta {
+        try requireWritable()
+        return try await service.setSessionPinned(sessionId: sessionId, pinned: pinned)
+    }
+
+    func setSessionsArchived(sessionIds: [V2SessionID], archived: Bool) async throws -> [V2SessionMeta] {
+        try requireWritable()
+        return if archived {
+            try await service.archive(sessionIds: sessionIds)
+        } else {
+            try await service.unarchive(sessionIds: sessionIds)
+        }
+    }
     func removeLocalSession(_ id: String) {
         guard id.hasPrefix("local:") else { return }
         sessions.removeAll { $0.id == id }; changed()
@@ -227,18 +306,31 @@ final class V2DashboardRepository {
     }
 
     /// Replaces the connector list from the v1 Control device directory. The
-    /// project/session lists stay untouched; device removals go through
+    /// project/session lists stay untouched except for presence stamps on the
+    /// affected device's session rows; device removals go through
     /// `removeConnector` first so their rows are pruned with them.
     func applyConnectors(_ values: [V2Connector]) {
         guard isValid else { return }
         let connectorsChanged = connectors != values
         if connectorsChanged { generation += 1; connectors = values }
+        var statusUpdated: [V2SessionMeta] = []
+        let statusByID = Dictionary(uniqueKeysWithValues: values.map { ($0.id, $0.status) })
+        for index in sessions.indices {
+            let meta = sessions[index]
+            guard let status = statusByID[meta.connectorId], meta.connectorStatus != status else { continue }
+            let updated = meta.v1Patched(connectorStatus: status)
+            sessions[index] = updated
+            statusUpdated.append(updated)
+        }
         let stateChanged = !hasLoaded || !isFresh || error != nil
         if !hasLoaded { hasLoaded = true }
         if !isFresh { isFresh = true }
         if error != nil { error = nil }
-        if connectorsChanged || stateChanged { changed(persist: connectorsChanged) }
+        if connectorsChanged || stateChanged || !statusUpdated.isEmpty {
+            changed(persist: connectorsChanged || !statusUpdated.isEmpty)
+        }
         if connectorsChanged { onMutation?(.replaceConnectors(values)) }
+        if !statusUpdated.isEmpty { onMutation?(.upsertSessions(statusUpdated)) }
     }
     func removeConnector(_ id: String) {
         guard isValid else { return }
@@ -250,17 +342,61 @@ final class V2DashboardRepository {
 
     func createProject(name: String, connectorID: String, path: String, reusing projectID: String? = nil) async throws -> V2Project {
         try requireWritable()
-        guard connectors.contains(where: { $0.id == connectorID && $0.status == .online }) else { throw URLError(.notConnectedToInternet) }
+        guard let connector = connectors.first(where: { $0.id == connectorID && $0.status == .online }) else {
+            throw URLError(.notConnectedToInternet)
+        }
+        let os = connector.deviceOs
+        guard let key = ProjectWorkspacePath.key(path, deviceOS: os) else {
+            throw V2BusinessError.workspaceFilesUnavailable(message: String(localized: "请输入设备上的完整绝对路径。"))
+        }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if service.v1 != nil {
+            let records = try await service.listProjectRecords(connectorID: connectorID)
+            try requireWritable()
+            guard connectors.contains(where: { $0.id == connectorID && $0.status == .online }) else {
+                throw URLError(.notConnectedToInternet)
+            }
+            let mapper = AapDashboardMapper()
+            let mapped = records.filter { !$0.archived }.map {
+                mapper.mapProject($0, connectorID: connectorID, accountID: service.accountID, sessions: sessions)
+            }
+            if let existing = records.first(where: {
+                !$0.cwd.isEmpty && ProjectWorkspacePath.key($0.cwd, deviceOS: os) == key
+            }) {
+                let existingProject = mapper.mapProject(existing, connectorID: connectorID, accountID: service.accountID, sessions: sessions)
+                if !existing.archived, existing.name != name, existing.id != projectID {
+                    throw ProjectReuseRequired(project: existingProject)
+                }
+                let updated = try await service.updateProject(
+                    connectorID: connectorID,
+                    id: existing.id,
+                    name: name.isEmpty ? existing.name : name,
+                    pinned: nil,
+                    archived: false
+                )
+                try requireValid()
+                let project = mapper.mapProject(updated, connectorID: connectorID, accountID: service.accountID, sessions: sessions)
+                upsertProject(project)
+                await refreshProjects()
+                return project
+            }
+            let available = ProjectWorkspacePath.availableName(name, projects: mapped)
+            let created = try await service.ensureProject(
+                connectorID: connectorID,
+                cwd: path.trimmingCharacters(in: .whitespacesAndNewlines),
+                name: available
+            )
+            try requireValid()
+            let project = mapper.mapProject(created, connectorID: connectorID, accountID: service.accountID, sessions: sessions)
+            upsertProject(project)
+            await refreshProjects()
+            return project
+        }
         let latest = try await service.projectAPI.list()
         try requireWritable()
         guard connectors.contains(where: { $0.id == connectorID && $0.status == .online }) else { throw URLError(.notConnectedToInternet) }
         projects = latest.projects; changed()
         onMutation?(.replaceProjects(latest.projects))
-        let os = connectors.first { $0.id == connectorID }?.deviceOs
-        guard let key = ProjectWorkspacePath.key(path, deviceOS: os) else {
-            throw V2BusinessError.workspaceFilesUnavailable(message: String(localized: "请输入设备上的完整绝对路径。"))
-        }
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let existing = latest.projects.first { $0.connectorId == connectorID && ProjectWorkspacePath.key($0.workspacePath, deviceOS: os) == key }
         if let existing, existing.name != name, existing.id != projectID {
             throw ProjectReuseRequired(project: existing)
@@ -277,12 +413,57 @@ final class V2DashboardRepository {
     }
     func updateProject(_ id: String, name: String? = nil, pinned: Bool? = nil) async throws {
         try requireWritable()
+        if service.v1 != nil {
+            guard let project = projects.first(where: { $0.id == id }) else {
+                throw V2ClientFailure(kind: .unavailable, message: String(localized: "项目不存在或已删除。"))
+            }
+            let updated = try await service.updateProject(
+                connectorID: project.connectorId,
+                id: id,
+                name: name,
+                pinned: pinned,
+                archived: nil
+            )
+            try requireValid()
+            let mapped = AapDashboardMapper().mapProject(
+                updated,
+                connectorID: project.connectorId,
+                accountID: service.accountID,
+                sessions: sessions
+            )
+            upsertProject(mapped)
+            await refreshProjects()
+            return
+        }
         let response = try await service.projectAPI.update(id, .init(name: name, pinned: pinned))
         try requireValid(); upsertProject(response.project)
         await refreshProjects()
     }
     func deleteProject(_ id: String) async throws {
         try requireWritable()
+        if service.v1 != nil {
+            guard let project = projects.first(where: { $0.id == id }) else {
+                throw V2ClientFailure(kind: .unavailable, message: String(localized: "项目不存在或已删除。"))
+            }
+            if sessions.contains(where: { $0.projectId == id && $0.hidden != true }) {
+                throw V2ClientFailure(kind: .rejected, message: String(localized: "只有没有会话的项目可以删除。"))
+            }
+            let deleted = try await service.deleteProject(connectorID: project.connectorId, id: id)
+            try requireValid()
+            guard deleted else {
+                throw V2ClientFailure(kind: .unavailable, message: String(localized: "项目不存在或已删除。"))
+            }
+            generation += 1; projectGeneration += 1; projects.removeAll { $0.id == id }
+            var detached: [V2SessionMeta] = []
+            for index in sessions.indices where sessions[index].projectId == id {
+                sessions[index].projectId = nil
+                detached.append(sessions[index])
+            }
+            changed(); await refreshProjects()
+            onMutation?(.deleteProject(id))
+            if !detached.isEmpty { onMutation?(.upsertSessions(detached)) }
+            return
+        }
         try await service.projectAPI.delete(id)
         try requireValid()
         generation += 1; projectGeneration += 1; projects.removeAll { $0.id == id }
@@ -297,6 +478,28 @@ final class V2DashboardRepository {
     }
     func archiveProject(_ id: String, archived: Bool) async throws {
         try requireWritable()
+        if let v1 = service.v1 {
+            guard projects.contains(where: { $0.id == id }) else {
+                throw V2ClientFailure(kind: .unavailable, message: String(localized: "项目不存在或已删除。"))
+            }
+            let targets = sessions.filter { $0.projectId == id && $0.archived == !archived }
+            if !targets.isEmpty {
+                var updated: [V2SessionMeta] = []
+                updated.reserveCapacity(targets.count)
+                for meta in targets {
+                    let receipt = try await v1.setSessionArchived(
+                        sessionID: meta.id,
+                        connectorID: meta.connectorId,
+                        archived: archived
+                    )
+                    updated.append(meta.applyingWorkbenchMeta(receipt))
+                }
+                try requireValid()
+                upsert(updated)
+            }
+            await refreshProjects()
+            return
+        }
         let response = try await service.projectAPI.archiveSessions(id, archived: archived)
         try requireValid(); upsert(response.sessions)
         // Counts and manuallyCreated are server-owned and can change on archive-all.
