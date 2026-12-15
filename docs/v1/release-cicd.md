@@ -156,7 +156,7 @@ iOS v1 依赖 Xcode 26/27 SDK（原生 Liquid Glass），因此由具备 Apple D
 
 - 产物：Artifact `afield-ios-v1-unsigned-ipa`（带 dSYM），并更新 GitHub Release（默认 tag `ios-v1-unsigned`，文件名带分支、构建号 `b<run_number>` 与短 SHA）。
 - Bundle ID 默认保持项目值 `com.afield.app`；修改 Bundle ID 是重签工具（KSign 等）的签名选项。仅当构建本身需要另一个 `PRODUCT_BUNDLE_IDENTIFIER`（例如让 `BGTaskSchedulerPermittedIdentifiers` 的前缀与签名目标一致）时，才传 `bundle_id` 输入。
-- Release 构建强制要求 `web-v1/out-mobile` 嵌入包，workflow 会先安装 `web-v1` 依赖并执行 `AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build`。
+- 当前 Xcode 工程没有扩展 target 或 WebBundle copy phase；workflow 只打包 `xcodebuild` 实际产出的 `Payload/Afield.app`。首次运行失败于打包脚本里硬性要求 `WebBundle/index.html`（该文件并未被工程复制），已移除该断言。
 
 ### 生产环境 `server-v1` APNs 推送配置（启用离线通知与灵动岛后台更新）
 
