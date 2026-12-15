@@ -2,7 +2,6 @@ import Foundation
 
 struct V2APIClient {
     let serverURL: URL
-    let account: V2AccountAPI
     let connectors: V2ConnectorAPI
     let projects: V2ProjectAPI
     let sessions: V2SessionAPI
@@ -45,7 +44,6 @@ struct V2APIClient {
             tokenProvider: tokenProvider
         )
         self.transport = transport
-        account = V2AccountAPI(transport: transport)
         connectors = V2ConnectorAPI(transport: transport)
         projects = V2ProjectAPI(transport: transport)
         sessions = V2SessionAPI(transport: transport)

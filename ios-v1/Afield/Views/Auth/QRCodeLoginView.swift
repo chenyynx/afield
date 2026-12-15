@@ -1,3 +1,4 @@
+import AfieldClientCore
 import SwiftUI
 
 struct QRCodeLoginView: View {

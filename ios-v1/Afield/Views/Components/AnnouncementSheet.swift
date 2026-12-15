@@ -21,7 +21,7 @@ private struct AnnouncementGate: ViewModifier {
 
     private var target: URL? {
         guard route != .loading else { return nil }
-        return server ?? URL(string: ManualLoginView.cloudServer)?.normalizedServerURL()
+        return server ?? URL(string: ManualLoginView.cloudServer)
     }
 
     private var checkKey: String {

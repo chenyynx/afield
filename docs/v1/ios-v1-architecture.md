@@ -229,11 +229,13 @@ flowchart TB
 
 ### 5.2 认证与多服务器管理
 
-1. 登录前先调 `GET /auth/config` 探测 `auth_mode`（`local` | `oidc`）和 OAuth 配置；
-2. `local` 模式调用 `POST /auth/login`（带 `client_id` 与 `client_platform: "ios"`）；
-3. `oidc` 模式调用 `GET /auth/oauth/start?redirect_uri=afield://auth/callback`，拉起 `ASWebAuthenticationSession` 完成认证，收到回调后调 `POST /auth/oauth/callback` 换取双 Token；
-4. `access_token` 仅存内存，`refresh_token` 与本机持久化 `client_id` 存入 Keychain（按 `server_url` 隔离）；
-5. 全局 `actor AuthSession` 维护单飞（single-flight）刷新队列：遇到 401 或 Router Token 过期时合并并发刷新请求，只有明确收到服务端 401/吊销才退回登录页，网络抖动绝不误踢下线。
+1. 登录前先调 `GET /auth/config` 探测 `auth_mode`（`local` | `oidc`）、`oauth_enabled` 与 `oidc` 配置；控制面地址保留部署路径（云默认 `https://afield.pipicore.cn/api/control`）；
+2. `local` 模式：`POST /auth/login`（账密，带 `client_id` 与 `client_platform: "ios"`）；服务端配置了 OAuth provider 时走 `GET /auth/oauth/start?redirect_uri=afield://auth/callback` → `ASWebAuthenticationSession` → `POST /auth/oauth/callback` 换双 Token；未配置 provider 时走 RFC 8628 设备流（`POST /auth/device/start` → 浏览器打开 `<web_origin>/claim` 确认 → 轮询 `POST /auth/device/poll`）；
+3. `oidc` 模式：App 直接对 OIDC Provider 走 PKCE（`GET /auth/config` 的 `oidc.authorization_endpoint` / `token_endpoint`，回调 `afield://auth/oidc/callback`），再用 IdP access token 调 `GET /auth/me`；刷新直接打 IdP `token_endpoint` 并持久化轮转后的 refresh token；设备流与扫码登录在 `oidc` 模式下同样可用（上游登录由 web 端完成）；
+4. 扫码登录使用 v3 二维码（`serverUrl`/`userId`/`loginToken`）：`POST /auth/mobile-login/request` 返回 `request_secret`，后续 `status` 与 `exchange` 必须携带；
+5. `access_token` 仅存内存；`refresh_token`、`auth_mode` 与（直连 OIDC 会话的）`oidc_token_endpoint`/`oidc_client_id` 连同本机持久化 `client_id` 存入 Keychain（`dev.afield.v1`，按 `server_url` 隔离）；
+6. 全局 `actor AuthSession` 维护单飞（single-flight）刷新队列：合并并发刷新请求，只有明确收到刷新端点 401/吊销才清空本地并通过 `.authCleared` 事件退回登录页，网络抖动绝不误踢下线；
+7. 旧 v2 安装的 Keychain 只有 access token、没有 refresh token：升级后清除旧 token 并强制重新登录（不做透明迁移）。
 
 ### 5.3 E2EE 绿锁与 Commit-Reveal 8 位 SAS 配对
 

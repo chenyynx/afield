@@ -1,15 +1,10 @@
 import CryptoKit
 import Foundation
 
-/// Small launch metadata only. Credentials remain in Keychain; the fingerprint
-/// prevents a cached profile being used with another login's saved token.
+/// Launch navigation metadata only (selection/panes). The signed-in profile
+/// and credentials live in the shared v1 AuthSession's persisted session.
 @MainActor
 final class V2RestorationStore {
-    private struct Login: Codable {
-        let server: URL
-        let credentialFingerprint: String
-        let profile: AuthMe
-    }
     /// Versioned envelope for the tab shell state. A plain payload would make
     /// a future layout change decode half-way into a mixed state; the version
     /// lets the reader reject unknown layouts wholesale and start clean.
@@ -48,19 +43,6 @@ final class V2RestorationStore {
     private let loginKey = "afield.native.restoration.login.v1"
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    func profile(server: URL, token: String) -> AuthMe? {
-        // Compare normalized origins: a snapshot written before the URL fix may
-        // still carry an upper-case scheme or `user:password@`. Matching it lets
-        // the first save rewrite that snapshot without the credentials.
-        guard let data = defaults.data(forKey: loginKey), let login = try? JSONDecoder().decode(Login.self, from: data),
-              login.server.normalizedV2ServerURL() == server.normalizedV2ServerURL(),
-              login.credentialFingerprint == Self.digest(token) else { return nil }
-        return login.profile
-    }
-    func save(profile: AuthMe, server: URL, token: String) {
-        let login = Login(server: server.normalizedV2ServerURL(), credentialFingerprint: Self.digest(token), profile: profile)
-        if let data = try? JSONEncoder().encode(login) { defaults.set(data, forKey: loginKey) }
-    }
     func selection(in scope: V2ClientScope) -> ChatShellSelection {
         guard let data = defaults.data(forKey: key(scope)) else { return .newSession }
         return (try? JSONDecoder().decode(ChatShellSelection.self, from: data)) ?? .newSession

@@ -681,6 +681,25 @@ struct AuthSessionTests {
             try OAuthCallbackParser.parse(wrongPath, expectedState: "s1", host: "auth", path: "/callback")
         }
     }
+
+    @Test func serverOAuthStartPercentEncodesRedirectURI() async throws {
+        defer { StubURLProtocol.reset() }
+        let (session, _) = makeSession { request in
+            #expect(request.method == "GET")
+            #expect(request.path == "/api/control/auth/oauth/start")
+            let components = URLComponents(url: request.url, resolvingAgainstBaseURL: false)
+            #expect(components?.percentEncodedQuery == "redirect_uri=afield%3A%2F%2Fauth%2Fcallback")
+            let redirect = (components?.queryItems ?? []).first { $0.name == "redirect_uri" }?.value
+            #expect(redirect == "afield://auth/callback")
+            return .init(json: [
+                "authorize_url": "https://provider.example.test/authorize?state=abc",
+                "state": "abc",
+            ])
+        }
+        let started = try await session.startOAuthLogin(serverURL: controlBase, redirectURI: "afield://auth/callback")
+        #expect(started.state == "abc")
+        #expect(started.authorizeURL == "https://provider.example.test/authorize?state=abc")
+    }
 }
 
 private final class CounterBox: @unchecked Sendable {

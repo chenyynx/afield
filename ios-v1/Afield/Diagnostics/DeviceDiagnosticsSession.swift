@@ -18,34 +18,18 @@ nonisolated struct DeviceLogDevice: Sendable, Hashable, Identifiable {
     }
 }
 
-/// Short-lived bridge that lets the diagnostics screens use AfieldClientCore's
-/// tunnel and `afield.v1.Logs` before the app-wide auth migration (slice F).
-/// The token stays in memory; the identity/trust stores use the core Keychain
-/// service so pairing survives future auth migration.
+/// Diagnostics view over the shared v1 session runtime: owner devices from
+/// `afield.v1.Control` and per-device logs over the shared tunnel pool.
 actor DeviceDiagnosticsSession {
-    private struct Core {
-        let auth: AuthSession
-        let control: ControlPlaneClient
-        let pool: DeviceTunnelPool
-    }
+    private let runtime: V1SessionRuntime
 
-    private let serverURL: URL
-    private let accessToken: String
-    private let userID: String
-    private let displayName: String?
-    private var core: Core?
-
-    init(serverURL: URL, accessToken: String, userID: String, displayName: String?) {
-        self.serverURL = serverURL
-        self.accessToken = accessToken
-        self.userID = userID
-        self.displayName = displayName
+    init(runtime: V1SessionRuntime) {
+        self.runtime = runtime
     }
 
     func listDevices() async throws -> [DeviceLogDevice] {
-        let core = try await makeCore()
-        let devices = try await core.control.listDevices()
-        await core.pool.updateModeHints(devices)
+        let devices = try await runtime.control.listDevices()
+        await runtime.pool.updateModeHints(devices)
         return devices
             .filter { !$0.isShared }
             .map {
@@ -64,54 +48,7 @@ actor DeviceDiagnosticsSession {
     }
 
     func logsSource(for deviceID: String) async throws -> LogsClientDeviceLogsSource {
-        let core = try await makeCore()
-        let client = try await core.pool.logsClient(for: deviceID)
+        let client = try await runtime.pool.logsClient(for: deviceID)
         return LogsClientDeviceLogsSource(client: client)
-    }
-
-    private func makeCore() async throws -> Core {
-        if let core { return core }
-        let keychain = AfieldClientCore.KeychainStore()
-        let identity = ClientIdentityStore(store: keychain)
-        let trust = TrustStore(store: keychain)
-        let auth = AuthSession(store: MemorySecretStore(), identity: identity)
-        let user = UserView(
-            id: userID.isEmpty ? "unknown" : userID,
-            email: "",
-            displayName: displayName
-        )
-        let response = AuthTokenResponse(
-            user: user,
-            accessToken: accessToken,
-            refreshToken: nil,
-            expiresIn: Self.accessTokenTTL(accessToken)
-        )
-        _ = try await auth.completeTokenLogin(serverURL: serverURL.absoluteString, response: response)
-        let control = ControlPlaneClient(auth: auth)
-        let pool = DeviceTunnelPool(issuer: control, trust: trust, identity: identity)
-        await pool.setClientUserName(displayName)
-        let created = Core(auth: auth, control: control, pool: pool)
-        self.core = created
-        return created
-    }
-
-    /// Legacy app sessions carry only an access token. Read the JWT expiry so
-    /// AuthSession returns it while valid instead of treating it as fresh for
-    /// an arbitrary window; without a readable exp fall back to the server's
-    /// one-hour default.
-    private nonisolated static func accessTokenTTL(_ token: String, now: Date = Date()) -> Int {
-        let parts = token.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 3 else { return 3600 }
-        var payload = String(parts[1])
-            .replacingOccurrences(of: "-", with: "+")
-            .replacingOccurrences(of: "_", with: "/")
-        while payload.count % 4 != 0 {
-            payload.append("=")
-        }
-        guard let data = Data(base64Encoded: payload),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let exp = (object["exp"] as? NSNumber)?.doubleValue else { return 3600 }
-        let remaining = exp - now.timeIntervalSince1970
-        return max(60, Int(remaining))
     }
 }

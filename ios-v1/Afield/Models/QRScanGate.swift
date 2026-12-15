@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 
 /// Why a scanned QR code was rejected, before any network work happens.
@@ -8,6 +9,10 @@ enum QRLoginCodeError: Error, Equatable {
 }
 
 extension MobileLoginPayload {
+    /// View-facing legacy spellings kept so the frozen QR screens did not need edits.
+    var webUrl: String { serverURL }
+    var userId: String { userID }
+
     /// Validates a scanned QR payload without touching the camera or the UI.
     /// The scanner reports any QR code it sees, so a foreign or malformed code
     /// must fail here with a reason the login screen can word for the user.
@@ -20,8 +25,11 @@ extension MobileLoginPayload {
         guard decoded.type == "afield.mobile-login" else {
             return .failure(.wrongType)
         }
-        guard decoded.version == 1 else {
+        guard decoded.version == 3 || decoded.version == 1 else {
             return .failure(.wrongVersion)
+        }
+        guard decoded.isSupportedMobileLoginCode else {
+            return .failure(.invalidJSON)
         }
         return .success(decoded)
     }

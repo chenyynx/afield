@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 import Synchronization
 
@@ -20,4 +21,18 @@ nonisolated final class MutableAuthTokenProvider: AuthTokenProvider {
     init(token: String) { self.token = Mutex(token) }
     func update(_ token: String?) { self.token.withLock { $0 = token } }
     func accessToken() async throws -> String? { token.withLock { $0 } }
+}
+
+/// Bridges the legacy v2 transport onto the shared v1 AuthSession so its
+/// requests receive single-flight refreshed tokens instead of a frozen string.
+nonisolated struct AuthSessionTokenProvider: AuthTokenProvider {
+    let auth: AuthSession
+
+    func accessToken() async throws -> String? {
+        do {
+            return try await auth.validAccessToken()
+        } catch let error as ControlHTTPError where error.isAuthFailure {
+            throw HTTPError.unauthorized
+        }
+    }
 }

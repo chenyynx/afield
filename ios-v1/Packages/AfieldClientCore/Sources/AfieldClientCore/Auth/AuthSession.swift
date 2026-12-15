@@ -704,13 +704,14 @@ public actor AuthSession {
     // MARK: - Helpers
 
     private func postForm(_ url: URL, fields: [(String, String)]) async throws -> (Data, HTTPURLResponse) {
-        var components = URLComponents()
-        components.queryItems = fields.map { URLQueryItem(name: $0.0, value: $0.1) }
+        let encoded = fields
+            .map { FormURLEncoding.encode($0.0) + "=" + FormURLEncoding.encode($0.1) }
+            .joined(separator: "&")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.httpBody = components.percentEncodedQuery?.data(using: .utf8)
+        request.httpBody = Data(encoded.utf8)
         let data: Data
         let response: URLResponse
         do {

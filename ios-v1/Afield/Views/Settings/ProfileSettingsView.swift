@@ -74,10 +74,12 @@ struct ProfileSettingsView: View {
                                           title: String(localized: "Email"),
                                           value: me.email,
                                           destination: AccountIdentitySettingsView(mode: .email, draft: $drafts.email))
-                    SettingsRowDivider()
-                    SettingsNavigationRow(icon: "anthropicon.key",
-                                          title: String(localized: "Password"),
-                                          destination: PasswordSettingsView(draft: $drafts.password))
+                    if appState.supportsPasswordChange {
+                        SettingsRowDivider()
+                        SettingsNavigationRow(icon: "anthropicon.key",
+                                              title: String(localized: "Password"),
+                                              destination: PasswordSettingsView(draft: $drafts.password))
+                    }
                 }
             }
         }

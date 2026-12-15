@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 
 enum UserRole: String, Codable, Hashable {
@@ -5,7 +6,9 @@ enum UserRole: String, Codable, Hashable {
     case member
 }
 
-struct AuthConfig: Decodable {
+/// App-facing account settings view of the control plane's AuthConfigResponse.
+struct AuthConfig {
+    let authMode: String
     let needsBootstrap: Bool
     let emailVerificationRequired: Bool
     let registrationOpen: Bool
@@ -16,30 +19,19 @@ struct AuthConfig: Decodable {
     let serverTime: String
 }
 
-struct AuthResponse: Codable, Hashable {
-    let userId: String
-    let email: String?
-    let displayName: String
-    let emailVerified: Bool
-    let role: UserRole
-    let accessToken: String
-    let tokenType: String?
-    let serverTime: String
-}
-
-struct OAuthTokenResponse: Decodable, Hashable {
-    let accessToken: String
-    let tokenType: String
-    let expiresIn: Int
-    let scope: String
-    let refreshToken: String?
-
-    enum CodingKeys: String, CodingKey {
-        case accessToken = "access_token"
-        case tokenType = "token_type"
-        case expiresIn = "expires_in"
-        case scope
-        case refreshToken = "refresh_token"
+extension AuthConfig {
+    init(core: AfieldClientCore.AuthConfigResponse) {
+        self.init(
+            authMode: core.authMode,
+            needsBootstrap: core.needsBootstrap,
+            emailVerificationRequired: core.emailVerificationRequired ?? false,
+            registrationOpen: core.registrationOpen,
+            oauthRegistrationOpen: core.oauthRegistrationOpen ?? false,
+            oauthEnabled: core.oauthEnabled,
+            oauthProviderLabel: core.oauthProviderLabel,
+            setupTokenExpiresAt: core.setupTokenExpiresAt,
+            serverTime: core.serverTime
+        )
     }
 }
 
@@ -58,6 +50,21 @@ struct AuthMe: Codable, Equatable {
     }
 }
 
+extension AuthMe {
+    init(user: UserView) {
+        self.init(
+            userId: user.id,
+            email: (user.email.isEmpty ? nil : user.email),
+            displayName: user.displayName ?? user.label,
+            emailVerified: user.emailVerified ?? false,
+            role: UserRole(rawValue: user.role ?? "") ?? .member,
+            disabled: user.disabled ?? false,
+            avatar: user.avatarURL,
+            serverTime: ISO8601DateFormatter().string(from: Date())
+        )
+    }
+}
+
 struct PublicAnnouncement: Decodable, Equatable, Identifiable {
     let markdown: String
     let publishedAt: String
@@ -70,63 +77,5 @@ struct PublicAnnouncement: Decodable, Equatable, Identifiable {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
-    }
-}
-
-struct PublicAnnouncementResponse: Decodable {
-    let announcement: PublicAnnouncement?
-}
-
-struct HealthResponse: Decodable {
-    let status: String
-    let serverTime: String
-}
-
-struct MobileLoginPayload: Decodable, Hashable {
-    let type: String
-    let version: Int
-    let webUrl: String
-    let userId: String
-    let loginToken: String
-    let expiresAt: String
-}
-
-struct MobileLoginRequest: Encodable {
-    let userId: String
-    let loginToken: String
-    let deviceName: String?
-}
-
-struct MobileLoginExchangeRequest: Encodable {
-    let userId: String
-    let loginToken: String
-}
-
-struct MobileLoginStatusRequest: Encodable {
-    let loginToken: String
-}
-
-struct MobileLoginExchangeResponse: Decodable {
-    let auth: AuthResponse
-    let refreshToken: String
-    let expiresAt: String
-    let serverTime: String
-}
-
-struct MobileLoginStatusResponse: Decodable {
-    let status: String
-    let userId: String?
-    let deviceName: String?
-    let expiresAt: String?
-    let requestedAt: String?
-    let approvedAt: String?
-    let serverTime: String
-}
-
-struct APIErrorResponse: Decodable {
-    let detail: JSONValue
-
-    var message: String {
-        return detail.displayString
     }
 }

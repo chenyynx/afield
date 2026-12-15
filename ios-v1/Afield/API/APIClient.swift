@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 
 enum APIClientError: LocalizedError {
@@ -20,183 +21,57 @@ enum APIClientError: LocalizedError {
     }
 }
 
+/// Small public-endpoint helper for the sign-in screen (announcements).
+/// Authenticated account calls live on AfieldClientCore's AuthSession.
 struct APIClient {
     let serverURL: URL
-    var session: URLSession = Self.authenticationSession
-    private static let authenticationSession: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.waitsForConnectivity = true
-        config.timeoutIntervalForRequest = 30
-        config.timeoutIntervalForResource = 90
-        return URLSession(configuration: config)
-    }()
 
     init(serverURL: URL) {
-        self.serverURL = serverURL.normalizedServerURL()
-    }
-
-    func health() async throws -> HealthResponse {
-        try await request("/health")
-    }
-
-    func authConfig() async throws -> AuthConfig {
-        try await request("/auth/config")
-    }
-
-    func login(email: String, password: String) async throws -> AuthResponse {
-        try await request(
-            "/auth/login",
-            method: "POST",
-            body: ["email": email.trimmingCharacters(in: .whitespacesAndNewlines), "password": password],
-        )
+        self.serverURL = serverURL
     }
 
     /// Public, unauthenticated; returns nil when the server has no enabled announcement.
     func announcement() async throws -> PublicAnnouncement? {
-        let response: PublicAnnouncementResponse = try await request("/announcement")
-        return response.announcement.flatMap { value in
-            value.markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || value.publishedDate == nil ? nil : value
-        }
-    }
-
-    func me(token: String) async throws -> AuthMe {
-        try await request("/auth/me", token: token)
-    }
-
-    func oauthToken(code: String, codeVerifier: String) async throws -> OAuthTokenResponse {
-        guard let url = URL(string: v2APIPath("/oauth/token"), relativeTo: serverURL)?.absoluteURL else {
-            throw APIClientError.invalidResponse
-        }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        var body = URLComponents()
-        body.queryItems = [
-            URLQueryItem(name: "grant_type", value: "authorization_code"),
-            URLQueryItem(name: "code", value: code),
-            URLQueryItem(name: "client_id", value: "afield-mobile"),
-            URLQueryItem(name: "redirect_uri", value: "afield://oauth/callback"),
-            URLQueryItem(name: "code_verifier", value: codeVerifier),
-        ]
-        request.httpBody = body.percentEncodedQuery?.data(using: .utf8)
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw APIClientError.invalidResponse
-        }
-        guard 200..<300 ~= http.statusCode else {
-            let detail = (try? JSONDecoder().decode(APIErrorResponse.self, from: data).message)
-                ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
-            throw APIClientError.server(status: http.statusCode, detail: detail)
-        }
-        return try JSONDecoder().decode(OAuthTokenResponse.self, from: data)
-    }
-
-    func requestMobileLogin(payload: MobileLoginPayload, deviceName: String) async throws -> MobileLoginStatusResponse {
-        try await request(
-            "/auth/mobile-login/request",
-            method: "POST",
-            body: MobileLoginRequest(
-                userId: payload.userId,
-                loginToken: payload.loginToken,
-                deviceName: deviceName,
-            ),
-        )
-    }
-
-    func mobileLoginStatus(payload: MobileLoginPayload) async throws -> MobileLoginStatusResponse {
-        try await request(
-            "/auth/mobile-login/status",
-            method: "POST",
-            body: MobileLoginStatusRequest(loginToken: payload.loginToken),
-        )
-    }
-
-    func exchangeMobileLogin(payload: MobileLoginPayload) async throws -> MobileLoginExchangeResponse {
-        try await request(
-            "/auth/mobile-login/exchange",
-            method: "POST",
-            body: MobileLoginExchangeRequest(
-                userId: payload.userId,
-                loginToken: payload.loginToken,
-            ),
-        )
-    }
-
-    private func request<Response: Decodable>(
-        _ path: String,
-        method: String = "GET",
-        body: Encodable? = nil,
-        token: String? = nil,
-    ) async throws -> Response {
-        guard let url = URL(string: v2APIPath(path), relativeTo: serverURL)?.absoluteURL else {
-            throw APIClientError.invalidResponse
-        }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let token {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(AnyEncodable(body))
-        }
-
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw APIClientError.invalidResponse
-        }
-        guard 200..<300 ~= http.statusCode else {
-            let detail = (try? JSONDecoder().decode(APIErrorResponse.self, from: data).message)
-                ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
-            throw APIClientError.server(status: http.statusCode, detail: detail)
-        }
-        do {
-            return try JSONDecoder().decode(Response.self, from: data)
-        } catch let error as DecodingError {
-            throw APIClientError.decoding(error.v2Description)
-        }
+        let client = try ControlHTTPClient(baseURL: serverURL)
+        let response = try await client.publicAnnouncement()
+        guard let announcement = response.announcement else { return nil }
+        let value = PublicAnnouncement(markdown: announcement.markdown, publishedAt: announcement.publishedAt)
+        return value.markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || value.publishedDate == nil ? nil : value
     }
 }
 
-private struct AnyEncodable: Encodable {
-    private let encodeValue: (Encoder) throws -> Void
-
-    init(_ value: Encodable) {
-        self.encodeValue = value.encode
-    }
-
-    func encode(to encoder: Encoder) throws {
-        try encodeValue(encoder)
+extension URL {
+    /// Normalizes a user-entered control-plane address while preserving any
+    /// deployment path (for example `https://afield.pipicore.cn/api/control`).
+    /// Bare hosts get https://; credentials, queries and fragments are rejected.
+    static func controlServer(from value: String) throws -> URL {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw APIClientError.invalidServerURL }
+        let withScheme = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
+        guard var components = URLComponents(string: withScheme),
+              let scheme = components.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
+              let host = components.host, !host.isEmpty
+        else {
+            throw APIClientError.invalidServerURL
+        }
+        // A server address is an origin (+ optional path), never a credential
+        // container; embedded userinfo would be persisted and echoed.
+        guard (components.user ?? "").isEmpty, (components.password ?? "").isEmpty,
+              components.query == nil, components.fragment == nil
+        else {
+            throw APIClientError.invalidServerURL
+        }
+        components.scheme = scheme
+        let path = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        components.path = path.isEmpty ? "" : "/" + path
+        guard let url = components.url else { throw APIClientError.invalidServerURL }
+        return url
     }
 }
-
-private struct EmptyBody: Encodable {}
 
 extension URL {
     func normalizedServerURL() -> URL {
         normalizedV2ServerURL()
-    }
-}
-
-extension URL {
-    static func agentsServer(from value: String) throws -> URL {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw APIClientError.invalidServerURL }
-        let withScheme = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
-        guard let url = URL(string: withScheme), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else {
-            throw APIClientError.invalidServerURL
-        }
-        // A server address is an origin, not a credential container. Embedded
-        // `user:password@` would be persisted to UserDefaults, echoed in the
-        // pairing / connector-credential sheets and sent back in `Login.server`.
-        // Reject it; `normalizedV2ServerURL()` also strips userinfo as a
-        // fallback for values that do not pass through this parser.
-        guard (url.user ?? "").isEmpty, (url.password ?? "").isEmpty else {
-            throw APIClientError.invalidServerURL
-        }
-        return url.normalizedServerURL()
     }
 }
