@@ -42,10 +42,8 @@ struct DeviceManagementView: View {
     @State private var toasts = ChatToastStore()
     @State private var isRenaming = false
     @State private var proposedName = ""
-    @State private var confirmsRotation = false
     @State private var confirmsDeletion = false
     @State private var confirmsArchiveAll = false
-    @State private var credential: V2ConnectorRevokeResponse?
     @State private var selectedWorkspace: V2DeviceWorkspace?
     @State private var choosesDirectory = false
     @State private var pendingDirectory: String?
@@ -62,8 +60,14 @@ struct DeviceManagementView: View {
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }
-    private var canManage: Bool { dashboard.canWrite && !model.isDeviceActionRunning && !model.isArchiveActionRunning && !busy }
-    private var canReadFiles: Bool { dashboard.canWrite && connector.status == .online }
+    private var canManage: Bool {
+        dashboard.canWrite && !model.isDeviceActionRunning && !model.isArchiveActionRunning && !busy
+            && connector.capabilities.canManageDevice
+    }
+    private var canManageProjects: Bool { canManage && connector.capabilities.managesProjects }
+    private var canReadFiles: Bool {
+        dashboard.canWrite && connector.status == .online && connector.capabilities.readsWorkspaceFiles
+    }
     /// Official FAB sits ~1.3 pt above the home-indicator safe area (2 pt
     /// here). In the tab shell that safe area is the Liquid Glass bar, so the
     /// FAB keeps the composer's 8 pt gap instead of looking pinned to it.
@@ -84,13 +88,15 @@ struct DeviceManagementView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
                     deviceSection
-                    agentsSection
+                    if connector.capabilities.managesAgentRuntimes {
+                        agentsSection
+                    }
                     if showsSessionList {
                         DeviceWorkspaceList(workspaces: workspaceChoices(sortedProjects), canReadFiles: canReadFiles,
                             onBrowse: { choosesDirectory = true }, onOpen: openWorkspace,
                             onNewSession: { onNewSession($0.path) })
                     } else {
-                        DeviceProjectList(projects: sortedProjects, canManage: canManage, canReadFiles: canReadFiles,
+                        DeviceProjectList(projects: sortedProjects, canManage: canManageProjects, canReadFiles: canReadFiles,
                             onCreate: { createsProject = true },
                             onOpen: { project in
                                 openProjectSessions(project)
@@ -103,7 +109,7 @@ struct DeviceManagementView: View {
                             onDelete: { pendingProject = $0; projectActionIsDeletion = true })
                     }
                     DeviceSessionList(model: model, projects: sortedProjects, deviceName: connector.name,
-                        showsProjectNames: !showsSessionList, canManage: canManage,
+                        showsProjectNames: !showsSessionList, canManage: canManageProjects,
                         onOpen: selectSession,
                         onArchive: { performArchive([$0.id], archived: !$0.archived) },
                         onArchiveAll: { confirmsArchiveAll = true })
@@ -136,8 +142,13 @@ struct DeviceManagementView: View {
         .background(Color(uiColor: CodePageTheme.pageBackgroundUIColor)
             .ignoresSafeArea())
         .scrollIndicators(.hidden).scrollEdgeEffectStyle(.soft, for: .all)
-        .refreshable { await dashboard.refresh(); await agents.refresh() }
-        .task(id: agents.connected) { await agents.refresh() }
+        .refreshable {
+            await dashboard.refresh()
+            if connector.capabilities.managesAgentRuntimes { await agents.refresh() }
+        }
+        .task(id: agents.connected) {
+            if connector.capabilities.managesAgentRuntimes { await agents.refresh() }
+        }
         // The device identity is persistent in the nav bar (pp 2026-11-23);
         // it no longer waits for the first scroll.
         .modifier(ChatPageToolbar(title: connector.name,
@@ -150,7 +161,6 @@ struct DeviceManagementView: View {
                     Button(String(localized: "Copy device ID"), systemImage: "doc.on.doc") { UIPasteboard.general.string = connector.id }
                     Divider()
                     Button(String(localized: "Rename device"), systemImage: "pencil") { proposedName = connector.name; isRenaming = true }.disabled(!canManage)
-                    Button(String(localized: "Rotate credential"), systemImage: "key") { confirmsRotation = true }.disabled(!canManage)
                     Button(String(localized: "Delete device"), systemImage: "trash", role: .destructive) { confirmsDeletion = true }.disabled(!canManage)
                 } label: {
                     AppSymbol("anthropicon.dotsHorizontal", size: 15)
@@ -170,7 +180,7 @@ struct DeviceManagementView: View {
                 .padding(.top, 8)
         }
         .overlay(alignment: .bottomTrailing) {
-            if !model.isSelectingSessions {
+            if !model.isSelectingSessions, connector.capabilities.createsSessions {
                 DeviceNewSessionFab { onNewSession(nil) }
                     .padding(.trailing, DevicePageStyle.fabTrailing)
                     .padding(.bottom, fabBottomPadding)
@@ -216,7 +226,6 @@ struct DeviceManagementView: View {
                     choosesDirectory = false
                 })
         }
-        .sheet(item: $credential) { ConnectorCredentialSheet(connector: $0.connector, connectorToken: $0.connectorToken, serverURL: serverURL) }
         .alert(String(localized: "Rename device"), isPresented: $isRenaming) {
             TextField(String(localized: "Device name"), text: $proposedName)
             Button(String(localized: "Cancel"), role: .cancel) {}
@@ -224,11 +233,6 @@ struct DeviceManagementView: View {
                 .disabled(proposedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !canManage)
         }
         .popupHaptic(isRenaming, .prompt)
-        .alert(String(localized: "Rotate connector credential?"), isPresented: $confirmsRotation) {
-            Button(String(localized: "Cancel"), role: .cancel) {}
-            Button(String(localized: "Rotate credential"), role: .destructive) { Task { await rotateCredential() } }
-        } message: { Text(String(localized: "The current desktop Connector will disconnect. Replace its saved token with the new credential before reconnecting.")) }
-        .popupHaptic(confirmsRotation)
         .alert(String(localized: "Delete this device?"), isPresented: $confirmsDeletion) {
             Button(String(localized: "Cancel"), role: .cancel) {}
             Button(String(localized: "Delete device"), role: .destructive) { Task { await deleteDevice() } }
@@ -358,11 +362,6 @@ struct DeviceManagementView: View {
     private func renameDevice() async {
         guard canManage else { return }
         if let updated = await model.renameConnector(connectorId: connector.id, name: proposedName, service: service) { onConnectorUpdated(updated) }
-    }
-    private func rotateCredential() async {
-        guard canManage else { return }
-        credential = await model.revokeConnector(connectorId: connector.id, service: service)
-        if let credential { onConnectorUpdated(credential.connector) }
     }
     private func deleteDevice() async {
         guard canManage else { return }

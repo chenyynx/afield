@@ -11,6 +11,8 @@ final class V2ClientServices {
     let localStore: V2LocalStore
     let localCache: LocalCacheService
     let scope: V2ClientScope
+    /// Shared v1 Control-plane device list (`list_devices` + `watch_devices`).
+    let deviceDirectory: ControlDeviceDirectory
     let sessionRepository: V2SessionRepository
     let sessionPreparation: V2SessionPreparationService
     let account: V2AccountService
@@ -43,10 +45,13 @@ final class V2ClientServices {
     let newSession: NewSessionModel
     let phoneBridge: PhoneBridgeClient
 
-    init(api: V2APIClient, accountID: String, auth: AuthSession) {
+    init(api: V2APIClient, accountID: String, runtime: V1SessionRuntime) {
         self.api = api
         let clientScope = V2ClientScope(serverURL: api.serverURL, accountID: accountID)
         scope = clientScope
+        deviceDirectory = ControlDeviceDirectory(
+            source: ControlPlaneDeviceSource(client: runtime.control)
+        )
         phoneBridge = PhoneBridgeClient(
             realtime: api.realtime,
             storageScope: V2RestorationStore.scopeKey(clientScope)
@@ -67,9 +72,10 @@ final class V2ClientServices {
         // its usage beside the session cache and clears both.
         attachmentImageCache = AttachmentImageCache()
         sessionPreparation = V2SessionPreparationService(connectorAPI: api.connectors)
-        account = V2AccountService(auth: auth)
+        account = V2AccountService(auth: runtime.auth)
         dashboard = V2DashboardService(
-            connectorAPI: api.connectors,
+            deviceDirectory: deviceDirectory,
+            accountID: accountID,
             projectAPI: api.projects,
             sessionAPI: api.sessions,
             realtimeAPI: api.realtime
@@ -94,7 +100,10 @@ final class V2ClientServices {
                                        sessions: sessionRepository)
         devicePairing = V2DevicePairingService(connectorAPI: api.connectors)
         agentSetup = AgentSetupCoordinator(service: devicePairing)
-        deviceManagement = V2DeviceManagementService(connectorAPI: api.connectors)
+        deviceManagement = V2DeviceManagementService(
+            connectorAPI: api.connectors,
+            devices: V1DeviceController(runtime: runtime, accountID: accountID)
+        )
         workspaceFiles = V2WorkspaceFilesService(
             connectorAPI: api.connectors,
             serverURL: api.serverURL
@@ -147,7 +156,9 @@ final class V2ClientServices {
     }
 
     func updateAgentConnections() {
-        let online = Set(dashboardRepository.connectors.filter { $0.status == .online }.map(\.id))
+        let online = Set(dashboardRepository.connectors.filter {
+            $0.status == .online && $0.capabilities.managesAgentRuntimes
+        }.map(\.id))
         for (id, model) in agentModels { model.updateConnection(dashboardRepository.isFresh && online.contains(id) && connectivity.status.availability != .offline) }
         if dashboardRepository.isFresh { agentSetup.updateConnectors(dashboardRepository.connectors) }
     }
@@ -207,6 +218,8 @@ final class V2ClientServices {
     }
 
     func shutdown(removingCache: Bool = false) {
+        let directory = deviceDirectory
+        Task { await directory.stop() }
         onSelectPage = nil; onCreationBound = nil
         newSession.onStaged = nil; newSession.onBound = nil; newSession.onFailed = nil; newSession.onProjectResolved = nil
         // Both teardown paths are account boundaries — sign-out

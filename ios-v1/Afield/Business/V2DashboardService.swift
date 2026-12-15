@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 
 struct V2DashboardData: Hashable {
@@ -7,27 +8,24 @@ struct V2DashboardData: Hashable {
 }
 
 struct V2DashboardService {
-    let connectorAPI: any V2ConnectorAPIProtocol
+    let deviceDirectory: ControlDeviceDirectory
+    let accountID: String
     let projectAPI: V2ProjectAPI
     let sessionAPI: any V2SessionAPIProtocol
     let realtimeAPI: any V2RealtimeAPIProtocol
 
-    /// Reads the durable dashboard resources concurrently.
+    /// Reads the durable dashboard resources. v1 Control devices come from the
+    /// shared `ControlDeviceDirectory`; projects and sessions are still
+    /// `/api/v2`-only and are wired to v1 `DeviceClient`/`aap.v1.Sessions` in F3.
     func load() async throws -> V2DashboardData {
-        async let connectors = connectorAPI.listConnectors()
-        async let projects = projectAPI.list()
-        async let inventory = sessionAPI.sessionInventory()
-        let (connectorResponse, projectResponse, sessionResponse) = try await (connectors, projects, inventory)
+        let devices = try await deviceDirectory.refresh()
         return V2DashboardData(
-            connectors: connectorResponse.connectors,
-            projects: projectResponse.projects, sessions: sessionResponse.sessions
+            connectors: devices.map {
+                DeviceConnectorMapper.connector(from: $0, accountID: accountID)
+            },
+            projects: [],
+            sessions: []
         )
-    }
-
-    /// Opens the dashboard push channel after obtaining a single-use ticket.
-    func updates(clientId: String) async throws -> AsyncThrowingStream<V2DashboardSnapshot, Error> {
-        let ticket = try await realtimeAPI.ticket(clientId: clientId, scope: .dashboard)
-        return try realtimeAPI.dashboardSnapshots(ticket: ticket.ticket)
     }
 
     func markRead(sessionIds: [V2SessionID]) async throws -> [V2SessionMeta] {

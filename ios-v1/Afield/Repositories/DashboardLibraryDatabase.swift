@@ -165,6 +165,15 @@ extension TimelineDatabase {
         }
     }
 
+    func replaceDashboardConnectors(_ values: [V2Connector]) throws -> Int {
+        try pool.write { db in
+            _ = try Self.replaceConnectors(db, values)
+            let next = try Self.currentRevision(db) + 1
+            try Self.setMeta(db, key: "revision", value: String(next))
+            return next
+        }
+    }
+
     func removeDashboardConnector(id: String) throws -> Int {
         try pool.write { db in
             try db.execute(sql: "DELETE FROM dashboard_connectors WHERE id = ?", arguments: [id])
