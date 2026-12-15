@@ -936,6 +936,18 @@ actor AapSessionService {
 
     // MARK: - Offline snapshot cache
 
+    /// Owning device id for a session (live mapping context first, then the
+    /// bridge's cached context); used for device-path attachment/file reads.
+    func connectorID(for sessionID: String) async -> String? {
+        if let context = await resolveContext(sessionID), !context.deviceID.isEmpty {
+            return context.deviceID
+        }
+        if let cached = bridges[sessionID]?.context?.deviceID, !cached.isEmpty {
+            return cached
+        }
+        return nil
+    }
+
     /// Mapped seed from the scope-local raw snapshot cache for offline or
     /// cold-open restore. Never writes the cache; the repository marks the
     /// restored projection stale.

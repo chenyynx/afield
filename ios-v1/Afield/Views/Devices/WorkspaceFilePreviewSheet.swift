@@ -27,6 +27,17 @@ struct WorkspaceFilePreviewSheet: View {
         return session.isValid && session.network.availability != .offline && session.metadata?.connectorStatus == .online
     }
     var body: some View {
+        if service.usesDeviceFilesV1 {
+            WorkspaceFilePreviewV1Sheet(
+                connectorId: connectorId, root: root, path: path,
+                service: service, session: session, location: location
+            )
+        } else {
+            legacyBody
+        }
+    }
+
+    @ViewBuilder private var legacyBody: some View {
         NavigationStack {
             ZStack {
                 if let url, error == nil {
