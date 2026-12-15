@@ -5,6 +5,9 @@ import AfieldData
 struct V2DeviceManagementService {
     let connectorAPI: any V2ConnectorAPIProtocol
     let devices: V1DeviceController
+    /// v1 dashboard rows used for archive-all session operations; nil keeps
+    /// the legacy `/api/v2` archive endpoint (previews/tests).
+    var dashboard: V2DashboardRepository? = nil
 
     func runtimes(connectorId: V2ConnectorID) async throws -> [V2DeviceRuntime] {
         try await connectorAPI.listRuntimes(connectorId: connectorId).runtimes
@@ -84,7 +87,21 @@ struct V2DeviceManagementService {
         archived: Bool,
         scope: V2ConnectorSessionArchiveScope
     ) async throws -> [V2SessionMeta] {
-        try await connectorAPI.archiveSessions(
+        if let dashboard {
+            let all = dashboard.sessions.filter { $0.connectorId == connectorId }
+            let targets: [V2SessionMeta]
+            switch scope {
+            case .active: targets = all.filter { !$0.archived }
+            case .archived: targets = all.filter(\.archived)
+            case .all: targets = all
+            }
+            if targets.isEmpty { return [] }
+            return try await dashboard.setSessionsArchived(
+                sessionIds: targets.map(\.id),
+                archived: archived
+            )
+        }
+        return try await connectorAPI.archiveSessions(
             connectorId: connectorId,
             request: V2ConnectorSessionArchiveRequest(
                 archived: archived,

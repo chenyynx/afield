@@ -18,6 +18,7 @@ final class V2ClientServices {
     let account: V2AccountService
     let dashboard: V2DashboardService
     let dashboardRepository: V2DashboardRepository
+    let dashboardV1: DashboardV1Service
     let aapSession: AapSessionService
     let sessionReads: V2SessionReadCoordinator
     let sessionDetail: V2SessionDetailService
@@ -82,6 +83,8 @@ final class V2ClientServices {
             realtimeAPI: api.realtime
         )
         let dashboardRepo = V2DashboardRepository(service: baseDashboard, localStore: localStore, scope: scope)
+        let dashboardV1 = DashboardV1Service(runtime: runtime, accountID: accountID)
+        self.dashboardV1 = dashboardV1
         dashboardRepository = dashboardRepo
         let aapSessionService = AapSessionService(runtime: runtime) { [dashboardRepo] sessionID in
             dashboardRepo.aapMappingContext(sessionID: sessionID)
@@ -89,11 +92,18 @@ final class V2ClientServices {
         aapSession = aapSessionService
         var dashboardService = baseDashboard
         dashboardService.aap = aapSessionService
+        dashboardService.v1 = dashboardV1
+        dashboardService.sessionLookup = { [dashboardRepo] id in dashboardRepo.sessionMeta(id: id) }
         dashboard = dashboardService
-        sessionReads = V2SessionReadCoordinator { id in
-            let response = try await api.sessions.markRead(sessionIds: [id])
-            guard let receipt = response.sessions.first(where: { $0.id == id }) else { throw HTTPError.invalidResponse }
-            return receipt
+        sessionReads = V2SessionReadCoordinator { [dashboardRepo, dashboardV1] id in
+            guard let meta = dashboardRepo.sessionMeta(id: id) else {
+                throw V2ClientFailure(kind: .unavailable, message: String(localized: "无法确定会话所在设备。"))
+            }
+            _ = try await dashboardV1.markSessionRead(
+                sessionID: id,
+                connectorID: meta.connectorId,
+                unread: false
+            )
         }
         sessionDetail = V2SessionDetailService(
             sessionAPI: api.sessions,
@@ -114,10 +124,12 @@ final class V2ClientServices {
                                        sessions: sessionRepository)
         devicePairing = V2DevicePairingService(connectorAPI: api.connectors)
         agentSetup = AgentSetupCoordinator(service: devicePairing)
-        deviceManagement = V2DeviceManagementService(
+        var deviceManagementService = V2DeviceManagementService(
             connectorAPI: api.connectors,
             devices: V1DeviceController(runtime: runtime, accountID: accountID)
         )
+        deviceManagementService.dashboard = dashboardRepo
+        deviceManagement = deviceManagementService
         workspaceFiles = V2WorkspaceFilesService(
             connectorAPI: api.connectors,
             serverURL: api.serverURL
@@ -236,6 +248,8 @@ final class V2ClientServices {
         Task { await directory.stop() }
         let aapService = aapSession
         Task { await aapService.reset() }
+        let v1Dashboard = dashboardV1
+        Task { await v1Dashboard.stop() }
         onSelectPage = nil; onCreationBound = nil
         newSession.onStaged = nil; newSession.onBound = nil; newSession.onFailed = nil; newSession.onProjectResolved = nil
         // Both teardown paths are account boundaries — sign-out
