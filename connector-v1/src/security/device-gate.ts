@@ -58,6 +58,7 @@ export const DEVICE_READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   "fs_stat",
   "fs_read",
   "fs_search",
+  "fs_walk",
   "git_status",
   "git_diff",
 ]);
@@ -65,6 +66,11 @@ export const DEVICE_READ_ONLY_METHODS: ReadonlySet<string> = new Set([
 /** Explicit mutating `afield.v1.Device` methods permitted for MCP when `allowMcp` is enabled (never for `control_plane`). */
 export const MCP_DEVICE_WRITE_METHODS: ReadonlySet<string> = new Set([
   "fs_write",
+  "fs_mkdir",
+  "fs_move",
+  "fs_trash",
+  "fs_delete",
+  "fs_upload",
   "push_drive_file",
 ]);
 
@@ -133,6 +139,12 @@ export const COLLABORATOR_ALLOWED_METHODS: ReadonlyMap<string, ReadonlySet<strin
       "fs_stat",
       "fs_read",
       "fs_write",
+      "fs_mkdir",
+      "fs_move",
+      "fs_trash",
+      "fs_delete",
+      "fs_upload",
+      "fs_walk",
       "git_status",
       "git_diff",
       "save_attachment",
