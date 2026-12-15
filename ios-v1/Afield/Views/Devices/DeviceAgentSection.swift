@@ -123,7 +123,7 @@ struct DeviceAgentSection: View {
         Button(String(localized: "dashboard.device.configure"), systemImage: "slider.horizontal.3") { configure(runtime) }
             .disabled(!canChange)
         Button(String(localized: "重命名"), systemImage: "pencil") { proposedName = runtime.name; renaming = runtime }
-            .disabled(!canChange)
+            .disabled(!canChange || runtime.metadata["kind"]?.stringValue != "custom")
         Divider()
         Button(String(localized: "删除配置"), systemImage: "trash", role: .destructive) { deleting = runtime }
             .disabled(!canChange)
@@ -185,31 +185,5 @@ struct AgentRediscoveryButton: View {
         .buttonStyle(.plain)
         .disabled(!model.connected || model.isLoading || model.busyID != nil)
         .accessibilityLabel(model.isLoading ? String(localized: "正在刷新 Agent") : String(localized: "重新发现 Agent"))
-    }
-}
-
-struct AgentSetupSheet: View {
-    let connector: V2Connector
-    let model: DeviceAgentModel
-    let onFinish: () -> Void
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(String(localized: "添加你要使用的 Agent")).font(.title2.bold())
-                        Text(String(localized: "设备已连接。选择 Agent 后，就可以在项目中开始任务。"))
-                            .foregroundStyle(.secondary)
-                    }
-                    DeviceAgentSection(model: model)
-                }
-                .padding(22).frame(maxWidth: 560).frame(maxWidth: .infinity)
-            }
-            .navigationTitle(connector.name).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                SheetCloseToolbar(disabled: model.busyID != nil, action: onFinish)
-            }
-        }
-        .appSheetPresentation(.compact).interactiveDismissDisabled(model.busyID != nil)
     }
 }

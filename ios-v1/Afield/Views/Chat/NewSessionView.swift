@@ -236,6 +236,7 @@ struct NewSessionView: View, Equatable {
 
     private var canBrowse: Bool {
         model.connector?.status == .online && model.network.availability != .offline && model.isValid && !model.isCreating
+            && model.connector?.capabilities.readsWorkspaceFiles == true
             && appState.workspaceFilesService != nil
     }
 

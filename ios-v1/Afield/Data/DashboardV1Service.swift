@@ -37,6 +37,8 @@ actor DashboardV1Service {
     private var deviceOrder: [String] = []
     private var staleProjects: [String: [V2Project]] = [:]
     private var staleSessions: [String: [V2SessionMeta]] = [:]
+    private var freshProjects: Set<String> = []
+    private var freshSessions: Set<String> = []
     private var watches: [String: DeviceWatch] = [:]
     private var continuation: AsyncStream<DashboardV1Snapshot>.Continuation?
     private var continuationID: UUID?
@@ -81,6 +83,8 @@ actor DashboardV1Service {
             return result
         }
 
+        freshProjects = []
+        freshSessions = []
         for connector in connectors {
             let id = connector.id
             let cachedP = cachedProjectsByDevice[id] ?? []
@@ -99,17 +103,26 @@ actor DashboardV1Service {
                 _ = cache.applyDirect(deviceID: id, sessions: sessions, projects: projects)
                 staleProjects.removeValue(forKey: id)
                 staleSessions.removeValue(forKey: id)
+                freshProjects.insert(id)
+                freshSessions.insert(id)
             case let .control(status, value):
                 switch status {
                 case "ok":
                     _ = cache.applyControl(deviceID: id, status: status, value: value)
+                    staleProjects.removeValue(forKey: id)
                     staleSessions.removeValue(forKey: id)
+                    freshProjects.insert(id)
+                    freshSessions.insert(id)
                 case "offline", "timeout":
                     _ = cache.applyControl(
                         deviceID: id,
                         status: status,
                         value: hasCached ? nil : value
                     )
+                    if !hasCached, value != nil {
+                        freshProjects.insert(id)
+                        freshSessions.insert(id)
+                    }
                 default:
                     _ = cache.applyControl(deviceID: id, status: status, value: nil)
                 }
@@ -203,6 +216,9 @@ actor DashboardV1Service {
         cache.retainDevices(validIDs)
         staleProjects = staleProjects.filter { validIDs.contains($0.key) }
         staleSessions = staleSessions.filter { validIDs.contains($0.key) }
+        let offlineIDs = Set(connectors.filter { $0.status != .online }.map(\.id))
+        freshProjects.subtract(offlineIDs)
+        freshSessions.subtract(offlineIDs)
         for id in Array(watches.keys) {
             let online = validIDs.contains(id) && connectorsByID[id]?.status == .online
             if !online { stopWatchers(for: id) }
@@ -296,7 +312,10 @@ actor DashboardV1Service {
 
     private func receiveSessionEvent(deviceID: String, event: AAPSessionsWatchEvent) {
         let hadStale = staleSessions[deviceID] != nil
-        if event.type == "sessions_snapshot" { staleSessions.removeValue(forKey: deviceID) }
+        if event.type == "sessions_snapshot" {
+            staleSessions.removeValue(forKey: deviceID)
+            freshSessions.insert(deviceID)
+        }
         let changed = cache.applyWatchEvent(deviceID: deviceID, event: event)
         if changed || hadStale { emitSnapshot() }
     }
@@ -305,9 +324,8 @@ actor DashboardV1Service {
         guard event.type == "snapshot" || event.type == "projects_updated",
               let projects = event.projects else { return }
         let hadStale = staleProjects[deviceID] != nil
-        if event.type == "snapshot" || event.type == "projects_updated" {
-            staleProjects.removeValue(forKey: deviceID)
-        }
+        staleProjects.removeValue(forKey: deviceID)
+        freshProjects.insert(deviceID)
         let changed = cache.applyProjects(deviceID: deviceID, projects: projects)
         if changed || hadStale { emitSnapshot() }
     }
@@ -382,12 +400,14 @@ actor DashboardV1Service {
                 accountID: accountID,
                 deviceOS: connector.deviceOs
             )
-            if !mapped.projects.isEmpty {
+            if freshProjects.contains(id) {
                 projects.append(contentsOf: mapped.projects)
             } else if let stale = staleProjects[id] {
                 projects.append(contentsOf: stale)
+            } else {
+                projects.append(contentsOf: mapped.projects)
             }
-            if !mapped.sessions.isEmpty {
+            if freshSessions.contains(id) {
                 sessions.append(contentsOf: mapped.sessions)
             } else if let stale = staleSessions[id] {
                 sessions.append(contentsOf: stale.map {
@@ -395,6 +415,8 @@ actor DashboardV1Service {
                         ? $0
                         : $0.v1Patched(connectorStatus: connector.status)
                 })
+            } else {
+                sessions.append(contentsOf: mapped.sessions)
             }
         }
         return DashboardV1Snapshot(projects: projects, sessions: sessions)
@@ -460,6 +482,50 @@ actor DashboardV1Service {
         } catch {
             throw Self.map(error)
         }
+    }
+
+    /// Resolves (ensuring when absent) the persistent project for a session
+    /// workspace path without going through the legacy project API.
+    func resolveProject(
+        connectorID: String,
+        path: String,
+        deviceOS: String?,
+        sessions: [V2SessionMeta]
+    ) async throws -> V2Project {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard ProjectWorkspacePath.key(trimmed, deviceOS: deviceOS) != nil else {
+            throw V2BusinessError.workspaceFilesUnavailable(message: String(localized: "请输入设备上的完整绝对路径。"))
+        }
+        let records = try await listProjectRecords(connectorID: connectorID)
+        let mapper = AapDashboardMapper()
+        let folded = SidebarTree.projectCwdOf(trimmed)
+        let keys = [trimmed, folded].compactMap { ProjectWorkspacePath.key($0, deviceOS: deviceOS) }
+        if let existing = records.first(where: { record in
+            guard !record.archived, !record.cwd.isEmpty,
+                  let recordKey = ProjectWorkspacePath.key(record.cwd, deviceOS: deviceOS) else { return false }
+            return keys.contains(recordKey)
+        }) {
+            return mapper.mapProject(
+                existing,
+                connectorID: connectorID,
+                accountID: accountID,
+                sessions: sessions
+            )
+        }
+        let mappedActive = records.filter { !$0.archived }.map {
+            mapper.mapProject($0, connectorID: connectorID, accountID: accountID, sessions: [])
+        }
+        let name = ProjectWorkspacePath.availableName(
+            ProjectWorkspacePath.name(trimmed),
+            projects: mappedActive
+        )
+        let created = try await ensureProject(connectorID: connectorID, cwd: trimmed, name: name)
+        return mapper.mapProject(
+            created,
+            connectorID: connectorID,
+            accountID: accountID,
+            sessions: sessions
+        )
     }
 
     func ensureProject(

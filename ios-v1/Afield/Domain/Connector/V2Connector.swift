@@ -105,10 +105,13 @@ extension V2Connector {
             // v1 devices authenticate through the device login flow and are
             // revoked by deleting the device; there is no connector-token rotation.
             canRotateCredential: false,
-            managesAgentRuntimes: false,
+            // v1 agent inventory/settings (`afield.v1.Agents`), project CRUD
+            // and new-session preparation are wired; workspace file previews
+            // remain on the legacy service until the v1 file slice lands.
+            managesAgentRuntimes: isOwner,
             readsWorkspaceFiles: false,
-            managesProjects: false,
-            createsSessions: false
+            managesProjects: isOwner,
+            createsSessions: isOwner
         )
     }
 }

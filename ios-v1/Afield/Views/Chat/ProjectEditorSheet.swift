@@ -70,7 +70,8 @@ struct ProjectEditorSheet: View {
                         if draft.original == nil {
                             Button(String(localized: "浏览目录"), appSymbol: "folder") { showsFiles = true }
                                 .labelStyle(.iconOnly).buttonStyle(.borderless).frame(width: 44, height: 44)
-                                .disabled(device?.status != .online || !repository.canWrite)
+                                .disabled(device?.status != .online || !repository.canWrite
+                                          || device?.capabilities.readsWorkspaceFiles != true)
                         }
                     }
                 } header: { Text(String(localized: "dashboard.projects.workspace")) } footer: {

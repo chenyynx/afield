@@ -15,12 +15,17 @@ macOS CI without compiling the app target.
 - `Sources/AfieldData/Models/` — the canonical v2 client model definitions
   (`V2SessionMeta`, `V2SessionSnapshot`, `V2TimelineItem`, `V2Approval`,
   `V2RuntimeNotice`, `V2RuntimeCapabilitySnapshot`, `V2RuntimeState`,
-  `V2ContextUsage`, the shared `JSONValue`, ...) that the mapper targets.
+  `V2ContextUsage`, `V2Project`, `ProjectWorkspacePath`, the shared
+  `JSONValue`, ...) that the mapper targets.
   The app layer aliases these types (`V2SharedModelAliases.swift`) instead of
   keeping duplicate definitions, so decoding, mapping and presentation share
   one model.
 - `Sources/AfieldData/Mapping/AapSnapshotMapper.swift` — deterministic
-  snapshot/session/interaction/slot/capability/usage mapping.
+  snapshot/session/interaction/slot/capability/usage mapping (also
+  `mapAgentCapabilities` for `aap.v1.Agents/inspect_context`).
+- `Sources/AfieldData/Mapping/AapDashboardMapper.swift` — v1 session/project
+  list and cwd → persistent project mapping (worktree folding, hidden/archived
+  filtering, project counts/last activity).
 - `Sources/AfieldData/Diagnostics/` — `afield.v1.Logs` device log source
   (`LogsClientDeviceLogsSource`), paging/live model (`DeviceLogsModel`), and
   `DeviceLogEntry` formatting. The local `ClientDiagnosticsLog` stays in the
@@ -29,12 +34,20 @@ macOS CI without compiling the app target.
   (`AapSessionTransport`, `AapsClientSessionBackend`) and pure client reducer
   (`AapSessionViewState`); write actions (`AapSessionActions`) and
   `AapInteractionInputCodec` converting the frozen v2 notice payload back to
-  AAP interact input shapes.
+  AAP interact input shapes; `AapSessionLiveAdapter` turning snapshots, watch
+  frames and history slices into the synthetic v2 events/pages the frozen
+  repository consumes, plus `AapSelectionIDCodec` and
+  `mapSelectionCatalogs` (`model + effort` composite selection ids).
+- `Sources/AfieldData/Dashboard/DashboardV1SessionCache.swift` — pure
+  cross-device state behind the v1 dashboard: `SessionMerger` slices, raw AAP
+  sessions/project records, direct/Control-plane/watch updates and mapped
+  `V2SessionMeta`/`V2Project` output.
 - `Tests/AfieldDataTests/` — golden tests over the real captured fixtures in
   `ios-v1/Fixtures/AAP/` (loaded relative to the test source via `#filePath`;
   no fixture copy is kept in the package), device-log paging/live tests,
-  transport/reducer/action tests, and a raw snapshot → LocalCache → mapper
-  roundtrip test.
+  transport/reducer/action tests, dashboard session/project cache tests,
+  agent inspect/catalog mapping tests, and a raw snapshot → LocalCache →
+  mapper roundtrip test.
 
 ## Mapping decisions
 

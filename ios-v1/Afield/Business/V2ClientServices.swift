@@ -34,8 +34,6 @@ final class V2ClientServices {
     /// in-flight table for the whole signed-in session.
     let attachmentImageLoader: AttachmentImageLoader
     let interactions: V2RuntimeInteractionService
-    let devicePairing: V2DevicePairingService
-    let agentSetup: AgentSetupCoordinator
     /// Direct read of the server's notification records (background poll).
     var notificationAPI: V2NotificationAPI { V2NotificationAPI(transport: api.transport) }
     private var agentModels: [String: DeviceAgentModel] = [:]
@@ -73,7 +71,8 @@ final class V2ClientServices {
         // The image cache is its own fixed 512 MB LRU; the cache page shows
         // its usage beside the session cache and clears both.
         attachmentImageCache = AttachmentImageCache()
-        sessionPreparation = V2SessionPreparationService(connectorAPI: api.connectors)
+        let agentsV1 = AgentsV1Service(runtime: runtime, accountID: accountID)
+        sessionPreparation = V2SessionPreparationService(connectorAPI: api.connectors, agents: agentsV1)
         account = V2AccountService(auth: runtime.auth)
         let baseDashboard = V2DashboardService(
             deviceDirectory: deviceDirectory,
@@ -122,22 +121,23 @@ final class V2ClientServices {
         sessionRepository = V2SessionRepository(scope: scope, detail: sessionDetail, interactions: interactions, policy: policy, localStore: localStore)
         localCache = LocalCacheService(store: localStore, images: attachmentImageCache,
                                        sessions: sessionRepository)
-        devicePairing = V2DevicePairingService(connectorAPI: api.connectors)
-        agentSetup = AgentSetupCoordinator(service: devicePairing)
         var deviceManagementService = V2DeviceManagementService(
             connectorAPI: api.connectors,
             devices: V1DeviceController(runtime: runtime, accountID: accountID)
         )
         deviceManagementService.dashboard = dashboardRepo
+        deviceManagementService.agents = agentsV1
         deviceManagement = deviceManagementService
-        workspaceFiles = V2WorkspaceFilesService(
+        let workspaceFilesService = V2WorkspaceFilesService(
             connectorAPI: api.connectors,
-            serverURL: api.serverURL
+            serverURL: api.serverURL,
+            deviceFiles: DeviceFilesV1Service(runtime: runtime)
         )
+        workspaceFiles = workspaceFilesService
         wikiRealtime = api.realtime
         newSession = NewSessionModel(scope: scope, devices: deviceManagement,
             preparation: sessionPreparation, creation: sessionCreation, projectAPI: api.projects,
-            draftStore: localStore)
+            draftStore: localStore, projectV1: dashboardV1, files: workspaceFilesService)
         newSession.onProjectResolved = { [weak self] in self?.dashboardRepository.upsertProject($0) }
         newSession.onStaged = { [weak self] submission in
             guard let self else { return }
@@ -163,7 +163,6 @@ final class V2ClientServices {
             self?.sessionRepository.updateConnectivity(status)
             self?.newSession.updateNetwork(status)
             self?.dashboardRepository.updateNetwork(status)
-            self?.agentSetup.updateNetwork(status)
             self?.updateAgentConnections()
             self?.sessionReads.updateConnectivity(self?.dashboardRepository.isFresh == true ? status : .init(availability: .offline))
             self?.onConnectivityChange?(status)
@@ -186,7 +185,6 @@ final class V2ClientServices {
             $0.status == .online && $0.capabilities.managesAgentRuntimes
         }.map(\.id))
         for (id, model) in agentModels { model.updateConnection(dashboardRepository.isFresh && online.contains(id) && connectivity.status.availability != .offline) }
-        if dashboardRepository.isFresh { agentSetup.updateConnectors(dashboardRepository.connectors) }
     }
 
     func editCreation(_ session: V2SessionModel, pending: V2PendingMessage) {
@@ -258,7 +256,6 @@ final class V2ClientServices {
         // cache is re-derivable; correctness (no cross-account imagery) wins.
         attachmentImageCache.clear()
         Task { await localStore.close(removing: removingCache) }
-        agentSetup.invalidate()
         agentModels.values.forEach { $0.invalidate() }; agentModels = [:]
         dashboardRepository.invalidate()
         sessionReads.invalidate()

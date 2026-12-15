@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 import Observation
 
@@ -46,6 +47,7 @@ final class NewSessionModel {
     @ObservationIgnored private let creation: V2SessionCreationService
     @ObservationIgnored private let projectAPI: V2ProjectAPI
     @ObservationIgnored private let files: V2WorkspaceFilesService
+    @ObservationIgnored private let projectV1: DashboardV1Service?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let preferenceKey: String
     /// The account-scoped attachment record for this draft (see
@@ -64,9 +66,11 @@ final class NewSessionModel {
 
     init(scope: V2ClientScope, devices: V2DeviceManagementService,
          preparation: V2SessionPreparationService, creation: V2SessionCreationService, projectAPI: V2ProjectAPI,
-         defaults: UserDefaults = .standard, draftStore: V2LocalStore? = nil) {
+         defaults: UserDefaults = .standard, draftStore: V2LocalStore? = nil,
+         projectV1: DashboardV1Service? = nil, files: V2WorkspaceFilesService? = nil) {
         self.projectAPI = projectAPI
-        files = V2WorkspaceFilesService(connectorAPI: devices.connectorAPI, serverURL: scope.serverURL)
+        self.projectV1 = projectV1
+        self.files = files ?? V2WorkspaceFilesService(connectorAPI: devices.connectorAPI, serverURL: scope.serverURL)
         self.devices = devices; self.preparation = preparation; self.creation = creation; self.defaults = defaults
         self.draftStore = draftStore
         preferenceKey = "afield.native.new-session.v1." + Data((scope.serverURL.absoluteString + "\n" + scope.accountID).utf8).base64EncodedString()
@@ -187,7 +191,6 @@ final class NewSessionModel {
     func resolveHome() async {
         let device = connectorID
         guard isValid, connector?.status == .online, network.availability != .offline,
-              connector?.capabilities.readsWorkspaceFiles == true,
               !resolvedHomes.contains(device) else { return }
         let task: Task<String, Error>
         let ownsTask = homeTasks[device] == nil
@@ -248,6 +251,7 @@ final class NewSessionModel {
     }
     var canCreate: Bool {
         isValid && !isCreating && !isPreparing && !creationUncertain && network.availability != .offline
+            && connector?.capabilities.createsSessions == true
             && ProjectWorkspacePath.key(workspace, deviceOS: connector?.deviceOs) != nil
             && connector?.status == .online && runtime?.isReadyForSession == true && prepared != nil
             && settings.hasValidSelections && draft.canAttemptSend && (draft.attachments.isEmpty || canAttach)
@@ -335,7 +339,8 @@ final class NewSessionModel {
         let version = preparationVersion
         prepared = nil
         if !creationUncertain { error = nil }
-        guard isValid, connector?.status == .online, runtime?.isReadyForSession == true,
+        guard isValid, connector?.status == .online, connector?.capabilities.createsSessions == true,
+              runtime?.isReadyForSession == true,
               network.availability != .offline else { isPreparing = false; return }
         isPreparing = true
         defer { if version == preparationVersion { isPreparing = false } }
@@ -381,7 +386,7 @@ final class NewSessionModel {
         let selectedDevice = connectorID, selectedPath = workspace
         let project: V2Project
         do {
-            project = try await V2WorkspaceProjectResolver(api: projectAPI).resolve(
+            project = try await V2WorkspaceProjectResolver(api: projectAPI, v1: projectV1).resolve(
                 projects: projects, connectorID: selectedDevice, path: selectedPath, deviceOS: connector?.deviceOs,
                 validate: { [self] in
                     guard isValid, !Task.isCancelled else { throw CancellationError() }
@@ -389,8 +394,12 @@ final class NewSessionModel {
                           network.availability != .offline, connector?.status == .online else { throw URLError(.notConnectedToInternet) }
                 })
             guard isValid, !Task.isCancelled else { return nil }
-            guard project.connectorId == selectedDevice,
-                  ProjectWorkspacePath.key(project.workspacePath, deviceOS: connector?.deviceOs) == ProjectWorkspacePath.key(selectedPath, deviceOS: connector?.deviceOs) else {
+            let os = connector?.deviceOs
+            let exactMatch = ProjectWorkspacePath.key(project.workspacePath, deviceOS: os)
+                == ProjectWorkspacePath.key(selectedPath, deviceOS: os)
+            let canonicalMatch = ProjectWorkspacePath.key(SidebarTree.projectCwdOf(project.workspacePath), deviceOS: os)
+                == ProjectWorkspacePath.key(SidebarTree.projectCwdOf(selectedPath), deviceOS: os)
+            guard project.connectorId == selectedDevice, exactMatch || canonicalMatch else {
                 throw HTTPError.invalidResponse
             }
             projects.removeAll { $0.id == project.id }; projects.append(project)

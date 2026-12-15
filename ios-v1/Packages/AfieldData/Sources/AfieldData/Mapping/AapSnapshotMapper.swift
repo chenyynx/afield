@@ -301,9 +301,47 @@ public struct AapSnapshotMapper: Sendable {
     // MARK: - Capabilities
 
     public func mapCapabilities(session: AapSession) -> V2RuntimeCapabilitySnapshot {
+        let hasUsage = session.usage.map {
+            $0.contextUsedTokens != nil || $0.contextLimitTokens != nil
+        } ?? false
+        return mapCapabilities(
+            runtime: session.agent.id,
+            sessionID: session.id,
+            caps: session.capabilities,
+            selections: session.selections,
+            hasCommands: !session.commands.isEmpty,
+            hasUsage: hasUsage
+        )
+    }
+
+    /// Maps `aap.v1.Agents/inspect_context` capabilities (no session exists yet;
+    /// `sessionID` is nil until the session is created).
+    public func mapAgentCapabilities(
+        agentID: String,
+        capabilities: [String: AAPCapabilityState],
+        selections: [AAPSelection],
+        hasCommands: Bool,
+        hasUsage: Bool = false
+    ) -> V2RuntimeCapabilitySnapshot {
+        mapCapabilities(
+            runtime: agentID,
+            sessionID: nil,
+            caps: capabilities,
+            selections: selections,
+            hasCommands: hasCommands,
+            hasUsage: hasUsage
+        )
+    }
+
+    private func mapCapabilities(
+        runtime: String,
+        sessionID: String?,
+        caps: [String: AAPCapabilityState],
+        selections: [AAPSelection],
+        hasCommands: Bool,
+        hasUsage: Bool
+    ) -> V2RuntimeCapabilitySnapshot {
         var capabilities: [V2RuntimeCapability] = []
-        let caps = session.capabilities
-        let runtime = session.agent.id
 
         func append(
             _ id: String,
@@ -320,7 +358,7 @@ public struct AapSnapshotMapper: Sendable {
                 version: "1",
                 scope: scope,
                 runtime: runtime,
-                sessionId: session.id,
+                sessionId: sessionID,
                 supported: supported,
                 available: available,
                 allowed: allowed,
@@ -344,7 +382,7 @@ public struct AapSnapshotMapper: Sendable {
         append("session.rewind", state: caps["rewind"])
         append("session.set_selections", state: caps["set_selections"])
         let runCommandState = caps["run_command"]
-            ?? (session.commands.isEmpty ? nil : AAPCapabilityState(supported: true, available: true))
+            ?? (hasCommands ? AAPCapabilityState(supported: true, available: true) : nil)
         append("session.commands", state: runCommandState)
 
         if caps["input_file"] != nil || caps["input_image"] != nil || caps["input_audio"] != nil {
@@ -362,7 +400,7 @@ public struct AapSnapshotMapper: Sendable {
                 version: "1",
                 scope: .runtime,
                 runtime: runtime,
-                sessionId: session.id,
+                sessionId: sessionID,
                 supported: supported,
                 available: available,
                 allowed: supported && available,
@@ -371,15 +409,12 @@ public struct AapSnapshotMapper: Sendable {
             ))
         }
 
-        let hasUsage = session.usage.map {
-            $0.contextUsedTokens != nil || $0.contextLimitTokens != nil
-        } ?? false
         capabilities.append(V2RuntimeCapability(
             capabilityId: "session.context_usage",
             version: "1",
             scope: .session,
             runtime: runtime,
-            sessionId: session.id,
+            sessionId: sessionID,
             supported: hasUsage,
             available: hasUsage,
             allowed: hasUsage,
@@ -387,13 +422,13 @@ public struct AapSnapshotMapper: Sendable {
             parameters: .object([:])
         ))
 
-        if session.selections.contains(where: { selectionScopeKey($0) == "model" }) {
+        if selections.contains(where: { selectionScopeKey($0) == "model" }) {
             capabilities.append(V2RuntimeCapability(
                 capabilityId: "catalog.model",
                 version: "1",
                 scope: .runtime,
                 runtime: runtime,
-                sessionId: session.id,
+                sessionId: sessionID,
                 supported: true,
                 available: true,
                 allowed: true,
@@ -401,13 +436,13 @@ public struct AapSnapshotMapper: Sendable {
                 parameters: .object([:])
             ))
         }
-        if session.selections.contains(where: { selectionScopeKey($0) == "permission" }) {
+        if selections.contains(where: { selectionScopeKey($0) == "permission" }) {
             capabilities.append(V2RuntimeCapability(
                 capabilityId: "catalog.permission",
                 version: "1",
                 scope: .runtime,
                 runtime: runtime,
-                sessionId: session.id,
+                sessionId: sessionID,
                 supported: true,
                 available: true,
                 allowed: true,
