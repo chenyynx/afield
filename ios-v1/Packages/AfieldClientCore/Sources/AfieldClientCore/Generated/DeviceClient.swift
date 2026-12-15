@@ -935,17 +935,20 @@ public struct DeviceServiceFsWriteRequest: Codable, Sendable, Hashable {
     public var filePath: String
     public var content: String
     public var encoding: String?
+    public var ifMatch: String?
 
-    public init(filePath: String, content: String, encoding: String? = nil) {
+    public init(filePath: String, content: String, encoding: String? = nil, ifMatch: String? = nil) {
         self.filePath = filePath
         self.content = content
         self.encoding = encoding
+        self.ifMatch = ifMatch
     }
 
     enum CodingKeys: String, CodingKey {
         case filePath = "file_path"
         case content
         case encoding
+        case ifMatch = "if_match"
     }
 }
 
@@ -967,6 +970,221 @@ public struct FsWriteResponse: Codable, Sendable, Hashable {
         case sizeBytes = "size_bytes"
         case mtime
         case sha256
+    }
+}
+
+public struct DeviceServiceFsMkdirRequest: Codable, Sendable, Hashable {
+    public var path: String
+
+    public init(path: String) {
+        self.path = path
+    }
+}
+
+public struct FsMkdirResponse: Codable, Sendable, Hashable {
+    public var path: String
+
+    public init(path: String) {
+        self.path = path
+    }
+}
+
+public struct DeviceServiceFsMoveRequest: Codable, Sendable, Hashable {
+    public var path: String
+    public var destination: String
+
+    public init(path: String, destination: String) {
+        self.path = path
+        self.destination = destination
+    }
+}
+
+public struct FsMoveResponse: Codable, Sendable, Hashable {
+    public var path: String
+    public var previousPath: String
+
+    public init(path: String, previousPath: String) {
+        self.path = path
+        self.previousPath = previousPath
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case previousPath = "previous_path"
+    }
+}
+
+public struct DeviceServiceFsTrashRequest: Codable, Sendable, Hashable {
+    public var root: String
+    public var path: String
+
+    public init(root: String, path: String) {
+        self.root = root
+        self.path = path
+    }
+}
+
+public struct FsTrashResponse: Codable, Sendable, Hashable {
+    public var path: String
+    public var previousPath: String
+    public var relativePath: String
+    public var batch: String
+
+    public init(path: String, previousPath: String, relativePath: String, batch: String) {
+        self.path = path
+        self.previousPath = previousPath
+        self.relativePath = relativePath
+        self.batch = batch
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case previousPath = "previous_path"
+        case relativePath = "relative_path"
+        case batch
+    }
+}
+
+public struct DeviceServiceFsDeleteRequest: Codable, Sendable, Hashable {
+    public var path: String
+
+    public init(path: String) {
+        self.path = path
+    }
+}
+
+public struct FsDeleteResponse: Codable, Sendable, Hashable {
+    public var path: String
+    public var deleted: Bool
+
+    public init(path: String, deleted: Bool) {
+        self.path = path
+        self.deleted = deleted
+    }
+}
+
+public struct DeviceServiceFsUploadRequest: Codable, Sendable, Hashable {
+    public var path: String
+    public var offsetBytes: Int
+    public var dataBase64: String
+    public var eof: Bool
+    public var overwrite: Bool?
+
+    public init(path: String, offsetBytes: Int, dataBase64: String, eof: Bool, overwrite: Bool? = nil) {
+        self.path = path
+        self.offsetBytes = offsetBytes
+        self.dataBase64 = dataBase64
+        self.eof = eof
+        self.overwrite = overwrite
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case offsetBytes = "offset_bytes"
+        case dataBase64 = "data_base64"
+        case eof
+        case overwrite
+    }
+}
+
+public struct FsUploadResponse: Codable, Sendable, Hashable {
+    public var path: String
+    public var sizeBytes: Int
+    public var done: Bool
+
+    public init(path: String, sizeBytes: Int, done: Bool) {
+        self.path = path
+        self.sizeBytes = sizeBytes
+        self.done = done
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case sizeBytes = "size_bytes"
+        case done
+    }
+}
+
+public struct DeviceServiceFsWalkRequest: Codable, Sendable, Hashable {
+    public var path: String
+    public var extensions: [String]?
+    public var maxFiles: Int?
+    public var skipHidden: Bool?
+    public var includeLinks: Bool?
+    public var includeDirs: Bool?
+
+    public init(path: String, extensions: [String]? = nil, maxFiles: Int? = nil, skipHidden: Bool? = nil, includeLinks: Bool? = nil, includeDirs: Bool? = nil) {
+        self.path = path
+        self.extensions = extensions
+        self.maxFiles = maxFiles
+        self.skipHidden = skipHidden
+        self.includeLinks = includeLinks
+        self.includeDirs = includeDirs
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case extensions
+        case maxFiles = "max_files"
+        case skipHidden = "skip_hidden"
+        case includeLinks = "include_links"
+        case includeDirs = "include_dirs"
+    }
+}
+
+public struct FsWalkFile: Codable, Sendable, Hashable {
+    public var path: String
+    public var relativePath: String
+    public var name: String
+    public var sizeBytes: Int
+    public var modifiedMs: Int
+    public var links: [String]?
+
+    public init(path: String, relativePath: String, name: String, sizeBytes: Int, modifiedMs: Int, links: [String]? = nil) {
+        self.path = path
+        self.relativePath = relativePath
+        self.name = name
+        self.sizeBytes = sizeBytes
+        self.modifiedMs = modifiedMs
+        self.links = links
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case relativePath = "relative_path"
+        case name
+        case sizeBytes = "size_bytes"
+        case modifiedMs = "modified_ms"
+        case links
+    }
+}
+
+public struct FsWalkDir: Codable, Sendable, Hashable {
+    public var path: String
+    public var relativePath: String
+
+    public init(path: String, relativePath: String) {
+        self.path = path
+        self.relativePath = relativePath
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case relativePath = "relative_path"
+    }
+}
+
+public struct FsWalkResponse: Codable, Sendable, Hashable {
+    public var path: String
+    public var files: [FsWalkFile]
+    public var truncated: Bool
+    public var dirs: [FsWalkDir]?
+
+    public init(path: String, files: [FsWalkFile], truncated: Bool, dirs: [FsWalkDir]? = nil) {
+        self.path = path
+        self.files = files
+        self.truncated = truncated
+        self.dirs = dirs
     }
 }
 
@@ -1777,11 +1995,53 @@ public struct DeviceClient: Sendable {
         return try await rpc.unary(Self.serviceName, "fs_read", DeviceServiceFsReadRequest(filePath: filePath, maxBytes: maxBytes, offsetBytes: offsetBytes), as: FsReadResponse.self, options: options)
     }
 
-    /// Atomically write UTF-8 or base64 content to a file path on this device.
-    public func fsWrite(filePath: String, content: String, encoding: String? = nil, options: CallOptions = CallOptions()) async throws -> FsWriteResponse {
+    /// Atomically write UTF-8 or base64 content to a file path on this device. Optional if_match enforces create-only ("") or sha256 optimistic concurrency.
+    public func fsWrite(filePath: String, content: String, encoding: String? = nil, ifMatch: String? = nil, options: CallOptions = CallOptions()) async throws -> FsWriteResponse {
         var options = options
         options.instance = boundInstance
-        return try await rpc.unary(Self.serviceName, "fs_write", DeviceServiceFsWriteRequest(filePath: filePath, content: content, encoding: encoding), as: FsWriteResponse.self, options: options)
+        return try await rpc.unary(Self.serviceName, "fs_write", DeviceServiceFsWriteRequest(filePath: filePath, content: content, encoding: encoding, ifMatch: ifMatch), as: FsWriteResponse.self, options: options)
+    }
+
+    /// Create a directory (and any missing parents) on this device.
+    public func fsMkdir(path: String, options: CallOptions = CallOptions()) async throws -> FsMkdirResponse {
+        var options = options
+        options.instance = boundInstance
+        return try await rpc.unary(Self.serviceName, "fs_mkdir", DeviceServiceFsMkdirRequest(path: path), as: FsMkdirResponse.self, options: options)
+    }
+
+    /// Move or rename a file or directory on this device. The destination must not exist.
+    public func fsMove(path: String, destination: String, options: CallOptions = CallOptions()) async throws -> FsMoveResponse {
+        var options = options
+        options.instance = boundInstance
+        return try await rpc.unary(Self.serviceName, "fs_move", DeviceServiceFsMoveRequest(path: path, destination: destination), as: FsMoveResponse.self, options: options)
+    }
+
+    /// Move a path under a workspace root into that root's .trash batch folder (with a restorable manifest).
+    public func fsTrash(root: String, path: String, options: CallOptions = CallOptions()) async throws -> FsTrashResponse {
+        var options = options
+        options.instance = boundInstance
+        return try await rpc.unary(Self.serviceName, "fs_trash", DeviceServiceFsTrashRequest(root: root, path: path), as: FsTrashResponse.self, options: options)
+    }
+
+    /// Permanently delete a file or directory; only paths inside a .trash folder are allowed.
+    public func fsDelete(path: String, options: CallOptions = CallOptions()) async throws -> FsDeleteResponse {
+        var options = options
+        options.instance = boundInstance
+        return try await rpc.unary(Self.serviceName, "fs_delete", DeviceServiceFsDeleteRequest(path: path), as: FsDeleteResponse.self, options: options)
+    }
+
+    /// Append one sequential upload chunk (base64, up to 512 KiB decoded) to a file on this device; offset 0 creates or (with overwrite) restarts it.
+    public func fsUpload(path: String, offsetBytes: Int, dataBase64: String, eof: Bool, overwrite: Bool? = nil, options: CallOptions = CallOptions()) async throws -> FsUploadResponse {
+        var options = options
+        options.instance = boundInstance
+        return try await rpc.unary(Self.serviceName, "fs_upload", DeviceServiceFsUploadRequest(path: path, offsetBytes: offsetBytes, dataBase64: dataBase64, eof: eof, overwrite: overwrite), as: FsUploadResponse.self, options: options)
+    }
+
+    /// Walk a directory tree on this device with optional extension filtering, file cap, hidden skipping, wiki-link extraction and directory rows.
+    public func fsWalk(path: String, extensions: [String]? = nil, maxFiles: Int? = nil, skipHidden: Bool? = nil, includeLinks: Bool? = nil, includeDirs: Bool? = nil, options: CallOptions = CallOptions()) async throws -> FsWalkResponse {
+        var options = CallOptions(idempotent: true).merged(with: options)
+        options.instance = boundInstance
+        return try await rpc.unary(Self.serviceName, "fs_walk", DeviceServiceFsWalkRequest(path: path, extensions: extensions, maxFiles: maxFiles, skipHidden: skipHidden, includeLinks: includeLinks, includeDirs: includeDirs), as: FsWalkResponse.self, options: options)
     }
 
     /// Inspect Git branch, tracking status, and working tree changes for a directory.

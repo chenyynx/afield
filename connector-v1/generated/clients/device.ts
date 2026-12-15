@@ -1085,6 +1085,7 @@ export interface DeviceServiceFsWriteRequest {
   file_path: string;
   content: string;
   encoding?: "utf8" | "base64";
+  if_match?: string;
 }
 
 export interface FsWriteResponse {
@@ -1117,6 +1118,259 @@ export const FsWriteResponseSchema: JsonSchema = {
     "mtime",
     "sha256"
   ]
+};
+
+export interface DeviceServiceFsMkdirRequest {
+  path: string;
+}
+
+export interface FsMkdirResponse {
+  path: string;
+}
+
+export const FsMkdirResponseSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "path"
+  ]
+};
+
+export interface DeviceServiceFsMoveRequest {
+  path: string;
+  destination: string;
+}
+
+export interface FsMoveResponse {
+  path: string;
+  previous_path: string;
+}
+
+export const FsMoveResponseSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "previous_path": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "path",
+    "previous_path"
+  ]
+};
+
+export interface DeviceServiceFsTrashRequest {
+  root: string;
+  path: string;
+}
+
+export interface FsTrashResponse {
+  path: string;
+  previous_path: string;
+  relative_path: string;
+  batch: string;
+}
+
+export const FsTrashResponseSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "previous_path": {
+      "type": "string"
+    },
+    "relative_path": {
+      "type": "string"
+    },
+    "batch": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "path",
+    "previous_path",
+    "relative_path",
+    "batch"
+  ]
+};
+
+export interface DeviceServiceFsDeleteRequest {
+  path: string;
+}
+
+export interface FsDeleteResponse {
+  path: string;
+  deleted: boolean;
+}
+
+export const FsDeleteResponseSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "deleted": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "path",
+    "deleted"
+  ]
+};
+
+export interface DeviceServiceFsUploadRequest {
+  path: string;
+  offset_bytes: number;
+  data_base64: string;
+  eof: boolean;
+  overwrite?: boolean;
+}
+
+export interface FsUploadResponse {
+  path: string;
+  size_bytes: number;
+  done: boolean;
+}
+
+export const FsUploadResponseSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "done": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "path",
+    "size_bytes",
+    "done"
+  ]
+};
+
+export interface DeviceServiceFsWalkRequest {
+  path: string;
+  extensions?: Array<string>;
+  max_files?: number;
+  skip_hidden?: boolean;
+  include_links?: boolean;
+  include_dirs?: boolean;
+}
+
+export interface FsWalkFile {
+  path: string;
+  relative_path: string;
+  name: string;
+  size_bytes: number;
+  modified_ms: number;
+  links?: Array<string>;
+}
+
+export interface FsWalkDir {
+  path: string;
+  relative_path: string;
+}
+
+export interface FsWalkResponse {
+  path: string;
+  files: Array<FsWalkFile>;
+  truncated: boolean;
+  dirs?: Array<FsWalkDir>;
+}
+
+export const FsWalkResponseSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/FsWalkFile"
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "dirs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/FsWalkDir"
+      }
+    }
+  },
+  "required": [
+    "path",
+    "files",
+    "truncated"
+  ],
+  "$defs": {
+    "FsWalkFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "relative_path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "modified_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "path",
+        "relative_path",
+        "name",
+        "size_bytes",
+        "modified_ms"
+      ]
+    },
+    "FsWalkDir": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "relative_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "relative_path"
+      ]
+    }
+  }
 };
 
 export interface DeviceServiceGitStatusRequest {
@@ -2737,12 +2991,13 @@ export class DeviceClient {
   }
 
   /**
-   * Atomically write UTF-8 or base64 content to a file path on this device.
+   * Atomically write UTF-8 or base64 content to a file path on this device. Optional if_match enforces create-only ("") or sha256 optimistic concurrency.
    */
   public fs_write(
     file_path: string,
     content: string,
     encoding?: "utf8" | "base64",
+    if_match?: string,
     options?: Omit<CallOptions, "instance">,
   ): Promise<FsWriteResponse> {
     return this.rpc.unary<DeviceServiceFsWriteRequest, FsWriteResponse>(
@@ -2752,8 +3007,133 @@ export class DeviceClient {
         file_path: file_path,
         content: content,
         encoding: encoding,
+        if_match: if_match,
       },
       { ...options, instance: this.#instance, responseSchema: FsWriteResponseSchema },
+    );
+  }
+
+  /**
+   * Create a directory (and any missing parents) on this device.
+   */
+  public fs_mkdir(
+    path: string,
+    options?: Omit<CallOptions, "instance">,
+  ): Promise<FsMkdirResponse> {
+    return this.rpc.unary<DeviceServiceFsMkdirRequest, FsMkdirResponse>(
+      "afield.v1.Device",
+      "fs_mkdir",
+      {
+        path: path,
+      },
+      { ...options, instance: this.#instance, responseSchema: FsMkdirResponseSchema },
+    );
+  }
+
+  /**
+   * Move or rename a file or directory on this device. The destination must not exist.
+   */
+  public fs_move(
+    path: string,
+    destination: string,
+    options?: Omit<CallOptions, "instance">,
+  ): Promise<FsMoveResponse> {
+    return this.rpc.unary<DeviceServiceFsMoveRequest, FsMoveResponse>(
+      "afield.v1.Device",
+      "fs_move",
+      {
+        path: path,
+        destination: destination,
+      },
+      { ...options, instance: this.#instance, responseSchema: FsMoveResponseSchema },
+    );
+  }
+
+  /**
+   * Move a path under a workspace root into that root's .trash batch folder (with a restorable manifest).
+   */
+  public fs_trash(
+    root: string,
+    path: string,
+    options?: Omit<CallOptions, "instance">,
+  ): Promise<FsTrashResponse> {
+    return this.rpc.unary<DeviceServiceFsTrashRequest, FsTrashResponse>(
+      "afield.v1.Device",
+      "fs_trash",
+      {
+        root: root,
+        path: path,
+      },
+      { ...options, instance: this.#instance, responseSchema: FsTrashResponseSchema },
+    );
+  }
+
+  /**
+   * Permanently delete a file or directory; only paths inside a .trash folder are allowed.
+   */
+  public fs_delete(
+    path: string,
+    options?: Omit<CallOptions, "instance">,
+  ): Promise<FsDeleteResponse> {
+    return this.rpc.unary<DeviceServiceFsDeleteRequest, FsDeleteResponse>(
+      "afield.v1.Device",
+      "fs_delete",
+      {
+        path: path,
+      },
+      { ...options, instance: this.#instance, responseSchema: FsDeleteResponseSchema },
+    );
+  }
+
+  /**
+   * Append one sequential upload chunk (base64, up to 512 KiB decoded) to a file on this device; offset 0 creates or (with overwrite) restarts it.
+   */
+  public fs_upload(
+    path: string,
+    offset_bytes: number,
+    data_base64: string,
+    eof: boolean,
+    overwrite?: boolean,
+    options?: Omit<CallOptions, "instance">,
+  ): Promise<FsUploadResponse> {
+    return this.rpc.unary<DeviceServiceFsUploadRequest, FsUploadResponse>(
+      "afield.v1.Device",
+      "fs_upload",
+      {
+        path: path,
+        offset_bytes: offset_bytes,
+        data_base64: data_base64,
+        eof: eof,
+        overwrite: overwrite,
+      },
+      { ...options, instance: this.#instance, responseSchema: FsUploadResponseSchema },
+    );
+  }
+
+  /**
+   * Walk a directory tree on this device with optional extension filtering, file cap, hidden skipping, wiki-link extraction and directory rows.
+   */
+  public fs_walk(
+    path: string,
+    extensions?: Array<string>,
+    max_files?: number,
+    skip_hidden?: boolean,
+    include_links?: boolean,
+    include_dirs?: boolean,
+    options?: Omit<CallOptions, "instance">,
+  ): Promise<FsWalkResponse> {
+    return this.rpc.unary<DeviceServiceFsWalkRequest, FsWalkResponse>(
+      "afield.v1.Device",
+      "fs_walk",
+      {
+        path: path,
+        extensions: extensions,
+        max_files: max_files,
+        skip_hidden: skip_hidden,
+        include_links: include_links,
+        include_dirs: include_dirs,
+      },
+      { idempotent: true, ...options, instance: this.#instance, responseSchema: FsWalkResponseSchema },
     );
   }
 

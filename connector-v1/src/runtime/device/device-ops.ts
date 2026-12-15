@@ -21,6 +21,8 @@ export type DeviceOpsErrorCode =
   | "not_a_directory"
   | "is_a_directory"
   | "not_a_regular_file"
+  | "already_exists"
+  | "stale"
   | "file_too_large"
   | "attachment_too_large"
   | "drive_failed"
@@ -52,6 +54,16 @@ export function toDeviceMeshCallError(err: unknown): MeshCallError {
         });
       case "permission_denied":
         return new MeshCallError("permission_denied", err.message, {
+          retryable: false,
+          details: { reason: err.code },
+        });
+      case "already_exists":
+        return new MeshCallError("already_exists", err.message, {
+          retryable: false,
+          details: { reason: err.code },
+        });
+      case "stale":
+        return new MeshCallError("failed_precondition", err.message, {
           retryable: false,
           details: { reason: err.code },
         });
@@ -101,6 +113,9 @@ export function toDeviceMeshCallError(err: unknown): MeshCallError {
 
 export const MAX_FS_READ_BYTES = 5 * 1024 * 1024; // 5 MiB per fs_read chunk
 export const MAX_FS_WRITE_BYTES = 8 * 1024 * 1024; // 8 MiB
+export const MAX_FS_UPLOAD_CHUNK_BYTES = 512 * 1024; // 512 KiB per fs_upload chunk
+export const DEFAULT_FS_WALK_MAX_FILES = 20_000;
+export const TRASH_MANIFEST_NAME = ".afield-trash.json";
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MiB direct RPC attachment cap
 export const DEFAULT_MAX_DRIVE_FILE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB fallback for downloads
 export const DEFAULT_DRIVE_TRANSFER_TIMEOUT_MS = 30 * 60_000; // 30 minutes upper bound per drive transfer
@@ -222,6 +237,9 @@ function mapFsError(err: unknown, target: string): DeviceOpsError {
       return new DeviceOpsError("not_a_directory", `not a directory: ${target}`, { cause: err });
     case "EISDIR":
       return new DeviceOpsError("is_a_directory", `is a directory: ${target}`, { cause: err });
+    case "EEXIST":
+    case "ENOTEMPTY":
+      return new DeviceOpsError("already_exists", `already exists: ${target}`, { cause: err });
     default:
       return new DeviceOpsError("invalid_path", `${code ?? "fs_error"}: ${target}`, { cause: err });
   }
@@ -694,19 +712,33 @@ async function atomicWriteUserFile(
   }
 }
 
+export interface FsWriteOptions {
+  /** Maximum decoded payload bytes; defaults to MAX_FS_WRITE_BYTES. */
+  maxBytes?: number;
+  /**
+   * Optional optimistic-concurrency guard: `""` is create-only (fails with
+   * `stale` when the file already exists); a sha256 hex digest requires the
+   * file to exist with that digest (legacy fs/write `ifMatch` contract).
+   */
+  ifMatch?: string;
+}
+
 export async function fsWrite(
   filePath: string,
   content: string,
   encoding: "utf8" | "base64" = "utf8",
-  maxBytes: number = MAX_FS_WRITE_BYTES,
+  options: FsWriteOptions = {},
 ): Promise<FsWriteResult> {
   const requested = resolveUserPath(filePath);
-  const cap = requirePositiveInt(maxBytes, "maxBytes");
+  const cap = requirePositiveInt(options.maxBytes ?? MAX_FS_WRITE_BYTES, "maxBytes");
   if (typeof content !== "string") {
     throw new DeviceOpsError("invalid_argument", "content must be a string");
   }
   if (encoding !== "utf8" && encoding !== "base64") {
     throw new DeviceOpsError("invalid_encoding", 'encoding must be "utf8" or "base64"');
+  }
+  if (options.ifMatch !== undefined && options.ifMatch !== "" && !SHA256_HEX_RE.test(options.ifMatch)) {
+    throw new DeviceOpsError("invalid_argument", "ifMatch must be a sha256 hex string");
   }
 
   const data =
@@ -723,6 +755,7 @@ export async function fsWrite(
 
   let target = requested;
   let existingMode: number | undefined;
+  let targetExists = false;
   try {
     target = await fs.realpath(requested);
     const stat = await fs.stat(target);
@@ -733,12 +766,37 @@ export async function fsWrite(
       throw new DeviceOpsError("not_a_regular_file", `not a regular file: ${requested}`);
     }
     existingMode = stat.mode & 0o777;
+    targetExists = true;
   } catch (err) {
     if (err instanceof DeviceOpsError) throw err;
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
       throw mapFsError(err, requested);
     }
     target = requested;
+  }
+
+  if (options.ifMatch !== undefined) {
+    const expected = options.ifMatch;
+    if (expected === "") {
+      if (targetExists) {
+        throw new DeviceOpsError("stale", `file already exists (create-only write): ${target}`);
+      }
+    } else if (!targetExists) {
+      throw new DeviceOpsError("stale", `file disappeared (expected sha256=${expected})`);
+    } else {
+      let currentHash: string;
+      try {
+        currentHash = await hashFileSha256(target);
+      } catch (err) {
+        throw mapFsError(err, target);
+      }
+      if (currentHash.toLowerCase() !== expected.toLowerCase()) {
+        throw new DeviceOpsError(
+          "stale",
+          `file changed on disk (expected sha256=${expected}, found sha256=${currentHash})`,
+        );
+      }
+    }
   }
 
   try {
@@ -753,6 +811,479 @@ export async function fsWrite(
   } catch (err) {
     throw mapFsError(err, target);
   }
+}
+
+// ---------------------------------------------------------------------------
+// File-tree mutations and walking (v1 file slice)
+// ---------------------------------------------------------------------------
+
+export interface FsMkdirResult {
+  path: string;
+}
+
+export interface FsMoveResult {
+  path: string;
+  previous_path: string;
+}
+
+export interface FsTrashResult {
+  path: string;
+  previous_path: string;
+  relative_path: string;
+  batch: string;
+}
+
+export interface FsDeleteResult {
+  path: string;
+  deleted: boolean;
+}
+
+export interface FsUploadResult {
+  path: string;
+  size_bytes: number;
+  done: boolean;
+}
+
+export interface FsWalkFile {
+  path: string;
+  relative_path: string;
+  name: string;
+  size_bytes: number;
+  modified_ms: number;
+  links?: string[];
+}
+
+export interface FsWalkDir {
+  path: string;
+  relative_path: string;
+}
+
+export interface FsWalkResult {
+  path: string;
+  files: FsWalkFile[];
+  truncated: boolean;
+  dirs?: FsWalkDir[];
+}
+
+export interface FsWalkOptions {
+  extensions?: string[];
+  maxFiles?: number;
+  skipHidden?: boolean;
+  includeLinks?: boolean;
+  includeDirs?: boolean;
+}
+
+function resolvePathAgainstRoot(root: string, input: string): string {
+  const pathImpl = process.platform === "win32" ? path.win32 : path;
+  const expanded = normalizeWindowsInputPath(input);
+  if (
+    expanded === "~" ||
+    expanded.startsWith("~/") ||
+    expanded.startsWith("~\\") ||
+    pathImpl.isAbsolute(expanded)
+  ) {
+    return resolveUserPath(input);
+  }
+  return resolveUserPath(pathImpl.join(root, expanded));
+}
+
+async function movePath(source: string, destination: string): Promise<void> {
+  try {
+    await fs.rename(source, destination);
+    return;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
+  }
+  await fs.cp(source, destination, {
+    recursive: true,
+    errorOnExist: true,
+    force: false,
+    preserveTimestamps: true,
+  });
+  await fs.rm(source, { recursive: true, force: false });
+}
+
+export async function fsMkdir(dirPath: string): Promise<FsMkdirResult> {
+  const target = resolveUserPath(dirPath);
+  try {
+    await fs.mkdir(target, { recursive: true });
+  } catch (err) {
+    throw mapFsError(err, target);
+  }
+  let stat: Stats;
+  try {
+    stat = await fs.stat(target);
+  } catch (err) {
+    throw mapFsError(err, target);
+  }
+  if (!stat.isDirectory()) {
+    throw new DeviceOpsError("not_a_directory", `not a directory: ${target}`);
+  }
+  return { path: target };
+}
+
+export async function fsMove(fromPath: string, toPath: string): Promise<FsMoveResult> {
+  const source = resolveUserPath(fromPath);
+  const destination = resolveUserPath(toPath);
+  if (source === destination) {
+    return { path: destination, previous_path: source };
+  }
+  let sourceStat: Stats;
+  try {
+    sourceStat = await fs.lstat(source);
+  } catch (err) {
+    throw mapFsError(err, source);
+  }
+  if (sourceStat.isDirectory()) {
+    const relative = path.relative(source, destination);
+    if (relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))) {
+      throw new DeviceOpsError(
+        "invalid_argument",
+        `cannot move a directory into itself: ${destination}`,
+      );
+    }
+  }
+  let destinationExists = true;
+  try {
+    await fs.lstat(destination);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      destinationExists = false;
+    } else {
+      throw mapFsError(err, destination);
+    }
+  }
+  if (destinationExists) {
+    throw new DeviceOpsError("already_exists", `destination already exists: ${destination}`);
+  }
+  try {
+    await movePath(source, destination);
+  } catch (err) {
+    throw mapFsError(err, destination);
+  }
+  return { path: destination, previous_path: source };
+}
+
+function trashBatchName(date: Date = new Date()): string {
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
+    `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
+export async function fsTrash(rootPath: string, targetPath: string): Promise<FsTrashResult> {
+  const root = resolveUserPath(rootPath);
+  const target = resolvePathAgainstRoot(root, targetPath);
+  const relative = path.relative(root, target);
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+    throw new DeviceOpsError("invalid_argument", `path is outside the workspace root: ${target}`);
+  }
+  const normalizedRelative = relative.split(path.sep).join("/");
+  if (normalizedRelative === ".trash" || normalizedRelative.startsWith(".trash/")) {
+    throw new DeviceOpsError(
+      "invalid_argument",
+      `cannot trash a path inside .trash: ${normalizedRelative}`,
+    );
+  }
+  try {
+    const rootStat = await fs.stat(root);
+    if (!rootStat.isDirectory()) {
+      throw new DeviceOpsError("not_a_directory", `not a directory: ${root}`);
+    }
+  } catch (err) {
+    throw mapFsError(err, root);
+  }
+  try {
+    await fs.lstat(target);
+  } catch (err) {
+    throw mapFsError(err, target);
+  }
+
+  const trashRoot = path.join(root, ".trash");
+  try {
+    await fs.mkdir(trashRoot, { recursive: true });
+  } catch (err) {
+    throw mapFsError(err, trashRoot);
+  }
+  let batch = trashBatchName();
+  let suffix = 2;
+  for (;;) {
+    try {
+      await fs.mkdir(path.join(trashRoot, batch));
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+        batch = `${trashBatchName()}-${suffix}`;
+        suffix += 1;
+        continue;
+      }
+      throw mapFsError(err, trashRoot);
+    }
+  }
+  const batchDir = path.join(trashRoot, batch);
+  const destination = path.join(batchDir, ...normalizedRelative.split("/"));
+  try {
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    const manifest = `${JSON.stringify({ version: 1, roots: [normalizedRelative] }, null, 2)}\n`;
+    await fs.writeFile(path.join(batchDir, TRASH_MANIFEST_NAME), manifest, {
+      encoding: "utf8",
+      mode: 0o644,
+    });
+    await movePath(target, destination);
+  } catch (err) {
+    await fs.rm(batchDir, { recursive: true, force: true }).catch(() => undefined);
+    throw mapFsError(err, target);
+  }
+  return {
+    path: destination,
+    previous_path: target,
+    relative_path: normalizedRelative,
+    batch,
+  };
+}
+
+export async function fsDelete(targetPath: string): Promise<FsDeleteResult> {
+  const target = resolveUserPath(targetPath);
+  const parts = target.split(/[\\/]+/).filter((part) => part.length > 0);
+  let lastTrashIndex = -1;
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    if (parts[index] === ".trash") {
+      lastTrashIndex = index;
+      break;
+    }
+  }
+  if (lastTrashIndex < 0 || lastTrashIndex === parts.length - 1) {
+    throw new DeviceOpsError("invalid_argument", "delete is only allowed for paths inside .trash");
+  }
+  try {
+    await fs.rm(target, { recursive: true, force: false });
+  } catch (err) {
+    throw mapFsError(err, target);
+  }
+  return { path: target, deleted: true };
+}
+
+export async function fsUpload(
+  filePath: string,
+  offsetBytes: number,
+  dataBase64: string,
+  eof: boolean,
+  overwrite = false,
+): Promise<FsUploadResult> {
+  const target = resolveUserPath(filePath);
+  if (!Number.isSafeInteger(offsetBytes) || offsetBytes < 0) {
+    throw new DeviceOpsError("invalid_argument", "offset_bytes must be a non-negative integer");
+  }
+  if (typeof dataBase64 !== "string") {
+    throw new DeviceOpsError("invalid_argument", "data_base64 must be a string");
+  }
+  const data = decodeBase64Bounded(dataBase64, MAX_FS_UPLOAD_CHUNK_BYTES, "file_too_large");
+  let existing: Stats | undefined;
+  try {
+    existing = await fs.stat(target);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw mapFsError(err, target);
+  }
+  if (existing?.isDirectory()) {
+    throw new DeviceOpsError("is_a_directory", `is a directory: ${target}`);
+  }
+  if (offsetBytes === 0) {
+    if (existing && !overwrite) {
+      throw new DeviceOpsError("already_exists", `file already exists: ${target}`);
+    }
+    let handle: fs.FileHandle | undefined;
+    try {
+      handle = await fs.open(target, existing ? "w" : "wx");
+      if (data.byteLength > 0) await handle.write(data, 0, data.byteLength, 0);
+      if (eof) await handle.sync();
+    } catch (err) {
+      throw mapFsError(err, target);
+    } finally {
+      await handle?.close().catch(() => undefined);
+    }
+  } else {
+    if (!existing) {
+      throw new DeviceOpsError("not_found", `no such file or directory: ${target}`);
+    }
+    if (!existing.isFile()) {
+      throw new DeviceOpsError("not_a_regular_file", `not a regular file: ${target}`);
+    }
+    if (existing.size !== offsetBytes) {
+      throw new DeviceOpsError(
+        "invalid_argument",
+        `upload offset ${offsetBytes} does not match file size ${existing.size}`,
+      );
+    }
+    let handle: fs.FileHandle | undefined;
+    try {
+      handle = await fs.open(target, "r+");
+      if (data.byteLength > 0) await handle.write(data, 0, data.byteLength, offsetBytes);
+      if (eof) await handle.sync();
+    } catch (err) {
+      throw mapFsError(err, target);
+    } finally {
+      await handle?.close().catch(() => undefined);
+    }
+  }
+  let stat: Stats;
+  try {
+    stat = await fs.stat(target);
+  } catch (err) {
+    throw mapFsError(err, target);
+  }
+  return { path: target, size_bytes: stat.size, done: eof };
+}
+
+function normalizeWikiLinkTarget(target: string): string {
+  let value = target.trim();
+  value = value.replace(/\\/g, "/");
+  while (value.startsWith("./")) value = value.slice(2);
+  if (value.toLowerCase().endsWith(".md")) value = value.slice(0, -3);
+  return value.toLowerCase();
+}
+
+/**
+ * Raw `[[wikilink]]` targets from markdown text, ignoring fenced code blocks
+ * and inline code spans, deduped by normalized target (mirrors the iOS
+ * `WikiLinkParser.targets` contract used by the wiki graph).
+ */
+export function extractWikiLinkTargets(text: string): string[] {
+  const targets: string[] = [];
+  const seen = new Set<string>();
+  let fence: string | undefined;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (fence !== undefined) {
+      if (trimmed.startsWith(fence)) fence = undefined;
+      continue;
+    }
+    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+      fence = trimmed.slice(0, 3);
+      continue;
+    }
+    let index = 0;
+    while (index < line.length) {
+      if (line[index] === "`") {
+        let run = 1;
+        while (line[index + run] === "`") run += 1;
+        let cursor = index + run;
+        while (cursor < line.length) {
+          if (line[cursor] === "`") {
+            let closing = 1;
+            while (line[cursor + closing] === "`") closing += 1;
+            if (closing === run) {
+              cursor += closing;
+              break;
+            }
+            cursor += closing;
+          } else {
+            cursor += 1;
+          }
+        }
+        index = Math.max(cursor, index + run);
+        continue;
+      }
+      if (line[index] === "[" && line[index + 1] === "[") {
+        const close = line.indexOf("]]", index + 2);
+        if (close >= 0) {
+          const inner = line.slice(index + 2, close);
+          const pipe = inner.indexOf("|");
+          const head = pipe >= 0 ? inner.slice(0, pipe) : inner;
+          const hash = head.indexOf("#");
+          const target = (hash >= 0 ? head.slice(0, hash) : head).trim();
+          if (target) {
+            const normalized = normalizeWikiLinkTarget(target);
+            if (normalized && !seen.has(normalized)) {
+              seen.add(normalized);
+              targets.push(target);
+            }
+          }
+          index = close + 2;
+          continue;
+        }
+      }
+      index += 1;
+    }
+  }
+  return targets;
+}
+
+export async function fsWalk(rootPath: string, opts: FsWalkOptions = {}): Promise<FsWalkResult> {
+  const start = resolveUserPath(rootPath);
+  let rootStat: Stats;
+  try {
+    rootStat = await fs.stat(start);
+  } catch (err) {
+    throw mapFsError(err, start);
+  }
+  if (!rootStat.isDirectory()) {
+    throw new DeviceOpsError("not_a_directory", `not a directory: ${start}`);
+  }
+  const maxFiles = requirePositiveInt(opts.maxFiles ?? DEFAULT_FS_WALK_MAX_FILES, "maxFiles");
+  const skipHidden = opts.skipHidden ?? true;
+  const includeLinks = opts.includeLinks ?? false;
+  const includeDirs = opts.includeDirs ?? false;
+  const extensions = opts.extensions
+    ? new Set(
+        opts.extensions
+          .map((extension) => extension.trim().toLowerCase().replace(/^\./, ""))
+          .filter((extension) => extension.length > 0),
+      )
+    : null;
+  const files: FsWalkFile[] = [];
+  const dirs: FsWalkDir[] = [];
+  let truncated = false;
+  const queue: string[] = [start];
+  while (queue.length > 0 && !truncated) {
+    const dir = queue.shift()!;
+    let dirents: Dirent[];
+    try {
+      dirents = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    dirents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const dirent of dirents) {
+      if (skipHidden && dirent.name.startsWith(".")) continue;
+      const full = path.join(dir, dirent.name);
+      if (dirent.isDirectory()) {
+        if (includeDirs) {
+          dirs.push({ path: full, relative_path: path.relative(start, full).split(path.sep).join("/") });
+        }
+        queue.push(full);
+        continue;
+      }
+      let stat: Stats | undefined;
+      try {
+        stat = await fs.stat(full);
+      } catch {
+        stat = undefined;
+      }
+      if (!stat?.isFile()) continue;
+      if (extensions && !extensions.has(path.extname(dirent.name).slice(1).toLowerCase())) continue;
+      if (files.length >= maxFiles) {
+        truncated = true;
+        break;
+      }
+      const file: FsWalkFile = {
+        path: full,
+        relative_path: path.relative(start, full).split(path.sep).join("/"),
+        name: dirent.name,
+        size_bytes: stat.size,
+        modified_ms: Math.trunc(stat.mtimeMs),
+      };
+      if (includeLinks && path.extname(dirent.name).toLowerCase() === ".md") {
+        try {
+          file.links = extractWikiLinkTargets(await fs.readFile(full, "utf8"));
+        } catch {
+          // Unreadable note: keep the file row without link data.
+        }
+      }
+      files.push(file);
+    }
+  }
+  const result: FsWalkResult = { path: start, files, truncated };
+  if (includeDirs) result.dirs = dirs;
+  return result;
 }
 
 // ---------------------------------------------------------------------------

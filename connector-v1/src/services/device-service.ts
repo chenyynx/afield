@@ -53,10 +53,16 @@ import {
 import {
   devicePlatform,
   fetchDriveFile,
+  fsDelete,
   fsList,
+  fsMkdir,
+  fsMove,
   fsRead,
   fsSearch,
   fsStat,
+  fsTrash,
+  fsUpload,
+  fsWalk,
   fsWrite,
   gitDiff,
   gitStatus,
@@ -182,6 +188,70 @@ export const FsWriteResponseSchema = z
     sha256: z.string(),
   })
   .meta({ id: "FsWriteResponse" });
+
+export const FsMkdirResponseSchema = z
+  .object({
+    path: z.string(),
+  })
+  .meta({ id: "FsMkdirResponse" });
+
+export const FsMoveResponseSchema = z
+  .object({
+    path: z.string(),
+    previous_path: z.string(),
+  })
+  .meta({ id: "FsMoveResponse" });
+
+export const FsTrashResponseSchema = z
+  .object({
+    path: z.string(),
+    previous_path: z.string(),
+    relative_path: z.string(),
+    batch: z.string(),
+  })
+  .meta({ id: "FsTrashResponse" });
+
+export const FsDeleteResponseSchema = z
+  .object({
+    path: z.string(),
+    deleted: z.boolean(),
+  })
+  .meta({ id: "FsDeleteResponse" });
+
+export const FsUploadResponseSchema = z
+  .object({
+    path: z.string(),
+    size_bytes: z.number().int().nonnegative(),
+    done: z.boolean(),
+  })
+  .meta({ id: "FsUploadResponse" });
+
+export const FsWalkFileSchema = z
+  .object({
+    path: z.string(),
+    relative_path: z.string(),
+    name: z.string(),
+    size_bytes: z.number().int().nonnegative(),
+    modified_ms: z.number().int().nonnegative(),
+    links: z.array(z.string()).optional(),
+  })
+  .meta({ id: "FsWalkFile" });
+
+export const FsWalkDirSchema = z
+  .object({
+    path: z.string(),
+    relative_path: z.string(),
+  })
+  .meta({ id: "FsWalkDir" });
+
+export const FsWalkResponseSchema = z
+  .object({
+    path: z.string(),
+    files: z.array(FsWalkFileSchema),
+    truncated: z.boolean(),
+    dirs: z.array(FsWalkDirSchema).optional(),
+  })
+  .meta({ id: "FsWalkResponse" });
 
 export const GitStatusEntrySchema = z
   .object({
@@ -1171,11 +1241,13 @@ export class DeviceService {
   }
 
   @mutates({
-    description: "Atomically write UTF-8 or base64 content to a file path on this device.",
+    description:
+      "Atomically write UTF-8 or base64 content to a file path on this device. Optional if_match enforces create-only (\"\") or sha256 optimistic concurrency.",
     input: {
       file_path: z.string().min(1),
       content: z.string(),
       encoding: z.enum(["utf8", "base64"]).optional(),
+      if_match: z.string().optional(),
     },
     output: FsWriteResponseSchema,
   })
@@ -1183,11 +1255,149 @@ export class DeviceService {
     file_path: string,
     content: string,
     encoding: "utf8" | "base64" | undefined,
+    if_match: string | undefined,
     ctx: RpcContext,
   ) {
     this.assertClientOrMcpAllowed(ctx);
     try {
-      return await fsWrite(file_path, content, encoding ?? "utf8");
+      return await fsWrite(
+        file_path,
+        content,
+        encoding ?? "utf8",
+        if_match !== undefined ? { ifMatch: if_match } : {},
+      );
+    } catch (err) {
+      throw toDeviceMeshCallError(err);
+    }
+  }
+
+  @mutates({
+    description: "Create a directory (and any missing parents) on this device.",
+    input: {
+      path: z.string().min(1),
+    },
+    output: FsMkdirResponseSchema,
+  })
+  async fs_mkdir(path: string, ctx: RpcContext) {
+    this.assertClientOrMcpAllowed(ctx);
+    try {
+      return await fsMkdir(path);
+    } catch (err) {
+      throw toDeviceMeshCallError(err);
+    }
+  }
+
+  @mutates({
+    description:
+      "Move or rename a file or directory on this device. The destination must not exist.",
+    input: {
+      path: z.string().min(1),
+      destination: z.string().min(1),
+    },
+    output: FsMoveResponseSchema,
+  })
+  async fs_move(path: string, destination: string, ctx: RpcContext) {
+    this.assertClientOrMcpAllowed(ctx);
+    try {
+      return await fsMove(path, destination);
+    } catch (err) {
+      throw toDeviceMeshCallError(err);
+    }
+  }
+
+  @mutates({
+    description:
+      "Move a path under a workspace root into that root's .trash batch folder (with a restorable manifest).",
+    input: {
+      root: z.string().min(1),
+      path: z.string().min(1),
+    },
+    output: FsTrashResponseSchema,
+  })
+  async fs_trash(root: string, path: string, ctx: RpcContext) {
+    this.assertClientOrMcpAllowed(ctx);
+    try {
+      return await fsTrash(root, path);
+    } catch (err) {
+      throw toDeviceMeshCallError(err);
+    }
+  }
+
+  @mutates({
+    description: "Permanently delete a file or directory; only paths inside a .trash folder are allowed.",
+    input: {
+      path: z.string().min(1),
+    },
+    output: FsDeleteResponseSchema,
+  })
+  async fs_delete(path: string, ctx: RpcContext) {
+    this.assertClientOrMcpAllowed(ctx);
+    try {
+      return await fsDelete(path);
+    } catch (err) {
+      throw toDeviceMeshCallError(err);
+    }
+  }
+
+  @mutates({
+    description:
+      "Append one sequential upload chunk (base64, up to 512 KiB decoded) to a file on this device; offset 0 creates or (with overwrite) restarts it.",
+    input: {
+      path: z.string().min(1),
+      offset_bytes: z.number().int().nonnegative(),
+      data_base64: z.string(),
+      eof: z.boolean(),
+      overwrite: z.boolean().optional(),
+    },
+    output: FsUploadResponseSchema,
+  })
+  async fs_upload(
+    path: string,
+    offset_bytes: number,
+    data_base64: string,
+    eof: boolean,
+    overwrite: boolean | undefined,
+    ctx: RpcContext,
+  ) {
+    this.assertClientOrMcpAllowed(ctx);
+    try {
+      return await fsUpload(path, offset_bytes, data_base64, eof, overwrite ?? false);
+    } catch (err) {
+      throw toDeviceMeshCallError(err);
+    }
+  }
+
+  @query({
+    description:
+      "Walk a directory tree on this device with optional extension filtering, file cap, hidden skipping, wiki-link extraction and directory rows.",
+    input: {
+      path: z.string().min(1),
+      extensions: z.array(z.string()).optional(),
+      max_files: z.number().int().positive().optional(),
+      skip_hidden: z.boolean().optional(),
+      include_links: z.boolean().optional(),
+      include_dirs: z.boolean().optional(),
+    },
+    output: FsWalkResponseSchema,
+  })
+  async fs_walk(
+    path: string,
+    extensions: string[] | undefined,
+    max_files: number | undefined,
+    skip_hidden: boolean | undefined,
+    include_links: boolean | undefined,
+    include_dirs: boolean | undefined,
+    ctx: RpcContext,
+  ) {
+    this.assertClientOrMcpAllowed(ctx);
+    try {
+      return await fsWalk(path, {
+        ...(extensions !== undefined ? { extensions } : {}),
+        ...(max_files !== undefined ? { maxFiles: max_files } : {}),
+        ...(skip_hidden !== undefined ? { skipHidden: skip_hidden } : {}),
+        ...(include_links !== undefined ? { includeLinks: include_links } : {}),
+        ...(include_dirs !== undefined ? { includeDirs: include_dirs } : {}),
+      });
     } catch (err) {
       throw toDeviceMeshCallError(err);
     }

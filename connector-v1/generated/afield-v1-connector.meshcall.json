@@ -14466,6 +14466,9 @@
                     "utf8",
                     "base64"
                   ]
+                },
+                "if_match": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -14477,7 +14480,8 @@
           "parameters": [
             "file_path",
             "content",
-            "encoding"
+            "encoding",
+            "if_match"
           ],
           "response": {
             "module": "typescript",
@@ -14513,11 +14517,477 @@
             "kind": "round_robin",
             "key": null
           },
-          "description": "Atomically write UTF-8 or base64 content to a file path on this device.",
+          "description": "Atomically write UTF-8 or base64 content to a file path on this device. Optional if_match enforces create-only (\"\") or sha256 optimistic concurrency.",
           "annotations": {
             "idempotent": false,
             "read_only": false,
             "destructive": true
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
+          "name": "fs_mkdir",
+          "stream": "unary",
+          "request": {
+            "module": "typescript",
+            "qualname": "DeviceServiceFsMkdirRequest",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          "parameters": [
+            "path"
+          ],
+          "response": {
+            "module": "typescript",
+            "qualname": "FsMkdirResponse",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          "input_item": null,
+          "output_item": null,
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "description": "Create a directory (and any missing parents) on this device.",
+          "annotations": {
+            "idempotent": false,
+            "read_only": false,
+            "destructive": true
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
+          "name": "fs_move",
+          "stream": "unary",
+          "request": {
+            "module": "typescript",
+            "qualname": "DeviceServiceFsMoveRequest",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "destination": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "path",
+                "destination"
+              ]
+            }
+          },
+          "parameters": [
+            "path",
+            "destination"
+          ],
+          "response": {
+            "module": "typescript",
+            "qualname": "FsMoveResponse",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "previous_path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "previous_path"
+              ]
+            }
+          },
+          "input_item": null,
+          "output_item": null,
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "description": "Move or rename a file or directory on this device. The destination must not exist.",
+          "annotations": {
+            "idempotent": false,
+            "read_only": false,
+            "destructive": true
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
+          "name": "fs_trash",
+          "stream": "unary",
+          "request": {
+            "module": "typescript",
+            "qualname": "DeviceServiceFsTrashRequest",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "root": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "root",
+                "path"
+              ]
+            }
+          },
+          "parameters": [
+            "root",
+            "path"
+          ],
+          "response": {
+            "module": "typescript",
+            "qualname": "FsTrashResponse",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "previous_path": {
+                  "type": "string"
+                },
+                "relative_path": {
+                  "type": "string"
+                },
+                "batch": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "previous_path",
+                "relative_path",
+                "batch"
+              ]
+            }
+          },
+          "input_item": null,
+          "output_item": null,
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "description": "Move a path under a workspace root into that root's .trash batch folder (with a restorable manifest).",
+          "annotations": {
+            "idempotent": false,
+            "read_only": false,
+            "destructive": true
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
+          "name": "fs_delete",
+          "stream": "unary",
+          "request": {
+            "module": "typescript",
+            "qualname": "DeviceServiceFsDeleteRequest",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          "parameters": [
+            "path"
+          ],
+          "response": {
+            "module": "typescript",
+            "qualname": "FsDeleteResponse",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "deleted": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "path",
+                "deleted"
+              ]
+            }
+          },
+          "input_item": null,
+          "output_item": null,
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "description": "Permanently delete a file or directory; only paths inside a .trash folder are allowed.",
+          "annotations": {
+            "idempotent": false,
+            "read_only": false,
+            "destructive": true
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
+          "name": "fs_upload",
+          "stream": "unary",
+          "request": {
+            "module": "typescript",
+            "qualname": "DeviceServiceFsUploadRequest",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "offset_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "data_base64": {
+                  "type": "string"
+                },
+                "eof": {
+                  "type": "boolean"
+                },
+                "overwrite": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "path",
+                "offset_bytes",
+                "data_base64",
+                "eof"
+              ]
+            }
+          },
+          "parameters": [
+            "path",
+            "offset_bytes",
+            "data_base64",
+            "eof",
+            "overwrite"
+          ],
+          "response": {
+            "module": "typescript",
+            "qualname": "FsUploadResponse",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "done": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "path",
+                "size_bytes",
+                "done"
+              ]
+            }
+          },
+          "input_item": null,
+          "output_item": null,
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "description": "Append one sequential upload chunk (base64, up to 512 KiB decoded) to a file on this device; offset 0 creates or (with overwrite) restarts it.",
+          "annotations": {
+            "idempotent": false,
+            "read_only": false,
+            "destructive": true
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
+          "name": "fs_walk",
+          "stream": "unary",
+          "request": {
+            "module": "typescript",
+            "qualname": "DeviceServiceFsWalkRequest",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "extensions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "max_files": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "skip_hidden": {
+                  "type": "boolean"
+                },
+                "include_links": {
+                  "type": "boolean"
+                },
+                "include_dirs": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          "parameters": [
+            "path",
+            "extensions",
+            "max_files",
+            "skip_hidden",
+            "include_links",
+            "include_dirs"
+          ],
+          "response": {
+            "module": "typescript",
+            "qualname": "FsWalkResponse",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/FsWalkFile"
+                  }
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "dirs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/FsWalkDir"
+                  }
+                }
+              },
+              "required": [
+                "path",
+                "files",
+                "truncated"
+              ],
+              "$defs": {
+                "FsWalkFile": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "relative_path": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "modified_ms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "relative_path",
+                    "name",
+                    "size_bytes",
+                    "modified_ms"
+                  ]
+                },
+                "FsWalkDir": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "relative_path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "relative_path"
+                  ]
+                }
+              }
+            }
+          },
+          "input_item": null,
+          "output_item": null,
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "description": "Walk a directory tree on this device with optional extension filtering, file cap, hidden skipping, wiki-link extraction and directory rows.",
+          "annotations": {
+            "idempotent": true,
+            "read_only": true,
+            "destructive": false
           },
           "deprecated": null,
           "duplex_reason": null
