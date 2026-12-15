@@ -209,11 +209,22 @@ import Testing
             sessions: [aapSession()],
             projects: []
         )
+        // A late plaintext "encrypted" marker must not downgrade a live
+        // client-tunnel slice; the slice and its ok status stay authoritative.
         let encryptedChanged = cache.applyControl(deviceID: "dev1", status: "encrypted", value: nil)
-        #expect(encryptedChanged)
-        #expect(cache.deviceStatus(deviceID: "dev1") == "encrypted")
+        #expect(!encryptedChanged)
+        #expect(cache.deviceStatus(deviceID: "dev1") == "ok")
         let live = cache.mapped(deviceID: "dev1", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
         #expect(live.sessions.map(\.id) == ["claude:s1"])
+
+        // Without a live tunnel slice the same marker records the encrypted placeholder.
+        var encrypted = DashboardV1SessionCache()
+        let placeholderChanged = encrypted.applyControl(deviceID: "dev2", status: "encrypted", value: nil)
+        #expect(placeholderChanged)
+        #expect(encrypted.deviceStatus(deviceID: "dev2") == "encrypted")
+        let empty = encrypted.mapped(deviceID: "dev2", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
+        #expect(empty.sessions.isEmpty)
+        #expect(empty.projects.isEmpty)
 
         var offline = DashboardV1SessionCache()
         let summary = SessionSummary(
