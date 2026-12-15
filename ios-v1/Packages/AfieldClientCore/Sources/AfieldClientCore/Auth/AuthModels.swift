@@ -55,9 +55,13 @@ public struct AuthConfigResponse: Codable, Sendable, Hashable {
     public var authMode: String
     public var needsBootstrap: Bool
     public var registrationOpen: Bool
+    public var emailVerificationRequired: Bool?
+    public var oauthRegistrationOpen: Bool?
+    public var setupTokenExpiresAt: String?
     public var oauthEnabled: Bool
     public var oauthProviderLabel: String?
     public var oidc: OidcPublicConfig?
+    public var webOrigin: String?
     public var termsURL: String?
     public var privacyURL: String?
     public var serverTime: String
@@ -66,9 +70,13 @@ public struct AuthConfigResponse: Codable, Sendable, Hashable {
         case authMode = "auth_mode"
         case needsBootstrap = "needs_bootstrap"
         case registrationOpen = "registration_open"
+        case emailVerificationRequired = "email_verification_required"
+        case oauthRegistrationOpen = "oauth_registration_open"
+        case setupTokenExpiresAt = "setup_token_expires_at"
         case oauthEnabled = "oauth_enabled"
         case oauthProviderLabel = "oauth_provider_label"
         case oidc
+        case webOrigin = "web_origin"
         case termsURL = "terms_url"
         case privacyURL = "privacy_url"
         case serverTime = "server_time"
@@ -78,9 +86,11 @@ public struct AuthConfigResponse: Codable, Sendable, Hashable {
 public struct UserView: Codable, Sendable, Hashable {
     public var id: String
     public var email: String
+    public var emailVerified: Bool?
     public var displayName: String?
     public var role: String?
     public var isAdmin: Bool?
+    public var disabled: Bool?
     public var avatarURL: String?
     public var plan: String?
     public var entitlements: [String: JSONValue]?
@@ -88,9 +98,11 @@ public struct UserView: Codable, Sendable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id
         case email
+        case emailVerified = "email_verified"
         case displayName = "display_name"
         case role
         case isAdmin = "is_admin"
+        case disabled
         case avatar
         case avatarURL = "avatar_url"
         case plan
@@ -100,18 +112,22 @@ public struct UserView: Codable, Sendable, Hashable {
     public init(
         id: String,
         email: String,
+        emailVerified: Bool? = nil,
         displayName: String? = nil,
         role: String? = nil,
         isAdmin: Bool? = nil,
+        disabled: Bool? = nil,
         avatarURL: String? = nil,
         plan: String? = nil,
         entitlements: [String: JSONValue]? = nil
     ) {
         self.id = id
         self.email = email
+        self.emailVerified = emailVerified
         self.displayName = displayName
         self.role = role
         self.isAdmin = isAdmin ?? (role == "admin" ? true : nil)
+        self.disabled = disabled
         self.avatarURL = avatarURL
         self.plan = plan
         self.entitlements = entitlements
@@ -121,11 +137,13 @@ public struct UserView: Codable, Sendable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try c.decode(String.self, forKey: .id)
         self.email = (try? c.decodeIfPresent(String.self, forKey: .email)) ?? ""
+        self.emailVerified = try c.decodeIfPresent(Bool.self, forKey: .emailVerified)
         self.displayName = try c.decodeIfPresent(String.self, forKey: .displayName)
         let decodedRole = try c.decodeIfPresent(String.self, forKey: .role)
         self.role = decodedRole
         let decodedIsAdmin = try c.decodeIfPresent(Bool.self, forKey: .isAdmin)
         self.isAdmin = decodedIsAdmin ?? (decodedRole == "admin")
+        self.disabled = try c.decodeIfPresent(Bool.self, forKey: .disabled)
         self.avatarURL = (try? c.decodeIfPresent(String.self, forKey: .avatar))
             ?? (try? c.decodeIfPresent(String.self, forKey: .avatarURL))
         self.plan = try c.decodeIfPresent(String.self, forKey: .plan)
@@ -136,9 +154,11 @@ public struct UserView: Codable, Sendable, Hashable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id)
         try c.encode(email, forKey: .email)
+        try c.encodeIfPresent(emailVerified, forKey: .emailVerified)
         try c.encodeIfPresent(displayName, forKey: .displayName)
         try c.encodeIfPresent(role, forKey: .role)
         try c.encodeIfPresent(isAdmin, forKey: .isAdmin)
+        try c.encodeIfPresent(disabled, forKey: .disabled)
         try c.encodeIfPresent(avatarURL, forKey: .avatar)
         try c.encodeIfPresent(plan, forKey: .plan)
         try c.encodeIfPresent(entitlements, forKey: .entitlements)
@@ -486,4 +506,180 @@ public struct McpGrantItem: Codable, Sendable, Hashable, Identifiable {
 
 public struct McpGrantListResponse: Codable, Sendable, Hashable {
     public var grants: [McpGrantItem]
+}
+
+// MARK: - OAuth callback parsing
+
+public enum OAuthCallbackParseResult: Sendable, Equatable {
+    case code(String)
+    case cancelled
+    case providerError(String)
+}
+
+public enum OAuthCallbackParseError: Error, Equatable, Sendable {
+    case invalidCallback
+}
+
+/// Parses a custom-scheme OAuth redirect (`afield://<host><path>?code=...&state=...`).
+/// Shared by the server-mediated OAuth callback and the direct OIDC PKCE callback.
+public enum OAuthCallbackParser {
+    public static func parse(
+        _ url: URL,
+        expectedState: String,
+        host: String,
+        path: String
+    ) throws -> OAuthCallbackParseResult {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme?.lowercased() == "afield",
+              parts.host?.lowercased() == host.lowercased(),
+              parts.path == path,
+              parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil
+        else { throw OAuthCallbackParseError.invalidCallback }
+        let values = parts.queryItems ?? []
+        func unique(_ name: String) throws -> String? {
+            let matches = values.filter { $0.name == name }
+            guard matches.count <= 1 else { throw OAuthCallbackParseError.invalidCallback }
+            return matches.first?.value
+        }
+        guard !expectedState.isEmpty, try unique("state") == expectedState else {
+            throw OAuthCallbackParseError.invalidCallback
+        }
+        let code = try unique("code")
+        let error = try unique("error")
+        let description = try unique("error_description")
+        guard code == nil || error == nil else { throw OAuthCallbackParseError.invalidCallback }
+        if let error, !error.isEmpty {
+            if error == "access_denied" { return .cancelled }
+            return .providerError(description?.isEmpty == false ? description! : error)
+        }
+        guard let code, !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw OAuthCallbackParseError.invalidCallback
+        }
+        return .code(code)
+    }
+}
+
+// MARK: - Direct OIDC PKCE
+
+public struct OidcTokenResponse: Decodable, Sendable, Hashable {
+    public var accessToken: String?
+    public var refreshToken: String?
+    public var idToken: String?
+    public var expiresIn: Int?
+    public var tokenType: String?
+    public var error: String?
+    public var errorDescription: String?
+
+    enum CodingKeys: String, CodingKey {
+        case accessToken = "access_token"
+        case refreshToken = "refresh_token"
+        case idToken = "id_token"
+        case expiresIn = "expires_in"
+        case tokenType = "token_type"
+        case error
+        case errorDescription = "error_description"
+    }
+}
+
+public struct OidcPendingLogin: Sendable, Hashable {
+    public var authorizeURL: URL
+    public var state: String
+    public var codeVerifier: String
+    public var redirectURI: String
+    public var tokenEndpoint: URL
+    public var clientID: String
+    public var issuer: String?
+
+    public init(
+        authorizeURL: URL,
+        state: String,
+        codeVerifier: String,
+        redirectURI: String,
+        tokenEndpoint: URL,
+        clientID: String,
+        issuer: String? = nil
+    ) {
+        self.authorizeURL = authorizeURL
+        self.state = state
+        self.codeVerifier = codeVerifier
+        self.redirectURI = redirectURI
+        self.tokenEndpoint = tokenEndpoint
+        self.clientID = clientID
+        self.issuer = issuer
+    }
+}
+
+// MARK: - Session snapshot & events
+
+public struct AuthSessionSnapshot: Sendable, Hashable {
+    public var serverURL: URL?
+    public var user: UserView?
+    public var isSignedIn: Bool
+    public var authMode: String?
+
+    public init(serverURL: URL?, user: UserView?, isSignedIn: Bool, authMode: String?) {
+        self.serverURL = serverURL
+        self.user = user
+        self.isSignedIn = isSignedIn
+        self.authMode = authMode
+    }
+}
+
+public enum AuthSessionEvent: Sendable, Equatable {
+    /// The session was cleared after a definitive 401 from the refresh endpoint.
+    case authCleared
+}
+
+// MARK: - Account self-service & control plane helpers
+
+public struct EmailCodeResponse: Codable, Sendable, Hashable {
+    public var expiresIn: Int
+    public var retryAfter: Int
+    public var serverTime: String?
+
+    enum CodingKeys: String, CodingKey {
+        case expiresIn = "expires_in"
+        case retryAfter = "retry_after"
+        case serverTime = "server_time"
+    }
+
+    public init(expiresIn: Int, retryAfter: Int, serverTime: String? = nil) {
+        self.expiresIn = expiresIn
+        self.retryAfter = retryAfter
+        self.serverTime = serverTime
+    }
+}
+
+public struct ControlHealthResponse: Decodable, Sendable, Hashable {
+    public var ok: Bool?
+    public var status: String
+    public var version: String?
+    public var serverTime: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok
+        case status
+        case version
+        case serverTime = "server_time"
+    }
+}
+
+public struct PublicAnnouncementView: Decodable, Sendable, Hashable {
+    public var markdown: String
+    public var publishedAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case markdown
+        case publishedAt = "published_at"
+    }
+}
+
+public struct PublicAnnouncementResponse: Decodable, Sendable, Hashable {
+    public var announcement: PublicAnnouncementView?
+    public var readAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case announcement
+        case readAt = "read_at"
+    }
 }
