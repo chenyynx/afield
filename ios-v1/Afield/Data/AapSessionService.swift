@@ -476,7 +476,14 @@ actor AapSessionService {
             break
         }
         bridge.slotDocuments = docs
-        let context = bridge.context ?? (try? await resolvedContext(for: sessionID)) ?? AapMappingContext(deviceID: "")
+        let context: AapMappingContext
+        if let cached = bridge.context {
+            context = cached
+        } else if let resolved = try? await resolvedContext(for: sessionID) {
+            context = resolved
+        } else {
+            context = AapMappingContext(deviceID: "")
+        }
         let mapped = bridge.adapter.ingest(
             event,
             context: context,
