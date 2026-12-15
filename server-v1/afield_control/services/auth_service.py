@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hmac
+import re
 import secrets
 import time
 from collections.abc import Callable, Mapping
@@ -37,6 +38,7 @@ from afield_control.core.errors import (
     ControlError,
     ForbiddenError,
     NotFoundError,
+    PayloadTooLargeError,
     RateLimitError,
     UnauthenticatedError,
     UpstreamUnavailableError,
@@ -52,6 +54,7 @@ from afield_control.core.models import (
     DeviceAuthStartRequest,
     DeviceAuthStartResponse,
     DeviceRouterTokenResponse,
+    EmailCodeResponse,
     LoginRequest,
     MobileLoginConfirmRequest,
     MobileLoginExchangeRequest,
@@ -122,14 +125,22 @@ def _user_view(
     return UserView(
         id=row.id,
         email=email_override if email_override is not None else row.email,
+        email_verified=bool(row.email_verified_at),
         display_name=display_name_override if display_name_override is not None else row.display_name,
         avatar=avatar_override if has_avatar_override else row.avatar,
         role=role_override if role_override is not None else row.role,
+        disabled=bool(row.disabled),
         created_at=row.created_at,
         plan=plan,
         entitlements=merge_entitlements(None, entitlements),
         active_context=active_context,
     )
+
+
+# Avatar payload guard shared with the legacy v2 server: a ~256 KB data URL
+# holds any reasonable resized avatar and bounds the users table row size.
+AVATAR_MAX_LENGTH = 256 * 1024
+AVATAR_DATA_URL_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$")
 
 
 def _effective_web_origin(settings: ControlSettings) -> str | None:
@@ -187,6 +198,7 @@ class AuthService:
                 auth_mode="oidc",
                 needs_bootstrap=False,
                 registration_open=False,
+                email_verification_required=False,
                 oauth_enabled=True,
                 oauth_provider_label=self._settings.oidc_auth.provider_label,
                 oidc=await self._oidc.public_config(),
@@ -201,6 +213,7 @@ class AuthService:
             auth_mode="local",
             needs_bootstrap=needs_bootstrap,
             registration_open=await self._is_registration_open(),
+            email_verification_required=False,
             oauth_enabled=provider is not None,
             oauth_provider_label=provider.label if provider is not None else None,
             oidc=None,
@@ -992,6 +1005,96 @@ class AuthService:
             client_id=client_id,
             raw_oidc_token=token,
         )
+
+    # ------------------------------------------------------------------
+    # Account self-service (profile / email / avatar / password)
+    # ------------------------------------------------------------------
+
+    def _updated_user_view(self, row: UserRow, session: AuthenticatedUserSession) -> UserView:
+        return _user_view(
+            row,
+            plan=row.plan,
+            entitlements=self._effective_entitlements_for_user(row),
+            active_context=session.user.active_context,
+        )
+
+    async def update_profile(self, *, session: AuthenticatedUserSession, display_name: str) -> UserView:
+        cleaned = display_name.strip()
+        if not cleaned:
+            raise ValidationError("display_name is required", code="invalid_display_name")
+        if len(cleaned) > 64:
+            raise ValidationError("display_name is too long", code="invalid_display_name")
+        try:
+            row = await self._repo.update_user_display_name(session.user.id, cleaned)
+        except ValueError as exc:
+            raise UnauthenticatedError("account is unavailable") from exc
+        return self._updated_user_view(row, session)
+
+    async def bind_email(
+        self,
+        *,
+        session: AuthenticatedUserSession,
+        email: str,
+        code: str | None = None,
+    ) -> UserView:
+        normalized = email.strip().lower()
+        if "@" not in normalized or len(normalized) > 320:
+            raise ValidationError("valid email is required", code="invalid_email")
+        # This control plane has no email delivery provider configured, so
+        # verification codes are disabled and binding proves the address.
+        _ = code
+        try:
+            row = await self._repo.bind_user_email(session.user.id, normalized, verified=True)
+        except ValueError as exc:
+            message = str(exc)
+            if "already in use" in message:
+                raise ConflictError("email is already in use", code="email_in_use") from exc
+            raise UnauthenticatedError("account is unavailable") from exc
+        return self._updated_user_view(row, session)
+
+    async def send_email_code(
+        self,
+        *,
+        session: AuthenticatedUserSession,
+        email: str,
+        purpose: str,
+    ) -> EmailCodeResponse:
+        _ = session, email, purpose
+        raise ConflictError("email verification is disabled", code="email_verification_disabled")
+
+    async def update_avatar(self, *, session: AuthenticatedUserSession, avatar: str) -> UserView:
+        cleaned = avatar.strip()
+        if len(cleaned) > AVATAR_MAX_LENGTH:
+            raise PayloadTooLargeError("avatar exceeds 256KB limit")
+        if not AVATAR_DATA_URL_RE.match(cleaned):
+            raise ValidationError(
+                "avatar must be a data:image/{png,jpeg,webp,gif};base64,... URL",
+                code="invalid_avatar",
+            )
+        try:
+            row = await self._repo.set_user_avatar(session.user.id, cleaned)
+        except ValueError as exc:
+            raise UnauthenticatedError("account is unavailable") from exc
+        return self._updated_user_view(row, session)
+
+    async def clear_avatar(self, *, session: AuthenticatedUserSession) -> UserView:
+        try:
+            row = await self._repo.set_user_avatar(session.user.id, None)
+        except ValueError as exc:
+            raise UnauthenticatedError("account is unavailable") from exc
+        return self._updated_user_view(row, session)
+
+    async def change_password(self, *, session: AuthenticatedUserSession, new_password: str) -> None:
+        self._require_local_mode()
+        if len(new_password) < 8:
+            raise ValidationError("password must be at least 8 characters", code="password_too_short")
+        if len(new_password) > 256:
+            raise ValidationError("password is too long", code="invalid_password")
+        pw_hash = hash_password(new_password, iterations=self._settings.password_iterations)
+        try:
+            await self._repo.update_user_password(session.user.id, pw_hash)
+        except ValueError as exc:
+            raise UnauthenticatedError("account is unavailable") from exc
 
     async def get_me(self, session: AuthenticatedUserSession, *, force: bool = False) -> UserView:
         """Return the caller's profile & entitlements, refreshing from upstream OIDC when due or forced."""

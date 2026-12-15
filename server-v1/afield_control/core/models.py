@@ -521,9 +521,11 @@ class PresenceAck(BaseModel):
 class UserView(BaseModel):
     id: str
     email: str | None = None
+    email_verified: bool = False
     display_name: str
     avatar: str | None = None
     role: str
+    disabled: bool = False
     created_at: str
     plan: str | None = None
     entitlements: dict[str, EntitlementValue] = Field(default_factory=dict)
@@ -545,6 +547,7 @@ class AuthConfigResponse(BaseModel):
     auth_mode: AuthMode = "local"
     needs_bootstrap: bool
     registration_open: bool
+    email_verification_required: bool = False
     oauth_enabled: bool
     oauth_provider_label: str | None = None
     oidc: OidcPublicConfig | None = None
@@ -568,6 +571,44 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
     client_id: str | None = Field(default=None, max_length=128)
     client_platform: ClientPlatform = "web"
+
+
+class UpdateProfileRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: str = Field(min_length=1, max_length=64)
+
+
+class BindEmailRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=320)
+    code: str | None = Field(default=None, max_length=6)
+
+
+class EmailCodeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=320)
+    purpose: Literal["register", "bind", "reset"] = "bind"
+
+
+class EmailCodeResponse(BaseModel):
+    expires_in: int = 600
+    retry_after: int = 60
+    server_time: str
+
+
+class UpdateAvatarRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    avatar: str = Field(min_length=1)
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    new_password: str = Field(min_length=1, max_length=256)
 
 
 class AuthTokenResponse(BaseModel):

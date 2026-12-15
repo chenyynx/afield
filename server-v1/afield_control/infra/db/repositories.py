@@ -42,6 +42,7 @@ class UserRow:
     plan: str | None = None
     entitlements: EntitlementMap | None = None
     entitlements_synced_at: str | None = None
+    email_verified_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -611,6 +612,72 @@ class ControlRepository:
             created_at=now,
             updated_at=now,
         )
+
+    async def update_user_display_name(self, user_id: str, display_name: str) -> UserRow:
+        now = utc_now_iso()
+        async with self._engine.begin() as conn:
+            result = await conn.execute(
+                update(schema.users)
+                .where(schema.users.c.id == user_id)
+                .values(display_name=display_name, updated_at=now)
+            )
+            if result.rowcount != 1:
+                raise ValueError("user is unavailable")
+        updated = await self.get_user_by_id(user_id)
+        if updated is None:
+            raise ValueError("user is unavailable")
+        return updated
+
+    async def bind_user_email(self, user_id: str, email: str, *, verified: bool = True) -> UserRow:
+        normalized = email.strip().lower()
+        existing = await self.get_user_by_email(normalized)
+        if existing is not None and existing.id != user_id:
+            raise ValueError("email is already in use")
+        now = utc_now_iso()
+        values: dict[str, Any] = {"email": normalized, "updated_at": now}
+        if verified:
+            values["email_verified_at"] = now
+        try:
+            async with self._engine.begin() as conn:
+                result = await conn.execute(
+                    update(schema.users)
+                    .where(schema.users.c.id == user_id, schema.users.c.disabled == 0)
+                    .values(**values)
+                )
+                if result.rowcount != 1:
+                    raise ValueError("user is unavailable")
+        except IntegrityError as exc:
+            raise ValueError("email is already in use") from exc
+        updated = await self.get_user_by_id(user_id)
+        if updated is None:
+            raise ValueError("user is unavailable")
+        return updated
+
+    async def set_user_avatar(self, user_id: str, avatar: str | None) -> UserRow:
+        now = utc_now_iso()
+        async with self._engine.begin() as conn:
+            result = await conn.execute(
+                update(schema.users)
+                .where(schema.users.c.id == user_id, schema.users.c.disabled == 0)
+                .values(avatar=avatar, updated_at=now)
+            )
+            if result.rowcount != 1:
+                raise ValueError("user is unavailable")
+        updated = await self.get_user_by_id(user_id)
+        if updated is None:
+            raise ValueError("user is unavailable")
+        return updated
+
+    async def update_user_password(self, user_id: str, password_hash: str) -> None:
+        now = utc_now_iso()
+        async with self._engine.begin() as conn:
+            result = await conn.execute(
+                update(schema.users)
+                .where(schema.users.c.id == user_id, schema.users.c.disabled == 0)
+                .values(password_hash=password_hash, updated_at=now)
+            )
+            if result.rowcount != 1:
+                raise ValueError("user is unavailable")
 
     async def get_or_create_oauth_user(
         self,
@@ -3626,6 +3693,7 @@ def _to_user(row: Any) -> UserRow:
         plan=row["plan"] if "plan" in row else None,
         entitlements=entitlements,
         entitlements_synced_at=row["entitlements_synced_at"] if "entitlements_synced_at" in row else None,
+        email_verified_at=row["email_verified_at"] if "email_verified_at" in row else None,
     )
 
 
