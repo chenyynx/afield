@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 // The Code page's tool-call model, runtime-neutral.
 //

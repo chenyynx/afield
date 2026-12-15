@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated struct V2RuntimeConfigDescriptor: Decodable, Hashable {
     let revision: Int

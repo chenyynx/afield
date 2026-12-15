@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated enum V2RuntimeNoticeStatus: String, Codable, Hashable {
     case open

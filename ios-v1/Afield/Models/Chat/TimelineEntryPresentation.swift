@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// Mirrors Web's session-tool-cards / session-timeline-entry parsing. Wire
 /// payloads remain intact; presentation never guesses an executable action.

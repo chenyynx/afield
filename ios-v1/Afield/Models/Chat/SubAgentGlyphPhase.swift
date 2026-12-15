@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// The capsule glyph's two-phase classification (侦察 / 写入) — a display-only
 /// projection of what a running SubAgent's recent tool calls look like

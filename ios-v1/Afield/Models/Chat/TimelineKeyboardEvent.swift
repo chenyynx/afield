@@ -3,6 +3,7 @@ import Foundation
 import UIKit
 #endif
 import CoreGraphics
+import AfieldData
 
 /// One parsed keyboard notification payload (S2/K5, 2026-10-02). Value-typed
 /// and free of UIKit/SwiftUI so ClientCore tests can pin the parse — including

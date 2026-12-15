@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import Foundation
+import AfieldData
 
 // The Code page's tool detail (`CANONICAL/04-tool-calls.md` §4.2).
 //

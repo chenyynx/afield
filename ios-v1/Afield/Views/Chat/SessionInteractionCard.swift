@@ -1,4 +1,5 @@
 import SwiftUI
+import AfieldData
 
 /// A fixed-size preview. Draft forms and verbose diagnostics live in sheets,
 /// so acknowledgement/network revisions cannot resize the timeline's inset.

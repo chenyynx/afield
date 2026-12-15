@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated enum V2RuntimeStatus: String, Codable, Hashable {
     case idle

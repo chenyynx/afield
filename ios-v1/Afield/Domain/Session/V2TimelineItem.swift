@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 // The wire model for one timeline row. Decoding is deliberately lenient for
 // every field EXCEPT the three that anchor a row's identity and order —
@@ -411,14 +412,5 @@ nonisolated struct V2ArtifactContent: Hashable {
         mediaType = rawContent["mediaType"]?.stringValue ?? rawContent["mimeType"]?.stringValue
         url = rawContent["url"]?.stringValue ?? rawContent["openUrl"]?.stringValue
         raw = rawContent
-    }
-}
-
-nonisolated extension JSONValue {
-    nonisolated var arrayValue: [JSONValue]? {
-        if case let .array(value) = self {
-            return value
-        }
-        return nil
     }
 }

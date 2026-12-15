@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import AfieldData
 
 /// One timeline row as stored in the local database. `payload` is the original
 /// item JSON (`V2TimelineItem.raw`), so the row can be decoded back without a

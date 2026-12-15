@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// L2 SubAgent progress projection (claude-subagent-progress-tasks.md §3.2/§3.3).
 ///

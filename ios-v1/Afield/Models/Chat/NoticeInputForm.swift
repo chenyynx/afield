@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 struct NoticeInputQuestion: Identifiable, Hashable {
     struct Option: Identifiable, Hashable { let id: String; let label: String; let detail: String? }

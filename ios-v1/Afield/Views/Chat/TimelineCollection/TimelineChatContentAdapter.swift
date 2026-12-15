@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import QuartzCore
 import Observation
+import AfieldData
 
 /// Which edge the single `isLoadingHistory` flag belongs to. The two prompt
 /// rows must not both show a spinner: an older-page read while the reader is

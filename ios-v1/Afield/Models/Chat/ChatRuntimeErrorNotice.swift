@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// A runtime-state error rendered as one chat notice.
 ///

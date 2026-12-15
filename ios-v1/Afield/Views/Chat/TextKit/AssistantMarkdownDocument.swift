@@ -2,6 +2,7 @@
 import SwiftUI
 import Textual
 import UIKit
+import AfieldData
 
 /// A static assistant reply prepared for the TextKit 2 cell.
 ///

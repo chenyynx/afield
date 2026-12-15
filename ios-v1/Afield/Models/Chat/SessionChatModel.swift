@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import QuartzCore
+import AfieldData
 
 @MainActor @Observable
 final class SessionChatModel {

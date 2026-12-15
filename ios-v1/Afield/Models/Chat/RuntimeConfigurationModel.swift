@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 import Observation
 
 struct RuntimeGatewayDraft: Equatable {

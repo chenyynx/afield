@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated struct V2PairingClaimRequest: Encodable, Hashable {
     let code: String

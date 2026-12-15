@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// The pre-CLI ring's arithmetic, kept as the last-resort fallback.
 ///

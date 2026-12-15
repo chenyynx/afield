@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 // The Code page's five-case tool-output model and its wire parser.
 //

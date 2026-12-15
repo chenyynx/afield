@@ -1,6 +1,7 @@
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import AfieldData
 
 nonisolated enum ChatImageThumbnail {
     static let maximumBubbleWidth: CGFloat = 240

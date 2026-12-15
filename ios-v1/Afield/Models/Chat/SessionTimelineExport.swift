@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 struct SessionTimelineExport: Encodable {
     let source: String

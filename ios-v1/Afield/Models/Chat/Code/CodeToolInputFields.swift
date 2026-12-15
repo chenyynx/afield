@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 // The official tool-detail input is not one JSON blob: it is `InputFieldRows`,
 // a `VStack` of one `InputFieldRow` per top-level input key, each drawing

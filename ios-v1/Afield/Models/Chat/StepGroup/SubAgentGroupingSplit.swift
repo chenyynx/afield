@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// Why a SubAgent transcript's step run broke into more than one step group
 /// (diag 2026-12-04: 「子代理详情页碎成小组」, also with a single SubAgent).

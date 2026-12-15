@@ -1,4 +1,5 @@
 import SwiftUI
+import AfieldData
 
 struct DeviceAgentSection: View {
     @Bindable var model: DeviceAgentModel

@@ -17,13 +17,6 @@ public typealias V2CapabilityID = String
 public typealias V2SelectionID = String
 public typealias V2AttachmentID = String
 
-extension JSONValue {
-    var v2IntValue: Int? {
-        guard let value = intValue else { return nil }
-        return Int(value)
-    }
-}
-
 enum TimelineText {
     static func first(_ values: JSONValue?...) -> String? {
         for value in values {
@@ -217,16 +210,16 @@ public struct V2TimelineItem: Identifiable, Hashable, Sendable {
         let rawContent = raw["content"].flatMap { $0 == .null ? nil : $0 } ?? .object([:])
         content = V2TimelineItemContent(type: type, rawContent: rawContent)
         source = raw["source"].flatMap { $0 == .null ? nil : $0 } ?? .object([:])
-        guard let orderSeqValue = raw["orderSeq"]?.v2IntValue else {
+        guard let orderSeqValue = raw["orderSeq"]?.intValue else {
             throw DecodingError.dataCorrupted(.init(
                 codingPath: [],
                 debugDescription: "Missing 'orderSeq' in timeline item."
             ))
         }
         orderSeq = orderSeqValue
-        revision = raw["revision"]?.v2IntValue ?? 1
+        revision = raw["revision"]?.intValue ?? 1
         contentHash = raw["contentHash"]?.stringValue ?? ""
-        updatedSeq = raw["updatedSeq"]?.v2IntValue ?? 0
+        updatedSeq = raw["updatedSeq"]?.intValue ?? 0
         createdAt = raw["createdAt"]?.stringValue ?? ""
         updatedAt = raw["updatedAt"]?.stringValue ?? createdAt
         completedAt = raw["completedAt"]?.stringValue
@@ -379,7 +372,7 @@ public struct V2MessageUsage: Hashable, Sendable {
         guard knownKeys.contains(where: { object[$0] != nil }) else { return nil }
         func count(_ key: String) -> Int? {
             guard let value = object[key] else { return 0 }
-            return value.v2IntValue
+            return value.intValue
         }
         guard let inputTokens = count("inputTokens"), let outputTokens = count("outputTokens"),
               let cacheReadTokens = count("cacheReadTokens"), let cacheCreationTokens = count("cacheCreationTokens")
@@ -393,7 +386,7 @@ public struct V2MessageUsage: Hashable, Sendable {
         } else {
             model = nil
         }
-        contextWindow = object["contextWindow"]?.v2IntValue
+        contextWindow = object["contextWindow"]?.intValue
     }
 }
 

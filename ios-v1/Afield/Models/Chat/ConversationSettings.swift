@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import AfieldData
 
 struct CatalogOption: Identifiable, Equatable {
     let id: String

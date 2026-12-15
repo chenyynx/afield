@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated struct V2RuntimeMessageSendRequest: Encodable, Hashable {
     let content: String

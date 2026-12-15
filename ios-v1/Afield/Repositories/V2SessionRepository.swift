@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated struct V2SessionCachePolicy {
     /// Sessions resident at once, sized to the recently active working set so

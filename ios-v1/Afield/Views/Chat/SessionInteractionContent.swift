@@ -1,4 +1,5 @@
 import SwiftUI
+import AfieldData
 
 struct SessionInteractionContent: View {
     let item: SessionNoticeModel

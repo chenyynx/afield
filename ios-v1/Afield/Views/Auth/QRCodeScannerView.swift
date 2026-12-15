@@ -1,6 +1,7 @@
 import AVFoundation
 import SwiftUI
 import UIKit
+import AfieldData
 
 struct QRCodeScannerView: UIViewControllerRepresentable {
     /// Bumped by the login screen when the user asks to scan again. The

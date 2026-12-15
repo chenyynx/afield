@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 struct V2RuntimeInteractionService {
     let runtimeAPI: any V2RuntimeAPIProtocol

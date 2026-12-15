@@ -1,4 +1,5 @@
 import SwiftUI
+import AfieldData
 
 /// The shared face for an in-card tool status line ("已截断" / "已加载完整
 /// 文件" / failure).

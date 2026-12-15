@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AfieldData
 
 /// The collection adapter's fallback for rows that are neither a message unit
 /// nor a step group: a compaction divider, a marker row, an artifact, an

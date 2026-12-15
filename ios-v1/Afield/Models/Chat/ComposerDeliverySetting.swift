@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// What a message sent while a turn is running does (pp 2026-11-17).
 ///
