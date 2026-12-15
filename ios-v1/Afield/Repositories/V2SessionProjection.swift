@@ -185,6 +185,17 @@ struct V2SessionProjection {
         case "timeline.snapshot":
             let items: [V2TimelineItem] = try lossyItems(in: event)
             applySnapshot(items)
+        case "timeline.active_agents":
+            // AAP keeps active SubAgent cards as slot summaries rather than
+            // timeline rows; this sidecar event replaces only the capsule's
+            // active card set, never the timeline window.
+            let items = try lossyItems(in: event).filter { $0.sessionId == data.session.id }
+            let stamp = now()
+            var cards: [V2ActiveAgentCard] = []
+            for item in items {
+                cards = SubAgentProgress.absorbingActiveCards(item, into: cards, now: stamp)
+            }
+            data.activeAgentCards = cards
         case "runtime.notice.snapshot":
             data.notices = try payload("notices", in: event)
         case "runtime.notice.updated":

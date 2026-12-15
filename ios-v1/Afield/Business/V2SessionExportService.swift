@@ -5,6 +5,20 @@ extension V2SessionDetailService {
     /// Explicit export reads independently of the visible history window. A
     /// stopped cursor or interrupted read cannot masquerade as a complete export.
     func exportTimeline(sessionId: String) async throws -> SessionTimelineExport {
+        if let aap {
+            let result = try await aap.exportTimeline(sessionID: sessionId)
+            return SessionTimelineExport(
+                source: "remote",
+                session: result.snapshot.session,
+                items: result.items,
+                notices: result.snapshot.notices,
+                nextSeq: result.nextSeq,
+                hasMore: result.hasMore,
+                serverTime: result.snapshot.serverTime,
+                incomplete: result.hasMore ? true : nil,
+                incompleteReason: result.hasMore ? "aap_export_truncated" : nil
+            )
+        }
         // The export walks `timelineChanges` for complete rows. Deferring would
         // put summary rows in that feed, so the export's own window read stays
         // undeferred even though the visible window opts in.

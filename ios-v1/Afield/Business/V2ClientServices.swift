@@ -18,6 +18,7 @@ final class V2ClientServices {
     let account: V2AccountService
     let dashboard: V2DashboardService
     let dashboardRepository: V2DashboardRepository
+    let aapSession: AapSessionService
     let sessionReads: V2SessionReadCoordinator
     let sessionDetail: V2SessionDetailService
     let sessionCreation: V2SessionCreationService
@@ -80,7 +81,12 @@ final class V2ClientServices {
             sessionAPI: api.sessions,
             realtimeAPI: api.realtime
         )
-        dashboardRepository = V2DashboardRepository(service: dashboard, localStore: localStore, scope: scope)
+        let dashboardRepository = V2DashboardRepository(service: dashboard, localStore: localStore, scope: scope)
+        self.dashboardRepository = dashboardRepository
+        let aapSessionService = AapSessionService(runtime: runtime) { [dashboardRepository] sessionID in
+            dashboardRepository.aapMappingContext(sessionID: sessionID)
+        }
+        aapSession = aapSessionService
         sessionReads = V2SessionReadCoordinator { id in
             let response = try await api.sessions.markRead(sessionIds: [id])
             guard let receipt = response.sessions.first(where: { $0.id == id }) else { throw HTTPError.invalidResponse }
@@ -89,12 +95,13 @@ final class V2ClientServices {
         sessionDetail = V2SessionDetailService(
             sessionAPI: api.sessions,
             runtimeAPI: api.runtime,
-            realtimeAPI: api.realtime
+            realtimeAPI: api.realtime,
+            aap: aapSessionService
         )
         sessionCreation = V2SessionCreationService(sessionAPI: api.sessions)
         attachments = V2AttachmentService(attachmentAPI: api.attachments, transport: api.transport)
         attachmentImageLoader = AttachmentImageLoader(cache: attachmentImageCache, service: attachments)
-        interactions = V2RuntimeInteractionService(runtimeAPI: api.runtime)
+        interactions = V2RuntimeInteractionService(runtimeAPI: api.runtime, aap: aapSessionService)
         sessionRepository = V2SessionRepository(scope: scope, detail: sessionDetail, interactions: interactions, policy: policy, localStore: localStore)
         localCache = LocalCacheService(store: localStore, images: attachmentImageCache,
                                        sessions: sessionRepository)
@@ -220,6 +227,8 @@ final class V2ClientServices {
     func shutdown(removingCache: Bool = false) {
         let directory = deviceDirectory
         Task { await directory.stop() }
+        let aapService = aapSession
+        Task { await aapService.reset() }
         onSelectPage = nil; onCreationBound = nil
         newSession.onStaged = nil; newSession.onBound = nil; newSession.onFailed = nil; newSession.onProjectResolved = nil
         // Both teardown paths are account boundaries — sign-out

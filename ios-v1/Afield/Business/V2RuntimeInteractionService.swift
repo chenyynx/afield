@@ -3,6 +3,12 @@ import AfieldData
 
 struct V2RuntimeInteractionService {
     let runtimeAPI: any V2RuntimeAPIProtocol
+    let aap: AapSessionService?
+
+    init(runtimeAPI: any V2RuntimeAPIProtocol, aap: AapSessionService? = nil) {
+        self.runtimeAPI = runtimeAPI
+        self.aap = aap
+    }
 
     func notices(sessionId: V2SessionID) async throws -> [V2RuntimeNotice] {
         try await runtimeAPI.notices(sessionId: sessionId).notices
@@ -22,7 +28,10 @@ struct V2RuntimeInteractionService {
     }
 
     func commands(sessionId: V2SessionID) async throws -> [V2RuntimeCommand] {
-        try await runtimeAPI.commands(sessionId: sessionId).commands
+        if let aap {
+            return try await aap.commands(sessionID: sessionId)
+        }
+        return try await runtimeAPI.commands(sessionId: sessionId).commands
     }
 
     func executeCommand(

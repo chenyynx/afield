@@ -1,12 +1,12 @@
 import Foundation
 import AfieldData
 
-nonisolated struct V2SessionCatalogs: Hashable {
+nonisolated struct V2SessionCatalogs: Hashable, Sendable {
     let model: V2ModelCatalog
     let permission: V2PermissionCatalog
 }
 
-nonisolated struct V2SessionLiveState: Hashable {
+nonisolated struct V2SessionLiveState: Hashable, Sendable {
     let state: V2RuntimeState
     let capabilities: V2RuntimeCapabilitySnapshot
     let notices: [V2RuntimeNotice]

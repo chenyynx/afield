@@ -5,6 +5,21 @@ struct V2SessionDetailService {
     let sessionAPI: any V2SessionAPIProtocol
     let runtimeAPI: any V2RuntimeAPIProtocol
     let realtimeAPI: any V2RealtimeAPIProtocol
+    /// AAP-backed session bridge. Nil keeps the legacy `/api/v2` path intact
+    /// (tests/fallback); the signed-in v1 client supplies it.
+    let aap: AapSessionService?
+
+    init(
+        sessionAPI: any V2SessionAPIProtocol,
+        runtimeAPI: any V2RuntimeAPIProtocol,
+        realtimeAPI: any V2RealtimeAPIProtocol,
+        aap: AapSessionService? = nil
+    ) {
+        self.sessionAPI = sessionAPI
+        self.runtimeAPI = runtimeAPI
+        self.realtimeAPI = realtimeAPI
+        self.aap = aap
+    }
 
     /// The visible timeline is opt-in to main-agent rows only: a latest window
     /// made entirely of SubAgent child rows would render blank (L2.1). The
@@ -16,6 +31,9 @@ struct V2SessionDetailService {
         deferActivity: Bool = true
     ) async throws -> V2SessionSnapshot {
         try validatePageSize(itemLimit)
+        if let aap {
+            return try await aap.loadSnapshot(sessionID: sessionId)
+        }
         return try await sessionAPI.snapshot(
             sessionId: sessionId,
             limit: itemLimit,
@@ -89,6 +107,13 @@ struct V2SessionDetailService {
         deferActivity: Bool = true
     ) async throws -> V2SessionTimelinePage {
         try validatePageSize(limit)
+        if let aap {
+            return try await aap.loadOlder(
+                sessionID: sessionId,
+                beforeOrderSeq: beforeOrderSeq,
+                maxTurns: max(1, limit / 10)
+            )
+        }
         return try await sessionAPI.timelineHistory(
             sessionId: sessionId,
             beforeOrderSeq: beforeOrderSeq,
@@ -106,6 +131,13 @@ struct V2SessionDetailService {
         fallbackLimit: Int
     ) async throws -> V2SessionTimelinePage {
         try validatePageSize(fallbackLimit)
+        if let aap {
+            return try await aap.loadOlder(
+                sessionID: sessionId,
+                beforeOrderSeq: beforeOrderSeq,
+                maxTurns: turns
+            )
+        }
         return try await sessionAPI.timelineHistoryByTurn(
             sessionId: sessionId, beforeOrderSeq: beforeOrderSeq,
             turns: turns, fallbackLimit: fallbackLimit)
@@ -118,6 +150,9 @@ struct V2SessionDetailService {
         deferActivity: Bool = true
     ) async throws -> V2SessionTimelinePage {
         try validatePageSize(limit)
+        if let aap {
+            return try await aap.latestPage(sessionID: sessionId, limit: limit)
+        }
         return try await sessionAPI.latestTimeline(
             sessionId: sessionId,
             limit: limit,
@@ -129,7 +164,10 @@ struct V2SessionDetailService {
     /// One row's complete payload, for replacing a deferred summary in place.
     /// The caller owns the placement rules; this only performs the read.
     func timelineItem(sessionId: V2SessionID, itemId: V2TimelineItemID) async throws -> V2TimelineItem {
-        try await sessionAPI.timelineItem(sessionId: sessionId, itemId: itemId)
+        if let aap {
+            return try await aap.timelineItem(sessionID: sessionId, itemID: itemId)
+        }
+        return try await sessionAPI.timelineItem(sessionId: sessionId, itemId: itemId)
     }
 
     /// C3: one card's child rows for the SubAgent panel. Only asked for when
@@ -142,6 +180,14 @@ struct V2SessionDetailService {
         limit: Int = 100
     ) async throws -> V2SessionTimelinePage {
         try validatePageSize(limit)
+        if let aap {
+            return try await aap.childrenPage(
+                sessionID: sessionId,
+                parentItemID: parentItemId,
+                beforeOrderSeq: beforeOrderSeq,
+                limit: limit
+            )
+        }
         return try await sessionAPI.timelineChildren(
             sessionId: sessionId,
             parentItemId: parentItemId,
@@ -151,7 +197,10 @@ struct V2SessionDetailService {
     }
 
     func refreshRuntimeState(sessionId: V2SessionID) async throws -> V2RuntimeState {
-        try await runtimeAPI.state(sessionId: sessionId).state
+        if let aap {
+            return try await aap.runtimeState(sessionID: sessionId)
+        }
+        return try await runtimeAPI.state(sessionId: sessionId).state
     }
 
     func sendMessage(
@@ -228,6 +277,9 @@ struct V2SessionDetailService {
         sessionId: V2SessionID,
         clientId: String
     ) async throws -> AsyncThrowingStream<V2SessionEvent, Error> {
+        if let aap {
+            return try await aap.updates(sessionID: sessionId, clientId: clientId)
+        }
         let ticket = try await realtimeAPI.ticket(clientId: clientId, scope: .session(sessionId))
         return try realtimeAPI.sessionEvents(sessionId: sessionId, ticket: ticket.ticket)
     }
@@ -236,7 +288,10 @@ struct V2SessionDetailService {
         sessionId: V2SessionID,
         after cursor: String
     ) async throws -> V2EventRecoveryResponse {
-        try await realtimeAPI.recover(sessionId: sessionId, after: cursor)
+        if let aap {
+            return try await aap.recover(sessionID: sessionId, after: cursor)
+        }
+        return try await realtimeAPI.recover(sessionId: sessionId, after: cursor)
     }
 
     func setTakeover(sessionId: V2SessionID, enabled: Bool) async throws -> V2SessionMeta {
@@ -249,6 +304,9 @@ struct V2SessionDetailService {
 
     /// Recovery replays durable data only. Refresh ephemeral runtime facts separately.
     func liveState(sessionId: V2SessionID) async throws -> V2SessionLiveState {
+        if let aap {
+            return try await aap.liveState(sessionID: sessionId)
+        }
         async let state = runtimeAPI.state(sessionId: sessionId)
         async let capabilities = runtimeAPI.capabilities(sessionId: sessionId)
         async let notices = runtimeAPI.notices(sessionId: sessionId)
@@ -261,7 +319,10 @@ struct V2SessionDetailService {
     /// it to judge the cached turn; capabilities and notices still arrive with
     /// the connection's full live read.
     func runtimeState(sessionId: V2SessionID) async throws -> V2RuntimeState {
-        try await runtimeAPI.state(sessionId: sessionId).state
+        if let aap {
+            return try await aap.runtimeState(sessionID: sessionId)
+        }
+        return try await runtimeAPI.state(sessionId: sessionId).state
     }
 
     /// The runtime's live context-window answer (`summary` for the ring,
@@ -270,10 +331,16 @@ struct V2SessionDetailService {
         sessionId: V2SessionID,
         detail: V2ContextUsageDetail
     ) async throws -> V2ContextUsage {
-        try await runtimeAPI.contextUsage(sessionId: sessionId, detail: detail).usage
+        if let aap {
+            return try await aap.contextUsage(sessionID: sessionId, detail: detail)
+        }
+        return try await runtimeAPI.contextUsage(sessionId: sessionId, detail: detail).usage
     }
 
     func catalogs(sessionId: V2SessionID, scopes: Set<String>? = nil) async throws -> V2SessionCatalogs {
+        if let aap {
+            return try await aap.catalogs(sessionID: sessionId, scopes: scopes)
+        }
         async let model = scopes?.contains("model") != false
             ? runtimeAPI.modelCatalog(sessionId: sessionId).catalog
             : V2ModelCatalog(runtime: "", revision: 0, models: [])

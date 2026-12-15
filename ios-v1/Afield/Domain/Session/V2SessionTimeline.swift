@@ -10,7 +10,7 @@ nonisolated enum V2TimelineMode: String {
     case children
 }
 
-nonisolated struct V2SessionTimelinePage: Decodable, Hashable {
+nonisolated struct V2SessionTimelinePage: Decodable, Hashable, Sendable {
     let sessionId: V2SessionID
     let items: [V2TimelineItem]
     let nextSeq: Int

@@ -142,7 +142,7 @@ public struct AapSnapshotMapper: Sendable {
             cwd: session.cwd,
             status: status,
             backgroundTasks: nil,
-            takeover: false,
+            takeover: true,
             connectorStatus: context.connectorStatus,
             pinned: session.isPinned,
             pinnedAt: nil,
@@ -167,7 +167,8 @@ public struct AapSnapshotMapper: Sendable {
             updatedSeq: maxOrderSeq,
             createdAt: session.createdAt,
             sortKey: session.sortKey,
-            hidden: session.isHidden
+            hidden: session.isHidden,
+            takeoverSupported: false
         )
     }
 
@@ -272,6 +273,23 @@ public struct AapSnapshotMapper: Sendable {
                 orderSeq: entry.orderSeq
             )
         }
+    }
+
+    /// Maps one AAP item in the context of its turn. Live `item_upsert`
+    /// frames use this O(1) path instead of re-mapping the whole turn.
+    public func mapTimelineItem(
+        _ item: AapTimelineItem,
+        turn: AapTurn,
+        sessionID: String,
+        sessionUpdatedAt: String
+    ) -> V2TimelineItem? {
+        mapTimelineItem(
+            item,
+            turn: turn,
+            sessionID: sessionID,
+            sessionUpdatedAt: sessionUpdatedAt,
+            orderSeq: AapSnapshotMapper.orderSeq(turnSeq: turn.seq, itemSeq: item.seq)
+        )
     }
 
     // MARK: - Capabilities
@@ -691,7 +709,10 @@ public struct AapSnapshotMapper: Sendable {
                 if let startLine { raw["start_line"] = .number(Double(startLine)) }
                 if let endLine { raw["end_line"] = .number(Double(endLine)) }
                 otherParts.append(.object(raw))
-                var attachment: [String: JSONValue] = ["path": .string(path)]
+                var attachment: [String: JSONValue] = [
+                    "fileId": .string(path),
+                    "path": .string(path),
+                ]
                 if let label { attachment["name"] = .string(label) }
                 attachments.append(.object(attachment))
             case let .attachment(path, mediaType, name, sizeBytes):
@@ -703,7 +724,10 @@ public struct AapSnapshotMapper: Sendable {
                 if let name { raw["name"] = .string(name) }
                 if let sizeBytes { raw["size_bytes"] = .number(Double(sizeBytes)) }
                 otherParts.append(.object(raw))
-                var attachment: [String: JSONValue] = ["path": .string(path)]
+                var attachment: [String: JSONValue] = [
+                    "fileId": .string(path),
+                    "path": .string(path),
+                ]
                 if let name { attachment["name"] = .string(name) }
                 if let mediaType { attachment["mediaType"] = .string(mediaType) }
                 if let sizeBytes { attachment["size"] = .number(Double(sizeBytes)) }
