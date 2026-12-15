@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 import AfieldData
 
@@ -1816,6 +1817,61 @@ final class V2SessionRepository {
         _ = try await detail.sync(sessionId: sessionId)
         try requireCurrent(entry)
         try await reconcile(entry, requiringRoundAfter: entry.recoverySequence)
+    }
+
+    func cancelQueued(sessionId: V2SessionID, queueID: String) async throws {
+        try requireNetwork()
+        try await detail.cancelQueued(sessionId: resolvedID(sessionId), queueID: queueID)
+    }
+
+    func promoteQueued(
+        sessionId: V2SessionID,
+        queueID: String,
+        mode: AapPromoteMode
+    ) async throws -> AAPSendResult {
+        try requireNetwork()
+        return try await detail.promoteQueued(
+            sessionId: resolvedID(sessionId),
+            queueID: queueID,
+            mode: mode
+        )
+    }
+
+    func rename(sessionId: V2SessionID, title: String) async throws -> V2SessionMeta {
+        try requireNetwork()
+        let session = try await detail.rename(sessionId: resolvedID(sessionId), title: title)
+        applyMetadata([session])
+        return session
+    }
+
+    func fork(
+        sessionId: V2SessionID,
+        uptoTurnID: String? = nil,
+        title: String? = nil
+    ) async throws -> V2SessionMeta {
+        try requireNetwork()
+        let session = try await detail.fork(
+            sessionId: resolvedID(sessionId),
+            uptoTurnID: uptoTurnID,
+            title: title
+        )
+        applyMetadata([session])
+        return session
+    }
+
+    func rewind(
+        sessionId: V2SessionID,
+        afterTurnID: String?,
+        mode: AapRewindMode? = nil
+    ) async throws -> String {
+        try requireNetwork()
+        let epoch = try await detail.rewind(
+            sessionId: resolvedID(sessionId),
+            afterTurnID: afterTurnID,
+            mode: mode
+        )
+        _ = try? await refresh(sessionId: resolvedID(sessionId))
+        return epoch
     }
 
     func applyMetadata(_ sessions: [V2SessionMeta]) {

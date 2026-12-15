@@ -13,6 +13,9 @@ struct V2DashboardService {
     let projectAPI: V2ProjectAPI
     let sessionAPI: any V2SessionAPIProtocol
     let realtimeAPI: any V2RealtimeAPIProtocol
+    /// AAP bridge for v1 session mutations (rename first; list/project writes
+    /// are wired in F3).
+    var aap: AapSessionService? = nil
 
     /// Reads the durable dashboard resources. v1 Control devices come from the
     /// shared `ControlDeviceDirectory`; projects and sessions are still
@@ -36,6 +39,9 @@ struct V2DashboardService {
     func renameSession(sessionId: V2SessionID, title: String) async throws -> V2SessionMeta {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else { throw V2BusinessError.emptySessionTitle }
+        if let aap {
+            return try await aap.renameSession(sessionID: sessionId, title: trimmedTitle)
+        }
         let request = V2SessionMetaPatchRequest(
             title: trimmedTitle,
             pinned: nil,

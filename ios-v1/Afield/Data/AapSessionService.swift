@@ -37,12 +37,15 @@ actor AapSessionService {
     private let runtime: V1SessionRuntime
     private let resolveContext: AapSessionContextResolver
     private let mapper = AapSnapshotMapper()
+    private let transfer: AttachmentTransferService
     private var bridges: [String: BridgeState] = [:]
     private var sequences: [String: Int64] = [:]
+    private var uploadedRefs: [String: [String: UploadedAttachmentRef]] = [:]
 
     init(runtime: V1SessionRuntime, resolveContext: @escaping AapSessionContextResolver) {
         self.runtime = runtime
         self.resolveContext = resolveContext
+        self.transfer = AttachmentTransferService(auth: runtime.auth, tunnels: runtime.pool)
     }
 
     // MARK: - Context
@@ -58,6 +61,10 @@ actor AapSessionService {
 
     private func sessionTransport(for context: AapMappingContext) async throws -> AapSessionTransport {
         try await runtime.pool.aapSessionTransport(for: context.deviceID)
+    }
+
+    private func sessionActions(for context: AapMappingContext) async throws -> AapSessionActions {
+        try await runtime.pool.aapSessionActions(for: context.deviceID)
     }
 
     // MARK: - Read
@@ -204,7 +211,7 @@ actor AapSessionService {
         guard let state = bridges[sessionID]?.adapter.state else {
             throw V2ClientFailure(kind: .unavailable, message: String(localized: "会话尚未加载。"))
         }
-        let mapped = mapper.mapCatalogs(session: state.session, scopes: scopes)
+        let mapped = mapper.mapSelectionCatalogs(session: state.session, scopes: scopes)
         let model = V2ModelCatalog(
             runtime: mapped.runtime,
             revision: 1,
@@ -377,6 +384,379 @@ actor AapSessionService {
             nextSeq: (items.map(\.updatedSeq).max() ?? 0),
             hasMore: hasMore
         )
+    }
+
+    // MARK: - Write
+
+    func uploadAttachment(
+        sessionID: String,
+        attachment: V2LocalAttachment
+    ) async throws -> V2AttachmentReference {
+        let context = try await resolvedContext(for: sessionID)
+        try await ensureSnapshot(sessionID: sessionID)
+        let cwd = bridges[sessionID]?.adapter.session?.cwd
+        let uploaded = try await transfer.upload(
+            AttachmentUploadInput(
+                filename: attachment.name,
+                mimeType: attachment.mediaType,
+                data: attachment.data
+            ),
+            to: context.deviceID,
+            sessionID: sessionID,
+            cwd: cwd
+        )
+        uploadedRefs[sessionID, default: [:]][uploaded.path] = uploaded
+        return V2AttachmentReference(
+            fileId: uploaded.path,
+            sessionId: sessionID,
+            name: uploaded.name,
+            mediaType: uploaded.mimeType ?? attachment.mediaType,
+            size: uploaded.sizeBytes,
+            width: attachment.pixelWidth,
+            height: attachment.pixelHeight,
+            sha256: attachment.sha256 ?? "",
+            createdAt: Date().ISO8601Format(),
+            downloadUrl: "",
+            openUrl: "",
+            path: uploaded.path
+        )
+    }
+
+    func sendMessage(
+        sessionID: String,
+        content: String,
+        attachmentIDs: [V2AttachmentID],
+        clientMessageID: String,
+        delivery: AapSendDelivery
+    ) async throws -> V2RuntimeActionResponse {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        let parts = contentParts(sessionID: sessionID, content: content, attachmentIDs: attachmentIDs)
+        let result = try await actions.send(
+            sessionID: sessionID,
+            clientMessageID: clientMessageID,
+            parts: parts,
+            delivery: delivery
+        )
+        return actionResponse(for: result)
+    }
+
+    func interrupt(sessionID: String) async throws -> V2RuntimeActionResponse {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        try await actions.interrupt(sessionID: sessionID)
+        return V2RuntimeActionResponse(ok: true, result: nil, error: nil)
+    }
+
+    func stopSubagent(sessionID: String, taskID: String) async throws -> V2RuntimeActionResponse {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        try await actions.interrupt(sessionID: sessionID, slotID: taskID)
+        return V2RuntimeActionResponse(ok: true, result: nil, error: nil)
+    }
+
+    func respond(
+        sessionID: String,
+        noticeID: String,
+        actionID: String,
+        input: JSONValue?
+    ) async throws -> V2RuntimeActionResponse {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        if bridges[sessionID]?.adapter.state?.interactions.first(where: { $0.id == noticeID }) == nil {
+            _ = try await loadSnapshot(sessionID: sessionID)
+        }
+        guard let interaction = bridges[sessionID]?.adapter.state?.interactions.first(where: { $0.id == noticeID }) else {
+            throw V2RuntimeError(code: "interaction_closed", message: String(localized: "该交互已结束。"))
+        }
+        let resolved = try await actions.respond(
+            sessionID: sessionID,
+            interaction: interaction,
+            actionID: actionID,
+            v2Input: input
+        )
+        guard resolved else {
+            throw V2RuntimeError(code: "interaction_not_resolved", message: String(localized: "该交互未能提交，请重试。"))
+        }
+        return V2RuntimeActionResponse(ok: true, result: nil, error: nil)
+    }
+
+    func executeCommand(
+        sessionID: String,
+        command: String,
+        arguments: [String]
+    ) async throws -> V2RuntimeCommandExecuteResponse {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        let args: String? = arguments.isEmpty ? nil : arguments.joined(separator: " ")
+        let notice = try await actions.runCommand(sessionID: sessionID, commandID: command, args: args)
+        return V2RuntimeCommandExecuteResponse(
+            command: command,
+            ok: true,
+            code: nil,
+            message: notice,
+            result: nil,
+            session: nil,
+            serverTime: Date().ISO8601Format()
+        )
+    }
+
+    func runAction(sessionID: String, actionID: String, input: String?) async throws -> JSONValue {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        return try await actions.runAction(sessionID: sessionID, actionID: actionID, input: input)
+    }
+
+    func setSelection(
+        sessionID: String,
+        scope: V2RuntimeSelectionScope,
+        selectionID: V2SelectionID?
+    ) async throws -> V2RuntimeState? {
+        try await ensureSnapshot(sessionID: sessionID)
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        guard let session = bridges[sessionID]?.adapter.session else {
+            throw V2ClientFailure(kind: .unavailable, message: String(localized: "会话尚未加载。"))
+        }
+        var values: [String: JSONValue] = [:]
+        switch scope.rawValue {
+        case "model":
+            let modelSelectionID = Self.selectionID(in: session, forScope: "model") ?? "model"
+            if let selectionID, let decoded = AapSelectionIDCodec.decode(selectionID) {
+                values[modelSelectionID] = .string(decoded.model)
+                if let effort = decoded.effort {
+                    let effortSelectionID = Self.selectionID(in: session, forScope: "effort") ?? "effort"
+                    values[effortSelectionID] = .string(effort)
+                }
+            } else if let selectionID {
+                values[modelSelectionID] = .string(selectionID)
+            }
+        case "permission":
+            let permissionSelectionID = Self.selectionID(in: session, forScope: "permission") ?? "mode"
+            if let selectionID { values[permissionSelectionID] = .string(selectionID) }
+        case "effort":
+            let effortSelectionID = Self.selectionID(in: session, forScope: "effort") ?? "effort"
+            if let selectionID { values[effortSelectionID] = .string(selectionID) }
+        default:
+            let selectionKey = Self.selectionID(in: session, forScope: scope.rawValue) ?? scope.rawValue
+            if let selectionID { values[selectionKey] = .string(selectionID) }
+        }
+        guard !values.isEmpty else {
+            return bridges[sessionID]?.adapter.currentState(context: context)
+        }
+        let response = try await actions.setSelections(sessionID: sessionID, values: values)
+        if var bridge = bridges[sessionID] {
+            bridge.adapter.updateSelections(response)
+            bridges[sessionID] = bridge
+        }
+        return bridges[sessionID]?.adapter.currentState(context: context)
+    }
+
+    func cancelQueued(sessionID: String, queueID: String) async throws {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        try await actions.cancelQueued(sessionID: sessionID, queueID: queueID)
+    }
+
+    func promoteQueued(sessionID: String, queueID: String, mode: AapPromoteMode) async throws -> AAPSendResult {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        return try await actions.promoteQueued(sessionID: sessionID, queueID: queueID, mode: mode)
+    }
+
+    func renameSession(sessionID: String, title: String) async throws -> V2SessionMeta {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        let updated = try Self.fullSession(from: try await actions.rename(sessionID: sessionID, title: title))
+        var bridge = bridges[sessionID] ?? BridgeState()
+        bridge.context = context
+        if bridge.adapter.session != nil { bridge.adapter.updateSession(updated) }
+        bridges[sessionID] = bridge
+        let state = bridge.adapter.state
+        return mapper.mapSessionMeta(
+            session: updated,
+            turns: state?.turns ?? [],
+            interactions: state?.interactions ?? [],
+            slots: state?.slots ?? [],
+            context: context
+        )
+    }
+
+    func forkSession(sessionID: String, uptoTurnID: String?, title: String?) async throws -> V2SessionMeta {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        let created = try Self.fullSession(from: try await actions.fork(sessionID: sessionID, uptoTurnID: uptoTurnID, title: title))
+        bridges[created.id] = BridgeState(context: context)
+        return mapper.mapSessionMeta(session: created, context: context)
+    }
+
+    func rewindSession(sessionID: String, afterTurnID: String?, mode: AapRewindMode?) async throws -> String {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        let epoch = try await actions.rewind(sessionID: sessionID, afterTurnID: afterTurnID, mode: mode)
+        _ = try? await loadSnapshot(sessionID: sessionID)
+        return epoch
+    }
+
+    func createAndStart(
+        connectorId: String,
+        projectId: String,
+        agent: String,
+        title: String?,
+        cwd: String?,
+        content: String,
+        selections: [V2RuntimeSelectionScope: V2SelectionID],
+        attachments: [V2LocalAttachment],
+        clientMessageId: String
+    ) async throws -> V2SessionCreateResponse {
+        let context = AapMappingContext(
+            deviceID: connectorId,
+            projectID: projectId,
+            connectorStatus: .online,
+            serverTime: ""
+        )
+        let actions = try await sessionActions(for: context)
+        var uploaded: [UploadedAttachmentRef] = []
+        for attachment in attachments {
+            let reference = try await transfer.upload(
+                AttachmentUploadInput(
+                    filename: attachment.name,
+                    mimeType: attachment.mediaType,
+                    data: attachment.data
+                ),
+                to: connectorId,
+                sessionID: nil,
+                cwd: cwd
+            )
+            uploaded.append(reference)
+        }
+        var parts: [AAPContentPart] = []
+        if !content.isEmpty { parts.append(.text(content)) }
+        for reference in uploaded {
+            parts.append(.attachment(
+                path: reference.path,
+                mediaType: reference.mimeType,
+                name: reference.name,
+                sizeBytes: reference.sizeBytes
+            ))
+        }
+        let selectionValues = Self.createSelectionValues(selections)
+        let response = try await actions.create(
+            clientRequestID: clientMessageId,
+            agent: agent,
+            cwd: cwd,
+            title: title,
+            selections: selectionValues.isEmpty ? nil : selectionValues,
+            initialSendParts: parts.isEmpty ? nil : parts,
+            initialClientMsgID: clientMessageId
+        )
+        let fullSession = try Self.fullSession(from: response.session)
+        bridges[fullSession.id] = BridgeState(context: context)
+        let meta = mapper.mapSessionMeta(session: fullSession, context: context)
+        let createdAttachments: [V2CreatedAttachment]? = uploaded.isEmpty ? nil : zip(attachments, uploaded).map { pair in
+            let (attachment, reference) = pair
+            return V2CreatedAttachment(
+                fileId: reference.path,
+                name: reference.name,
+                mediaType: reference.mimeType ?? attachment.mediaType,
+                size: reference.sizeBytes,
+                sha256: attachment.sha256 ?? "",
+                path: reference.path
+            )
+        }
+        return V2SessionCreateResponse(
+            session: meta,
+            attachments: createdAttachments,
+            connectorResult: nil,
+            serverTime: Date().ISO8601Format()
+        )
+    }
+
+    /// The actions backend returns the lightweight core `AAPSession`; the
+    /// mapper/state layer reads the full wire model. Both share the v0.1 wire
+    /// shape, so round-tripping through JSON widens it without losing fields.
+    private static func fullSession(from session: AAPSession) throws -> AapSession {
+        if let full = try? JSONValue(encoding: session).decode(as: AapSession.self) {
+            return full
+        }
+        throw V2ClientFailure(kind: .invalidResponse, message: String(localized: "会话数据无法解析。"))
+    }
+
+    private func contentParts(
+        sessionID: String,
+        content: String,
+        attachmentIDs: [V2AttachmentID]
+    ) -> [AAPContentPart] {
+        var parts: [AAPContentPart] = []
+        if !content.isEmpty { parts.append(.text(content)) }
+        for id in attachmentIDs {
+            if let reference = uploadedRefs[sessionID]?[id] {
+                parts.append(.attachment(
+                    path: reference.path,
+                    mediaType: reference.mimeType,
+                    name: reference.name,
+                    sizeBytes: reference.sizeBytes
+                ))
+            } else {
+                let name = (id as NSString).lastPathComponent
+                parts.append(.attachment(
+                    path: id,
+                    mediaType: nil,
+                    name: name.isEmpty ? nil : name,
+                    sizeBytes: nil
+                ))
+            }
+        }
+        return parts
+    }
+
+    private func actionResponse(for result: AAPSendResult) -> V2RuntimeActionResponse {
+        var fields: [String: JSONValue] = ["outcome": .string(result.outcome)]
+        if let turnID = result.turnID { fields["turnId"] = .string(turnID) }
+        if let itemID = result.itemID { fields["itemId"] = .string(itemID) }
+        if let queueID = result.queueID { fields["queueId"] = .string(queueID) }
+        return V2RuntimeActionResponse(ok: true, result: .object(fields), error: nil)
+    }
+
+    private static func selectionID(in session: AapSession, forScope scope: String) -> String? {
+        session.selections.first { selection in
+            let role = selection.role.lowercased()
+            let id = selection.id.lowercased()
+            switch scope {
+            case "model":
+                return role == "model" || id == "model"
+            case "effort":
+                return role == "effort" || id == "effort"
+            case "permission":
+                return role == "mode" || role == "permission" || id == "mode" || id == "permission"
+            default:
+                return role == scope.lowercased() || id == scope.lowercased()
+            }
+        }?.id
+    }
+
+    private static func createSelectionValues(
+        _ selections: [V2RuntimeSelectionScope: V2SelectionID]
+    ) -> [String: JSONValue] {
+        var values: [String: JSONValue] = [:]
+        for (scope, value) in selections {
+            switch scope.rawValue {
+            case "model":
+                if let decoded = AapSelectionIDCodec.decode(value) {
+                    values["model"] = .string(decoded.model)
+                    if let effort = decoded.effort { values["effort"] = .string(effort) }
+                } else {
+                    values["model"] = .string(value)
+                }
+            case "permission":
+                values["mode"] = .string(value)
+            case "effort":
+                values["effort"] = .string(value)
+            default:
+                values[scope.rawValue] = .string(value)
+            }
+        }
+        return values
     }
 
     // MARK: - Watch
@@ -562,5 +942,6 @@ actor AapSessionService {
     func reset() {
         bridges.removeAll()
         sequences.removeAll()
+        uploadedRefs.removeAll()
     }
 }

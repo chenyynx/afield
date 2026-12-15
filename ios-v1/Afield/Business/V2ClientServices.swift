@@ -74,19 +74,22 @@ final class V2ClientServices {
         attachmentImageCache = AttachmentImageCache()
         sessionPreparation = V2SessionPreparationService(connectorAPI: api.connectors)
         account = V2AccountService(auth: runtime.auth)
-        dashboard = V2DashboardService(
+        let baseDashboard = V2DashboardService(
             deviceDirectory: deviceDirectory,
             accountID: accountID,
             projectAPI: api.projects,
             sessionAPI: api.sessions,
             realtimeAPI: api.realtime
         )
-        let dashboardRepository = V2DashboardRepository(service: dashboard, localStore: localStore, scope: scope)
-        self.dashboardRepository = dashboardRepository
-        let aapSessionService = AapSessionService(runtime: runtime) { [dashboardRepository] sessionID in
-            dashboardRepository.aapMappingContext(sessionID: sessionID)
+        let dashboardRepo = V2DashboardRepository(service: baseDashboard, localStore: localStore, scope: scope)
+        dashboardRepository = dashboardRepo
+        let aapSessionService = AapSessionService(runtime: runtime) { [dashboardRepo] sessionID in
+            dashboardRepo.aapMappingContext(sessionID: sessionID)
         }
         aapSession = aapSessionService
+        var dashboardService = baseDashboard
+        dashboardService.aap = aapSessionService
+        dashboard = dashboardService
         sessionReads = V2SessionReadCoordinator { id in
             let response = try await api.sessions.markRead(sessionIds: [id])
             guard let receipt = response.sessions.first(where: { $0.id == id }) else { throw HTTPError.invalidResponse }
@@ -98,8 +101,12 @@ final class V2ClientServices {
             realtimeAPI: api.realtime,
             aap: aapSessionService
         )
-        sessionCreation = V2SessionCreationService(sessionAPI: api.sessions)
-        attachments = V2AttachmentService(attachmentAPI: api.attachments, transport: api.transport)
+        sessionCreation = V2SessionCreationService(sessionAPI: api.sessions, aap: aapSessionService)
+        attachments = V2AttachmentService(
+            attachmentAPI: api.attachments,
+            transport: api.transport,
+            aap: aapSessionService
+        )
         attachmentImageLoader = AttachmentImageLoader(cache: attachmentImageCache, service: attachments)
         interactions = V2RuntimeInteractionService(runtimeAPI: api.runtime, aap: aapSessionService)
         sessionRepository = V2SessionRepository(scope: scope, detail: sessionDetail, interactions: interactions, policy: policy, localStore: localStore)

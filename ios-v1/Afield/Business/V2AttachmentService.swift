@@ -6,12 +6,20 @@ struct V2AttachmentService {
     /// sites (and their stubs) that only upload/download JSON are unaffected;
     /// the image path wires the real transport in production.
     let transport: (any HTTPTransport)?
+    /// AAP bridge for v1 uploads (`save_attachment` / Drive transfer); nil
+    /// keeps the legacy `/api/v2` upload path intact.
+    let aap: AapSessionService?
 
     /// `transport` defaults to nil so the existing JSON-only call sites and
     /// their stubs keep compiling unchanged; `downloadFile` requires it.
-    init(attachmentAPI: any V2AttachmentAPIProtocol, transport: (any HTTPTransport)? = nil) {
+    init(
+        attachmentAPI: any V2AttachmentAPIProtocol,
+        transport: (any HTTPTransport)? = nil,
+        aap: AapSessionService? = nil
+    ) {
         self.attachmentAPI = attachmentAPI
         self.transport = transport
+        self.aap = aap
     }
 
     /// Uploads user-selected bytes to the server's session-scoped attachment store.
@@ -23,12 +31,21 @@ struct V2AttachmentService {
         if attachments.count > 5 {
             throw V2BusinessError.tooManyAttachments(maximum: 5)
         }
-        let files = try attachments.map { attachment in
+        for attachment in attachments {
             if attachment.data.isEmpty {
                 throw V2BusinessError.emptyAttachment(name: attachment.name)
             }
             if attachment.data.count > 25 * 1024 * 1024 { throw V2BusinessError.attachmentTooLarge(name: attachment.name) }
-            return HTTPUploadFile(
+        }
+        if let aap {
+            var references: [V2AttachmentReference] = []
+            for attachment in attachments {
+                references.append(try await aap.uploadAttachment(sessionID: sessionId, attachment: attachment))
+            }
+            return references
+        }
+        let files = try attachments.map { attachment in
+            HTTPUploadFile(
                 fieldName: "files",
                 fileName: attachment.name,
                 mediaType: attachment.mediaType,
