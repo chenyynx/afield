@@ -28,7 +28,7 @@ struct V2RuntimeStopSubagentRequest: Encodable, Hashable {
     let taskId: String
 }
 
-nonisolated struct V2RuntimeActionResponse: Decodable, Hashable {
+nonisolated struct V2RuntimeActionResponse: Decodable, Hashable, Sendable {
     let ok: Bool
     let result: JSONValue?
     let error: V2RuntimeError?
@@ -42,7 +42,7 @@ nonisolated struct V2RuntimeActionResponse: Decodable, Hashable {
     }
 }
 
-nonisolated struct V2RuntimeCommand: Decodable, Identifiable, Hashable {
+nonisolated struct V2RuntimeCommand: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let description: String?

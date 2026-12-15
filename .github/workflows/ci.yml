@@ -333,7 +333,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 120 || {
             echo "::group::Compiler diagnostics"
-            grep -nE ": (error|note): " "$RUNNER_TEMP/xcodebuild.log" | head -n 200 || true
+            grep -nE ": (fatal )?error: " "$RUNNER_TEMP/xcodebuild.log" | head -n 200 || true
             echo "::endgroup::"
             exit 1
           }

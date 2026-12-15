@@ -1,0 +1,676 @@
+import Foundation
+import AfieldClientCore
+
+/// One v2-shaped synthetic session event produced from AAP state. The app wraps
+/// these with its sequence/cursor envelope before feeding them to the existing
+/// `V2SessionProjection`; payloads decode with the same v2 model decoders the
+/// legacy realtime feed uses.
+public struct AapSyntheticSessionEvent: Sendable, Hashable {
+    public let type: String
+    public let payload: JSONValue
+
+    public init(type: String, payload: JSONValue = .object([:])) {
+        self.type = type
+        self.payload = payload
+    }
+}
+
+/// One mapped AAP history page. `pageByTurn` is always true: AAP history reads
+/// are bounded by whole turns (`max_turns` + `before_turn_seq`).
+public struct AapMappedTimelinePage: Sendable, Hashable {
+    public let sessionID: String
+    public let items: [V2TimelineItem]
+    public let nextSeq: Int
+    public let hasMore: Bool
+    public let epoch: String
+
+    public init(sessionID: String, items: [V2TimelineItem], nextSeq: Int, hasMore: Bool, epoch: String) {
+        self.sessionID = sessionID
+        self.items = items
+        self.nextSeq = nextSeq
+        self.hasMore = hasMore
+        self.epoch = epoch
+    }
+}
+
+public enum AapSessionLiveAdapterError: Error, LocalizedError, Sendable, Equatable {
+    case notLoaded
+
+    public var errorDescription: String? {
+        switch self {
+        case .notLoaded:
+            return "AAP session state is not loaded yet."
+        }
+    }
+}
+
+/// Encodes the frozen v2 settings catalog's single model-selection value into
+/// the two AAP selections (`model` + `effort`) a set_selections call needs.
+/// The unit separator cannot collide with normal model/effort ids.
+public enum AapSelectionIDCodec {
+    private static let separator: Character = "\u{1F}"
+
+    public static func encode(model: String, effort: String?) -> String {
+        guard let effort, !effort.isEmpty else { return model }
+        return model + String(separator) + effort
+    }
+
+    public static func decode(_ raw: String) -> AapModelEffortSelection? {
+        guard !raw.isEmpty else { return nil }
+        if let index = raw.firstIndex(of: separator) {
+            let model = String(raw[..<index])
+            let effort = String(raw[raw.index(after: index)...])
+            guard !model.isEmpty else { return nil }
+            return AapModelEffortSelection(model: model, effort: effort.isEmpty ? nil : effort)
+        }
+        return AapModelEffortSelection(model: raw, effort: nil)
+    }
+}
+
+public struct AapModelEffortSelection: Sendable, Hashable {
+    public let model: String
+    public let effort: String?
+
+    public init(model: String, effort: String?) {
+        self.model = model
+        self.effort = effort
+    }
+}
+
+// MARK: - Catalogs (AAP selections -> v2 model/permission catalog shapes)
+
+public struct AapMappedReasoningItem: Sendable, Hashable {
+    public let id: String
+    public let displayName: String
+    public let detail: String?
+    public let selectionID: String
+    public let isDefault: Bool
+    public let metadata: JSONValue
+
+    public init(id: String, displayName: String, detail: String?, selectionID: String, isDefault: Bool, metadata: JSONValue) {
+        self.id = id
+        self.displayName = displayName
+        self.detail = detail
+        self.selectionID = selectionID
+        self.isDefault = isDefault
+        self.metadata = metadata
+    }
+}
+
+public struct AapMappedModelItem: Sendable, Hashable {
+    public let id: String
+    public let displayName: String
+    public let detail: String?
+    public let selectionID: String
+    public let isDefault: Bool
+    public let reasoningItems: [AapMappedReasoningItem]
+    public let metadata: JSONValue
+
+    public init(id: String, displayName: String, detail: String?, selectionID: String, isDefault: Bool, reasoningItems: [AapMappedReasoningItem], metadata: JSONValue) {
+        self.id = id
+        self.displayName = displayName
+        self.detail = detail
+        self.selectionID = selectionID
+        self.isDefault = isDefault
+        self.reasoningItems = reasoningItems
+        self.metadata = metadata
+    }
+}
+
+public struct AapMappedPermissionItem: Sendable, Hashable {
+    public let id: String
+    public let displayName: String
+    public let detail: String?
+    public let selectionID: String
+    public let isDefault: Bool
+    public let metadata: JSONValue
+
+    public init(id: String, displayName: String, detail: String?, selectionID: String, isDefault: Bool, metadata: JSONValue) {
+        self.id = id
+        self.displayName = displayName
+        self.detail = detail
+        self.selectionID = selectionID
+        self.isDefault = isDefault
+        self.metadata = metadata
+    }
+}
+
+public struct AapMappedSessionCatalogs: Sendable, Hashable {
+    public let runtime: String
+    public let models: [AapMappedModelItem]
+    public let permissions: [AapMappedPermissionItem]
+
+    public init(runtime: String, models: [AapMappedModelItem], permissions: [AapMappedPermissionItem]) {
+        self.runtime = runtime
+        self.models = models
+        self.permissions = permissions
+    }
+}
+
+public extension AapSnapshotMapper {
+    /// Maps the AAP session's live `selections` into the v2 catalog shapes the
+    /// frozen settings UI reads. AAP keeps model, effort and permission mode as
+    /// separate selections; the v2 UI carries effort inside each model's
+    /// reasoning list, so each reasoning item's selection id encodes both
+    /// values (`AapSelectionIDCodec`).
+    func mapCatalogs(session: AapSession, scopes: Set<String>? = nil) -> AapMappedSessionCatalogs {
+        func scopeKey(_ selection: AAPSelection) -> String {
+            let role = selection.role.lowercased()
+            let id = selection.id.lowercased()
+            if role == "mode" || role == "permission" || id == "mode" || id == "permission" { return "permission" }
+            if role == "model" || id == "model" { return "model" }
+            if role == "effort" || id == "effort" { return "effort" }
+            return selection.role.isEmpty ? selection.id : selection.role
+        }
+        func metadata(_ option: AAPSelectionOption) -> JSONValue {
+            var object: [String: JSONValue] = [:]
+            if let short = option.shortLabel { object["shortLabel"] = .string(short) }
+            if let group = option.group { object["group"] = .string(group) }
+            if let tone = option.tone { object["tone"] = .string(tone) }
+            if let badges = option.badges { object["badges"] = .array(badges.map { .string($0) }) }
+            return .object(object)
+        }
+
+        let modelSelection = session.selections.first { scopeKey($0) == "model" }
+        let effortSelection = session.selections.first { scopeKey($0) == "effort" }
+        let permissionSelection = session.selections.first { scopeKey($0) == "permission" }
+        let currentModel = modelSelection?.value?.stringValue
+        let currentEffort = effortSelection?.value?.stringValue
+        let currentPermission = permissionSelection?.value?.stringValue
+
+        var models: [AapMappedModelItem] = []
+        if scopes?.contains("model") != false, let modelSelection {
+            let effortOptions = effortSelection?.options ?? []
+            for option in modelSelection.options ?? [] {
+                let reasoning = effortOptions.map { effort in
+                    AapMappedReasoningItem(
+                        id: effort.value,
+                        displayName: effort.label,
+                        detail: effort.description,
+                        selectionID: AapSelectionIDCodec.encode(model: option.value, effort: effort.value),
+                        isDefault: effort.value == currentEffort,
+                        metadata: metadata(effort)
+                    )
+                }
+                models.append(AapMappedModelItem(
+                    id: option.value,
+                    displayName: option.label,
+                    detail: option.description,
+                    selectionID: option.value,
+                    isDefault: option.value == currentModel,
+                    reasoningItems: reasoning,
+                    metadata: metadata(option)
+                ))
+            }
+        }
+
+        var permissions: [AapMappedPermissionItem] = []
+        if scopes?.contains("permission") != false, let permissionSelection {
+            permissions = (permissionSelection.options ?? []).map { option in
+                AapMappedPermissionItem(
+                    id: option.value,
+                    displayName: option.label,
+                    detail: option.description,
+                    selectionID: option.value,
+                    isDefault: option.value == currentPermission,
+                    metadata: metadata(option)
+                )
+            }
+        }
+        return AapMappedSessionCatalogs(runtime: session.agent.id, models: models, permissions: permissions)
+    }
+}
+
+// MARK: - Live adapter
+
+/// Stateful, pure adapter from AAP snapshots/watch events to the v2 shapes the
+/// existing session repository consumes. One instance per session; the app
+/// actor owns it off the main thread.
+public struct AapSessionLiveAdapter: Sendable {
+    private let mapper: AapSnapshotMapper
+    public private(set) var state: AapSessionViewState?
+    private var lastMeta: V2SessionMeta?
+    private var lastState: V2RuntimeState?
+    private var lastCapabilities: V2RuntimeCapabilitySnapshot?
+    private var lastNotices: [V2RuntimeNotice]?
+    private var lastActiveAgents: [V2TimelineItem] = []
+    private var lastItemsByID: [V2TimelineItemID: V2TimelineItem] = [:]
+
+    public init(mapper: AapSnapshotMapper = AapSnapshotMapper()) {
+        self.mapper = mapper
+    }
+
+    public var session: AapSession? { state?.session }
+    public var epoch: String? { state?.epoch }
+    public var snapshot: AapSnapshot? { state?.snapshot }
+
+    public func currentMeta(context: AapMappingContext) -> V2SessionMeta? {
+        guard let state else { return nil }
+        return mapper.mapSessionMeta(
+            session: state.session, turns: state.turns, interactions: state.interactions,
+            slots: state.slots, context: context
+        )
+    }
+
+    public func currentState(context: AapMappingContext) -> V2RuntimeState? {
+        guard let state else { return nil }
+        return mapper.mapRuntimeState(
+            session: state.session, turns: state.turns, interactions: state.interactions,
+            load: state.load, epoch: state.epoch, updatedSeq: Self.maxOrderSeq(state.turns)
+        )
+    }
+
+    public func currentCapabilities() -> V2RuntimeCapabilitySnapshot? {
+        guard let state else { return nil }
+        return mapper.mapCapabilities(session: state.session)
+    }
+
+    public func currentNotices(slotDocuments: [String: String] = [:]) -> [V2RuntimeNotice]? {
+        guard let state else { return nil }
+        return state.interactions.map {
+            mapper.mapInteraction(
+                $0, sessionID: state.session.id, slots: state.slots,
+                slotDocuments: slotDocuments
+            ).notice
+        }
+    }
+
+    /// Maps a full snapshot and seeds the live state/summary caches from it.
+    @discardableResult
+    public mutating func loadSnapshot(
+        _ snapshot: AapSnapshot,
+        context: AapMappingContext,
+        slotDocuments: [String: String] = [:],
+        now: Date = Date()
+    ) -> V2SessionSnapshot {
+        let mapped = mapper.map(snapshot: snapshot, context: context, slotDocuments: slotDocuments, now: now)
+        state = AapSessionViewState(snapshot: snapshot)
+        lastMeta = mapped.session
+        lastState = mapped.state
+        lastCapabilities = mapped.effectiveCapabilities
+        lastNotices = mapped.notices
+        lastActiveAgents = mapped.activeAgents
+        lastItemsByID = Dictionary(
+            mapped.timeline.items.map { ($0.id, $0) },
+            uniquingKeysWith: { _, latest in latest }
+        )
+        return mapped
+    }
+
+    /// Merges an older AAP history slice into the view state and maps the slice
+    /// turns into one v2 history page.
+    public mutating func mergeHistory(
+        _ slice: AapTimelineSlice,
+        sessionUpdatedAt: String
+    ) throws -> AapMappedTimelinePage {
+        guard let current = state else { throw AapSessionLiveAdapterError.notLoaded }
+        let merged = try current.merging(slice)
+        let items = mapper.mapTimelineItems(
+            sessionID: merged.session.id,
+            turns: slice.turns,
+            sessionUpdatedAt: sessionUpdatedAt
+        )
+        for item in items {
+            if let old = lastItemsByID[item.id], old.updatedSeq > item.updatedSeq { continue }
+            lastItemsByID[item.id] = item
+        }
+        state = merged
+        return AapMappedTimelinePage(
+            sessionID: merged.session.id,
+            items: items,
+            nextSeq: (items.map(\.orderSeq).max() ?? 0) + 1,
+            hasMore: slice.hasMore,
+            epoch: slice.epoch
+        )
+    }
+
+    /// Applies one AAP watch event and returns the v2-shaped events the changes
+    /// require. No event is emitted when nothing observable changed.
+    public mutating func ingest(
+        _ event: AapWatchEvent,
+        context: AapMappingContext,
+        slotDocuments: [String: String] = [:],
+        now: Date = Date()
+    ) -> [AapSyntheticSessionEvent] {
+        if event.type == "snapshot" {
+            guard let snapshot = event.snapshot else { return [] }
+            return ingestSnapshot(snapshot, context: context, slotDocuments: slotDocuments, now: now)
+        }
+        guard let previous = state else { return [] }
+        let updated = previous.applying(event)
+
+        switch event.type {
+        case "item_upsert":
+            guard event.epoch == previous.epoch,
+                  let turnID = event.turnID,
+                  let incoming = event.item,
+                  let turn = updated.turns.first(where: { $0.id == turnID }),
+                  let placed = turn.items.first(where: { $0.id == incoming.id }),
+                  let mapped = mapper.mapTimelineItem(
+                    placed,
+                    turn: turn,
+                    sessionID: updated.session.id,
+                    sessionUpdatedAt: updated.session.updatedAt
+                  ) else {
+                return []
+            }
+            state = updated
+            return itemEvents(mapped)
+
+        case "turn_upsert":
+            guard event.epoch == previous.epoch, let incoming = event.turn else { return [] }
+            let oldTurn = previous.turns.first(where: { $0.id == incoming.id })
+            guard let newTurn = updated.turns.first(where: { $0.id == incoming.id }) else { return [] }
+            let oldKeys = Set((oldTurn?.items ?? []).map(Self.itemKey))
+            let newKeys = Set(newTurn.items.map(Self.itemKey))
+            state = updated
+            if !oldKeys.subtracting(newKeys).isEmpty {
+                refreshSummaryCaches(updated, context: context, now: now)
+                return [AapSyntheticSessionEvent(type: "session.refetch_required")]
+            }
+            var events: [AapSyntheticSessionEvent] = []
+            let items = mapper.mapTimelineItems(
+                sessionID: updated.session.id,
+                turns: [newTurn],
+                sessionUpdatedAt: updated.session.updatedAt
+            )
+            for item in items { events.append(contentsOf: itemEvents(item)) }
+            events.append(contentsOf: summaryEvents(
+                updated, context: context, slotDocuments: slotDocuments, now: now,
+                includeMeta: true, includeState: true, includeCapabilities: false,
+                includeNotices: false, includeActiveAgents: true
+            ))
+            return events
+
+        case "session_upsert":
+            state = updated
+            return summaryEvents(
+                updated, context: context, slotDocuments: slotDocuments, now: now,
+                includeMeta: true, includeState: true, includeCapabilities: true,
+                includeNotices: false, includeActiveAgents: false
+            )
+
+        case "load_upsert":
+            state = updated
+            return summaryEvents(
+                updated, context: context, slotDocuments: slotDocuments, now: now,
+                includeMeta: false, includeState: true, includeCapabilities: false,
+                includeNotices: false, includeActiveAgents: false
+            )
+
+        case "interactions_upsert":
+            state = updated
+            return summaryEvents(
+                updated, context: context, slotDocuments: slotDocuments, now: now,
+                includeMeta: true, includeState: true, includeCapabilities: false,
+                includeNotices: true, includeActiveAgents: false
+            )
+
+        case "slot_summary_upsert", "slot_deleted":
+            state = updated
+            return summaryEvents(
+                updated, context: context, slotDocuments: slotDocuments, now: now,
+                includeMeta: false, includeState: false, includeCapabilities: false,
+                includeNotices: true, includeActiveAgents: true
+            )
+
+        case "queued_upsert", "session_deleted":
+            state = updated
+            return []
+
+        default:
+            return []
+        }
+    }
+
+    // MARK: - Internals
+
+    private mutating func ingestSnapshot(
+        _ snapshot: AapSnapshot,
+        context: AapMappingContext,
+        slotDocuments: [String: String],
+        now: Date
+    ) -> [AapSyntheticSessionEvent] {
+        let mapped = mapper.map(snapshot: snapshot, context: context, slotDocuments: slotDocuments, now: now)
+        guard let previous = state else {
+            state = AapSessionViewState(snapshot: snapshot)
+            lastMeta = nil
+            lastState = nil
+            lastCapabilities = nil
+            lastNotices = nil
+            lastActiveAgents = []
+            lastItemsByID = [:]
+            var events: [AapSyntheticSessionEvent] = []
+            for item in mapped.timeline.items { events.append(contentsOf: itemEvents(item)) }
+            events.append(contentsOf: summaryEvents(
+                AapSessionViewState(snapshot: snapshot), context: context,
+                slotDocuments: slotDocuments, now: now,
+                includeMeta: true, includeState: true, includeCapabilities: true,
+                includeNotices: true, includeActiveAgents: true
+            ))
+            return events
+        }
+
+        if previous.epoch != snapshot.epoch {
+            // A new epoch is an authoritative timeline reset (rewind/rewrite).
+            // Let the repository's snapshot-refetch merge preserve the reader's
+            // loaded history window instead of replacing it here.
+            state = AapSessionViewState(snapshot: snapshot)
+            lastMeta = mapped.session
+            lastState = mapped.state
+            lastCapabilities = mapped.effectiveCapabilities
+            lastNotices = mapped.notices
+            lastActiveAgents = mapped.activeAgents
+            lastItemsByID = Dictionary(
+                mapped.timeline.items.map { ($0.id, $0) },
+                uniquingKeysWith: { _, latest in latest }
+            )
+            return [AapSyntheticSessionEvent(type: "session.refetch_required")]
+        }
+
+        // Same epoch: the watch snapshot is a bounded recent window, not the
+        // complete timeline. Rows absent from it may be older history pages
+        // the reader loaded, so only created/changed rows become events.
+        state = AapSessionViewState(snapshot: snapshot)
+        var events: [AapSyntheticSessionEvent] = []
+        for item in mapped.timeline.items { events.append(contentsOf: itemEvents(item)) }
+        events.append(contentsOf: summaryEvents(
+            AapSessionViewState(snapshot: snapshot), context: context,
+            slotDocuments: slotDocuments, now: now,
+            includeMeta: true, includeState: true, includeCapabilities: true,
+            includeNotices: true, includeActiveAgents: true
+        ))
+        return events
+    }
+
+    private mutating func itemEvents(_ item: V2TimelineItem) -> [AapSyntheticSessionEvent] {
+        let payload = JSONValue.object(["item": item.raw])
+        if let old = lastItemsByID[item.id] {
+            guard old != item else { return [] }
+            lastItemsByID[item.id] = item
+            return [AapSyntheticSessionEvent(type: "timeline.item_updated", payload: payload)]
+        }
+        lastItemsByID[item.id] = item
+        return [AapSyntheticSessionEvent(type: "timeline.item_created", payload: payload)]
+    }
+
+    private mutating func refreshSummaryCaches(_ state: AapSessionViewState, context: AapMappingContext, now: Date) {
+        lastMeta = mapper.mapSessionMeta(
+            session: state.session, turns: state.turns, interactions: state.interactions,
+            slots: state.slots, context: context
+        )
+        lastState = mapper.mapRuntimeState(
+            session: state.session, turns: state.turns, interactions: state.interactions,
+            load: state.load, epoch: state.epoch, updatedSeq: Self.maxOrderSeq(state.turns)
+        )
+        lastCapabilities = mapper.mapCapabilities(session: state.session)
+        lastNotices = state.interactions.map {
+            mapper.mapInteraction($0, sessionID: state.session.id, slots: state.slots).notice
+        }
+        lastActiveAgents = mapper.mapActiveAgentCards(
+            sessionID: state.session.id, slots: state.slots, turns: state.turns,
+            sessionUpdatedAt: state.session.updatedAt, confirmedAt: now
+        ).map(\.item)
+    }
+
+    private mutating func summaryEvents(
+        _ state: AapSessionViewState,
+        context: AapMappingContext,
+        slotDocuments: [String: String],
+        now: Date,
+        includeMeta: Bool,
+        includeState: Bool,
+        includeCapabilities: Bool,
+        includeNotices: Bool,
+        includeActiveAgents: Bool
+    ) -> [AapSyntheticSessionEvent] {
+        var events: [AapSyntheticSessionEvent] = []
+        if includeMeta {
+            let meta = mapper.mapSessionMeta(
+                session: state.session, turns: state.turns, interactions: state.interactions,
+                slots: state.slots, context: context
+            )
+            if meta != lastMeta {
+                lastMeta = meta
+                events.append(AapSyntheticSessionEvent(
+                    type: "session.meta.updated",
+                    payload: .object(["session": Self.encode(meta)])
+                ))
+            }
+        }
+        if includeState {
+            let runtimeState = mapper.mapRuntimeState(
+                session: state.session, turns: state.turns, interactions: state.interactions,
+                load: state.load, epoch: state.epoch, updatedSeq: Self.maxOrderSeq(state.turns)
+            )
+            if runtimeState != lastState {
+                lastState = runtimeState
+                events.append(AapSyntheticSessionEvent(
+                    type: "runtime.state.updated",
+                    payload: .object(["state": Self.encode(runtimeState)])
+                ))
+            }
+        }
+        if includeCapabilities {
+            let capabilities = mapper.mapCapabilities(session: state.session)
+            if capabilities != lastCapabilities {
+                lastCapabilities = capabilities
+                events.append(AapSyntheticSessionEvent(
+                    type: "runtime.capability.updated",
+                    payload: .object(["capabilitySet": Self.encodeCapabilities(capabilities)])
+                ))
+            }
+        }
+        if includeNotices {
+            let notices = state.interactions.map {
+                mapper.mapInteraction(
+                    $0, sessionID: state.session.id, slots: state.slots,
+                    slotDocuments: slotDocuments
+                ).notice
+            }
+            if notices != lastNotices {
+                lastNotices = notices
+                events.append(AapSyntheticSessionEvent(
+                    type: "runtime.notice.snapshot",
+                    payload: .object(["notices": .array(notices.map(Self.encodeNotice))])
+                ))
+            }
+        }
+        if includeActiveAgents {
+            let cards = mapper.mapActiveAgentCards(
+                sessionID: state.session.id, slots: state.slots, turns: state.turns,
+                sessionUpdatedAt: state.session.updatedAt, confirmedAt: now
+            ).map(\.item)
+            if cards != lastActiveAgents {
+                lastActiveAgents = cards
+                events.append(AapSyntheticSessionEvent(
+                    type: "timeline.active_agents",
+                    payload: .object(["items": .array(cards.map(\.raw))])
+                ))
+            }
+        }
+        return events
+    }
+
+    private static func itemKey(_ item: AapTimelineItem) -> String {
+        if let stable = item.stableID, !stable.isEmpty { return stable }
+        return item.id
+    }
+
+    private static func maxOrderSeq(_ turns: [AapTurn]) -> Int {
+        var result = 0
+        for turn in turns {
+            for item in turn.items {
+                result = max(result, AapSnapshotMapper.orderSeq(turnSeq: turn.seq, itemSeq: item.seq))
+            }
+        }
+        return result
+    }
+
+    private static func encode<T: Encodable>(_ value: T) -> JSONValue {
+        (try? JSONValue(encoding: value)) ?? .null
+    }
+
+    private static func encodeCapabilities(_ snapshot: V2RuntimeCapabilitySnapshot) -> JSONValue {
+        .object([
+            "revision": .number(Double(snapshot.revision)),
+            "capabilities": .array(snapshot.capabilities.map { capability in
+                var object: [String: JSONValue] = [
+                    "capabilityId": .string(capability.capabilityId),
+                    "version": .string(capability.version),
+                    "scope": .string(capability.scope.rawValue),
+                    "supported": .bool(capability.supported),
+                    "available": .bool(capability.available),
+                    "allowed": .bool(capability.allowed),
+                    "parameters": capability.parameters,
+                ]
+                if let runtime = capability.runtime { object["runtime"] = .string(runtime) }
+                if let sessionId = capability.sessionId { object["sessionId"] = .string(sessionId) }
+                if let reason = capability.unavailableReason { object["unavailableReason"] = .string(reason) }
+                return .object(object)
+            }),
+        ])
+    }
+
+    private static func encodeNotice(_ notice: V2RuntimeNotice) -> JSONValue {
+        var object: [String: JSONValue] = [
+            "noticeId": .string(notice.noticeId),
+            "type": .string(notice.type),
+            "sessionId": .string(notice.sessionId),
+            "source": notice.source,
+            "title": .string(notice.title),
+            "severity": .string(notice.severity),
+            "status": .string(notice.status.rawValue),
+            "responseRequired": .bool(notice.responseRequired),
+            "actions": .array(notice.actions.map(encodeNoticeAction)),
+            "context": notice.context,
+            "metadata": notice.metadata,
+            "revision": .number(Double(notice.revision)),
+        ]
+        if let message = notice.message { object["message"] = .string(message) }
+        if let interactionType = notice.interactionType { object["interactionType"] = .string(interactionType) }
+        if let blocking = notice.blocking {
+            object["blocking"] = .object([
+                "scope": .string(blocking.scope),
+                "targetId": .string(blocking.targetId),
+            ])
+        }
+        if let expiresAt = notice.expiresAt { object["expiresAt"] = .string(expiresAt) }
+        if let createdAt = notice.createdAt { object["createdAt"] = .string(createdAt) }
+        if let resolvedAt = notice.resolvedAt { object["resolvedAt"] = .string(resolvedAt) }
+        return .object(object)
+    }
+
+    private static func encodeNoticeAction(_ action: V2RuntimeNoticeAction) -> JSONValue {
+        var input: [String: JSONValue] = ["required": .bool(action.input.required)]
+        if let schema = action.input.schema { input["schema"] = schema }
+        if let uiSchema = action.input.uiSchema { input["uiSchema"] = uiSchema }
+        var object: [String: JSONValue] = [
+            "actionId": .string(action.actionId),
+            "label": .string(action.label),
+            "input": .object(input),
+        ]
+        if let style = action.style { object["style"] = .string(style) }
+        return .object(object)
+    }
+}

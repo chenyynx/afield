@@ -6,13 +6,13 @@ nonisolated struct V2ModelCatalogResponse: Decodable, Hashable {
     let serverTime: String
 }
 
-nonisolated struct V2ModelCatalog: Decodable, Hashable {
+nonisolated struct V2ModelCatalog: Decodable, Hashable, Sendable {
     let runtime: V2RuntimeID
     let revision: Int
     let models: [V2ModelCatalogItem]
 }
 
-nonisolated struct V2ModelCatalogItem: Decodable, Identifiable, Hashable {
+nonisolated struct V2ModelCatalogItem: Decodable, Identifiable, Hashable, Sendable {
     let enabled: Bool?
     let disabledReason: String?
     let displayName: String
@@ -24,7 +24,7 @@ nonisolated struct V2ModelCatalogItem: Decodable, Identifiable, Hashable {
     let metadata: JSONValue
 }
 
-nonisolated struct V2ReasoningCatalogItem: Decodable, Identifiable, Hashable {
+nonisolated struct V2ReasoningCatalogItem: Decodable, Identifiable, Hashable, Sendable {
     let enabled: Bool?
     let disabledReason: String?
     let displayName: String
@@ -41,13 +41,13 @@ nonisolated struct V2PermissionCatalogResponse: Decodable, Hashable {
     let serverTime: String
 }
 
-nonisolated struct V2PermissionCatalog: Decodable, Hashable {
+nonisolated struct V2PermissionCatalog: Decodable, Hashable, Sendable {
     let runtime: V2RuntimeID
     let revision: Int
     let permissions: [V2PermissionCatalogItem]
 }
 
-nonisolated struct V2PermissionCatalogItem: Decodable, Identifiable, Hashable {
+nonisolated struct V2PermissionCatalogItem: Decodable, Identifiable, Hashable, Sendable {
     let enabled: Bool?
     let disabledReason: String?
     let displayName: String

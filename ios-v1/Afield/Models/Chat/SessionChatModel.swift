@@ -331,9 +331,13 @@ final class SessionChatModel {
     /// keeps `unknown` while facts are stale, so a paste made at launch or
     /// offline still becomes a file card instead of reaching TextKit.
     var attachmentDelivery: AttachmentDelivery { session.runtime.attachmentDelivery }
+    /// AAP sessions are driven directly and expose no cross-device takeover
+    /// toggle; the legacy control hides when the session meta says so.
+    var supportsTakeover: Bool { session.metadata?.takeoverSupported != false }
     var canChangeTakeover: Bool {
         session.isValid && session.connection == .connected && session.metadata?.connectorStatus == .online
             && session.network.availability != .offline && !isWorking && !takeoverUncertain
+            && supportsTakeover
     }
     var canBrowseFiles: Bool {
         session.isValid && session.metadata?.connectorStatus == .online && session.network.availability != .offline

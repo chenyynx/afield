@@ -1,3 +1,4 @@
+import AfieldData
 import Foundation
 import Observation
 
@@ -300,6 +301,20 @@ final class V2DashboardRepository {
         try requireValid(); upsert(response.sessions)
         // Counts and manuallyCreated are server-owned and can change on archive-all.
         await refreshProjects()
+    }
+
+    /// Mapping context for a session owned by a paired device. AAP calls need
+    /// the owning device id; the project binding and live presence come from
+    /// the same dashboard snapshot the list UI reads.
+    func aapMappingContext(sessionID: String) -> AapMappingContext? {
+        guard let meta = sessions.first(where: { $0.id == sessionID }) else { return nil }
+        let presence = connectors.first(where: { $0.id == meta.connectorId })?.status ?? meta.connectorStatus
+        return AapMappingContext(
+            deviceID: meta.connectorId,
+            projectID: meta.projectId,
+            connectorStatus: presence,
+            serverTime: ""
+        )
     }
 
     func invalidate() {

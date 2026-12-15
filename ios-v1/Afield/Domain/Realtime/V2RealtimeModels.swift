@@ -63,7 +63,7 @@ nonisolated struct V2WebSocketTicket: Decodable, Hashable {
     let serverTime: String
 }
 
-nonisolated struct V2SessionEvent: Decodable, Identifiable, Hashable {
+nonisolated struct V2SessionEvent: Decodable, Identifiable, Hashable, Sendable {
     let protocolVersion: String
     let eventId: String
     let sequence: Int
@@ -86,7 +86,7 @@ nonisolated struct V2SessionEvent: Decodable, Identifiable, Hashable {
     }
 }
 
-nonisolated struct V2EventRecoveryResponse: Decodable, Hashable {
+nonisolated struct V2EventRecoveryResponse: Decodable, Hashable, Sendable {
     let events: [V2SessionEvent]
     let nextCursor: String
     let snapshotRequired: Bool

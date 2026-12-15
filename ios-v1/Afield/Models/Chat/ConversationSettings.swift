@@ -106,9 +106,18 @@ final class ConversationSettings {
         self.catalog = catalog
         modelID = ""; reasoningID = ""; preferredReasoningID = ""; permissionID = ""
         let selection = selections[.model]
+        let effortSelection = selections[.effort]
         for model in catalog.models where model.option.isEnabled {
             if let selection, model.option.selectionID == selection {
-                modelID = model.id; break
+                modelID = model.id
+                if let effortSelection,
+                   let reasoning = model.reasoning.first(where: {
+                       $0.isEnabled && ($0.selectionID == effortSelection || $0.id == effortSelection)
+                   }) {
+                    reasoningID = reasoning.id
+                    preferredReasoningID = reasoning.id
+                }
+                break
             }
             if let selection, let reasoning = model.reasoning.first(where: { $0.isEnabled && $0.selectionID == selection }) {
                 modelID = model.id; reasoningID = reasoning.id; preferredReasoningID = reasoning.id; break

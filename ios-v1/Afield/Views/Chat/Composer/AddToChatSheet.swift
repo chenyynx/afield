@@ -381,7 +381,7 @@ struct AddToChatSheet: View {
 
     @ViewBuilder
     private var takeoverCard: some View {
-        if let chat = sessionChat, let meta = chat.session.metadata {
+        if let chat = sessionChat, let meta = chat.session.metadata, meta.takeoverSupported != false {
             VStack(alignment: .leading, spacing: 10) {
                 Toggle(isOn: Binding(get: { meta.takeover }, set: { pendingTakeover = $0 })) {
                     HStack(spacing: 12) {

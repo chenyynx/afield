@@ -58,6 +58,11 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
     public var sortKey: String? = nil
     /// AAP `ext["afield/hidden"]` (additive; the v2 wire model had no field).
     public var hidden: Bool? = nil
+    /// Whether the legacy v2 takeover toggle applies. AAP sessions are driven
+    /// directly (no cross-device takeover switch), so the mapper emits false
+    /// to hide that legacy control while still keeping `takeover == true` for
+    /// the composer/writability gates. Absent means true (legacy sessions).
+    public var takeoverSupported: Bool? = nil
 
     public var effectiveRuntimeId: V2RuntimeID { runtimeId ?? runtime }
 
@@ -100,7 +105,8 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
         updatedSeq: Int,
         createdAt: String? = nil,
         sortKey: String? = nil,
-        hidden: Bool? = nil
+        hidden: Bool? = nil,
+        takeoverSupported: Bool? = nil
     ) {
         self.id = id
         self.connectorId = connectorId
@@ -141,5 +147,6 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
         self.createdAt = createdAt
         self.sortKey = sortKey
         self.hidden = hidden
+        self.takeoverSupported = takeoverSupported
     }
 }
