@@ -235,7 +235,9 @@ flowchart TB
 4. 扫码登录使用 v3 二维码（`serverUrl`/`userId`/`loginToken`）：`POST /auth/mobile-login/request` 返回 `request_secret`，后续 `status` 与 `exchange` 必须携带；
 5. `access_token` 仅存内存；`refresh_token`、`auth_mode` 与（直连 OIDC 会话的）`oidc_token_endpoint`/`oidc_client_id` 连同本机持久化 `client_id` 存入 Keychain（`dev.afield.v1`，按 `server_url` 隔离）；
 6. 全局 `actor AuthSession` 维护单飞（single-flight）刷新队列：合并并发刷新请求，只有明确收到刷新端点 401/吊销才清空本地并通过 `.authCleared` 事件退回登录页，网络抖动绝不误踢下线；
-7. 旧 v2 安装的 Keychain 只有 access token、没有 refresh token：升级后清除旧 token 并强制重新登录（不做透明迁移）。
+7. 旧 v2 安装的 Keychain 只有 access token、没有 refresh token：升级后清除旧 token 并强制重新登录（不做透明迁移）；
+8. 设备目录与在线状态：`afield.v1.Control/list_devices` + `watch_devices` 驱动 `ControlDeviceDirectory`（快照/增量/移除、断线退避重连，`ControlPlaneDeviceSource` 桥接 MeshCall 流）；App 将 `ListDevicesResponseDeviceRecord` 映射为 `V2Connector`（保留 ownership/share/mode_hint/color/e2e 字段），同步 `DeviceTunnelPool.updateModeHints` 与 `TrustStore.syncDeviceNameHints`，按 `DeviceSync.classifyDeviceUpsertTransition` 处理离线/模式切换，设备移除时清理会话、仪表盘行、名称备忘、隧道与本地缓存切片；共享设备只读，`V2ConnectorCapabilities` 驱动旧 v2 runtime/文件/项目/会话入口在 F3/D-E 接线前显隐/置灰；
+9. 设备管理写操作：重命名/删除/颜色走 `afield.v1.Control` RPC；v1 无 connector-token 轮换，删除设备即吊销凭证并清除本地信任钉扎；CLI/桌面登录配对使用 `POST /auth/device/start` 生成的 8 位 Crockford 配对码，App 通过 `GET /auth/device/preview` + `POST /auth/device/claim` 预览并批准（`PairDeviceSheet` 显示 `afield-connector login --server <url>` 命令）。
 
 ### 5.3 E2EE 绿锁与 Commit-Reveal 8 位 SAS 配对
 

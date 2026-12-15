@@ -265,6 +265,33 @@ public struct ControlHTTPClient: Sendable {
         }
     }
 
+    public func previewDeviceAuthorization(
+        accessToken: String,
+        userCode: String
+    ) async throws -> DeviceAuthPreviewResponse {
+        let query = "user_code=" + FormURLEncoding.encode(userCode)
+        return try await requestJSON(
+            method: "GET",
+            path: "/auth/device/preview?" + query,
+            accessToken: accessToken,
+            as: DeviceAuthPreviewResponse.self
+        )
+    }
+
+    public func claimDeviceAuthorization(
+        accessToken: String,
+        userCode: String
+    ) async throws -> DeviceAuthClaimResponse {
+        struct Body: Encodable { let user_code: String }
+        return try await requestJSON(
+            method: "POST",
+            path: "/auth/device/claim",
+            accessToken: accessToken,
+            body: Body(user_code: userCode),
+            as: DeviceAuthClaimResponse.self
+        )
+    }
+
     // MARK: - Cloud Drive Quota & MCP Grants
 
     public func driveQuota(accessToken: String) async throws -> DriveQuotaResponse {

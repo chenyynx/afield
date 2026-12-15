@@ -459,6 +459,34 @@ public struct DeviceAuthStartResponse: Codable, Sendable, Hashable {
     }
 }
 
+public struct DeviceAuthPreviewResponse: Codable, Sendable, Hashable {
+    public var userCode: String
+    public var accessLevel: String
+    public var clientLabel: String?
+    public var platform: String?
+    public var expiresAt: String
+    public var status: String
+
+    enum CodingKeys: String, CodingKey {
+        case userCode = "user_code"
+        case accessLevel = "access_level"
+        case clientLabel = "client_label"
+        case platform
+        case expiresAt = "expires_at"
+        case status
+    }
+}
+
+public struct DeviceAuthClaimResponse: Codable, Sendable, Hashable {
+    public var ok: Bool
+    public var accessLevel: String
+
+    enum CodingKeys: String, CodingKey {
+        case ok
+        case accessLevel = "access_level"
+    }
+}
+
 public enum DeviceFlowPollOutcome: Sendable, Hashable {
     case pending(interval: Int)
     case approved(AuthTokenResponse)

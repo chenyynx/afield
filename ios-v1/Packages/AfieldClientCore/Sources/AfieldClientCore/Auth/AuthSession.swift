@@ -401,6 +401,20 @@ public actor AuthSession {
         }
     }
 
+    // MARK: - Device Authorization (CLI / Desktop login claim)
+
+    public func previewDeviceAuthorization(userCode: String) async throws -> DeviceAuthPreviewResponse {
+        try await withFreshAccessToken { http, token in
+            try await http.previewDeviceAuthorization(accessToken: token, userCode: userCode)
+        }
+    }
+
+    public func claimDeviceAuthorization(userCode: String) async throws -> DeviceAuthClaimResponse {
+        try await withFreshAccessToken { http, token in
+            try await http.claimDeviceAuthorization(accessToken: token, userCode: userCode)
+        }
+    }
+
     public func fetchDriveQuota() async throws -> DriveQuotaResponse {
         let http = try httpClient()
         let token = try await validAccessToken()

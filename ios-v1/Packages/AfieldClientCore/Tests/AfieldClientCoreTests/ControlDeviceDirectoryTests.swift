@@ -56,9 +56,12 @@ private actor FakeDeviceSource: ControlDeviceSource {
         case let .failure(message):
             throw ControlDeviceError(message: message)
         case let .events(events):
+            let call = watchCalls
             return AsyncThrowingStream<WatchDevicesEvent, any Error> { continuation in
                 for event in events { continuation.yield(event) }
-                continuation.finish()
+                // The last step stays open so the reconnect loop waits on it
+                // instead of immediately re-listing an empty fake device set.
+                if call < watchSteps.count { continuation.finish() }
             }
         }
     }
@@ -186,6 +189,27 @@ struct ControlDeviceDirectoryTests {
         #expect(changed?.devices.map(\.id) == ["b"])
         let watchCalls = await source.watchCalls
         #expect(watchCalls >= 2)
+        await directory.stop()
+    }
+
+    @Test("replacing the updates stream finishes the previous consumer")
+    func replacingUpdatesFinishesPrevious() async throws {
+        let source = FakeDeviceSource(list: .success([makeDevice(id: "a")]))
+        let directory = ControlDeviceDirectory(source: source)
+        let first = await directory.updates()
+        let second = await directory.updates()
+        var firstIterator = first.makeAsyncIterator()
+        let firstEvent = await firstIterator.next()
+        #expect(firstEvent == nil)
+
+        _ = try await directory.refresh()
+        var secondIterator = second.makeAsyncIterator()
+        let secondEvent = await secondIterator.next()
+        if case let .changed(update)? = secondEvent {
+            #expect(update.devices.map(\.id) == ["a"])
+        } else {
+            Issue.record("expected a changed event, got \(String(describing: secondEvent))")
+        }
         await directory.stop()
     }
 
