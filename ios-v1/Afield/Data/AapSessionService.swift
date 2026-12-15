@@ -36,14 +36,40 @@ actor AapSessionService {
 
     private let runtime: V1SessionRuntime
     private let resolveContext: AapSessionContextResolver
+    private let snapshotCache: AapOfflineSnapshotCache?
+    private let protection: AapSnapshotProtection?
     private let mapper = AapSnapshotMapper()
     private let transfer: AttachmentTransferService
     private var bridges: [String: BridgeState] = [:]
     private var sequences: [String: Int64] = [:]
     private var uploadedRefs: [String: [String: UploadedAttachmentRef]] = [:]
+    private var pendingSnapshotSaves: [String: Task<Void, Never>] = [:]
+    /// Guards in-flight snapshot writes against lifecycle invalidations:
+    /// `reset()` bumps the global epoch (sign-out/account switch) and
+    /// `forgetDevice` bumps the device epoch (device removal / encryption-mode
+    /// switch) so a write that suspended before the cleanup cannot recreate a
+    /// snapshot that was just deleted.
+    private var cacheEpoch = 0
+    private var deviceEpochs: [String: Int] = [:]
+    private var sessionWriteEpochs: [String: Int] = [:]
+    private static let snapshotSaveDebounce: Duration = .seconds(3)
+    /// Watch events that mutate the bridge's view state and should therefore
+    /// refresh the cached raw snapshot (debounced; snapshot frames persist
+    /// immediately).
+    private static let snapshotSavingEventTypes: Set<String> = [
+        "item_upsert", "turn_upsert", "session_upsert", "load_upsert",
+        "interactions_upsert", "slot_summary_upsert", "slot_deleted", "queued_upsert",
+    ]
 
-    init(runtime: V1SessionRuntime, resolveContext: @escaping AapSessionContextResolver) {
+    init(
+        runtime: V1SessionRuntime,
+        snapshots: AapOfflineSnapshotCache? = nil,
+        protection: AapSnapshotProtection? = nil,
+        resolveContext: @escaping AapSessionContextResolver
+    ) {
         self.runtime = runtime
+        self.snapshotCache = snapshots
+        self.protection = protection
         self.resolveContext = resolveContext
         self.transfer = AttachmentTransferService(auth: runtime.auth, tunnels: runtime.pool)
     }
@@ -73,12 +99,13 @@ actor AapSessionService {
     func loadSnapshot(sessionID: String, maxTurns: Int? = nil) async throws -> V2SessionSnapshot {
         let context = try await resolvedContext(for: sessionID)
         let transport = try await sessionTransport(for: context)
-        let snapshot = try await transport.snapshot(
+        let loaded = try await transport.snapshotWithRaw(
             sessionID: sessionID,
             maxTurns: maxTurns ?? Self.snapshotMaxTurns,
             includeCommands: true,
             slotKinds: nil
         )
+        let snapshot = loaded.snapshot
         let existingDocs = bridges[sessionID]?.slotDocuments ?? [:]
         let docs = await updatedSlotDocuments(
             existing: existingDocs,
@@ -95,6 +122,13 @@ actor AapSessionService {
         bridge.context = context
         bridge.slotDocuments = docs
         bridges[sessionID] = bridge
+        // The raw snapshot is the canonical offline content payload (G1).
+        await persistSnapshot(
+            loaded.raw,
+            sessionID: snapshot.session.id,
+            context: context,
+            slotDocuments: docs
+        )
         return mapped
     }
 
@@ -124,6 +158,9 @@ actor AapSessionService {
             sessionUpdatedAt: bridge.adapter.session?.updatedAt ?? ""
         )
         bridges[sessionID] = bridge
+        // The bridge now holds the merged older history; persist it so an
+        // offline cold open can scroll what the reader already loaded.
+        scheduleSnapshotSave(sessionID: sessionID)
         return V2SessionTimelinePage(
             sessionId: sessionID,
             items: page.items,
@@ -548,6 +585,7 @@ actor AapSessionService {
         if var bridge = bridges[sessionID] {
             bridge.adapter.updateSelections(response)
             bridges[sessionID] = bridge
+            scheduleSnapshotSave(sessionID: sessionID)
         }
         return bridges[sessionID]?.adapter.currentState(context: context)
     }
@@ -572,6 +610,7 @@ actor AapSessionService {
         bridge.context = context
         if bridge.adapter.session != nil { bridge.adapter.updateSession(updated) }
         bridges[sessionID] = bridge
+        scheduleSnapshotSave(sessionID: sessionID)
         let state = bridge.adapter.state
         return mapper.mapSessionMeta(
             session: updated,
@@ -871,7 +910,136 @@ actor AapSessionService {
             now: Date()
         )
         bridges[sessionID] = bridge
+        if event.type == "snapshot" {
+            if let snapshot = event.snapshot {
+                let raw = event.rawSnapshotJSON ?? (try? JSONValue(encoding: snapshot))
+                if let raw {
+                    await persistSnapshot(
+                        raw,
+                        sessionID: snapshot.session.id,
+                        context: context,
+                        slotDocuments: docs
+                    )
+                }
+            }
+        } else if event.type == "session_deleted" {
+            sessionWriteEpochs[sessionID, default: 0] += 1
+            pendingSnapshotSaves.removeValue(forKey: sessionID)?.cancel()
+            if let snapshotCache, !context.deviceID.isEmpty {
+                await snapshotCache.delete(deviceID: context.deviceID, sessionID: sessionID)
+            }
+        } else if Self.snapshotSavingEventTypes.contains(event.type) {
+            scheduleSnapshotSave(sessionID: sessionID)
+        }
         return mapped
+    }
+
+    // MARK: - Offline snapshot cache
+
+    /// Mapped seed from the scope-local raw snapshot cache for offline or
+    /// cold-open restore. Never writes the cache; the repository marks the
+    /// restored projection stale.
+    func offlineSnapshot(sessionID: String) async -> AapOfflineSnapshot? {
+        guard let snapshotCache else { return nil }
+        let context = await resolveContext(sessionID)
+        return await snapshotCache.offlineSnapshot(
+            sessionID: sessionID,
+            context: context,
+            slotDocuments: [:],
+            now: Date()
+        )
+    }
+
+    private func protectedSnapshotKeys() async -> Set<String> {
+        guard let protection else { return [] }
+        return await protection.keys(pinnedOnly: false)
+    }
+
+    /// Writes a raw AAP snapshot payload to the offline cache (off the main
+    /// actor, in this actor) and cancels any trailing debounced write.
+    private func persistSnapshot(
+        _ raw: JSONValue,
+        sessionID: String,
+        context: AapMappingContext,
+        slotDocuments: [String: String] = [:]
+    ) async {
+        guard let snapshotCache, !context.deviceID.isEmpty else { return }
+        pendingSnapshotSaves.removeValue(forKey: sessionID)?.cancel()
+        // A newer raw snapshot supersedes any older debounced bridge write.
+        sessionWriteEpochs[sessionID, default: 0] += 1
+        let sessionEpoch = sessionWriteEpochs[sessionID, default: 0]
+        let cacheEpoch = self.cacheEpoch
+        let deviceEpoch = deviceEpochs[context.deviceID, default: 0]
+        let protecting = await protectedSnapshotKeys()
+        guard cacheEpoch == self.cacheEpoch,
+              deviceEpoch == deviceEpochs[context.deviceID, default: 0],
+              sessionEpoch == sessionWriteEpochs[sessionID, default: 0] else { return }
+        await snapshotCache.savePreservingHistory(
+            deviceID: context.deviceID,
+            sessionID: sessionID,
+            snapshot: raw,
+            savedAt: Date(),
+            protecting: protecting,
+            slotDocuments: slotDocuments
+        )
+    }
+
+    /// Persists the bridge's current merged view state (watch upserts and
+    /// history merges included), so an offline relaunch sees the newest
+    /// content the reader saw.
+    private func persistBridgeSnapshot(sessionID: String) async {
+        guard let snapshotCache, let bridge = bridges[sessionID],
+              let state = bridge.adapter.state, !state.deleted,
+              let raw = try? JSONValue(encoding: state.snapshot) else { return }
+        let context: AapMappingContext
+        if let cached = bridge.context {
+            context = cached
+        } else if let resolved = try? await resolvedContext(for: sessionID) {
+            context = resolved
+        } else {
+            return
+        }
+        guard !context.deviceID.isEmpty else { return }
+        let cacheEpoch = self.cacheEpoch
+        let deviceEpoch = deviceEpochs[context.deviceID, default: 0]
+        let sessionEpoch = sessionWriteEpochs[sessionID, default: 0]
+        let protecting = await protectedSnapshotKeys()
+        guard cacheEpoch == self.cacheEpoch,
+              deviceEpoch == deviceEpochs[context.deviceID, default: 0],
+              sessionEpoch == sessionWriteEpochs[sessionID, default: 0] else { return }
+        await snapshotCache.savePreservingHistory(
+            deviceID: context.deviceID,
+            sessionID: state.session.id,
+            snapshot: raw,
+            savedAt: Date(),
+            protecting: protecting,
+            slotDocuments: bridge.slotDocuments
+        )
+    }
+
+    /// Coalesces incremental watch writes: one trailing write per session
+    /// after the debounce, matching the repository's persistence window.
+    private func scheduleSnapshotSave(sessionID: String) {
+        guard snapshotCache != nil, pendingSnapshotSaves[sessionID] == nil else { return }
+        let task = Task { [weak self] in
+            try? await Task.sleep(for: Self.snapshotSaveDebounce)
+            guard !Task.isCancelled else { return }
+            await self?.runScheduledSnapshotSave(sessionID: sessionID)
+        }
+        pendingSnapshotSaves[sessionID] = task
+    }
+
+    private func runScheduledSnapshotSave(sessionID: String) async {
+        pendingSnapshotSaves.removeValue(forKey: sessionID)
+        await persistBridgeSnapshot(sessionID: sessionID)
+    }
+
+    /// Persists trailing debounced snapshot writes immediately (entering the
+    /// background or flushing the cache).
+    func flushPendingSnapshots() async {
+        let ids = Array(pendingSnapshotSaves.keys)
+        for id in ids { pendingSnapshotSaves.removeValue(forKey: id)?.cancel() }
+        for id in ids { await persistBridgeSnapshot(sessionID: id) }
     }
 
     private func makeSessionEvent(
@@ -940,8 +1108,38 @@ actor AapSessionService {
     }
 
     func reset() {
+        cacheEpoch += 1
+        for task in pendingSnapshotSaves.values { task.cancel() }
+        pendingSnapshotSaves.removeAll()
         bridges.removeAll()
         sequences.removeAll()
         uploadedRefs.removeAll()
+    }
+
+    /// Cancels pending debounced snapshot writes and invalidates in-flight
+    /// ones (Settings "Clear cache"). Bridges stay alive; later watch events
+    /// may cache the session again.
+    func invalidateSnapshotWrites() {
+        cacheEpoch += 1
+        for task in pendingSnapshotSaves.values { task.cancel() }
+        pendingSnapshotSaves.removeAll()
+    }
+
+    /// Drops in-memory bridge state and cancels pending snapshot writes for
+    /// every session owned by `deviceID` (called before the device's cached
+    /// snapshots are deleted on device removal / encryption-mode switch).
+    /// The delete runs through the same snapshot cache actor, so it is
+    /// ordered after any write that already passed the epoch guard.
+    func forgetDevice(_ deviceID: String) async {
+        deviceEpochs[deviceID, default: 0] += 1
+        var ids: [String] = []
+        for (id, bridge) in bridges where bridge.context?.deviceID == deviceID {
+            ids.append(id)
+        }
+        for id in ids {
+            pendingSnapshotSaves.removeValue(forKey: id)?.cancel()
+            bridges.removeValue(forKey: id)
+        }
+        await snapshotCache?.delete(deviceID: deviceID)
     }
 }

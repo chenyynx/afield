@@ -216,7 +216,8 @@ public struct AapSessionTransport: Sendable {
             includeCommands: includeCommands,
             slotKinds: slotKinds
         )
-        return (snapshot, try JSONValue(encoding: snapshot))
+        let raw = try JSONValue(encoding: snapshot)
+        return (snapshot, raw)
     }
 
     /// Fetches an older timeline slice.

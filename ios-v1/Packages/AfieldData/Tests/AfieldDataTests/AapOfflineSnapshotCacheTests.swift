@@ -1,5 +1,6 @@
 import AfieldClientCore
 import Foundation
+import MeshCall
 import Testing
 @testable import AfieldData
 
@@ -168,5 +169,139 @@ import Testing
         #expect(event.type == "snapshot")
         #expect(event.snapshot?.session.id == "claude:9839824f-9c67-4268-9586-738c652878fc")
         #expect(event.rawSnapshotJSON == nil)
+    }
+
+    @Test("Cached slot documents map the plan approval body offline")
+    func cachedSlotDocumentsMapPlanBody() async throws {
+        let (cache, base) = makeCache()
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let rawData = try AapFixtures.data("snapshot_plan_approval.json")
+        let rawJSON = try JSONValue(json: rawData)
+        let direct = try AapFixtures.snapshot("snapshot_plan_approval.json")
+        let docs = ["plan": "# Cached Plan\nStep 1"]
+        let savedAt = Date(timeIntervalSince1970: 1_790_000_000)
+        let now = Date(timeIntervalSince1970: 1_790_000_100)
+
+        await cache.save(
+            deviceID: AapFixtures.deviceID,
+            sessionID: direct.session.id,
+            snapshot: rawJSON,
+            savedAt: savedAt,
+            slotDocuments: docs
+        )
+        let seed = try #require(await cache.offlineSnapshot(
+            sessionID: direct.session.id,
+            context: AapFixtures.context,
+            now: now
+        ))
+        #expect(seed.slotDocuments == docs)
+        #expect(seed.mapped.notices.first?.context["plan"]?.stringValue == "# Cached Plan\nStep 1")
+
+        let directMapped = AapSnapshotMapper().map(
+            snapshot: direct,
+            context: AapFixtures.context,
+            slotDocuments: docs,
+            now: now
+        )
+        #expect(seed.mapped == directMapped)
+    }
+
+    @Test("Preserving history keeps older cached turns across bounded snapshots")
+    func preservingHistoryKeepsOlderTurns() async throws {
+        let (cache, base) = makeCache()
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let baseJSON = try JSONValue(json: try AapFixtures.data("snapshot_idle.json"))
+        let fixtureTurn = try #require(baseJSON["turns"]?.arrayValue?.first)
+        let fixtureTurnID = try #require(fixtureTurn["id"]?.stringValue)
+        var olderTurnObject = try #require(fixtureTurn.objectValue)
+        olderTurnObject["id"] = .string("turn-old")
+        olderTurnObject["seq"] = .number(0)
+        let olderTurns = [JSONValue.object(olderTurnObject), fixtureTurn]
+        let olderCached = try snapshotJSON(
+            base: baseJSON,
+            turns: olderTurns,
+            hasMore: false
+        )
+        let sessionID = try #require(baseJSON["session"]?["id"]?.stringValue)
+        let incoming = try snapshotJSON(
+            base: baseJSON,
+            turns: [fixtureTurn],
+            hasMore: true
+        )
+
+        await cache.save(
+            deviceID: AapFixtures.deviceID,
+            sessionID: sessionID,
+            snapshot: olderCached,
+            savedAt: Date(timeIntervalSince1970: 1_000)
+        )
+        await cache.savePreservingHistory(
+            deviceID: AapFixtures.deviceID,
+            sessionID: sessionID,
+            snapshot: incoming,
+            savedAt: Date(timeIntervalSince1970: 2_000)
+        )
+        let mergedCached = try #require(await cache.cachedSnapshot(
+            deviceID: AapFixtures.deviceID,
+            sessionID: sessionID
+        ))
+        let merged = try JSONValue(mesh: mergedCached.snapshot).decode(as: AapSnapshot.self)
+        #expect(merged.turns.map(\.id) == ["turn-old", fixtureTurnID])
+        #expect(merged.hasMore == false)
+
+        let newEpoch = try snapshotJSON(
+            base: baseJSON,
+            turns: [fixtureTurn],
+            hasMore: true,
+            epoch: "ep_new"
+        )
+        await cache.savePreservingHistory(
+            deviceID: AapFixtures.deviceID,
+            sessionID: sessionID,
+            snapshot: newEpoch,
+            savedAt: Date(timeIntervalSince1970: 3_000)
+        )
+        let replacedCached = try #require(await cache.cachedSnapshot(
+            deviceID: AapFixtures.deviceID,
+            sessionID: sessionID
+        ))
+        let replaced = try JSONValue(mesh: replacedCached.snapshot).decode(as: AapSnapshot.self)
+        #expect(replaced.epoch == "ep_new")
+        #expect(replaced.turns.map(\.id) == [fixtureTurnID])
+
+        let complete = try snapshotJSON(
+            base: baseJSON,
+            turns: [fixtureTurn],
+            hasMore: false,
+            epoch: "ep_new"
+        )
+        await cache.savePreservingHistory(
+            deviceID: AapFixtures.deviceID,
+            sessionID: sessionID,
+            snapshot: complete,
+            savedAt: Date(timeIntervalSince1970: 4_000)
+        )
+        let completeCached = try #require(await cache.cachedSnapshot(
+            deviceID: AapFixtures.deviceID,
+            sessionID: sessionID
+        ))
+        let completeDecoded = try JSONValue(mesh: completeCached.snapshot).decode(as: AapSnapshot.self)
+        #expect(completeDecoded.turns.map(\.id) == [fixtureTurnID])
+        #expect(completeDecoded.hasMore == false)
+    }
+
+    private func snapshotJSON(
+        base: JSONValue,
+        turns: [JSONValue],
+        hasMore: Bool,
+        epoch: String? = nil
+    ) throws -> JSONValue {
+        var object = try #require(base.objectValue)
+        object["turns"] = .array(turns)
+        object["has_more"] = .bool(hasMore)
+        if let epoch { object["epoch"] = .string(epoch) }
+        return .object(object)
     }
 }

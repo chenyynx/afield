@@ -228,12 +228,17 @@ final class V2SessionRepository {
     }
 
     /// Cached rows for the conversation outline, decoded in the store actor.
-    /// Empty when the row store is off or the session has nothing cached.
+    /// Falls back to the raw AAP snapshot cache when the local state store has
+    /// no timeline rows (G1: content lives in the snapshot cache).
     func outlineItems(sessionId: V2SessionID, limit: Int,
                       byteBudget: Int) async -> [V2TimelineItem] {
-        guard let localStore else { return [] }
-        return await localStore.outlineItems(sessionID: sessionId, limit: limit,
-                                             byteBudget: byteBudget) ?? []
+        if let localStore {
+            let local = await localStore.outlineItems(sessionID: sessionId, limit: limit,
+                                                      byteBudget: byteBudget) ?? []
+            if !local.isEmpty { return local }
+        }
+        guard let seed = await detail.cachedSnapshot(sessionId: sessionId) else { return [] }
+        return Array(seed.mapped.timeline.items.suffix(max(1, limit)))
     }
 
     /// Follows creation renames to the id that currently owns the entry. Any
@@ -340,6 +345,10 @@ final class V2SessionRepository {
         defer { PerfSignpost.end("session.open", signpost) }
         let entry = entry(for: sessionId)
         markOpened(entry)
+        // Restore the cached seed (local state half + raw AAP snapshot) before
+        // deciding whether a separate runtime-state prefetch is owed: a
+        // snapshot seed carries its own stale state, so it needs no prefetch.
+        await restoreCachedSession(id: sessionId)
         let cachedProjection = entry.projection
         ClientDiagnosticsLog.shared.record(
             kind: "session.open",
@@ -352,27 +361,14 @@ final class V2SessionRepository {
             dedupe: false
         )
         let openStartedAt = ProcessInfo.processInfo.systemUptime
-        // A cold open whose archive carries no runtime state needs one
-        // separate state read before the footer can seal its last turn. Start
-        // it beside the disk restore so the request overlaps the row read;
-        // the wait below spends the rest of the open's budget before the first
-        // paint, so the footer joins the body instead of moving it 30 pt later
-        // (device 2026-11-25 02:36:10/22: body first, state +0.23–0.30 s, then
-        // `timeline.mover start delta=30.0`).
+        // A restored window without runtime state needs one separate state
+        // read before the footer can seal its last turn (a snapshot seed always
+        // carries state; this covers a state-less legacy projection). The wait
+        // below spends the rest of the open's budget before the first paint, so
+        // the footer joins the body instead of moving it 30 pt later.
         let statePrefetch: Task<V2RuntimeState?, Never>?
-        if let cachedProjection {
-            statePrefetch = cachedProjection.data.state == nil
-                ? prefetchRuntimeState(entry) : nil
-        } else if let localStore, !entry.model.isLocalCreation {
-            // Only a disk-restored archive without a saved state needs the
-            // separate read: an archive with one needs no request, and a
-            // network snapshot carries its state with the content itself.
-            switch await localStore.savedOpenState(sessionId) {
-            case .missing:
-                statePrefetch = prefetchRuntimeState(entry)
-            case .saved(_), .noArchive:
-                statePrefetch = nil
-            }
+        if let cachedProjection, cachedProjection.data.state == nil {
+            statePrefetch = prefetchRuntimeState(entry)
         } else {
             statePrefetch = nil
         }
@@ -518,10 +514,6 @@ final class V2SessionRepository {
         // the old bind path below.
         if entries[response.session.id] == nil, let staged = entries.removeValue(forKey: localID) {
             staged.rename(to: response.session.id)
-            // The row store holds nothing under the server id yet: the next
-            // save writes the whole window under it.
-            staged.persistedRows = [:]
-            staged.persistedGeneration = nil
             // The placeholder carries the server identity from here on. Its
             // window is empty by construction, so no local row is lost.
             staged.projection = V2SessionProjection.placeholder(
@@ -573,10 +565,12 @@ final class V2SessionRepository {
         }
         if entry.localReadTask == nil {
             let leaving = leavingSaves[entry.id]?.task
-            entry.localReadTask = Task {
+            let detail = self.detail
+            entry.localReadTask = Task<(state: V2SessionRestore?, seed: AapOfflineSnapshot?), Never> {
                 await leaving?.value
-                return await localStore.restoreSession(id, window: policy.openingWindow,
-                                                       byteBudget: policy.openingByteBudget)
+                async let state = localStore.restoreSession(id)
+                async let seed = detail.cachedSnapshot(sessionId: id)
+                return (state: await state, seed: await seed)
             }
         }
         let signpost = PerfSignpost.begin("session.restore")
@@ -584,42 +578,65 @@ final class V2SessionRepository {
 #if AFIELD_TIMELINE_PROBE
         let restoreStarted = ProcessInfo.processInfo.systemUptime
 #endif
-        let saved = await entry.localReadTask?.value
-#if AFIELD_TIMELINE_PROBE
-        TimelineProbeStore.shared.noteRestore(
-            source: "disk", rows: saved?.items.count ?? 0,
-            bytes: saved?.payloadBytes ?? 0,
-            ms: Int(((ProcessInfo.processInfo.systemUptime - restoreStarted) * 1000).rounded()))
-#endif
+        let loaded = await entry.localReadTask?.value
         guard isCurrent(entry), entry.projection == nil, !entry.hasReadLocal else { return }
         entry.hasReadLocal = true; entry.localReadTask = nil
-        guard let saved, saved.archive.session.id == id else { return }
-        let archive = saved.archive
-        guard let projection = try? archive.projection(items: saved.items,
-                                                       maximumItems: policy.maximumTimelineItems, now: now) else { return }
-        entry.projection = projection
-        noteStoredRows(entry, saved.items, generation: saved.rowGeneration)
-        entry.wasTurnInFlight = isStreaming(entry)
-        // The row store keeps the session metadata when its rows are evicted;
-        // an empty restored window must not inherit the saved newer flag (see
-        // `settleEmptyWindow`). The flag tells `open` to take the bounded
-        // snapshot instead of the multi-megabyte latest page; an archive that
-        // was simply empty from birth does not qualify.
-        entry.restoredEmptyWindow = saved.items.isEmpty
-            && (archive.hasOlderItems || saved.localHasOlderRows)
-        // A duplicate orderSeq in the archive cannot describe the Server's
-        // timeline (order is keyed uniquely): it is a copy written before an
-        // order repair. `open` replaces it with one authoritative read.
-        entry.restoredOrderConflict = TimelineDiagnostics.hasDuplicateOrder(
-            items: saved.items)
-        entry.projection?.settleEmptyWindow()
-        entry.projection?.setLocalOlderAvailable(saved.localHasOlderRows)
-        // A failure that outlived the process is still on record: the ring is
-        // restored beside the projection it belongs to.
-        entry.recoveryDiagnostics = archive.recoveryDiagnostics ?? []
-        entry.acknowledgedNotifications = archive.acknowledgedNotifications ?? V2NotificationAcknowledgements()
-        entry.model.restoreLocal(archive, subAgentActivity: saved.subAgentActivity)
-        emit(entry, persist: false)
+        let saved = loaded?.state
+        let seed = loaded?.seed
+        let stateArchive = saved?.archive
+        if let seed, seed.mapped.session.id == id {
+            // Non-persistent restore seed: the mapped raw snapshot is the
+            // canonical offline content. It is never written back to GRDB and
+            // stays marked stale so offline sends/approvals remain gated.
+            entry.projection = V2SessionProjection(
+                snapshot: seed.mapped,
+                maximumItems: policy.maximumTimelineItems,
+                now: now
+            )
+            entry.projection?.markStale()
+            // The first online connection must replace the cached seed with an
+            // authoritative snapshot (the watch's leading snapshot only emits
+            // diffs, so a stale seed would otherwise keep older rows).
+            entry.needsSnapshot = true
+            entry.seedNeedsAuthoritativeSnapshot = true
+            // A duplicate orderSeq cannot describe the Server's timeline: one
+            // authoritative read replaces it once online.
+            entry.restoredOrderConflict = TimelineDiagnostics.hasDuplicateOrder(
+                items: seed.mapped.timeline.items)
+            entry.projection?.settleEmptyWindow()
+            entry.projection?.setLocalOlderAvailable(false)
+            entry.wasTurnInFlight = isStreaming(entry)
+            ClientDiagnosticsLog.shared.record(
+                kind: "session.restore.snapshot",
+                sessionID: id,
+                detail: [
+                    "source": "aap_snapshot_cache",
+                    "rows": String(seed.mapped.timeline.items.count),
+                    "ageMs": String(Int(max(0, now().timeIntervalSince(seed.savedAt)) * 1000)),
+                ],
+                dedupe: false)
+        }
+        if let stateArchive, stateArchive.session.id == id {
+            // Local-only half: drafts, pending/queued sends, notification
+            // state, previews and the SubAgent activity cache survive even
+            // when no content snapshot is cached.
+            entry.recoveryDiagnostics = stateArchive.recoveryDiagnostics ?? []
+            entry.acknowledgedNotifications = stateArchive.acknowledgedNotifications
+                ?? V2NotificationAcknowledgements()
+            entry.model.restoreLocal(
+                stateArchive,
+                subAgentActivity: saved?.subAgentActivity ?? [:]
+            )
+        }
+#if AFIELD_TIMELINE_PROBE
+        TimelineProbeStore.shared.noteRestore(
+            source: "disk", rows: seed?.mapped.timeline.items.count ?? 0,
+            bytes: 0,
+            ms: Int(((ProcessInfo.processInfo.systemUptime - restoreStarted) * 1000).rounded()))
+#endif
+        if entry.projection != nil || stateArchive != nil {
+            emit(entry, persist: false)
+        }
     }
 
     /// Writes every dirty session now: before a send, on entering the
@@ -633,13 +650,11 @@ final class V2SessionRepository {
         await enqueueFlush(sessionID: sessionID, checkpoint: true)
     }
 
-    /// Row-diff persistence. Each entry remembers what the row store holds
-    /// for it (`persistedRows`, keyed by row id) and the store's row
-    /// generation those marks belong to. A save writes only the rows whose
-    /// identity stamp changed, deletes the rows proven gone, and replaces the
-    /// state half (cursor, drafts, queue, notifications) in the same
-    /// transaction. Marks and dirty flags change only after the store
-    /// confirms the write; a failed write keeps them and retries.
+    /// Serial local-state persistence. Each save writes the local state half
+    /// (drafts, queue, notifications, previews, SubAgent activity); timeline
+    /// content is owned by the raw AAP snapshot cache. Dirty flags change only
+    /// after the store confirms the write; a failed write keeps them and
+    /// retries.
     private func enqueueFlush(sessionID: V2SessionID?, checkpoint: Bool) async {
         let previous = flushTail
         let task = Task { [weak self] in
@@ -682,13 +697,10 @@ final class V2SessionRepository {
         entry.projection?.data.state?.status.isTurnInFlight == true
     }
 
-    /// One prepared row-diff save: the request for the store plus what the
-    /// marks become once the store confirms it.
+    /// One prepared local-state save: the request for the store plus what the
+    /// dirty flags become once the store confirms it.
     private struct PreparedSave {
         let request: V2SessionSave
-        let stamps: [V2TimelineItemID: PersistedRowStamp]
-        let changedIDs: [V2TimelineItemID]
-        let deletedIDs: [V2TimelineItemID]
         let savedID: V2SessionID
         let hadUserWork: Bool
         let hadStructural: Bool
@@ -701,48 +713,20 @@ final class V2SessionRepository {
         finishSave(entry, prepared, result: result)
     }
 
-    /// Builds the row diff on the main actor (stamp compares only; nothing
-    /// is encoded here) and clears the dirty flags. Clearing them before the
-    /// write means a change landing while it is in flight re-marks the
-    /// entry; `finishSave` restores them if the write fails.
+    /// Builds the local-state-only archive (G1: timeline content belongs to
+    /// the raw AAP snapshot cache, so no mapped rows are persisted to GRDB)
+    /// and clears the dirty flags. Clearing them before the write means a
+    /// change landing while it is in flight re-marks the entry; `finishSave`
+    /// restores them if the write fails.
     private func prepareSave(_ entry: Entry) -> PreparedSave? {
         guard let projection = entry.projection else { return nil }
-        let items = projection.data.items
-        let base = entry.persistedGeneration
-        var stamps: [V2TimelineItemID: PersistedRowStamp] = [:]
-        stamps.reserveCapacity(items.count)
-        var changed: [V2SessionRowChange] = []
-        for item in items {
-            let stamp = PersistedRowStamp(item)
-            stamps[item.id] = stamp
-            if base == nil || entry.persistedRows[item.id] != stamp {
-                changed.append(V2SessionRowChange(id: item.id, orderSeq: item.orderSeq,
-                                                  updatedSeq: item.updatedSeq, raw: item.raw))
-            }
-        }
-        // A row the store holds for this entry, inside the span the window
-        // covers, that the window no longer carries was deleted (or reset by
-        // an authoritative snapshot). Rows outside the span are merely not
-        // loaded and stay on disk. A window at the newest edge covers
-        // everything after its first row: a newer row it no longer carries
-        // is gone on the Server, not unloaded.
-        var deleted: [V2TimelineItemID] = []
-        if base != nil, let first = items.map(\.orderSeq).min(),
-           let newest = items.map(\.orderSeq).max() {
-            let last = projection.data.hasNewerItems ? newest : Int.max
-            for (id, stamp) in entry.persistedRows
-            where stamps[id] == nil && stamp.orderSeq >= first && stamp.orderSeq <= last {
-                deleted.append(id)
-            }
-        }
         var archive = V2SessionArchive(data: projection.data, model: entry.model)
         archive.recoveryDiagnostics = entry.recoveryDiagnostics.isEmpty ? nil : entry.recoveryDiagnostics
         archive.acknowledgedNotifications = entry.acknowledgedNotifications.isEmpty ? nil : entry.acknowledgedNotifications
         let prepared = PreparedSave(
-            request: V2SessionSave(archive: archive, changedRows: changed,
-                                   deletedRowIDs: deleted, baseGeneration: base,
+            request: V2SessionSave(archive: archive, changedRows: [],
+                                   deletedRowIDs: [], baseGeneration: nil,
                                    lastOpened: entry.lastOpenedAt?.timeIntervalSince1970),
-            stamps: stamps, changedIDs: changed.map(\.id), deletedIDs: deleted,
             savedID: entry.id, hadUserWork: entry.userWorkDirty,
             hadStructural: entry.structuralDirty, dirtySince: entry.dirtySince)
         entry.isDirty = false
@@ -752,10 +736,11 @@ final class V2SessionRepository {
         return prepared
     }
 
-    /// Moves the marks only on a confirmed write; a failed write re-marks
-    /// the entry dirty (keeping its oldest change time) and retries.
+    /// A failed write re-marks the entry dirty (keeping its oldest change
+    /// time) and retries. A successful write needs no row bookkeeping: the
+    /// store only keeps the local state half.
     private func finishSave(_ entry: Entry, _ prepared: PreparedSave, result: V2SessionSaveResult?) {
-        guard let result else {
+        guard result != nil else {
             entry.isDirty = true
             entry.userWorkDirty = entry.userWorkDirty || prepared.hadUserWork
             entry.structuralDirty = entry.structuralDirty || prepared.hadStructural
@@ -764,15 +749,8 @@ final class V2SessionRepository {
             return
         }
         // A rename (creation handoff) while the write was in flight reset
-        // the marks for the new id; these belong to the old one.
+        // the marks for the new id; this write belongs to the old one.
         guard entry.id == prepared.savedID else { return }
-        if result.wroteAllRows {
-            entry.persistedRows = prepared.stamps
-        } else {
-            for id in prepared.changedIDs { entry.persistedRows[id] = prepared.stamps[id] }
-            for id in prepared.deletedIDs { entry.persistedRows.removeValue(forKey: id) }
-        }
-        entry.persistedGeneration = result.generation
     }
 
     /// Saves an entry that is leaving memory (LRU eviction) without waiting.
@@ -805,17 +783,36 @@ final class V2SessionRepository {
         Task { await localStore.markOpened(id, at: openedAt) }
     }
 
-    /// Sessions whose rows the cache limit must not evict now: open
+    /// Sessions whose cached content the cache limit must not evict now: open
     /// (observed), streaming, carrying local work or unsaved changes, or
     /// with a read in flight (a restore, history or latest paging).
+    private func isCacheProtected(_ entry: Entry) -> Bool {
+        !entry.observers.isEmpty || isStreaming(entry) || entry.isDirty
+            || entry.model.hasLocalWork || entry.loadTask != nil
+            || entry.localReadTask != nil || entry.historyTask != nil
+            || entry.latestRefreshTask != nil || entry.latestFillTask != nil
+            || entry.recoveryTask != nil
+    }
+
     private func cacheProtectedSessionIDs() -> Set<V2SessionID> {
-        Set(entries.values.filter { entry in
-            !entry.observers.isEmpty || isStreaming(entry) || entry.isDirty
-                || entry.model.hasLocalWork || entry.loadTask != nil
-                || entry.localReadTask != nil || entry.historyTask != nil
-                || entry.latestRefreshTask != nil || entry.latestFillTask != nil
-                || entry.recoveryTask != nil
-        }.map(\.id))
+        Set(entries.values.filter { isCacheProtected($0) }.map(\.id))
+    }
+
+    /// Composite keys (`deviceID::sessionID`) of open/loading/pinned/resident
+    /// sessions whose cached raw AAP snapshots must survive snapshot cache
+    /// pruning. Resident entries include the launch selection restored from a
+    /// seed before any view observes it.
+    func protectedSnapshotKeys() -> Set<String> {
+        var keys = Set<String>()
+        for entry in entries.values {
+            let pinned = entry.projection?.data.session.pinned == true
+            let resident = entry.projection != nil || entry.model.metadata != nil
+            guard pinned || resident || isCacheProtected(entry) else { continue }
+            guard let connectorId = entry.projection?.data.session.connectorId
+                ?? entry.model.metadata?.connectorId else { continue }
+            keys.insert(AapOfflineSnapshotCache.key(deviceID: connectorId, sessionID: entry.id))
+        }
+        return keys
     }
 
     /// Enforces the cache limit by whole-session eviction, oldest opened
@@ -830,15 +827,6 @@ final class V2SessionRepository {
         await flushTail?.value
         let protected = cacheProtectedSessionIDs().union(extra.map { resolvedID($0) })
         return await localStore.enforceCacheLimit(protecting: protected, limitBytes: limitBytes)
-    }
-
-    /// Records rows that came straight from the row store (a restore, a
-    /// local page), so the next save does not write them back.
-    private func noteStoredRows(_ entry: Entry, _ items: [V2TimelineItem], generation: Int?) {
-        guard let generation, entry.persistedGeneration == nil || entry.persistedGeneration == generation
-        else { return }
-        entry.persistedGeneration = generation
-        for item in items { entry.persistedRows[item.id] = PersistedRowStamp(item) }
     }
 
     /// Marks a durable change and schedules its write.
@@ -1033,7 +1021,6 @@ final class V2SessionRepository {
                     excludesAgentChildren: data.windowExcludesAgentChildren)
                 entry.projection?.applyHistory(page, anchorOrderSeq: anchorOrderSeq)
                 entry.projection?.setLocalOlderAvailable(local.hasMore)
-                noteStoredRows(entry, local.items, generation: local.rowGeneration)
                 emit(entry)
                 return entry.projection!.data
             }
@@ -1078,7 +1065,7 @@ final class V2SessionRepository {
                                                     beforeOrderSeq: oldest, limit: limit),
               !more.items.isEmpty {
             // Both reads must come from one row generation for the merged
-            // page to count as stored rows (see `noteStoredRows`).
+            // page to count as stored rows.
             let generation = page.rowGeneration == more.rowGeneration ? page.rowGeneration : nil
             page = V2LocalTimelinePage(items: more.items + page.items, hasMore: more.hasMore,
                                        rowGeneration: generation)
@@ -1225,6 +1212,11 @@ final class V2SessionRepository {
             return entry.projection!.data
         } catch {
             guard authoritative else {
+                // Offline return-to-bottom: keep the held window instead of
+                // surfacing an error when no local page could answer.
+                if network.availability == .offline, let current = entry.projection?.data {
+                    return current
+                }
                 throw readExitError(error, entry: entry, site: "loadLatest")
             }
             if let fallback = try? await applyUsableLocalLatest(entry, limit: pageLimit, version: version) {
@@ -1248,14 +1240,46 @@ final class V2SessionRepository {
     /// the return-to-bottom block on it (and hang when the read was held).
     private func applyUsableLocalLatest(_ entry: Entry, limit: Int,
                                         version: Int) async throws -> V2SessionData? {
-        guard let localStore,
-              let local = await localStore.latestRows(sessionID: entry.id, limit: limit),
+        let storedPage: V2LocalTimelinePage?
+        if let localStore,
+           let stored = await localStore.latestRows(sessionID: entry.id, limit: limit),
+           !stored.items.isEmpty {
+            storedPage = stored
+        } else {
+            storedPage = nil
+        }
+        let seedPage: V2LocalTimelinePage?
+        if storedPage == nil, let seed = await detail.cachedSnapshot(sessionId: entry.id) {
+            let items = Array(seed.mapped.timeline.items.suffix(max(1, limit)))
+            if items.isEmpty {
+                seedPage = nil
+            } else {
+                seedPage = V2LocalTimelinePage(
+                    items: items,
+                    hasMore: seed.mapped.timeline.hasMore,
+                    cursor: entry.projection?.data.cursor ?? seed.mapped.eventCursor,
+                    hasNewerRows: false
+                )
+            }
+        } else {
+            seedPage = nil
+        }
+        guard let local = storedPage ?? seedPage,
               let newest = local.items.last?.orderSeq,
               let end = entry.projection?.data.items.last?.orderSeq,
               newest >= end else { return nil }
         try requireCurrent(entry, version: version)
-        let localIsCurrent = !local.hasNewerRows
-            && V2SessionProjection.sequence(local.cursor) >= (entry.projection?.sequence ?? 0)
+        let localIsCurrent: Bool
+        if storedPage != nil {
+            localIsCurrent = !local.hasNewerRows
+                && V2SessionProjection.sequence(local.cursor) >= (entry.projection?.sequence ?? 0)
+        } else {
+            // The snapshot cache has no repository cursor; it stands in as the
+            // local latest page when it reaches the held window's end.
+            let projectionUpdated = entry.projection?.data.items.last?.updatedSeq ?? 0
+            let localUpdated = local.items.last?.updatedSeq ?? 0
+            localIsCurrent = localUpdated >= projectionUpdated
+        }
         let page = V2SessionTimelinePage(
             sessionId: entry.id, items: local.items,
             nextSeq: local.items.map(\.updatedSeq).max() ?? 0,
@@ -1265,7 +1289,6 @@ final class V2SessionRepository {
             deferredActivity: entry.projection?.data.windowDeferredActivity)
         entry.projection?.applyLatest(page, hasNewerAfterApply: !localIsCurrent)
         entry.projection?.setLocalOlderAvailable(local.hasMore)
-        noteStoredRows(entry, local.items, generation: local.rowGeneration)
         emit(entry)
         if !localIsCurrent {
             startLatestReconcile(entry, limit: limit, version: version)
@@ -2109,9 +2132,13 @@ final class V2SessionRepository {
             // A snapshot replaces the projection, so the merge guard cannot
             // protect rows the reader already completed; the deferred snapshot
             // carries summaries for them. Carry those rows across the
-            // replacement instead of silently collapsing them back.
-            let heldRows = graftHeldRows ? (entry.projection?.data.items ?? []) : []
-            let completeRows = graftHeldRows
+            // replacement instead of silently collapsing them back. A restored
+            // raw-snapshot seed is not authoritative: the first online
+            // snapshot replaces it wholesale (grafting could resurrect rows a
+            // rewind removed).
+            let graftRows = graftHeldRows && !entry.seedNeedsAuthoritativeSnapshot
+            let heldRows = graftRows ? (entry.projection?.data.items ?? []) : []
+            let completeRows = graftRows
                 ? (entry.projection?.data.items.filter { !$0.isDeferred } ?? [])
                 : []
             // The snapshot refreshes its own page only. Held rows below the
@@ -2160,6 +2187,8 @@ final class V2SessionRepository {
             // The snapshot is already a window read with `deferActivity`; its
             // echo settles whether a later open-time repair could ever help.
             entry.deferredWindowUnsupported = (snapshot.deferredActivity == nil)
+            entry.needsSnapshot = false
+            entry.seedNeedsAuthoritativeSnapshot = false
             invalidateCatalogs(entry)
             entry.error = nil
             emit(entry)
@@ -3414,6 +3443,10 @@ private final class Entry {
     fileprivate func rename(to newID: V2SessionID) { id = newID }
     let model: V2SessionModel
     var needsSnapshot = false
+    /// The current projection came from the raw snapshot cache (non-persistent
+    /// seed). The first successful hydrate replaces it without grafting the
+    /// seed's rows back, so a server-side rewind is never resurrected.
+    var seedNeedsAuthoritativeSnapshot = false
     /// Set once a window read **omitted** the `deferredActivity` echo: the
     /// server predates the deferred read. An explicit `false` does not set it
     /// — a current server can answer false for one read (no display anchor)
@@ -3439,19 +3472,13 @@ private final class Entry {
     /// When the oldest unsaved change happened; a streaming turn's
     /// checkpoint is due `streamingCheckpointInterval` after it.
     var dirtySince: Date?
-    /// The identity stamps of the rows the row store holds for this entry,
-    /// as of the last successful save (or read from the store).
-    var persistedRows: [V2TimelineItemID: PersistedRowStamp] = [:]
-    /// The store's row generation `persistedRows` belongs to; nil before the
-    /// first save or read, which makes the next save write every row.
-    var persistedGeneration: Int?
     /// Whether the last emit saw a turn in flight (turn-end checkpoint).
     var wasTurnInFlight = false
     /// When the user last opened this session in this process (eviction
     /// order; see `V2LocalStore.markOpened`).
     var lastOpenedAt: Date?
     var emitScheduled = false
-    var localReadTask: Task<V2SessionRestore?, Never>?
+    var localReadTask: Task<(state: V2SessionRestore?, seed: AapOfflineSnapshot?), Never>?
     var projection: V2SessionProjection?
     var connection = V2SessionConnectionState.inactive
     var error: V2ClientFailure?
@@ -3594,31 +3621,5 @@ private enum CacheError: LocalizedError, Equatable {
         case .superseded: String(localized: "The session recovery was superseded by a newer connection lifecycle.")
         case .connectionClosed: String(localized: "The session connection closed.")
         }
-    }
-}
-
-/// What makes two versions of one row different on disk. Every field the
-/// projection's own equality and supersede rule read, plus the deferred flag
-/// (a summary row and its full payload share revision and sequence). Kept
-/// apart from the item so the marks never retain row payloads.
-nonisolated struct PersistedRowStamp: Equatable, Sendable {
-    let orderSeq: Int
-    let updatedSeq: Int
-    let revision: Int
-    let contentHash: String
-    let status: V2TimelineItemStatus
-    let updatedAt: String
-    let completedAt: String?
-    let deferred: Bool
-
-    init(_ item: V2TimelineItem) {
-        orderSeq = item.orderSeq
-        updatedSeq = item.updatedSeq
-        revision = item.revision
-        contentHash = item.contentHash
-        status = item.status
-        updatedAt = item.updatedAt
-        completedAt = item.completedAt
-        deferred = item.isDeferred
     }
 }

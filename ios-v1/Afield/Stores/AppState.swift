@@ -817,10 +817,15 @@ final class AppState {
                 hasTrust: v1Runtime.trust.record(for: device.id) != nil,
                 isActivatedEncrypted: false
             )
-            if transition.wentOffline || transition.switchedToEncryptedUnpaired || transition.switchedToNormal {
+            // Any normal -> encrypted switch invalidates plaintext cached
+            // snapshots, trusted or not (encrypted devices are not activated
+            // in this build).
+            let switchedToEncrypted = previous?.modeHint != "encrypted"
+                && device.modeHint == "encrypted"
+            if transition.wentOffline || switchedToEncrypted || transition.switchedToNormal {
                 await v1Runtime.pool.invalidate(deviceID: device.id)
             }
-            if transition.switchedToEncryptedUnpaired {
+            if switchedToEncrypted || transition.switchedToEncryptedUnpaired {
                 await handleDeviceRemovals([device.id], services: services)
             }
         case let .removed(deviceID, _):
@@ -848,6 +853,7 @@ final class AppState {
             services.dashboardRepository.removeConnector(id)
             ConnectorNameMemo.remove(id)
             await v1Runtime.pool.invalidate(deviceID: id)
+            await services.aapSession.forgetDevice(id)
             let cache = coreLocalCache(for: services)
             await cache.deleteSessionSlice(deviceID: id)
         }
@@ -1150,8 +1156,10 @@ final class AppState {
         ConnectorNameMemo.remove(connectorId)
         let runtime = v1Runtime
         let cache = cachedServices.map { coreLocalCache(for: $0) }
+        let aapSession = cachedServices?.aapSession
         Task {
             await runtime.pool.invalidate(deviceID: connectorId)
+            await aapSession?.forgetDevice(connectorId)
             await cache?.deleteSessionSlice(deviceID: connectorId)
         }
     }

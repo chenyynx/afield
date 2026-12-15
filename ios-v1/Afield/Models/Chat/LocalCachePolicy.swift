@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 
 /// The cache-limit choices shown in Settings. `automatic` (the default)
@@ -82,6 +83,22 @@ nonisolated enum LocalCachePolicy {
         if let bytes = limit.bytes { return bytes }
         guard let freeBytes else { return automaticCeiling }
         return min(automaticCeiling, max(0, freeBytes / 5))
+    }
+
+    /// Retention policy for the raw AAP snapshot cache (the offline content
+    /// owner) matching the user's current cache-limit choice.
+    static func snapshotRetention(freeBytes: Int64?) -> LocalCacheRetentionPolicy {
+        snapshotRetention(for: current, freeBytes: freeBytes)
+    }
+
+    static func snapshotRetention(
+        for limit: LocalCacheLimit,
+        freeBytes: Int64?
+    ) -> LocalCacheRetentionPolicy {
+        LocalCacheRetentionPolicy(
+            maxSnapshotCount: LocalCacheRetentionPolicy.defaultMaxSnapshotCount,
+            maxSnapshotBytes: effectiveLimit(for: limit, freeBytes: freeBytes)
+        )
     }
 
     /// Free space for important data on the app's volume, or nil when the
