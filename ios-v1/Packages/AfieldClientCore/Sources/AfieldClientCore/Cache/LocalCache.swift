@@ -246,6 +246,14 @@ public actor LocalCache {
         }
     }
 
+    /// Deletes the snapshots whose composite keys are in `keys`.
+    public func deleteConversationSnapshots(keys: Set<String>) {
+        guard !keys.isEmpty else { return }
+        for file in snapshotFiles() where keys.contains(file.key) {
+            try? FileManager.default.removeItem(at: file.url)
+        }
+    }
+
     /// Evicts oldest snapshots until `retention` limits fit, never deleting keys in `protecting`
     /// or the newest snapshot by `savedAt`. Returns the number of files removed.
     @discardableResult

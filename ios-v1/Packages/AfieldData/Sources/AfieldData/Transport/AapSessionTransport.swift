@@ -38,9 +38,21 @@ public protocol AapSessionBackend: Sendable {
     ) async throws -> AsyncThrowingStream<AapWatchEvent, any Error>
 }
 
+/// Backends that can hand back the raw snapshot frame alongside the decoded
+/// value, so the offline cache keeps the wire-canonical JSON instead of a
+/// re-encoding of the fields this client version models.
+public protocol AapRawSnapshotBackend: AapSessionBackend {
+    func snapshotWithRaw(
+        sessionID: String,
+        maxTurns: Int?,
+        includeCommands: Bool?,
+        slotKinds: [String]?
+    ) async throws -> (snapshot: AapSnapshot, raw: JSONValue)
+}
+
 /// `AAPSessionsClient` over a device tunnel; raw JSON frames are decoded into
 /// the full AfieldData DTOs (AfieldClientCore only decodes lightweight metadata).
-public struct AapsClientSessionBackend: AapSessionBackend {
+public struct AapsClientSessionBackend: AapRawSnapshotBackend {
     private let client: AAPSessionsClient
 
     /// Wraps an `AAPSessionsClient` bound to a device tunnel.
@@ -54,13 +66,29 @@ public struct AapsClientSessionBackend: AapSessionBackend {
         includeCommands: Bool?,
         slotKinds: [String]?
     ) async throws -> AapSnapshot {
+        let result = try await snapshotWithRaw(
+            sessionID: sessionID,
+            maxTurns: maxTurns,
+            includeCommands: includeCommands,
+            slotKinds: slotKinds
+        )
+        return result.snapshot
+    }
+
+    public func snapshotWithRaw(
+        sessionID: String,
+        maxTurns: Int?,
+        includeCommands: Bool?,
+        slotKinds: [String]?
+    ) async throws -> (snapshot: AapSnapshot, raw: JSONValue) {
         let raw = try await client.getSnapshotRaw(
             sessionID: sessionID,
             maxTurns: maxTurns,
             includeCommands: includeCommands,
             slotKinds: slotKinds
         )
-        return try raw.decode(as: AapSnapshot.self)
+        let value = JSONValue(mesh: raw)
+        return (try value.decode(as: AapSnapshot.self), value)
     }
 
     public func timeline(
@@ -110,7 +138,11 @@ public struct AapsClientSessionBackend: AapSessionBackend {
                 do {
                     for try await frame in stream {
                         try Task.checkCancellation()
-                        continuation.yield(try frame.decode(as: AapWatchEvent.self))
+                        var event = try frame.decode(as: AapWatchEvent.self)
+                        if event.type == "snapshot", let rawSnapshot = frame["snapshot"] {
+                            event.rawSnapshotJSON = JSONValue(mesh: rawSnapshot)
+                        }
+                        continuation.yield(event)
                     }
                     continuation.finish()
                 } catch is CancellationError {
@@ -159,6 +191,32 @@ public struct AapSessionTransport: Sendable {
             includeCommands: includeCommands,
             slotKinds: slotKinds
         )
+    }
+
+    /// Fetches a full session snapshot plus its raw JSON payload for the
+    /// offline snapshot cache. Backends that cannot expose the raw frame fall
+    /// back to re-encoding the decoded snapshot.
+    public func snapshotWithRaw(
+        sessionID: String,
+        maxTurns: Int? = nil,
+        includeCommands: Bool? = nil,
+        slotKinds: [String]? = nil
+    ) async throws -> (snapshot: AapSnapshot, raw: JSONValue) {
+        if let rawBackend = backend as? any AapRawSnapshotBackend {
+            return try await rawBackend.snapshotWithRaw(
+                sessionID: sessionID,
+                maxTurns: maxTurns,
+                includeCommands: includeCommands,
+                slotKinds: slotKinds
+            )
+        }
+        let snapshot = try await backend.snapshot(
+            sessionID: sessionID,
+            maxTurns: maxTurns,
+            includeCommands: includeCommands,
+            slotKinds: slotKinds
+        )
+        return (snapshot, try JSONValue(encoding: snapshot))
     }
 
     /// Fetches an older timeline slice.
