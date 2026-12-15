@@ -1,8 +1,10 @@
+import AfieldClientCore
 import Foundation
 
 nonisolated enum OAuthLoginError: LocalizedError, Equatable {
     case cancelled, busy, presentationUnavailable, couldNotStart, invalidAuthorizeURL, invalidCallback, randomGenerationFailed, invalidToken
     case providerError(String)
+    case deviceDenied, deviceExpired
     var errorDescription: String? {
         switch self {
         case .cancelled: String(localized: "Sign in was cancelled. You can try again.")
@@ -14,29 +16,33 @@ nonisolated enum OAuthLoginError: LocalizedError, Equatable {
         case .invalidToken: String(localized: "The server did not return a valid sign-in token. Please try again.")
         case .randomGenerationFailed: String(localized: "A secure sign-in request could not be created. Please try again.")
         case .providerError(let message): String(localized: "Sign in was not completed: \(message)")
+        case .deviceDenied: String(localized: "This login request was rejected.")
+        case .deviceExpired: String(localized: "This login request expired. Scan a new QR code.")
         }
     }
 }
 
 nonisolated enum OAuthCallback {
-    static func authorizationCode(_ url: URL, expectedState: String) throws -> String {
-        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.scheme == "afield", parts.host == "oauth", parts.path == "/callback",
-              parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil else { throw OAuthLoginError.invalidCallback }
-        let values = parts.queryItems ?? []
-        func unique(_ name: String) throws -> String? {
-            let matches = values.filter { $0.name == name }
-            guard matches.count <= 1 else { throw OAuthLoginError.invalidCallback }
-            return matches.first?.value
+    /// Validates the custom-scheme callback for the server OAuth flow
+    /// (`afield://auth/callback`) or the direct OIDC flow
+    /// (`afield://auth/oidc/callback`) and returns the authorization code.
+    static func authorizationCode(
+        _ url: URL,
+        expectedState: String,
+        host: String = "auth",
+        path: String = "/callback"
+    ) throws -> String {
+        do {
+            switch try OAuthCallbackParser.parse(url, expectedState: expectedState, host: host, path: path) {
+            case .code(let code):
+                return code
+            case .cancelled:
+                throw OAuthLoginError.cancelled
+            case .providerError(let message):
+                throw OAuthLoginError.providerError(message)
+            }
+        } catch is OAuthCallbackParseError {
+            throw OAuthLoginError.invalidCallback
         }
-        guard !expectedState.isEmpty, try unique("state") == expectedState else { throw OAuthLoginError.invalidCallback }
-        let code = try unique("code"), error = try unique("error"), description = try unique("error_description")
-        guard code == nil || error == nil else { throw OAuthLoginError.invalidCallback }
-        if let error, !error.isEmpty {
-            if error == "access_denied" { throw OAuthLoginError.cancelled }
-            throw OAuthLoginError.providerError(description?.isEmpty == false ? description! : error)
-        }
-        guard let code, !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw OAuthLoginError.invalidCallback }
-        return code
     }
 }

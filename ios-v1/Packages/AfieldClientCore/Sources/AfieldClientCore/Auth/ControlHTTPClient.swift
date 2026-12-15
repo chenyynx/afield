@@ -283,10 +283,8 @@ public struct ControlHTTPClient: Sendable {
     }
 
     public func oauthStart(redirectURI: String) async throws -> OAuthStartResponse {
-        var components = URLComponents()
-        components.path = "/auth/oauth/start"
-        components.queryItems = [URLQueryItem(name: "redirect_uri", value: redirectURI)]
-        return try await requestJSON(method: "GET", path: components.string ?? "/auth/oauth/start", as: OAuthStartResponse.self)
+        let query = "redirect_uri=" + FormURLEncoding.encode(redirectURI)
+        return try await requestJSON(method: "GET", path: "/auth/oauth/start?" + query, as: OAuthStartResponse.self)
     }
 
     public func oauthCallback(

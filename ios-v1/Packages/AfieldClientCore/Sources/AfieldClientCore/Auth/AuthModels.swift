@@ -508,6 +508,18 @@ public struct McpGrantListResponse: Codable, Sendable, Hashable {
     public var grants: [McpGrantItem]
 }
 
+/// Strict application/x-www-form-urlencoded percent-encoding (RFC 3986 unreserved
+/// characters only). `URLComponents.queryItems` leaves `:/` literal, which both
+/// breaks `ControlHTTPClient.validateRelativePath` (it rejects `://`) and is not
+/// form-urlencoded compliant.
+enum FormURLEncoding {
+    private static let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+
+    static func encode(_ value: String) -> String {
+        value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    }
+}
+
 // MARK: - OAuth callback parsing
 
 public enum OAuthCallbackParseResult: Sendable, Equatable {

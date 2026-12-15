@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 
 @MainActor
@@ -42,7 +43,7 @@ final class V2ClientServices {
     let newSession: NewSessionModel
     let phoneBridge: PhoneBridgeClient
 
-    init(api: V2APIClient, accountID: String) {
+    init(api: V2APIClient, accountID: String, auth: AuthSession) {
         self.api = api
         let clientScope = V2ClientScope(serverURL: api.serverURL, accountID: accountID)
         scope = clientScope
@@ -66,7 +67,7 @@ final class V2ClientServices {
         // its usage beside the session cache and clears both.
         attachmentImageCache = AttachmentImageCache()
         sessionPreparation = V2SessionPreparationService(connectorAPI: api.connectors)
-        account = V2AccountService(accountAPI: api.account)
+        account = V2AccountService(auth: auth)
         dashboard = V2DashboardService(
             connectorAPI: api.connectors,
             projectAPI: api.projects,

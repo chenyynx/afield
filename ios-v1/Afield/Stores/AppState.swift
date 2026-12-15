@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 import Observation
 #if os(iOS)
@@ -25,7 +26,8 @@ final class AppState {
         didSet {
             guard me != oldValue else { return }
             accountAvatarSource = AccountAvatarImageSource.parse(me?.avatar)
-            if let me, let serverURL, let token = accessToken() { restoration.save(profile: me, server: serverURL, token: token) }
+            let displayName = me?.displayName
+            Task { await v1Runtime.pool.setClientUserName(displayName) }
         }
     }
     var chatSelection = ChatShellSelection.newSession {
@@ -58,13 +60,20 @@ final class AppState {
     private(set) var isAccountWorking = false
     private(set) var accountError: String?
 
-    @ObservationIgnored private let keychain = KeychainStore()
+    /// Single v1 session stack (keychain identity/trust, AuthSession, control plane, tunnel pool).
+    @ObservationIgnored let v1Runtime = V1SessionRuntime()
+    @ObservationIgnored private let legacyKeychain = KeychainStore()
     @ObservationIgnored private let restoration = V2RestorationStore()
     @ObservationIgnored private var accountSyncTask: Task<Void, Never>?
     @ObservationIgnored private var accountSyncID = UUID()
     @ObservationIgnored private var authenticationEpoch = UUID()
-    @ObservationIgnored private let serverDefaultsKey = "afield.serverURL"
-    @ObservationIgnored private let tokenAccount = "accessToken"
+    @ObservationIgnored private let legacyTokenAccount = "accessToken"
+    @ObservationIgnored private var authEventsTask: Task<Void, Never>?
+    @ObservationIgnored private var signOutTask: Task<Void, Never>?
+    @ObservationIgnored private var mobileLoginSecrets: [String: String] = [:]
+    @ObservationIgnored private var loginConfigs: [URL: AuthConfigResponse] = [:]
+    /// `local` or `oidc` for the signed-in server; drives capability gating (e.g. password settings).
+    private(set) var serverAuthMode: String?
     @ObservationIgnored private let dashboardClientId = "ios-dashboard-\(UUID().uuidString)"
     @ObservationIgnored private var lastDashboardRefreshAt: Date?
     @ObservationIgnored private var dashboardUpdatesTask: Task<Void, Never>?
@@ -91,9 +100,7 @@ final class AppState {
     @ObservationIgnored private var dashboardUpdatesToken: UUID?
     /// Keychain is the durable source; view bodies and task identities read
     /// this copy instead of performing a Security framework round trip each time.
-    @ObservationIgnored private var cachedToken: String?
     @ObservationIgnored private var cachedServices: V2ClientServices?
-    @ObservationIgnored private var cachedServicesTokenProvider: MutableAuthTokenProvider?
     @ObservationIgnored private var isInBackground = false
     /// The product (not the Settings probe) started the keep-alive ladder for
     /// the current background window; only that instance is auto-stopped.
@@ -179,59 +186,64 @@ final class AppState {
             }
         }
         NotificationService.shared.activate()
+        let auth = v1Runtime.auth
+        authEventsTask = Task { [weak self] in
+            let stream = await auth.events()
+            for await event in stream {
+                guard let self, !Task.isCancelled else { return }
+                self.handleAuthEvent(event)
+            }
+        }
         Task { await restoreSession() }
-    }
-
-    var api: APIClient? {
-        guard let serverURL else { return nil }
-        return APIClient(serverURL: serverURL)
     }
 
     var isServerConnected: Bool { cachedServices?.dashboardRepository.canWrite == true }
     var phoneBridge: PhoneBridgeClient? { cachedServices?.phoneBridge }
-
-    func accessToken() -> String? {
-        if let cachedToken { return cachedToken }
-        let token = try? keychain.readString(account: tokenAccount)
-        if let token, !token.isEmpty { cachedToken = token }
-        return token
-    }
+    /// OIDC accounts authenticate through the provider, so local password
+    /// settings do not apply to them.
+    var supportsPasswordChange: Bool { serverAuthMode != "oidc" }
 
     func makeDeviceDiagnosticsSession() -> DeviceDiagnosticsSession? {
-        guard let serverURL, let token = accessToken(), !token.isEmpty else { return nil }
-        return DeviceDiagnosticsSession(
-            serverURL: serverURL,
-            accessToken: token,
-            userID: me?.userId ?? "",
-            displayName: me?.displayName
-        )
+        guard me != nil else { return nil }
+        return DeviceDiagnosticsSession(runtime: v1Runtime)
     }
 
     func restoreSession() async {
         let epoch = authenticationEpoch
-        guard let serverValue = UserDefaults.standard.string(forKey: serverDefaultsKey),
-              let url = URL(string: serverValue)?.normalizedServerURL(), let token = accessToken(), !token.isEmpty else {
-            route = .signedOut; return
+        // Legacy v2 installs stored only an access token under the old Keychain
+        // service; a v1 session needs a refresh token, so drop the old token
+        // and force a fresh sign-in instead of migrating it.
+        if (try? legacyKeychain.readString(account: legacyTokenAccount)) != nil {
+            try? legacyKeychain.delete(account: legacyTokenAccount)
         }
-        // Builds before the URL-normalization fix could persist an upper-case
-        // scheme or a pasted `user:password@`. Rewrite the cleaned origin once
-        // so later reads (UI, credential sheets, diagnostics) never see it.
-        if url.absoluteString != serverValue {
-            UserDefaults.standard.set(url.absoluteString, forKey: serverDefaultsKey)
+        let snapshot = await v1Runtime.auth.snapshot()
+        guard epoch == authenticationEpoch else { return }
+        guard let url = snapshot.serverURL, let user = snapshot.user, snapshot.isSignedIn else {
+            route = .signedOut
+            return
         }
         serverURL = url
-        if let profile = restoration.profile(server: url, token: token) {
-            me = profile
-            chatSelection = preferredSelection(
-                restoration.selection(in: .init(serverURL: url, accountID: profile.userId)))
-            if let services = makeV2Services() { await services.restoreCache(selection: chatSelection) }
-        }
+        serverAuthMode = snapshot.authMode
+        me = AuthMe(user: user)
+        chatSelection = preferredSelection(
+            restoration.selection(in: .init(serverURL: url, accountID: user.id)))
+        if let services = makeV2Services() { await services.restoreCache(selection: chatSelection) }
         guard epoch == authenticationEpoch else { return }
         // Only local reads precede the first page. No HTTP response is needed to
         // display the saved navigation and durable session content.
         route = .signedIn
         startDashboardUpdates()
         beginAccountSynchronization()
+        if snapshot.authMode == nil {
+            let auth = v1Runtime.auth
+            Task { [weak self] in
+                if let config = try? await auth.fetchServerAuthConfig(serverURL: url.absoluteString) {
+                    guard let self else { return }
+                    self.serverAuthMode = config.authMode
+                    self.loginConfigs[url] = config
+                }
+            }
+        }
     }
 
     /// Routes a notification tap to its session. A tap that arrives before the
@@ -296,11 +308,12 @@ final class AppState {
     }
 
     private func beginAccountSynchronization(force: Bool = false) {
-        guard !isInBackground, route == .signedIn, let serverURL, let token = accessToken(), !token.isEmpty else { return }
+        guard !isInBackground, route == .signedIn, serverURL != nil, me != nil else { return }
         if accountSyncTask != nil && !force { return }
         accountSyncTask?.cancel()
         let id = UUID(); accountSyncID = id
         let epoch = authenticationEpoch
+        let auth = v1Runtime.auth
         isRetryingServerConnection = true
         accountSyncTask = Task { [weak self] in
             guard let self else { return }
@@ -310,7 +323,8 @@ final class AppState {
             var attempt = 0
             while !Task.isCancelled, authenticationEpoch == epoch, !isInBackground {
                 do {
-                    let profile = try await APIClient(serverURL: serverURL).me(token: token)
+                    let fresh = try await auth.refreshCurrentUser(force: true)
+                    let profile = AuthMe(user: fresh)
                     guard !Task.isCancelled, authenticationEpoch == epoch, accountSyncID == id else { return }
                     let accountChanged = me?.userId != profile.userId
                     if accountChanged {
@@ -318,8 +332,10 @@ final class AppState {
                         // new account does not own.
                         NotificationService.shared.reset()
                         lastCreationBind = nil
-                        chatSelection = preferredSelection(
-                            restoration.selection(in: .init(serverURL: serverURL, accountID: profile.userId)))
+                        if let url = serverURL {
+                            chatSelection = preferredSelection(
+                                restoration.selection(in: .init(serverURL: url, accountID: profile.userId)))
+                        }
                     }
                     me = profile
                     if accountChanged, let services = makeV2Services() { await services.restoreCache(selection: chatSelection) }
@@ -352,13 +368,18 @@ final class AppState {
         isWorking = true
         defer { isWorking = false }
         do {
-            let url = try URL.agentsServer(from: value)
+            let url = try URL.controlServer(from: value)
             try await LocalNetworkAccess.prepare(for: url)
             try Task.checkCancellation()
-            let client = APIClient(serverURL: url)
-            _ = try await client.health()
-            _ = try await client.authConfig()
+            let client = try ControlHTTPClient(baseURL: url)
+            let health = try await client.healthz()
+            guard health.status == "ok" else {
+                throw ControlHTTPError.serverError(status: 503, code: "server_not_ready", message: health.status)
+            }
+            let config = try await client.authConfig()
             try Task.checkCancellation()
+            loginConfigs[url] = config
+            serverAuthMode = config.authMode
             return url
         } catch {
             if Task.isCancelled { return nil }
@@ -368,95 +389,152 @@ final class AppState {
         }
     }
 
+    func loginConfig(for url: URL) async throws -> AuthConfigResponse {
+        if let cached = loginConfigs[url] { return cached }
+        let config = try await v1Runtime.auth.fetchServerAuthConfig(serverURL: url.absoluteString)
+        loginConfigs[url] = config
+        serverAuthMode = config.authMode
+        return config
+    }
+
     func login(serverURL: URL, email: String, password: String) async {
         authError = nil
         isWorking = true
         defer { isWorking = false }
         do {
-            let client = APIClient(serverURL: serverURL)
-            let auth = try await client.login(email: email, password: password)
-            let profile = try await client.me(token: auth.accessToken)
+            await signOutTask?.value
+            signOutTask = nil
+            let user = try await v1Runtime.auth.signInLocal(
+                serverURL: serverURL.absoluteString,
+                email: email,
+                password: password
+            )
             try Task.checkCancellation()
-            try saveSession(serverURL: serverURL, token: auth.accessToken)
-            self.serverURL = serverURL
-            me = profile
-            route = .signedIn
-            await refreshDashboard()
-            startDashboardUpdates()
-        } catch {
-            authError = error.localizedDescription
-        }
-    }
-
-    func verifyPasswordLogin(serverURL: URL, email: String, password: String) async -> AuthResponse? {
-        authError = nil
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            let client = APIClient(serverURL: serverURL)
-            return try await client.login(email: email, password: password)
-        } catch {
-            authError = error.localizedDescription
-            return nil
-        }
-    }
-
-    func completePasswordLogin(serverURL: URL, auth: AuthResponse, showSignedInRoute: Bool = true) async {
-        authError = nil
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            let client = APIClient(serverURL: serverURL)
-            let profile = try await client.me(token: auth.accessToken)
-            try Task.checkCancellation()
-            try saveSession(serverURL: serverURL, token: auth.accessToken)
-            self.serverURL = serverURL
-            me = profile
-            if showSignedInRoute {
-                route = .signedIn
-                await refreshDashboard()
-                startDashboardUpdates()
-            }
-        } catch {
-            authError = error.localizedDescription
-        }
-    }
-
-    func completeOAuthLogin(serverURL: URL, token: OAuthTokenResponse, showSignedInRoute: Bool = true) async {
-        authError = nil
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            let client = APIClient(serverURL: serverURL)
-            let profile = try await client.me(token: token.accessToken)
-            try Task.checkCancellation()
-            try saveSession(serverURL: serverURL, token: token.accessToken)
-            self.serverURL = serverURL
-            me = profile
-            if showSignedInRoute {
-                route = .signedIn
-                await refreshDashboard()
-                startDashboardUpdates()
-            }
+            await finishLogin(user: user, serverURL: serverURL, authMode: "local", showSignedInRoute: true)
         } catch {
             if !Task.isCancelled { authError = error.localizedDescription }
         }
     }
+
+    // MARK: - Browser login (OIDC / server OAuth / device flow)
+
+    func beginOIDCLogin(serverURL: URL) async throws -> OidcPendingLogin {
+        let config = try await loginConfig(for: serverURL)
+        guard config.authMode == "oidc" else {
+            throw ControlHTTPError.serverError(status: 400, code: "oidc_not_configured", message: "该服务器未启用 OIDC 登录")
+        }
+        return try await v1Runtime.auth.beginOidcLogin(serverURL: serverURL.absoluteString)
+    }
+
+    func completeOIDCLogin(
+        serverURL: URL,
+        pending: OidcPendingLogin,
+        code: String,
+        state: String,
+        showSignedInRoute: Bool
+    ) async throws {
+        await signOutTask?.value
+        signOutTask = nil
+        let user = try await v1Runtime.auth.completeOidcLogin(
+            serverURL: serverURL.absoluteString,
+            pending: pending,
+            code: code,
+            state: state
+        )
+        try Task.checkCancellation()
+        await finishLogin(user: user, serverURL: serverURL, authMode: "oidc", showSignedInRoute: showSignedInRoute)
+    }
+
+    func startServerOAuthLogin(serverURL: URL) async throws -> OAuthStartResponse {
+        try await v1Runtime.auth.startOAuthLogin(serverURL: serverURL.absoluteString)
+    }
+
+    func completeServerOAuthLogin(
+        serverURL: URL,
+        code: String,
+        redirectURI: String,
+        state: String,
+        showSignedInRoute: Bool
+    ) async throws {
+        await signOutTask?.value
+        signOutTask = nil
+        let user = try await v1Runtime.auth.completeOAuth(
+            serverURL: serverURL.absoluteString,
+            code: code,
+            redirectURI: redirectURI,
+            state: state
+        )
+        try Task.checkCancellation()
+        await finishLogin(user: user, serverURL: serverURL, authMode: "local", showSignedInRoute: showSignedInRoute)
+    }
+
+    func startDeviceLogin(serverURL: URL, clientName: String) async throws -> DeviceAuthStartResponse {
+        try await v1Runtime.auth.startDeviceFlow(serverURL: serverURL.absoluteString, clientName: clientName)
+    }
+
+    func pollDeviceLogin(serverURL: URL, deviceCode: String) async throws -> DeviceFlowPollOutcome {
+        try await v1Runtime.auth.pollDeviceFlow(serverURL: serverURL.absoluteString, deviceCode: deviceCode)
+    }
+
+    func completeDeviceLogin(
+        serverURL: URL,
+        response: AuthTokenResponse,
+        authMode: String?,
+        showSignedInRoute: Bool
+    ) async throws {
+        await signOutTask?.value
+        signOutTask = nil
+        let user = try await v1Runtime.auth.completeTokenLogin(
+            serverURL: serverURL.absoluteString,
+            response: response,
+            authMode: authMode
+        )
+        try Task.checkCancellation()
+        await finishLogin(user: user, serverURL: serverURL, authMode: authMode, showSignedInRoute: showSignedInRoute)
+    }
+
+    private func finishLogin(user: UserView, serverURL: URL, authMode: String?, showSignedInRoute: Bool) async {
+        authenticationEpoch = UUID(); accountSyncID = UUID()
+        accountSyncTask?.cancel(); accountSyncTask = nil; isRetryingServerConnection = false
+        restoreConnectionError = nil
+        self.serverURL = serverURL
+        if let authMode { serverAuthMode = authMode }
+        me = AuthMe(user: user)
+        if showSignedInRoute {
+            route = .signedIn
+            await refreshDashboard()
+            startDashboardUpdates()
+        }
+        if authMode == nil {
+            let auth = v1Runtime.auth
+            Task { [weak self] in
+                if let config = try? await auth.fetchServerAuthConfig(serverURL: serverURL.absoluteString) {
+                    guard let self else { return }
+                    self.serverAuthMode = config.authMode
+                    self.loginConfigs[serverURL] = config
+                }
+            }
+        }
+    }
+
+    // MARK: - QR mobile login (v3, request_secret)
 
     func requestMobileLogin(payload: MobileLoginPayload) async -> Bool {
         authError = nil; authNeedsLocalNetworkSettings = false
         isWorking = true
         defer { isWorking = false }
         do {
-            let serverURL = try URL.agentsServer(from: payload.webUrl)
+            let serverURL = try URL.controlServer(from: payload.serverURL)
             try await LocalNetworkAccess.prepare(for: serverURL)
             try Task.checkCancellation()
-            let client = APIClient(serverURL: serverURL)
-            _ = try await client.requestMobileLogin(
-                payload: payload,
-                deviceName: currentDeviceName(),
+            let response = try await v1Runtime.auth.requestMobileLogin(
+                serverURL: serverURL.absoluteString,
+                userID: payload.userID,
+                loginToken: payload.loginToken,
+                deviceName: currentDeviceName()
             )
             try Task.checkCancellation()
+            mobileLoginSecrets[payload.loginToken] = response.requestSecret
             self.serverURL = serverURL
             return true
         } catch {
@@ -470,9 +548,16 @@ final class AppState {
     func mobileLoginStatus(payload: MobileLoginPayload) async -> MobileLoginStatusResponse? {
         authError = nil
         do {
-            let serverURL = try URL.agentsServer(from: payload.webUrl)
-            let client = APIClient(serverURL: serverURL)
-            return try await client.mobileLoginStatus(payload: payload)
+            let serverURL = try URL.controlServer(from: payload.serverURL)
+            guard let secret = mobileLoginSecrets[payload.loginToken] else {
+                authError = String(localized: "登录已失效，请重新登录。")
+                return nil
+            }
+            return try await v1Runtime.auth.mobileLoginStatus(
+                serverURL: serverURL.absoluteString,
+                loginToken: payload.loginToken,
+                requestSecret: secret
+            )
         } catch {
             authError = error.localizedDescription
             return nil
@@ -484,21 +569,24 @@ final class AppState {
         isWorking = true
         defer { isWorking = false }
         do {
-            let serverURL = try URL.agentsServer(from: payload.webUrl)
-            let client = APIClient(serverURL: serverURL)
-            let exchange = try await client.exchangeMobileLogin(payload: payload)
-            let profile = try await client.me(token: exchange.auth.accessToken)
-            try Task.checkCancellation()
-            try saveSession(serverURL: serverURL, token: exchange.auth.accessToken)
-            self.serverURL = serverURL
-            me = profile
-            if showSignedInRoute {
-                route = .signedIn
-                await refreshDashboard()
-                startDashboardUpdates()
+            await signOutTask?.value
+            signOutTask = nil
+            let serverURL = try URL.controlServer(from: payload.serverURL)
+            guard let secret = mobileLoginSecrets[payload.loginToken] else {
+                authError = String(localized: "登录已失效，请重新登录。")
+                return
             }
+            let user = try await v1Runtime.auth.completeMobileLogin(
+                serverURL: serverURL.absoluteString,
+                userID: payload.userID,
+                loginToken: payload.loginToken,
+                requestSecret: secret
+            )
+            mobileLoginSecrets.removeValue(forKey: payload.loginToken)
+            try Task.checkCancellation()
+            await finishLogin(user: user, serverURL: serverURL, authMode: nil, showSignedInRoute: showSignedInRoute)
         } catch {
-            authError = error.localizedDescription
+            if !Task.isCancelled { authError = error.localizedDescription }
         }
     }
 
@@ -863,7 +951,9 @@ final class AppState {
         guard let services = makeV2Services() else {
             throw APIClientError.invalidServerURL
         }
-        return try await services.account.authConfig()
+        let config = try await services.account.authConfig()
+        serverAuthMode = config.authMode
+        return config
     }
 
     func updateAccountProfile(displayName: String) async throws {
@@ -1003,11 +1093,23 @@ final class AppState {
         }
     }
 
-    /// Deletes the persisted access token before clearing all authenticated in-memory state.
+    /// Clears every authenticated in-memory record immediately, then signs the
+    /// shared v1 AuthSession out (local persistence + server refresh revoke)
+    /// and closes its router/tunnel connections.
     func signOutAndDeleteCredentials(showSignedOutRoute: Bool = true) throws {
+        try? legacyKeychain.delete(account: legacyTokenAccount)
+        clearAuthenticatedState(showSignedOutRoute: showSignedOutRoute)
+        let runtime = v1Runtime
+        let previous = signOutTask
+        signOutTask = Task {
+            await previous?.value
+            await runtime.auth.signOut()
+            await runtime.closeConnections()
+        }
+    }
+
+    private func clearAuthenticatedState(showSignedOutRoute: Bool = true) {
         cancelDashboardUpdates()
-        try keychain.delete(account: tokenAccount)
-        cachedToken = nil
         authenticationEpoch = UUID(); accountSyncID = UUID()
         accountSyncTask?.cancel(); accountSyncTask = nil; isRetryingServerConnection = false
         restoration.clear(scope: cachedServices?.scope)
@@ -1017,17 +1119,17 @@ final class AppState {
         pendingDashboardInput = nil
         cachedServices?.shutdown(removingCache: true)
         cachedServices = nil
-        cachedServicesTokenProvider?.update(nil)
-        cachedServicesTokenProvider = nil
         chatSelection = .newSession; restoreConnectionError = nil
         lastCreationBind = nil
         notificationTarget = nil
         notificationLaunch.discard()
         visibleSessionID = nil
         watchedSessionID = nil
+        mobileLoginSecrets = [:]
         NotificationService.shared.reset()
         me = nil
         serverURL = nil
+        serverAuthMode = nil
         connectors = []
         sessions = []
         projects = []
@@ -1048,6 +1150,18 @@ final class AppState {
         authError = nil
         if showSignedOutRoute {
             route = .signedOut
+        }
+    }
+
+    /// AuthSession clears itself on a definitive refresh rejection; mirror that
+    /// into the app state and return to the sign-in screen with the reason.
+    private func handleAuthEvent(_ event: AuthSessionEvent) {
+        switch event {
+        case .authCleared:
+            clearAuthenticatedState(showSignedOutRoute: true)
+            authError = String(localized: "登录已失效，请重新登录。")
+            let runtime = v1Runtime
+            Task { await runtime.closeConnections() }
         }
     }
 
@@ -1283,6 +1397,14 @@ final class AppState {
     }
 
     private func isAuthenticationFailure(_ error: Error) -> Bool {
+        if let error = error as? ControlHTTPError {
+            switch error {
+            case .unauthorized, .forbidden:
+                return true
+            default:
+                return false
+            }
+        }
         guard case let APIClientError.server(status, _) = error else { return false }
         return status == 401 || status == 403
     }
@@ -1410,30 +1532,25 @@ final class AppState {
     private func makeV2Services() -> V2ClientServices? {
         guard
             let serverURL,
-            let accountID = me?.userId,
-            let token = accessToken(),
-            !token.isEmpty
+            let accountID = me?.userId
         else {
             return nil
         }
         let scope = V2ClientScope(serverURL: serverURL, accountID: accountID)
-        if let cachedServices, cachedServices.scope == scope, let provider = cachedServicesTokenProvider {
-            provider.update(token)
+        if let cachedServices, cachedServices.scope == scope {
             return cachedServices
         }
         cancelDashboardUpdates()
         dashboardLoading.untrackedIsLoading = false
         dashboardLoading.isLoading = false
-        cachedServicesTokenProvider?.update(nil)
         cachedServices?.shutdown()
-        let tokenProvider = MutableAuthTokenProvider(token: token)
+        let tokenProvider = AuthSessionTokenProvider(auth: v1Runtime.auth)
         let api = V2APIClient(
             serverURL: serverURL,
             tokenProvider: tokenProvider
         )
-        let services = V2ClientServices(api: api, accountID: accountID)
+        let services = V2ClientServices(api: api, accountID: accountID, auth: v1Runtime.auth)
         cachedServices = services
-        cachedServicesTokenProvider = tokenProvider
         services.dashboardRepository.reconcile = { [weak services] in services?.sessionReads.ingest($0) ?? $0 }
         services.dashboardRepository.onChange = { [weak self, weak services] in
             guard let services else { return }
@@ -1523,20 +1640,6 @@ final class AppState {
             }
         }
         return services
-    }
-
-    private func saveSession(serverURL: URL, token: String) throws {
-        // A failed Keychain write must not replace the saved server or invalidate
-        // the existing session. Commit in-memory/defaults changes only on success.
-        try keychain.saveString(token, account: tokenAccount)
-        cachedToken = token
-        // A re-login with an unchanged profile must still bind the saved profile
-        // to the new credential fingerprint, since `me` will not change.
-        if let me { restoration.save(profile: me, server: serverURL, token: token) }
-        authenticationEpoch = UUID(); accountSyncID = UUID()
-        accountSyncTask?.cancel(); accountSyncTask = nil; isRetryingServerConnection = false
-        restoreConnectionError = nil
-        UserDefaults.standard.set(serverURL.absoluteString, forKey: serverDefaultsKey)
     }
 
     private func currentDeviceName() -> String {

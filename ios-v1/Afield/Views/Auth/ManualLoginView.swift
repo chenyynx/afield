@@ -1,10 +1,11 @@
+import AfieldClientCore
 import SwiftUI
 import UIKit
 
 struct ManualLoginView: View {
     let appState: AppState
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var oauthLogin = OAuthLoginCoordinator()
+    @StateObject private var loginFlow = LoginFlowCoordinator()
     @State private var path: [ServerLoginRoute] = []
     @State private var isClosing = false
     @State private var loginRequest: WebLoginRequest?
@@ -15,7 +16,7 @@ struct ManualLoginView: View {
     /// Bumped on every failure so the same error twice still buzzes once each.
     @State private var errorTick = 0
 
-    static let cloudServer = "https://afield.pipicore.cn"
+    static let cloudServer = "https://afield.pipicore.cn/api/control"
 
     var onDashboardRequested: () -> Void = {}
 
@@ -56,6 +57,14 @@ struct ManualLoginView: View {
                     ) {
                         loginStatus
                     }
+                case let .password(serverURL):
+                    ServerPasswordView(
+                        appState: appState,
+                        loginFlow: loginFlow,
+                        serverURL: serverURL,
+                        onCancel: close,
+                        onSignedIn: { path.append(.success) },
+                    )
                 case .success:
                     AuthResultView(
                         title: String(localized: "Login Success"),
@@ -126,7 +135,7 @@ struct ManualLoginView: View {
 
     private func cancelSignIn() {
         loginRequest = nil
-        oauthLogin.cancel()
+        loginFlow.cancel()
     }
 
     private func close() {
@@ -150,21 +159,33 @@ struct ManualLoginView: View {
         }
         guard isCurrent(request) else { return }
         do {
-            let token = try await oauthLogin.authenticate(serverURL: url)
+            let config = try await appState.loginConfig(for: url)
             guard isCurrent(request) else { return }
-            await appState.completeOAuthLogin(serverURL: url, token: token, showSignedInRoute: false)
-            guard isCurrent(request) else { return }
-            if appState.authError == nil, appState.me != nil { path.append(.success) }
-            else {
-                inlineError = String(localized: "Sign In Failed") + "\n"
-                    + (appState.authError ?? String(localized: "The login could not be completed."))
-                errorTick += 1
+            if config.authMode == "oidc" {
+                // OIDC deployments authenticate directly against the provider with PKCE.
+                do {
+                    try await loginFlow.signInWithOIDC(serverURL: url, appState: appState)
+                    guard isCurrent(request) else { return }
+                    if appState.me != nil { path.append(.success) }
+                    else {
+                        inlineError = String(localized: "Sign In Failed") + "\n"
+                            + (appState.authError ?? String(localized: "The login could not be completed."))
+                        errorTick += 1
+                    }
+                } catch is CancellationError { }
+                catch OAuthLoginError.cancelled {
+                    if isCurrent(request) { statusMessage = OAuthLoginError.cancelled.localizedDescription }
+                } catch {
+                    guard isCurrent(request) else { return }
+                    inlineError = String(localized: "Sign In Failed") + "\n" + error.localizedDescription
+                    errorTick += 1
+                }
+            } else {
+                // Local mode: password sign-in and the browser flow (OAuth provider
+                // when configured, RFC 8628 device flow otherwise) both live here.
+                path.append(.password(url))
             }
-        } catch is CancellationError { }
-        catch OAuthLoginError.cancelled {
-            if isCurrent(request) { statusMessage = OAuthLoginError.cancelled.localizedDescription }
-        }
-        catch {
+        } catch {
             guard isCurrent(request) else { return }
             inlineError = String(localized: "Sign In Failed") + "\n" + error.localizedDescription
             errorTick += 1
@@ -183,7 +204,131 @@ private struct WebLoginRequest {
 
 private enum ServerLoginRoute: Hashable {
     case selfHosted
+    case password(URL)
     case success
+}
+
+private struct ServerPasswordView: View {
+    let appState: AppState
+    let loginFlow: LoginFlowCoordinator
+    let serverURL: URL
+    let onCancel: () -> Void
+    let onSignedIn: () -> Void
+
+    @State private var email = ""
+    @State private var password = ""
+    @State private var isSubmitting = false
+    @State private var errorMessage: String?
+    @State private var task: Task<Void, Never>?
+
+    private var normalizedEmail: String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSubmit: Bool {
+        !isSubmitting && !normalizedEmail.isEmpty && !password.isEmpty
+    }
+
+    var body: some View {
+        AuthScreen(
+            title: String(localized: "Log In"),
+            subtitle: serverURL.absoluteString,
+            onCancel: onCancel,
+        ) {
+            VStack(alignment: .leading, spacing: 16) {
+                UnderlinedTextField(
+                    placeholder: "Email",
+                    text: $email,
+                    keyboardType: .emailAddress,
+                    textContentType: .emailAddress,
+                    submitLabel: .next,
+                )
+                .disabled(isSubmitting)
+
+                SecureField(String(localized: "Password"), text: $password)
+                    .textFieldStyle(.plain)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .textContentType(.password)
+                    .font(.title3)
+                    .padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .bottom) { Divider() }
+                    .submitLabel(.go)
+                    .onSubmit { signInWithPassword() }
+                    .disabled(isSubmitting)
+
+                AuthPrimaryButton(
+                    title: String(localized: "Log In"),
+                    isLoading: isSubmitting,
+                    disabled: !canSubmit,
+                    action: { signInWithPassword() },
+                )
+
+                Button {
+                    signInInBrowser()
+                } label: {
+                    Text(String(localized: "Continue in Browser"))
+                        .font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                }
+                .buttonStyle(.plain)
+                .disabled(isSubmitting)
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Text(String(localized: "The server login opens in a secure web session. You can use password login or any OAuth provider configured on that server."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onDisappear {
+            task?.cancel()
+            task = nil
+            loginFlow.cancel()
+        }
+    }
+
+    private func signInWithPassword() {
+        guard canSubmit else { return }
+        errorMessage = nil
+        isSubmitting = true
+        task = Task {
+            await appState.login(serverURL: serverURL, email: normalizedEmail, password: password)
+            if Task.isCancelled { isSubmitting = false; return }
+            isSubmitting = false
+            if appState.me != nil { onSignedIn() }
+            else { errorMessage = appState.authError ?? String(localized: "The login could not be completed.") }
+        }
+    }
+
+    private func signInInBrowser() {
+        guard !isSubmitting else { return }
+        errorMessage = nil
+        isSubmitting = true
+        task = Task {
+            do {
+                try await loginFlow.signInWithBrowser(serverURL: serverURL, appState: appState)
+                if Task.isCancelled { isSubmitting = false; return }
+                isSubmitting = false
+                if appState.me != nil { onSignedIn() }
+                else { errorMessage = appState.authError ?? String(localized: "The login could not be completed.") }
+            } catch is CancellationError {
+                isSubmitting = false
+            } catch OAuthLoginError.cancelled {
+                isSubmitting = false
+            } catch {
+                isSubmitting = false
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
 }
 
 private struct ServerAddressView<Status: View>: View {
