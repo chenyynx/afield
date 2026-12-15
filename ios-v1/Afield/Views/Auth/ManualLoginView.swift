@@ -42,6 +42,18 @@ struct ManualLoginView: View {
                     }
                     .disabled(isSigningIn)
 
+                    Button {
+                        statusMessage = nil
+                        inlineError = nil
+                        path.append(.passwordServer)
+                    } label: {
+                        Text(String(localized: "Sign in with email and password"))
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isSigningIn)
+
                     loginStatus
                 }
                 .frame(maxWidth: 520)
@@ -51,9 +63,23 @@ struct ManualLoginView: View {
                 switch route {
                 case .selfHosted:
                     ServerAddressView(
+                        subtitle: String(localized: "Enter your server address, then sign in with the server's web login."),
+                        buttonTitle: String(localized: "Continue in Browser"),
+                        footnote: String(localized: "The server login opens in a secure web session. You can use password login or any OAuth provider configured on that server."),
                         isSigningIn: isSigningIn,
                         onCancel: close,
                         onConnect: { startSignIn(server: $0) },
+                    ) {
+                        loginStatus
+                    }
+                case .passwordServer:
+                    ServerAddressView(
+                        subtitle: String(localized: "Enter your server address, then sign in with your email and password."),
+                        buttonTitle: String(localized: "Continue"),
+                        footnote: nil,
+                        isSigningIn: isSigningIn,
+                        onCancel: close,
+                        onConnect: { startSignIn(server: $0, method: .password) },
                     ) {
                         loginStatus
                     }
@@ -126,11 +152,11 @@ struct ManualLoginView: View {
         }
     }
 
-    private func startSignIn(server: String) {
+    private func startSignIn(server: String, method: SignInMethod = .browser) {
         guard loginRequest == nil else { return }
         statusMessage = nil
         inlineError = nil
-        loginRequest = WebLoginRequest(server: server)
+        loginRequest = WebLoginRequest(server: server, method: method)
     }
 
     private func cancelSignIn() {
@@ -161,10 +187,21 @@ struct ManualLoginView: View {
         do {
             let config = try await appState.loginConfig(for: url)
             guard isCurrent(request) else { return }
-            if config.authMode == "oidc" {
-                // OIDC deployments authenticate directly against the provider with PKCE.
+            switch request.method {
+            case .password:
+                guard config.authMode != "oidc" else {
+                    inlineError = String(localized: "Sign In Failed") + "\n"
+                        + String(localized: "This server uses single sign-on and does not support password login.")
+                    errorTick += 1
+                    return
+                }
+                path.append(.password(url))
+            case .browser:
+                // Cloud and self-hosted both default to the browser flow:
+                // direct OIDC PKCE, server OAuth when configured, or the RFC
+                // 8628 device flow (web /claim) when local mode has no OAuth.
                 do {
-                    try await loginFlow.signInWithOIDC(serverURL: url, appState: appState)
+                    try await loginFlow.signInWithBrowser(serverURL: url, appState: appState)
                     guard isCurrent(request) else { return }
                     if appState.me != nil { path.append(.success) }
                     else {
@@ -180,10 +217,6 @@ struct ManualLoginView: View {
                     inlineError = String(localized: "Sign In Failed") + "\n" + error.localizedDescription
                     errorTick += 1
                 }
-            } else {
-                // Local mode: password sign-in and the browser flow (OAuth provider
-                // when configured, RFC 8628 device flow otherwise) both live here.
-                path.append(.password(url))
             }
         } catch {
             guard isCurrent(request) else { return }
@@ -197,13 +230,20 @@ struct ManualLoginView: View {
     }
 }
 
+private enum SignInMethod {
+    case browser
+    case password
+}
+
 private struct WebLoginRequest {
     let id = UUID()
     let server: String
+    let method: SignInMethod
 }
 
 private enum ServerLoginRoute: Hashable {
     case selfHosted
+    case passwordServer
     case password(URL)
     case success
 }
@@ -332,6 +372,9 @@ private struct ServerPasswordView: View {
 }
 
 private struct ServerAddressView<Status: View>: View {
+    let subtitle: String
+    let buttonTitle: String
+    let footnote: String?
     let isSigningIn: Bool
     let onCancel: () -> Void
     let onConnect: (String) -> Void
@@ -341,7 +384,7 @@ private struct ServerAddressView<Status: View>: View {
     var body: some View {
         AuthScreen(
             title: String(localized: "Enter Server"),
-            subtitle: String(localized: "Enter your server address, then sign in with the server's web login."),
+            subtitle: subtitle,
             onCancel: onCancel,
         ) {
             VStack(alignment: .leading, spacing: 16) {
@@ -356,17 +399,19 @@ private struct ServerAddressView<Status: View>: View {
                 .disabled(isSigningIn)
 
                 AuthPrimaryButton(
-                    title: String(localized: "Continue in Browser"),
+                    title: buttonTitle,
                     isLoading: isSigningIn,
                     disabled: !canContinue,
                     action: connect,
                 )
 
                 status
-                Text(String(localized: "The server login opens in a secure web session. You can use password login or any OAuth provider configured on that server."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let footnote {
+                    Text(footnote)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
