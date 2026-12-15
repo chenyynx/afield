@@ -322,6 +322,15 @@
   }
 }
 
+/* Password masking follows the input's text font on iOS WebKit. The CJK
+   webfont's punctuation subset claims U+2022 (•) but can fail to render it
+   on-device, leaving every masked character as a striped fallback box.
+   Keep password bullets on the system font stack instead. */
+input[type="password"] {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Segoe UI", sans-serif;
+}
+
 @utility header-frame {
   width: min(var(--header-width), calc(100% - var(--header-gutter) * 2));
   margin-inline: auto;
