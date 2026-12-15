@@ -44,7 +44,7 @@ struct ProjectSelectionSheet: View {
                             directoryRow(name: directory.name, path: directory.path)
                         }
                         Button(String(localized: "浏览文件系统"), appSymbol: "folder") { showsFiles = true }
-                            .disabled(!canBrowse)
+                            .disabled(!canBrowse || model.connector?.capabilities.readsWorkspaceFiles != true)
                     } else {
                         ForEach(model.availableProjects) { project in
                             Button {

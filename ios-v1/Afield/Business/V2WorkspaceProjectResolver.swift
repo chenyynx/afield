@@ -4,6 +4,7 @@ import Foundation
 /// project API. Selecting a directory never calls this write boundary.
 struct V2WorkspaceProjectResolver {
     let api: V2ProjectAPI
+    var v1: DashboardV1Service? = nil
 
     func resolve(projects: [V2Project], connectorID: String, path: String, deviceOS: String?, validate: () throws -> Void = {}) async throws -> V2Project {
         try validate()
@@ -12,6 +13,15 @@ struct V2WorkspaceProjectResolver {
         }
         if let existing = ProjectWorkspacePath.project(in: projects, connectorID: connectorID, path: path, deviceOS: deviceOS) {
             return existing
+        }
+        if let v1 {
+            try validate()
+            return try await v1.resolveProject(
+                connectorID: connectorID,
+                path: path,
+                deviceOS: deviceOS,
+                sessions: []
+            )
         }
         var current = try await api.list().projects
         for attempt in 0..<3 {

@@ -12,7 +12,6 @@ struct ChatSidebarView: View {
     /// \AppState.isDashboardLoading changed.` in 8 of 11 returns). The
     /// sidebar's own body now owns that subscription.
     @Environment(AppState.self) private var appState
-    let agentSetup: AgentSetupCoordinator?
     let safeAreaInsets: EdgeInsets
     /// The local-database dashboard source; nil falls back to the legacy
     /// AppState projection.
@@ -133,26 +132,6 @@ struct ChatSidebarView: View {
                     )
                 }
 
-                if let setup = agentSetup {
-                    ForEach(setup.requests) { request in
-                        HStack {
-                            if request.ready { AppSymbol("checkmark.circle") }
-                            else if request.error == nil { ProgressView().controlSize(.small) }
-                            VStack(alignment: .leading) {
-                                Text(request.connector.name).font(.subheadline)
-                                Text(request.ready ? String(localized: "设备已连接") : request.error ?? String(localized: "等待设备连接…"))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            Menu {
-                                if request.ready { Button(String(localized: "配置 Agent")) { setup.configure(request.id) } }
-                                if request.error != nil { Button(String(localized: "重试")) { setup.retry(request.id) } }
-                                Button(request.ready ? String(localized: "稍后配置") : String(localized: "停止等待")) { setup.finish(request.id) }
-                            } label: { AppSymbol("anthropicon.dotsHorizontal", size: 15).frame(width: 36, height: 36) }
-                        }.padding(.horizontal, 10).padding(.vertical, 8)
-                    }
-                }
-
                 if !pinned.isEmpty {
                     ChatSidebarSessionSection(
                         title: "Pinned",
@@ -257,9 +236,7 @@ struct ChatSidebarView: View {
         .sheet(isPresented: $showsArchives) {
             if let repository { ArchivedSessionsSheet(repository: repository, library: library, onOpen: onOpenSession, onRestore: onRestoreSession) }
         }
-        .sheet(isPresented: $isShowingPairing, onDismiss: {
-            agentSetup?.pairingFormPresented = false
-        }) {
+        .sheet(isPresented: $isShowingPairing) {
             PairDeviceSheet()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -267,7 +244,6 @@ struct ChatSidebarView: View {
     }
 
     private func startPairing() {
-        agentSetup?.pairingFormPresented = true
         isShowingPairing = true
     }
 

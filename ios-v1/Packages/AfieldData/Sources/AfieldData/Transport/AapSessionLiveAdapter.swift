@@ -154,6 +154,16 @@ public extension AapSnapshotMapper {
     /// reasoning list, so each reasoning item's selection id encodes both
     /// values (`AapSelectionIDCodec`).
     func mapSelectionCatalogs(session: AapSession, scopes: Set<String>? = nil) -> AapMappedSessionCatalogs {
+        mapSelectionCatalogs(runtime: session.agent.id, selections: session.selections, scopes: scopes)
+    }
+
+    /// Maps a raw selection list (for example `aap.v1.Agents/inspect_context`
+    /// before any session exists) into the same v2 catalogs.
+    func mapSelectionCatalogs(
+        runtime: String,
+        selections rawSelections: [AAPSelection],
+        scopes: Set<String>? = nil
+    ) -> AapMappedSessionCatalogs {
         func scopeKey(_ selection: AAPSelection) -> String {
             let role = selection.role.lowercased()
             let id = selection.id.lowercased()
@@ -171,9 +181,9 @@ public extension AapSnapshotMapper {
             return .object(object)
         }
 
-        let modelSelection = session.selections.first { scopeKey($0) == "model" }
-        let effortSelection = session.selections.first { scopeKey($0) == "effort" }
-        let permissionSelection = session.selections.first { scopeKey($0) == "permission" }
+        let modelSelection = rawSelections.first { scopeKey($0) == "model" }
+        let effortSelection = rawSelections.first { scopeKey($0) == "effort" }
+        let permissionSelection = rawSelections.first { scopeKey($0) == "permission" }
         let currentModel = modelSelection?.value?.stringValue
         let currentEffort = effortSelection?.value?.stringValue
         let currentPermission = permissionSelection?.value?.stringValue
@@ -217,7 +227,7 @@ public extension AapSnapshotMapper {
                 )
             }
         }
-        return AapMappedSessionCatalogs(runtime: session.agent.id, models: models, permissions: permissions)
+        return AapMappedSessionCatalogs(runtime: runtime, models: models, permissions: permissions)
     }
 }
 

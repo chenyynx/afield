@@ -163,22 +163,11 @@ struct ChatShellView: View {
         }
         .noticeRouter(.toast, title: String(localized: "Could not update session"),
                       message: sessionActionErrorMessage, dismissTitle: String(localized: "OK"))
-        .sheet(item: agentSetupBinding) { connector in
-            if let services = appState.nativeChatServices {
-                AgentSetupSheet(connector: connector, model: services.agents(on: connector.id)) {
-                    services.agentSetup.finish(connector.id)
-                    Task { await appState.refreshDashboard() }
-                }
-            }
-        }
-        // A second `.sheet` on the same view chain can shadow the agent-setup
-        // sheet; host this one on a zero-size background like the composer's
-        // pickers.
+        // Host the pairing sheet on a zero-size background like the composer's
+        // pickers, so it cannot shadow the root presentation.
         .background {
             Color.clear
-                .sheet(isPresented: $showsPairing, onDismiss: {
-                    appState.nativeChatServices?.agentSetup.pairingFormPresented = false
-                }) {
+                .sheet(isPresented: $showsPairing) {
                     PairDeviceSheet()
                 }
         }
@@ -238,7 +227,6 @@ struct ChatShellView: View {
     private func sidebarContent(safeAreaInsets: EdgeInsets) -> some View {
         let services = appState.nativeChatServices
         return ChatSidebarView(
-            agentSetup: services?.agentSetup,
             safeAreaInsets: safeAreaInsets,
             library: appState.activeDashboardLibrary,
             // The merged tab's list mode is the device page; the drawer
@@ -486,14 +474,6 @@ struct ChatShellView: View {
             get: { appState.sessionActionError },
             set: { if $0 == nil { appState.dismissSessionActionError() } }
         )
-    }
-
-    private var agentSetupBinding: Binding<V2Connector?> {
-        Binding(get: { appState.nativeChatServices?.agentSetup.presentedConnector }, set: { value in
-            if value == nil, let setup = appState.nativeChatServices?.agentSetup, let connector = setup.presentedConnector {
-                setup.finish(connector.id)
-            }
-        })
     }
 
     private var sidebarAccount: ChatSidebarAccount? {
@@ -827,7 +807,6 @@ struct ChatShellView: View {
 
     private func startPairing() {
         ClientDiagnosticsLog.shared.record(kind: "device.pair.open")
-        appState.nativeChatServices?.agentSetup.pairingFormPresented = true
         showsPairing = true
     }
 

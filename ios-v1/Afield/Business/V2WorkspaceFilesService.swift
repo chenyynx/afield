@@ -3,6 +3,9 @@ import Foundation
 struct V2WorkspaceFilesService {
     let connectorAPI: any V2ConnectorAPIProtocol
     let serverURL: URL
+    /// v1 directory listing for home resolution and directory pickers; nil
+    /// keeps the legacy `/api/v2` workspace route for previews/tests.
+    var deviceFiles: DeviceFilesV1Service? = nil
 
     /// Reads one directory from the connector through the server RPC boundary.
     func directory(
@@ -10,6 +13,9 @@ struct V2WorkspaceFilesService {
         root: String,
         path: String
     ) async throws -> V2WorkspaceDirectory {
+        if let deviceFiles {
+            return try await deviceFiles.directory(connectorId: connectorId, root: root, path: path)
+        }
         let response = try await connectorAPI.listWorkspaceFiles(
             connectorId: connectorId,
             request: V2WorkspaceFilesListRequest(root: ProjectWorkspacePath.requestRoot(root, path: path), path: path)

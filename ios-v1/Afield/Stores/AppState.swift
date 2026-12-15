@@ -1413,7 +1413,6 @@ final class AppState {
             NotificationService.shared.appDidBecomeForeground()
         }
         cachedServices?.sessionReads.setActive(!background)
-        cachedServices?.agentSetup.setActive(!background)
         if background {
             accountSyncID = UUID(); accountSyncTask?.cancel(); accountSyncTask = nil; isRetryingServerConnection = false
             if let services = cachedServices {
@@ -1592,8 +1591,6 @@ final class AppState {
             if self.chatSelection == .session(localID) { self.chatSelection = .session(serverID) }
         }
         syncDashboard(services)
-        services.agentSetup.onOnline = { [weak services] connector in services?.dashboardRepository.upsertConnector(connector) }
-        services.agentSetup.setActive(!isInBackground)
         services.sessionReads.setActive(!isInBackground)
         services.sessionReads.onChange = { [weak self, weak services] id in
             guard let self, let services, self.cachedServices === services else { return }
