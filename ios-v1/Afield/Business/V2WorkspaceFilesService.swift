@@ -7,6 +7,10 @@ struct V2WorkspaceFilesService {
     /// keeps the legacy `/api/v2` workspace route for previews/tests.
     var deviceFiles: DeviceFilesV1Service? = nil
 
+    /// True when this service talks to a v1 Device tunnel instead of the
+    /// legacy `/api/v2` workspace routes (preview and file mutations).
+    var usesDeviceFilesV1: Bool { deviceFiles != nil }
+
     /// Reads one directory from the connector through the server RPC boundary.
     func directory(
         connectorId: V2ConnectorID,
@@ -31,6 +35,11 @@ struct V2WorkspaceFilesService {
 
     func readText(connectorId: V2ConnectorID, root: String, path: String, maxBytes: Int = 1_048_576) async throws -> V2WorkspaceTextResponse {
         guard (1...4_194_304).contains(maxBytes) else { throw V2BusinessError.invalidPageSize }
+        if let deviceFiles {
+            return try await deviceFiles.readText(
+                connectorId: connectorId, root: root, path: path, maxBytes: maxBytes
+            )
+        }
         return try await connectorAPI.readWorkspaceText(
             connectorId: connectorId, root: ProjectWorkspacePath.requestRoot(root, path: path),
             request: V2WorkspaceTextRequest(path: path, maxBytes: maxBytes)
@@ -49,6 +58,18 @@ struct V2WorkspaceFilesService {
         skipHidden: Bool = true,
         maxFiles: Int = 20_000
     ) async throws -> V2WorkspaceWalkResult {
+        if let deviceFiles {
+            return try await deviceFiles.walk(
+                connectorId: connectorId,
+                root: root,
+                path: path,
+                extensions: extensions,
+                includeLinks: includeLinks,
+                includeDirs: includeDirs,
+                skipHidden: skipHidden,
+                maxFiles: maxFiles
+            )
+        }
         let response = try await connectorAPI.walkWorkspaceFiles(
             connectorId: connectorId,
             root: ProjectWorkspacePath.requestRoot(root, path: path),
@@ -77,6 +98,12 @@ struct V2WorkspaceFilesService {
         content: String,
         ifMatch: String?
     ) async throws -> V2WorkspaceWriteResult {
+        if let deviceFiles {
+            return try await deviceFiles.writeText(
+                connectorId: connectorId, root: root, path: path,
+                content: content, ifMatch: ifMatch
+            )
+        }
         let response = try await connectorAPI.writeWorkspaceText(
             connectorId: connectorId,
             root: ProjectWorkspacePath.requestRoot(root, path: path),
@@ -96,6 +123,11 @@ struct V2WorkspaceFilesService {
         root: String,
         path: String
     ) async throws -> V2WorkspacePathResult {
+        if let deviceFiles {
+            return try await deviceFiles.makeDirectory(
+                connectorId: connectorId, root: root, path: path
+            )
+        }
         let response = try await connectorAPI.makeWorkspaceDirectory(
             connectorId: connectorId,
             root: ProjectWorkspacePath.requestRoot(root, path: path),
@@ -116,6 +148,11 @@ struct V2WorkspaceFilesService {
         path: String,
         destination: String
     ) async throws -> V2WorkspacePathResult {
+        if let deviceFiles {
+            return try await deviceFiles.move(
+                connectorId: connectorId, root: root, path: path, destination: destination
+            )
+        }
         let response = try await connectorAPI.moveWorkspaceFile(
             connectorId: connectorId,
             root: ProjectWorkspacePath.requestRoot(root, path: path),
@@ -135,6 +172,11 @@ struct V2WorkspaceFilesService {
         root: String,
         path: String
     ) async throws -> V2WorkspacePathResult {
+        if let deviceFiles {
+            return try await deviceFiles.trash(
+                connectorId: connectorId, root: root, path: path
+            )
+        }
         let response = try await connectorAPI.trashWorkspaceFile(
             connectorId: connectorId,
             root: ProjectWorkspacePath.requestRoot(root, path: path),
@@ -156,6 +198,11 @@ struct V2WorkspaceFilesService {
         root: String,
         path: String
     ) async throws -> V2WorkspacePathResult {
+        if let deviceFiles {
+            return try await deviceFiles.delete(
+                connectorId: connectorId, root: root, path: path
+            )
+        }
         let response = try await connectorAPI.deleteWorkspaceFile(
             connectorId: connectorId,
             root: ProjectWorkspacePath.requestRoot(root, path: path),
@@ -180,6 +227,12 @@ struct V2WorkspaceFilesService {
         eof: Bool,
         overwrite: Bool
     ) async throws -> V2WorkspaceUploadResult {
+        if let deviceFiles {
+            return try await deviceFiles.upload(
+                connectorId: connectorId, root: root, path: path,
+                offset: offset, dataBase64: dataBase64, eof: eof, overwrite: overwrite
+            )
+        }
         let response = try await connectorAPI.uploadWorkspaceFile(
             connectorId: connectorId,
             root: ProjectWorkspacePath.requestRoot(root, path: path),
@@ -204,6 +257,11 @@ struct V2WorkspaceFilesService {
     /// text files. The size-limited Web text preview is never used as a download.
     func download(connectorId: V2ConnectorID, root: String, entry: V2WorkspaceEntry) async throws -> WorkspaceDownloadedFile {
         guard entry.isFile else { throw V2BusinessError.workspaceEntryNotPreviewable }
+        if let deviceFiles {
+            return try await deviceFiles.download(
+                connectorId: connectorId, root: root, fileName: entry.name, path: entry.path
+            )
+        }
         return try await connectorAPI.downloadWorkspaceFile(
             connectorId: connectorId, root: ProjectWorkspacePath.requestRoot(root, path: entry.path), path: entry.path)
     }

@@ -9,17 +9,21 @@ struct V2AttachmentService {
     /// AAP bridge for v1 uploads (`save_attachment` / Drive transfer); nil
     /// keeps the legacy `/api/v2` upload path intact.
     let aap: AapSessionService?
+    /// v1 device file reads for attachment originals stored by device path.
+    let deviceFiles: DeviceFilesV1Service?
 
     /// `transport` defaults to nil so the existing JSON-only call sites and
     /// their stubs keep compiling unchanged; `downloadFile` requires it.
     init(
         attachmentAPI: any V2AttachmentAPIProtocol,
         transport: (any HTTPTransport)? = nil,
-        aap: AapSessionService? = nil
+        aap: AapSessionService? = nil,
+        deviceFiles: DeviceFilesV1Service? = nil
     ) {
         self.attachmentAPI = attachmentAPI
         self.transport = transport
         self.aap = aap
+        self.deviceFiles = deviceFiles
     }
 
     /// Uploads user-selected bytes to the server's session-scoped attachment store.
@@ -58,6 +62,10 @@ struct V2AttachmentService {
     }
 
     func download(sessionId: V2SessionID, fileId: V2AttachmentID) async throws -> Data {
+        if let aap, let deviceFiles, !fileId.isEmpty,
+           let deviceID = await aap.connectorID(for: sessionId) {
+            return try await deviceFiles.downloadData(connectorId: deviceID, path: fileId)
+        }
         let response = try await attachmentAPI.download(sessionId: sessionId, fileId: fileId)
         guard let data = Data(base64Encoded: response.contentBase64) else {
             throw HTTPError.decoding(message: String(localized: "The attachment content is not valid Base64 data."))

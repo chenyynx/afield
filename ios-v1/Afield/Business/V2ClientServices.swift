@@ -133,10 +133,12 @@ final class V2ClientServices {
             aap: aapSessionService
         )
         sessionCreation = V2SessionCreationService(sessionAPI: api.sessions, aap: aapSessionService)
+        let deviceFiles = DeviceFilesV1Service(runtime: runtime)
         attachments = V2AttachmentService(
             attachmentAPI: api.attachments,
             transport: api.transport,
-            aap: aapSessionService
+            aap: aapSessionService,
+            deviceFiles: deviceFiles
         )
         attachmentImageLoader = AttachmentImageLoader(cache: attachmentImageCache, service: attachments)
         interactions = V2RuntimeInteractionService(runtimeAPI: api.runtime, aap: aapSessionService)
@@ -157,7 +159,7 @@ final class V2ClientServices {
         let workspaceFilesService = V2WorkspaceFilesService(
             connectorAPI: api.connectors,
             serverURL: api.serverURL,
-            deviceFiles: DeviceFilesV1Service(runtime: runtime)
+            deviceFiles: deviceFiles
         )
         workspaceFiles = workspaceFilesService
         wikiRealtime = api.realtime

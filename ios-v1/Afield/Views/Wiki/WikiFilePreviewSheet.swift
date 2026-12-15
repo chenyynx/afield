@@ -207,7 +207,7 @@ struct WikiFilePreviewSheet: View {
 
 /// Pinch to zoom (1×–6×), drag when zoomed, double-tap to reset. Kept local so
 /// the image surface does not depend on the Web preview page being reachable.
-private struct WikiZoomableImage: View {
+struct WikiZoomableImage: View {
     let image: UIImage
 
     @State private var scale: CGFloat = 1

@@ -26054,6 +26054,23 @@
         }
       }
     },
+    "The file could not be downloaded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file could not be downloaded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件下载失败。"
+          }
+        }
+      }
+    },
     "The file could not be written." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -53,18 +53,28 @@ public struct ControlPlaneDeviceSource: ControlDeviceSource {
 /// server message in `.message` that `localizedDescription` does not expose.
 public struct ControlDeviceError: Error, LocalizedError, Sendable, Equatable {
     public let message: String
+    /// MeshCall protocol/application error code when the failure came from RPC.
+    public let code: String?
+    /// MeshCall `details.reason` (for example `stale` or `already_exists`) when present.
+    public let reason: String?
 
     public init(message: String) {
         self.message = message
+        self.code = nil
+        self.reason = nil
     }
 
     public init(_ error: any Error) {
         if let mesh = error as? MeshCallError {
             let trimmed = mesh.message.trimmingCharacters(in: .whitespacesAndNewlines)
             self.message = trimmed.isEmpty ? String(localized: "The server rejected the request.") : trimmed
+            self.code = mesh.code.rawValue
+            self.reason = mesh.reason
         } else {
             let trimmed = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
             self.message = trimmed.isEmpty ? String(localized: "The server rejected the request.") : trimmed
+            self.code = nil
+            self.reason = nil
         }
     }
 
