@@ -307,4 +307,22 @@ struct LocalCacheTests {
         #expect(await cache.sessionSlice(deviceID: "dev-a") == nil)
         #expect(!FileManager.default.fileExists(atPath: directory.path))
     }
+
+    @Test("Delete by key removes only the named snapshots")
+    func deleteConversationSnapshotsByKey() async throws {
+        let directory = temporaryCacheDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = LocalCache(directory: directory)
+
+        await cache.saveConversationSnapshot(makeCachedSnapshot(deviceID: "dev-a", sessionID: "s1", savedAt: 1_000))
+        await cache.saveConversationSnapshot(makeCachedSnapshot(deviceID: "dev-a", sessionID: "s2", savedAt: 2_000))
+        await cache.saveConversationSnapshot(makeCachedSnapshot(deviceID: "dev-b", sessionID: "s1", savedAt: 3_000))
+
+        let key = LocalCache.conversationSnapshotKey(deviceID: "dev-a", sessionID: "s1")
+        await cache.deleteConversationSnapshots(keys: [key, "missing::key"])
+        #expect(await cache.conversationSnapshotKeys() == ["dev-a::s2", "dev-b::s1"])
+
+        await cache.deleteConversationSnapshots(keys: [])
+        #expect(await cache.conversationSnapshotUsage().count == 2)
+    }
 }

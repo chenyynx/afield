@@ -430,6 +430,11 @@ public struct AapWatchEvent: Codable, Sendable, Hashable {
     public var interactions: [AapInteraction]?
     public var slot: AapSlotSummary?
     public var slotID: String?
+    /// Raw `snapshot` JSON from a wire `snapshot` frame, kept so the offline
+    /// cache can store exactly what the connector sent instead of a re-encoding
+    /// that drops fields this DTO version does not model. Not part of the wire
+    /// encoding; nil when an event was constructed without a raw frame.
+    public var rawSnapshotJSON: JSONValue? = nil
 
     enum CodingKeys: String, CodingKey {
         case type, snapshot, session, load, epoch, turn, item, queued, interactions, slot
