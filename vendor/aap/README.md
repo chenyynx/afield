@@ -14,7 +14,7 @@ change behavior there, then re-vendor. Do not edit the tarballs by hand.
 | `afield-aap-0.1.0.tgz` | `00b95e3` | `packages/aap-ts` |
 | `afield-aap-adapter-acp-0.1.0.tgz` | `00b95e3` | `adapters/acp` |
 | `afield-aap-adapter-agy-0.1.0.tgz` | `00b95e3` | `adapters/agy` |
-| `afield-aap-adapter-claude-0.1.0.tgz` | `00b95e3` | `adapters/claude` |
+| `afield-aap-adapter-claude-0.1.0.tgz` | `8b314f0` | `adapters/claude` |
 | `afield-aap-adapter-codex-0.1.0.tgz` | `00b95e3` | `adapters/codex` |
 
 SHA-256 of the files:
@@ -23,7 +23,7 @@ SHA-256 of the files:
 f00faf4ddbc7a3fde743e53eadfe6f6405fdfe47b9292de0b27f2c842a074697  afield-aap-0.1.0.tgz
 24f68451f1eab6a111319797093b22759701f9806a19e6f3304d2a81e259aacc  afield-aap-adapter-acp-0.1.0.tgz
 a2f35a9f8afc9e0813722233af21bfc1605f6734feaca99dcebbf66f2a491dc2  afield-aap-adapter-agy-0.1.0.tgz
-a9c746ab12563beb59581215fd60c0ab6bab58b10dc66da98fa973190226bf70  afield-aap-adapter-claude-0.1.0.tgz
+2a6fcba045a2a859656495b4320fa397e107a84334aac0d8079cd8a4afff4406  afield-aap-adapter-claude-0.1.0.tgz
 b7337eba4684aa75ca10c59fc7600f18ea66b3e642eb11b616e72ab4c85f67b4  afield-aap-adapter-codex-0.1.0.tgz
 ```
 
