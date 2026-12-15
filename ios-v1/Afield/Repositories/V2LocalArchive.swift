@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated struct V2DashboardArchive: Codable {
     struct Page: Codable { let scope: V2SessionListScope; let info: V2SessionPageInfo }

@@ -1,5 +1,6 @@
 import AfieldClientCore
 import Foundation
+import AfieldData
 
 struct V2DeviceManagementService {
     let connectorAPI: any V2ConnectorAPIProtocol

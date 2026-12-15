@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 struct V2SessionDetailService {
     let sessionAPI: any V2SessionAPIProtocol

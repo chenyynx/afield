@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// The official Code page's compaction labels
 /// (`EVIDENCE/round31-compaction-ui.md` §4–§5). The settled divider carries

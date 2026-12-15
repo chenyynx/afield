@@ -2,6 +2,7 @@
 import SwiftUI
 import Textual
 import UIKit
+import AfieldData
 
 /// Builds the UIKit view for one block and returns the height it was laid out
 /// at. Callers install the height as a required constraint, so the view, the

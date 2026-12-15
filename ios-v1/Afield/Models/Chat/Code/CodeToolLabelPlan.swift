@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 // The collapsed tool row's label, runtime-neutral.
 //

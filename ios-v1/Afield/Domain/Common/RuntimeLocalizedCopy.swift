@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// Only explicit protocol translation keys are looked up. Agent/user prose,
 /// model names, paths and opaque action/selection IDs remain unchanged.

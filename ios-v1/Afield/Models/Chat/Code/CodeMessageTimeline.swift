@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 // The Code page's row model: one official `DisplayMessage`-shaped row, made of
 // the row's thinking run, its body, and its collapsed tool span.

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import AfieldData
 
 struct ChatTimelineGroup: Identifiable, Equatable {
     // `.agents` no longer reaches the main timeline since L2.1 (the grouping

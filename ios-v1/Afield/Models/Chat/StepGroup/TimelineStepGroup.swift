@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 // The chat profile's step model.
 //

@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated protocol HTTPTransport {
     func send<Body: Encodable, Response: Decodable>(_ request: HTTPRequest<Body, Response>) async throws -> Response

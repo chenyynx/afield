@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import AfieldData
 
 /// Shared by device management and the post-pairing sheet. Types describe what
 /// can be added; instances describe what actually exists on the device.

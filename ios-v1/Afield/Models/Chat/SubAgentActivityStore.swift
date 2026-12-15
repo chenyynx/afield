@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import AfieldData
 
 /// C3: the SubAgent panel's activity source for a main-only window.
 ///

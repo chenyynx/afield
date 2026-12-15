@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated enum HTTPError: LocalizedError {
     case invalidRequestURL(path: String)

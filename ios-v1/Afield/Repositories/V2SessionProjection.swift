@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// One row's merge result on the live path: inserted (a genuinely new arrival)
 /// versus supersede-replaced (a streamed update of an existing row).

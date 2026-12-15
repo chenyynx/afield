@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated enum V2TimelineMode: String {
     case latest

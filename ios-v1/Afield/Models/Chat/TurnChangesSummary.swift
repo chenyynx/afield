@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// One-line kill switch for the composer band and its Changes sheet. The
 /// connector keeps publishing `lineStat` (harmless, ignored by non-readers);

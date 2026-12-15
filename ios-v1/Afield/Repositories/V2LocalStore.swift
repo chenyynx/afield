@@ -1,5 +1,6 @@
 import Foundation
 import os
+import AfieldData
 
 /// What a local archive says about the runtime state a cold open would need.
 nonisolated enum V2SavedOpenState {

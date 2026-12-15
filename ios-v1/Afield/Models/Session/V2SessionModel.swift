@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import AfieldData
 
 #if AFIELD_TIMELINE_PROBE
 /// Probe-only view of the timeline window's coherence. Production UI never

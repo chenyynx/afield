@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// The per-row JSON probes the timeline adapter runs over the whole window on
 /// every refresh, computed once per row version.

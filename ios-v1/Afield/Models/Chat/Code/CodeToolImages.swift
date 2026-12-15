@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import AfieldData
 
 // Inline images inside a tool result.
 //

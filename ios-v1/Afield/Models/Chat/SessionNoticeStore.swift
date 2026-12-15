@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import AfieldData
 
 @MainActor @Observable
 final class SessionNoticeModel: Identifiable {

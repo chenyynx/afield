@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// Slash-command rules shared with Web and Desktop
 /// (web-next/src/components/session/runtime-command-model.ts). Only drafts

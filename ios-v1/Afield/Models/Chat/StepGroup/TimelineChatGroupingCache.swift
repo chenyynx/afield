@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// Incremental front end for `TimelineChatGrouping.units`.
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 struct TimelineTurnAction: Equatable {
     let replies: [ChatTimelineRowModel]

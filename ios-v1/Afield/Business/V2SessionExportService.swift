@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 extension V2SessionDetailService {
     /// Explicit export reads independently of the visible history window. A

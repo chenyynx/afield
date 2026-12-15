@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// One question/answer row of the official answered card
 /// (`QuestionAnsweredPair{question, answer?}` — the answer is optional because

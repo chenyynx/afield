@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 /// Generic action forms cover native scalar fields, nested objects and enum
 /// arrays. The standardized inputRequest component owns its richer question UI.

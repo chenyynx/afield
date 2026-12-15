@@ -1,4 +1,5 @@
 import Foundation
+import AfieldData
 
 nonisolated struct V2RuntimeConfigSchema: Hashable {
     let fields: [V2RuntimeConfigField]
