@@ -265,8 +265,11 @@ public actor ControlDeviceDirectory {
     }
 
     private func retryDelay(_ attempt: Int) -> Duration {
-        let multiplier = 1 << min(attempt, 4)
-        return min(retry.initialDelay * multiplier, retry.maximumDelay)
+        var delay = retry.initialDelay
+        for _ in 0..<min(attempt, 4) {
+            delay = min(delay + delay, retry.maximumDelay)
+        }
+        return min(delay, retry.maximumDelay)
     }
 
     private func runLoop(id: UUID) async {

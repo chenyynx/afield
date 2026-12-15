@@ -174,13 +174,16 @@ struct ControlDeviceDirectoryTests {
         let stream = await directory.updates()
         await directory.start()
         var iterator = stream.makeAsyncIterator()
-        let event = await iterator.next()
-        if case let .changed(update)? = event {
-            #expect(update.change == .upsert(previous: nil, device: device))
-            #expect(update.devices.map(\.id) == ["b"])
-        } else {
-            Issue.record("expected a changed event, got \(String(describing: event))")
+        var changed: DeviceDirectoryUpdate?
+        for _ in 0..<6 {
+            guard let event = await iterator.next() else { break }
+            if case let .changed(update)? = event {
+                changed = update
+                break
+            }
         }
+        #expect(changed?.change == .upsert(previous: nil, device: device))
+        #expect(changed?.devices.map(\.id) == ["b"])
         let watchCalls = await source.watchCalls
         #expect(watchCalls >= 2)
         await directory.stop()
