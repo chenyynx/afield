@@ -1288,7 +1288,7 @@ final class V2SessionRepository {
             excludesAgentChildren: entry.projection?.data.windowExcludesAgentChildren ?? false,
             deferredActivity: entry.projection?.data.windowDeferredActivity)
         entry.projection?.applyLatest(page, hasNewerAfterApply: !localIsCurrent)
-        entry.projection?.setLocalOlderAvailable(local.hasMore)
+        entry.projection?.setLocalOlderAvailable(storedPage != nil ? local.hasMore : false)
         emit(entry)
         if !localIsCurrent {
             startLatestReconcile(entry, limit: limit, version: version)
