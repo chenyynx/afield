@@ -69,7 +69,7 @@ public struct DeviceLogEntry: Codable, Sendable, Hashable, Identifiable {
             level: entry.level,
             source: entry.source,
             message: entry.message,
-            fields: entry.fields
+            fields: entry.fields?.mapValues { JSONValue(mesh: $0) }
         )
     }
 
