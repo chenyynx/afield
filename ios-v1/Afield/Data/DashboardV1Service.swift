@@ -4,9 +4,14 @@ import Foundation
 import MeshCall
 
 /// Full dashboard rows emitted by the v1 session/project store.
+/// `authoritative*DeviceIDs` names the devices whose rows were actually
+/// loaded (live refresh/watch or seeded cache); other devices must keep the
+/// repository's held rows instead of being treated as deleted.
 nonisolated struct DashboardV1Snapshot: Sendable, Equatable {
     let projects: [V2Project]
     let sessions: [V2SessionMeta]
+    let authoritativeSessionDeviceIDs: Set<String>
+    let authoritativeProjectDeviceIDs: Set<String>
 }
 
 /// v1 dashboard read/write bridge: direct device-tunnel sessions + projects,
@@ -185,8 +190,12 @@ actor DashboardV1Service {
         startWatchersIfAttached()
         if !deviceOrder.isEmpty {
             let snapshot = currentSnapshot()
-            lastEmitted = snapshot
-            captured.yield(snapshot)
+            if !snapshot.authoritativeSessionDeviceIDs.isEmpty
+                || !snapshot.authoritativeProjectDeviceIDs.isEmpty
+            {
+                lastEmitted = snapshot
+                captured.yield(snapshot)
+            }
         }
         return stream
     }
@@ -392,6 +401,8 @@ actor DashboardV1Service {
     private func currentSnapshot() -> DashboardV1Snapshot {
         var projects: [V2Project] = []
         var sessions: [V2SessionMeta] = []
+        var authoritativeSessions: Set<String> = []
+        var authoritativeProjects: Set<String> = []
         for id in deviceOrder {
             guard let connector = connectorsByID[id] else { continue }
             let mapped = cache.mapped(
@@ -400,6 +411,8 @@ actor DashboardV1Service {
                 accountID: accountID,
                 deviceOS: connector.deviceOs
             )
+            let hasProjectAuthority = freshProjects.contains(id) || staleProjects[id] != nil
+            if hasProjectAuthority { authoritativeProjects.insert(id) }
             if freshProjects.contains(id) {
                 projects.append(contentsOf: mapped.projects)
             } else if let stale = staleProjects[id] {
@@ -407,6 +420,10 @@ actor DashboardV1Service {
             } else {
                 projects.append(contentsOf: mapped.projects)
             }
+            let hasSessionAuthority = freshSessions.contains(id)
+                || staleSessions[id] != nil
+                || cache.hasSlice(deviceID: id)
+            if hasSessionAuthority { authoritativeSessions.insert(id) }
             if freshSessions.contains(id) {
                 sessions.append(contentsOf: mapped.sessions)
             } else if let stale = staleSessions[id] {
@@ -419,12 +436,25 @@ actor DashboardV1Service {
                 sessions.append(contentsOf: mapped.sessions)
             }
         }
-        return DashboardV1Snapshot(projects: projects, sessions: sessions)
+        return DashboardV1Snapshot(
+            projects: projects,
+            sessions: sessions,
+            authoritativeSessionDeviceIDs: authoritativeSessions,
+            authoritativeProjectDeviceIDs: authoritativeProjects
+        )
     }
 
     private func emitSnapshot() {
         guard let continuation else { return }
         let snapshot = currentSnapshot()
+        // No device has loaded data yet: an empty snapshot here would wipe
+        // the rows restored from the dashboard cache. Wait for a watch frame
+        // or refresh result to make at least one device authoritative.
+        if snapshot.authoritativeSessionDeviceIDs.isEmpty
+            && snapshot.authoritativeProjectDeviceIDs.isEmpty
+        {
+            return
+        }
         if snapshot == lastEmitted { return }
         lastEmitted = snapshot
         continuation.yield(snapshot)
