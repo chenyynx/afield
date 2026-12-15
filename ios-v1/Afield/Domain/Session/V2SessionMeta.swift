@@ -120,7 +120,7 @@ nonisolated struct V2SessionCreateAndStartRequest: Encodable, Hashable {
     }
 }
 
-nonisolated struct V2SessionCreateResponse: Decodable, Hashable {
+nonisolated struct V2SessionCreateResponse: Decodable, Hashable, Sendable {
     let session: V2SessionMeta
     var attachments: [V2CreatedAttachment]? = nil
     let connectorResult: JSONValue?

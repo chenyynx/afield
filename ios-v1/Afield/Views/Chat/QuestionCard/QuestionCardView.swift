@@ -58,7 +58,15 @@ struct QuestionCardView: View {
         item.notice.actions.first { $0.id == item.form?.actionID }
     }
     private var cancelAction: V2RuntimeNoticeAction? {
-        item.notice.actions.first { $0.id == "cancel" }
+        if let cancel = item.notice.actions.first(where: { $0.id == "cancel" }) { return cancel }
+        // AAP interactions carry the dismissal button under protocol action
+        // ids such as `decline`/`skip`; accept those as the whole-request
+        // cancel affordance without hardcoding an agent.
+        return item.notice.actions.first { action in
+            action.id != item.form?.actionID
+                && action.input.uiSchema?["component"]?.stringValue == nil
+                && ["decline", "skip"].contains(action.id)
+        }
     }
     private var isSubmitting: Bool { submitAction.map(item.isSending) ?? false }
     /// True while the notice cannot take a response (expired, another writer,

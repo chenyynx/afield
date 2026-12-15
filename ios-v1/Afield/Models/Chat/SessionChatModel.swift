@@ -706,7 +706,15 @@ final class SessionChatModel {
     }
 
     private var currentSelections: [V2RuntimeSelectionScope: V2SelectionID] {
-        (session.runtime.state?.selections ?? [:]).compactMapValues { $0 }
+        var result = (session.runtime.state?.selections ?? [:]).compactMapValues { $0 }
+        // AAP keeps model and effort as separate selections; the settings
+        // catalog carries effort inside the model's reasoning selection id, so
+        // compose the same value here for comparisons and lookups.
+        if let model = result[.model], let effort = result[.effort],
+           AapSelectionIDCodec.decode(model)?.effort == nil {
+            result[.model] = AapSelectionIDCodec.encode(model: model, effort: effort)
+        }
+        return result
     }
 
     /// Applies the sheet's selections. A model switch is "stop and switch"

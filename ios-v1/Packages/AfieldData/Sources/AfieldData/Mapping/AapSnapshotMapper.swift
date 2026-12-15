@@ -243,8 +243,14 @@ public struct AapSnapshotMapper: Sendable {
     }
 
     public func mapSelections(_ session: AapSession) -> [V2RuntimeSelectionScope: V2SelectionID?] {
+        mapSelections(session.selections)
+    }
+
+    /// Maps a raw selection list (for example the answer of `set_selections`,
+    /// which is not wrapped in a full `AapSession`).
+    public func mapSelections(_ selections: [AAPSelection]) -> [V2RuntimeSelectionScope: V2SelectionID?] {
         var result: [V2RuntimeSelectionScope: V2SelectionID?] = [:]
-        for selection in session.selections {
+        for selection in selections {
             let scope = V2RuntimeSelectionScope(rawValue: selectionScopeKey(selection))
             if let value = selection.value?.stringValue {
                 result[scope] = .some(value)

@@ -1,3 +1,4 @@
+import AfieldClientCore
 import Foundation
 import AfieldData
 
@@ -214,6 +215,15 @@ struct V2SessionDetailService {
         if normalizedContent.isEmpty, attachmentIds.isEmpty {
             throw V2BusinessError.emptyMessage
         }
+        if let aap {
+            return try await aap.sendMessage(
+                sessionID: sessionId,
+                content: normalizedContent,
+                attachmentIDs: attachmentIds,
+                clientMessageID: clientMessageId,
+                delivery: .auto
+            )
+        }
         return try await runtimeAPI.sendMessage(
             sessionId: sessionId,
             request: V2RuntimeMessageSendRequest(
@@ -235,6 +245,15 @@ struct V2SessionDetailService {
         if normalizedContent.isEmpty, attachmentIds.isEmpty {
             throw V2BusinessError.emptyMessage
         }
+        if let aap {
+            return try await aap.sendMessage(
+                sessionID: sessionId,
+                content: normalizedContent,
+                attachmentIDs: attachmentIds,
+                clientMessageID: clientMessageId,
+                delivery: .steer
+            )
+        }
         return try await runtimeAPI.steer(
             sessionId: sessionId,
             request: V2RuntimeSteerRequest(
@@ -246,14 +265,20 @@ struct V2SessionDetailService {
     }
 
     func interrupt(sessionId: V2SessionID, preserveBackground: Bool = false) async throws -> V2RuntimeActionResponse {
-        try await runtimeAPI.interrupt(sessionId: sessionId, preserveBackground: preserveBackground).requireSuccess()
+        if let aap {
+            return try await aap.interrupt(sessionID: sessionId)
+        }
+        return try await runtimeAPI.interrupt(sessionId: sessionId, preserveBackground: preserveBackground).requireSuccess()
     }
 
     /// Stops one SubAgent task (§A3). The result's `stopped` flag is not an
     /// error path: an unknown task id is a fact (the card converges from its
     /// own events), not a failure to surface.
     func stopSubagent(sessionId: V2SessionID, taskId: String) async throws -> V2RuntimeActionResponse {
-        try await runtimeAPI.stopSubagent(sessionId: sessionId, taskId: taskId).requireSuccess()
+        if let aap {
+            return try await aap.stopSubagent(sessionID: sessionId, taskID: taskId)
+        }
+        return try await runtimeAPI.stopSubagent(sessionId: sessionId, taskId: taskId).requireSuccess()
     }
 
     func updateSelection(
@@ -261,6 +286,13 @@ struct V2SessionDetailService {
         scope: V2RuntimeSelectionScope,
         selectionId: V2SelectionID?
     ) async throws -> V2RuntimeState? {
+        if let aap {
+            return try await aap.setSelection(
+                sessionID: sessionId,
+                scope: scope,
+                selectionID: selectionId
+            )
+        }
         let response = try await runtimeAPI.updateSelections(
             sessionId: sessionId,
             request: V2RuntimeSelectionUpdateRequest(selections: [scope: selectionId])
@@ -295,11 +327,65 @@ struct V2SessionDetailService {
     }
 
     func setTakeover(sessionId: V2SessionID, enabled: Bool) async throws -> V2SessionMeta {
-        try await sessionAPI.setTakeover(sessionId: sessionId, enabled: enabled).session
+        if aap != nil {
+            throw V2ClientFailure(kind: .rejected, message: String(localized: "此会话不支持接管切换。"))
+        }
+        return try await sessionAPI.setTakeover(sessionId: sessionId, enabled: enabled).session
     }
 
     func sync(sessionId: V2SessionID) async throws -> V2RuntimeActionResponse {
-        try await sessionAPI.sync(sessionId: sessionId).requireSuccess()
+        if let aap {
+            _ = try await aap.loadSnapshot(sessionID: sessionId)
+            return V2RuntimeActionResponse(ok: true, result: nil, error: nil)
+        }
+        return try await sessionAPI.sync(sessionId: sessionId).requireSuccess()
+    }
+
+    func cancelQueued(sessionId: V2SessionID, queueID: String) async throws {
+        guard let aap else {
+            throw V2ClientFailure(kind: .rejected, message: String(localized: "此会话不支持取消排队消息。"))
+        }
+        try await aap.cancelQueued(sessionID: sessionId, queueID: queueID)
+    }
+
+    func promoteQueued(
+        sessionId: V2SessionID,
+        queueID: String,
+        mode: AapPromoteMode
+    ) async throws -> AAPSendResult {
+        guard let aap else {
+            throw V2ClientFailure(kind: .rejected, message: String(localized: "此会话不支持提前发送排队消息。"))
+        }
+        return try await aap.promoteQueued(sessionID: sessionId, queueID: queueID, mode: mode)
+    }
+
+    func rename(sessionId: V2SessionID, title: String) async throws -> V2SessionMeta {
+        guard let aap else {
+            throw V2ClientFailure(kind: .rejected, message: String(localized: "此会话不支持重命名。"))
+        }
+        return try await aap.renameSession(sessionID: sessionId, title: title)
+    }
+
+    func fork(
+        sessionId: V2SessionID,
+        uptoTurnID: String? = nil,
+        title: String? = nil
+    ) async throws -> V2SessionMeta {
+        guard let aap else {
+            throw V2ClientFailure(kind: .rejected, message: String(localized: "此会话不支持创建分支。"))
+        }
+        return try await aap.forkSession(sessionID: sessionId, uptoTurnID: uptoTurnID, title: title)
+    }
+
+    func rewind(
+        sessionId: V2SessionID,
+        afterTurnID: String?,
+        mode: AapRewindMode? = nil
+    ) async throws -> String {
+        guard let aap else {
+            throw V2ClientFailure(kind: .rejected, message: String(localized: "此会话不支持回退。"))
+        }
+        return try await aap.rewindSession(sessionID: sessionId, afterTurnID: afterTurnID, mode: mode)
     }
 
     /// Recovery replays durable data only. Refresh ephemeral runtime facts separately.

@@ -153,7 +153,7 @@ public extension AapSnapshotMapper {
     /// separate selections; the v2 UI carries effort inside each model's
     /// reasoning list, so each reasoning item's selection id encodes both
     /// values (`AapSelectionIDCodec`).
-    func mapCatalogs(session: AapSession, scopes: Set<String>? = nil) -> AapMappedSessionCatalogs {
+    func mapSelectionCatalogs(session: AapSession, scopes: Set<String>? = nil) -> AapMappedSessionCatalogs {
         func scopeKey(_ selection: AAPSelection) -> String {
             let role = selection.role.lowercased()
             let id = selection.id.lowercased()
@@ -243,6 +243,22 @@ public struct AapSessionLiveAdapter: Sendable {
     public var session: AapSession? { state?.session }
     public var epoch: String? { state?.epoch }
     public var snapshot: AapSnapshot? { state?.snapshot }
+
+    /// Replaces the cached session summary (rename / selection write answers
+    /// arrive before the next watch `session_upsert`).
+    public mutating func updateSession(_ session: AapSession) {
+        guard let current = state else { return }
+        var snapshot = current.snapshot
+        snapshot.session = session
+        state = AapSessionViewState(snapshot: snapshot)
+    }
+
+    public mutating func updateSelections(_ selections: [AAPSelection]) {
+        guard let current = state else { return }
+        var session = current.session
+        session.selections = selections
+        updateSession(session)
+    }
 
     public func currentMeta(context: AapMappingContext) -> V2SessionMeta? {
         guard let state else { return nil }

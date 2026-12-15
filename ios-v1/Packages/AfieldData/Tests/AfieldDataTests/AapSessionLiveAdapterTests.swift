@@ -1,4 +1,6 @@
+import AfieldClientCore
 import Foundation
+import MeshCall
 import Testing
 @testable import AfieldData
 
@@ -22,7 +24,7 @@ import Testing
         #expect(adapter.session?.id == snapshot.session.id)
         #expect(adapter.snapshot == snapshot)
 
-        let catalogs = mapper.mapCatalogs(session: snapshot.session)
+        let catalogs = mapper.mapSelectionCatalogs(session: snapshot.session)
         #expect(catalogs.runtime == "claude")
         let model = try #require(catalogs.models.first { $0.id == "wb/deepseek-v4.1-flash" })
         #expect(model.isDefault)
@@ -35,12 +37,39 @@ import Testing
         #expect(AapSelectionIDCodec.decode("") == nil)
         #expect(catalogs.permissions.contains { $0.id == "bypassPermissions" && $0.isDefault })
 
-        let modelsOnly = mapper.mapCatalogs(session: snapshot.session, scopes: ["model"])
+        let modelsOnly = mapper.mapSelectionCatalogs(session: snapshot.session, scopes: ["model"])
         #expect(!modelsOnly.models.isEmpty)
         #expect(modelsOnly.permissions.isEmpty)
-        let permissionsOnly = mapper.mapCatalogs(session: snapshot.session, scopes: ["permission"])
+        let permissionsOnly = mapper.mapSelectionCatalogs(session: snapshot.session, scopes: ["permission"])
         #expect(permissionsOnly.models.isEmpty)
         #expect(!permissionsOnly.permissions.isEmpty)
+    }
+
+    @Test func selectionAndSessionUpdatesRefreshCurrentState() throws {
+        let snapshot = try AapFixtures.snapshot("snapshot_idle.json")
+        var adapter = AapSessionLiveAdapter()
+        adapter.loadSnapshot(snapshot, context: AapFixtures.context)
+
+        var selections = snapshot.session.selections
+        if let model = selections.firstIndex(where: { $0.role == "model" }) {
+            selections[model].value = .string("opus")
+        }
+        if let effort = selections.firstIndex(where: { $0.role == "effort" }) {
+            selections[effort].value = .string("low")
+        }
+        adapter.updateSelections(selections)
+        let mapped = mapper.mapSelections(selections)
+        #expect(mapped[.model] ?? nil == "opus")
+        #expect(mapped[.effort] ?? nil == "low")
+        let state = try #require(adapter.currentState(context: AapFixtures.context))
+        #expect(state.selections[.model] ?? nil == "opus")
+        #expect(state.selections[.effort] ?? nil == "low")
+
+        var renamed = snapshot.session
+        renamed.title = "Renamed session"
+        adapter.updateSession(renamed)
+        let meta = try #require(adapter.currentMeta(context: AapFixtures.context))
+        #expect(meta.title == "Renamed session")
     }
 
     @Test func identicalSnapshotAfterSeedEmitsNoEvents() throws {

@@ -11,7 +11,10 @@ struct V2RuntimeInteractionService {
     }
 
     func notices(sessionId: V2SessionID) async throws -> [V2RuntimeNotice] {
-        try await runtimeAPI.notices(sessionId: sessionId).notices
+        if let aap {
+            return try await aap.liveState(sessionID: sessionId).notices
+        }
+        return try await runtimeAPI.notices(sessionId: sessionId).notices
     }
 
     func respond(
@@ -20,7 +23,15 @@ struct V2RuntimeInteractionService {
         actionId: String,
         input: JSONValue?
     ) async throws -> V2RuntimeActionResponse {
-        try await runtimeAPI.respondToNotice(
+        if let aap {
+            return try await aap.respond(
+                sessionID: sessionId,
+                noticeID: noticeId,
+                actionID: actionId,
+                input: input
+            )
+        }
+        return try await runtimeAPI.respondToNotice(
             sessionId: sessionId,
             noticeId: noticeId,
             request: V2RuntimeNoticeRespondRequest(actionId: actionId, input: input)
@@ -40,21 +51,37 @@ struct V2RuntimeInteractionService {
         arguments: [String],
         raw: String?
     ) async throws -> V2RuntimeCommandExecuteResponse {
-        try await runtimeAPI.executeCommand(
+        if let aap {
+            return try await aap.executeCommand(
+                sessionID: sessionId,
+                command: command,
+                arguments: arguments
+            )
+        }
+        return try await runtimeAPI.executeCommand(
             sessionId: sessionId,
             request: V2RuntimeCommandExecuteRequest(command: command, args: arguments, raw: raw)
         )
     }
 
     func modelCatalog(sessionId: V2SessionID) async throws -> V2ModelCatalog {
-        try await runtimeAPI.modelCatalog(sessionId: sessionId).catalog
+        if let aap {
+            return try await aap.catalogs(sessionID: sessionId, scopes: ["model"]).model
+        }
+        return try await runtimeAPI.modelCatalog(sessionId: sessionId).catalog
     }
 
     func permissionCatalog(sessionId: V2SessionID) async throws -> V2PermissionCatalog {
-        try await runtimeAPI.permissionCatalog(sessionId: sessionId).catalog
+        if let aap {
+            return try await aap.catalogs(sessionID: sessionId, scopes: ["permission"]).permission
+        }
+        return try await runtimeAPI.permissionCatalog(sessionId: sessionId).catalog
     }
 
     func capabilities(sessionId: V2SessionID) async throws -> V2RuntimeCapabilitySnapshot {
-        try await runtimeAPI.capabilities(sessionId: sessionId).capabilitySet
+        if let aap {
+            return try await aap.liveState(sessionID: sessionId).capabilities
+        }
+        return try await runtimeAPI.capabilities(sessionId: sessionId).capabilitySet
     }
 }

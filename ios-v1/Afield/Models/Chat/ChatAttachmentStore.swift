@@ -136,7 +136,7 @@ extension V2AttachmentContent {
         let suffix = ((name ?? devicePath ?? "") as NSString).pathExtension.lowercased()
         return ["png", "jpg", "jpeg", "heic", "heif", "gif", "webp", "tiff", "bmp"].contains(suffix)
     }
-    var cacheKey: String { readsFromDevice ? "fs:\(root ?? ""):\(devicePath ?? ""):\(raw.hashValue)" : fileId ?? "raw:\(raw.hashValue)" }
+    var cacheKey: String { readsFromDevice ? "fs:\(root ?? ""):\(devicePath ?? "")" : fileId ?? "raw:\(raw.hashValue)" }
     func fillingMissingMetadata(from local: V2AttachmentContent) -> V2AttachmentContent {
         guard case var .object(fields) = local.raw, case let .object(server) = raw else { return self }
         for (key, value) in server where value != .null { fields[key] = value }
@@ -149,7 +149,11 @@ extension ChatAttachment {
         var fields: [String: JSONValue] = ["fileId": .string(uploaded?.fileId ?? "local:\(id)"),
             "name": .string(uploaded?.name ?? name), "mediaType": .string(uploaded?.mediaType ?? mediaType),
             "size": .number(Double(uploaded?.size ?? data.count))]
-        if let uploaded { fields["openUrl"] = .string(uploaded.openUrl); fields["downloadUrl"] = .string(uploaded.downloadUrl) }
+        if let uploaded {
+            if let path = uploaded.path { fields["path"] = .string(path) }
+            if !uploaded.openUrl.isEmpty { fields["openUrl"] = .string(uploaded.openUrl) }
+            if !uploaded.downloadUrl.isEmpty { fields["downloadUrl"] = .string(uploaded.downloadUrl) }
+        }
         // Report the original pixel dimensions locally, in the same wire shape
         // the server echoes back, so the optimistic bubble is sized before the
         // authoritative attachment payload arrives.

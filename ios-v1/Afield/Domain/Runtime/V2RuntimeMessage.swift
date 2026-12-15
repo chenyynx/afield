@@ -67,7 +67,7 @@ nonisolated struct V2RuntimeCommandExecuteRequest: Encodable, Hashable {
     let raw: String?
 }
 
-nonisolated struct V2RuntimeCommandExecuteResponse: Decodable, Hashable {
+nonisolated struct V2RuntimeCommandExecuteResponse: Decodable, Hashable, Sendable {
     let command: String?
     let ok: Bool
     let code: String?
