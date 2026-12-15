@@ -1,6 +1,7 @@
 import AfieldClientCore
 import AfieldData
 import Foundation
+import MeshCall
 
 /// Full dashboard rows emitted by the v1 session/project store.
 nonisolated struct DashboardV1Snapshot: Sendable, Equatable {
