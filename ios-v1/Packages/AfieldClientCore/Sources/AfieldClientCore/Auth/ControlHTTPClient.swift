@@ -346,6 +346,89 @@ public struct ControlHTTPClient: Sendable {
         )
     }
 
+    // MARK: - Account Self-Service
+
+    public func updateProfile(accessToken: String, displayName: String) async throws -> UserView {
+        struct Body: Encodable { let display_name: String }
+        return try await requestJSON(
+            method: "PUT",
+            path: "/auth/me/profile",
+            accessToken: accessToken,
+            body: Body(display_name: displayName),
+            as: UserView.self
+        )
+    }
+
+    public func bindEmail(accessToken: String, email: String, code: String?) async throws -> UserView {
+        struct Body: Encodable {
+            let email: String
+            let code: String?
+        }
+        return try await requestJSON(
+            method: "PUT",
+            path: "/auth/me/email",
+            accessToken: accessToken,
+            body: Body(email: email, code: code),
+            as: UserView.self
+        )
+    }
+
+    public func sendEmailCode(accessToken: String, email: String, purpose: String = "bind") async throws -> EmailCodeResponse {
+        struct Body: Encodable {
+            let email: String
+            let purpose: String
+        }
+        return try await requestJSON(
+            method: "POST",
+            path: "/auth/email-code",
+            accessToken: accessToken,
+            body: Body(email: email, purpose: purpose),
+            as: EmailCodeResponse.self
+        )
+    }
+
+    public func updateAvatar(accessToken: String, avatar: String) async throws -> UserView {
+        struct Body: Encodable { let avatar: String }
+        return try await requestJSON(
+            method: "PUT",
+            path: "/auth/me/avatar",
+            accessToken: accessToken,
+            body: Body(avatar: avatar),
+            as: UserView.self
+        )
+    }
+
+    public func clearAvatar(accessToken: String) async throws -> UserView {
+        try await requestJSON(
+            method: "DELETE",
+            path: "/auth/me/avatar",
+            accessToken: accessToken,
+            as: UserView.self
+        )
+    }
+
+    public func changePassword(accessToken: String, newPassword: String) async throws {
+        struct Body: Encodable { let new_password: String }
+        struct Ack: Decodable { let ok: Bool? }
+        _ = try await requestJSON(
+            method: "POST",
+            path: "/auth/change-password",
+            accessToken: accessToken,
+            body: Body(new_password: newPassword),
+            as: Ack.self
+        )
+    }
+
+    // MARK: - Health & Public Announcement
+
+    public func healthz() async throws -> ControlHealthResponse {
+        try await requestJSON(method: "GET", path: "/healthz", as: ControlHealthResponse.self)
+    }
+
+    public func publicAnnouncement() async throws -> ControlAnnouncementResponse {
+        try await requestJSON(method: "GET", path: "/announcement", as: ControlAnnouncementResponse.self)
+    }
+
     // MARK: - Push
 
     public func pushConfig() async throws -> PushConfigResponse {
