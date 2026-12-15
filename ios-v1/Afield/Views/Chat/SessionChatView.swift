@@ -1012,15 +1012,26 @@ struct SessionChatView: View, Equatable {
                  "turnEnds": String(session.runtime.authoritativeTurnEnds),
                  "fresh": session.runtime.isFresh ? "1" : "0",
                  "status": String(describing: session.runtime.state?.status),
-                 "openingReady": model.isOpeningReady ? "1" : "0"]
+                 "openingReady": model.isOpeningReady ? "1" : "0",
+                 "pending": String(model.session.pendingMessages.count),
+                 "awaiting": model.session.awaitingReplyID == nil ? "0" : "1"]
             }) { previous, current in
-            current > previous && CompletionCue.allows(
-                isOpeningReady: model.isOpeningReady,
-                isFresh: session.runtime.isFresh,
-                isIdle: session.runtime.state?.status == .idle,
-                lastTurnEndWasStop: session.runtime.lastTurnEndWasStop,
-                stopRequested: session.runtime.stopRequested,
-                predictedIdle: session.runtime.predictedIdle)
+            // v3 AAP can report a transient idle between send-accepted and the
+            // new turn's running state (device diagnostics 05:57–06:01: idle
+            // 20–70 ms before the user echo lands). That edges
+            // authoritativeTurnEnds while the send is still pending and used
+            // to play the completion double pulse right behind send-confirmed.
+            // A real completion never has an unacknowledged send.
+            current > previous
+                && model.session.pendingMessages.isEmpty
+                && model.session.awaitingReplyID == nil
+                && CompletionCue.allows(
+                    isOpeningReady: model.isOpeningReady,
+                    isFresh: session.runtime.isFresh,
+                    isIdle: session.runtime.state?.status == .idle,
+                    lastTurnEndWasStop: session.runtime.lastTurnEndWasStop,
+                    stopRequested: session.runtime.stopRequested,
+                    predictedIdle: session.runtime.predictedIdle)
         }
         // A turn that ended while this tab was hidden never played the
         // completion cue above (that cue is gated on visibility). Arm a light
