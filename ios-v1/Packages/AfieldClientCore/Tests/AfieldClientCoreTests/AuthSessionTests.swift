@@ -582,9 +582,9 @@ struct AuthSessionTests {
                 return .init(json: ["ok": true])
             case ("PUT", "/api/control/auth/me/avatar"):
                 #expect(request.json()["avatar"] as? String == "data:image/png;base64,AAAA")
-                return .init(json: userJSON(avatar: "data:image/png;base64,AAAA"))
+                return .init(json: userJSON(email: "new@example.test", avatar: "data:image/png;base64,AAAA"))
             case ("DELETE", "/api/control/auth/me/avatar"):
-                return .init(json: userJSON())
+                return .init(json: userJSON(email: "new@example.test"))
             default:
                 Issue.record("unexpected request \(request.method) \(request.path)")
                 return .init(status: 500, json: ["detail": "unexpected"])
