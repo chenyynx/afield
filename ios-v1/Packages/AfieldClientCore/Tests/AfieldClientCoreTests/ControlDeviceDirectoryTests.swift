@@ -177,7 +177,7 @@ struct ControlDeviceDirectoryTests {
         var changed: DeviceDirectoryUpdate?
         for _ in 0..<6 {
             guard let event = await iterator.next() else { break }
-            if case let .changed(update)? = event {
+            if case let .changed(update) = event {
                 changed = update
                 break
             }
