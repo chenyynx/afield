@@ -284,6 +284,25 @@ public struct AAPSessionsClient: Sendable {
         )
     }
 
+    /// Raw context-window usage from the session runtime (`summary` or `full`).
+    public func getContextUsageRaw(
+        sessionID: String,
+        detail: String? = nil,
+        options: CallOptions = CallOptions()
+    ) async throws -> JSONValue {
+        struct Request: Encodable {
+            let session_id: String
+            let detail: String?
+        }
+        return try await rpc.unary(
+            AAPServiceName.sessions,
+            "get_context_usage",
+            Request(session_id: sessionID, detail: detail),
+            as: JSONValue.self,
+            options: CallOptions(idempotent: true).merged(with: options)
+        )
+    }
+
     /// Raw older timeline slice for `aap.load_older` forwarding.
     public func getTimelineRaw(
         sessionID: String,

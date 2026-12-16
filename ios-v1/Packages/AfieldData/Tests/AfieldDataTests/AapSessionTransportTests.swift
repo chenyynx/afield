@@ -18,6 +18,11 @@ private actor FakeAapSessionBackend: AapSessionBackend {
         let slotKinds: [String]?
     }
 
+    struct ContextUsageCall: Sendable, Equatable {
+        let sessionID: String
+        let detail: String
+    }
+
     struct TimelineCall: Sendable, Equatable {
         let sessionID: String
         let slotID: String?
@@ -40,11 +45,13 @@ private actor FakeAapSessionBackend: AapSessionBackend {
     }
 
     private let snapshotResult: Result<AapSnapshot, FakeBackendError>
+    private let contextUsageResult: Result<AapContextUsage, FakeBackendError>
     private let timelineResult: Result<AapTimelineSlice, FakeBackendError>
     private let slotResult: Result<AapSlotSnapshot, FakeBackendError>
     private let watchResult: Result<AsyncThrowingStream<AapWatchEvent, any Error>, FakeBackendError>
 
     private(set) var snapshotCalls: [SnapshotCall] = []
+    private(set) var contextUsageCalls: [ContextUsageCall] = []
     private(set) var timelineCalls: [TimelineCall] = []
     private(set) var slotCalls: [SlotCall] = []
     private(set) var watchCalls: [WatchCall] = []
@@ -52,6 +59,9 @@ private actor FakeAapSessionBackend: AapSessionBackend {
     init(
         snapshotResult: Result<AapSnapshot, FakeBackendError> = .failure(
             FakeBackendError(message: "snapshot not configured")
+        ),
+        contextUsageResult: Result<AapContextUsage, FakeBackendError> = .failure(
+            FakeBackendError(message: "context usage not configured")
         ),
         timelineResult: Result<AapTimelineSlice, FakeBackendError> = .failure(
             FakeBackendError(message: "timeline not configured")
@@ -66,6 +76,7 @@ private actor FakeAapSessionBackend: AapSessionBackend {
         )
     ) {
         self.snapshotResult = snapshotResult
+        self.contextUsageResult = contextUsageResult
         self.timelineResult = timelineResult
         self.slotResult = slotResult
         self.watchResult = watchResult
@@ -84,6 +95,14 @@ private actor FakeAapSessionBackend: AapSessionBackend {
             slotKinds: slotKinds
         ))
         return try snapshotResult.get()
+    }
+
+    func contextUsage(
+        sessionID: String,
+        detail: String
+    ) async throws -> AapContextUsage {
+        contextUsageCalls.append(ContextUsageCall(sessionID: sessionID, detail: detail))
+        return try contextUsageResult.get()
     }
 
     func timeline(
@@ -284,6 +303,34 @@ private func makeSlot(
         #expect(slotCalls == [
             FakeAapSessionBackend.SlotCall(sessionID: "session-1", slotID: "plan", maxTurns: 3),
             FakeAapSessionBackend.SlotCall(sessionID: "session-defaults", slotID: "plan", maxTurns: nil),
+        ])
+    }
+
+    @Test func forwardsContextUsageDetailAndDecodesBreakdown() async throws {
+        let usage = try AapFixtures.decodeJSON(AapContextUsage.self, from: """
+        {
+          "detail": "full",
+          "model": "claude-sonnet-5-5",
+          "total_tokens": 58000,
+          "max_tokens": 200000,
+          "percentage": 29,
+          "source": "runtime",
+          "categories": [{"name": "System prompt", "tokens": 1500, "kind": "used"}],
+          "mcp_tools": [],
+          "memory_files": [],
+          "agents": [],
+          "skills": []
+        }
+        """)
+        let backend = FakeAapSessionBackend(contextUsageResult: .success(usage))
+        let transport = AapSessionTransport(backend: backend)
+
+        let returned = try await transport.contextUsage(sessionID: "session-ctx", detail: "full")
+        #expect(returned == usage)
+        #expect(returned.categories.first?.name == "System prompt")
+        let calls = await backend.contextUsageCalls
+        #expect(calls == [
+            FakeAapSessionBackend.ContextUsageCall(sessionID: "session-ctx", detail: "full"),
         ])
     }
 

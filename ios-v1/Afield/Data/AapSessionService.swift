@@ -305,14 +305,22 @@ actor AapSessionService {
         guard let state = bridges[sessionID]?.adapter.state else {
             throw V2ClientFailure(kind: .unavailable, message: String(localized: "会话尚未加载。"))
         }
-        if let usage = mapper.mapUsage(state.session) { return usage }
-        return V2ContextUsage(
-            runtime: state.session.agent.id,
-            totalTokens: 0,
-            detail: detail.rawValue,
-            source: "runtime",
-            measuredAt: state.session.updatedAt
-        )
+        do {
+            let context = try await resolvedContext(for: sessionID)
+            let transport = try await sessionTransport(for: context)
+            let usage = try await transport.contextUsage(
+                sessionID: sessionID,
+                detail: detail.rawValue
+            )
+            return mapper.mapContextUsage(usage, session: state.session)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // Older connectors do not implement get_context_usage; keep the
+            // stored summary so the ring/sheet still show what they did before.
+            if let fallback = mapper.mapUsage(state.session) { return fallback }
+            throw error
+        }
     }
 
     func commands(sessionID: String) async throws -> [V2RuntimeCommand] {

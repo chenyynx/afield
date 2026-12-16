@@ -487,6 +487,43 @@ public struct AapSnapshotMapper: Sendable {
         )
     }
 
+    public func mapContextUsage(_ usage: AapContextUsage, session: AapSession) -> V2ContextUsage {
+        let model = usage.model ?? session.selections
+            .first(where: { selectionScopeKey($0) == "model" })?
+            .value?.stringValue
+        let maxTokens = usage.maxTokens.flatMap { $0 > 0 ? $0 : nil }
+        return V2ContextUsage(
+            runtime: session.agent.id,
+            totalTokens: max(0, usage.totalTokens),
+            model: model,
+            maxTokens: maxTokens,
+            percentage: usage.percentage,
+            detail: usage.detail ?? "summary",
+            source: usage.source ?? "runtime",
+            measuredAt: usage.measuredAt ?? session.updatedAt,
+            categories: usage.categories.map {
+                V2ContextUsageCategory(name: $0.name, tokens: max(0, $0.tokens), kind: $0.kind)
+            },
+            mcpTools: usage.mcpTools.map {
+                V2ContextUsageMcpTool(name: $0.name, serverName: $0.serverName, tokens: max(0, $0.tokens))
+            },
+            memoryFiles: usage.memoryFiles.map {
+                V2ContextUsageMemoryFile(path: $0.path, tokens: max(0, $0.tokens), type: $0.type)
+            },
+            agents: usage.agents.map {
+                V2ContextUsageAgent(agentType: $0.agentType, tokens: max(0, $0.tokens), source: $0.source)
+            },
+            skills: usage.skills.map {
+                V2ContextUsageSkill(
+                    name: $0.name,
+                    tokens: max(0, $0.tokens),
+                    source: $0.source,
+                    pluginName: $0.pluginName
+                )
+            }
+        )
+    }
+
     // MARK: - Interactions
 
     public func mapInteraction(
