@@ -56,6 +56,9 @@ struct V2SessionDetailService {
         sessionId: V2SessionID,
         query: V2SessionChangesQuery = .branchDefault
     ) async throws -> V2SessionChanges {
+        // AAP sessions have no v1 changes feed in M1 (M2 #10); never fall back
+        // to the legacy `/api/v2` route.
+        if aap != nil { throw SessionChangesUnavailable() }
         let response: V2SessionChangesResponse
         do {
             response = try await sessionAPI.sessionChanges(
@@ -98,6 +101,7 @@ struct V2SessionDetailService {
     /// connector that predates it, a failed read — is `.unsupported`: the
     /// menu is an enhancement, never a reason to fail the sheet.
     func changeScopes(sessionId: V2SessionID) async -> V2SessionChangeScopes {
+        if aap != nil { return .unsupported }
         do {
             let response = try await sessionAPI.sessionChangeScopes(sessionId: sessionId)
             guard response.ok, let result = response.result else { return .unsupported }

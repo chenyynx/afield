@@ -316,6 +316,10 @@ extension SessionChatModel {
     /// the last row turns `done` — and by then flushes are rare.
     var turnDiffStat: TurnDiffStat? {
         guard TurnSummaryFeature.enabled else { return nil }
+        // M1 has no v1 Changes data source, so AAP sessions advertise no
+        // Changes entry; the row-tool lineStat the band reads is not a branch
+        // diff, and opening the sheet would fall back to legacy `/api/v2`.
+        guard session.metadata?.changesSupported != false else { return nil }
         let submitting = session.pendingMessages.contains {
             ($0.delivery == .sending || $0.delivery == .accepted) && !$0.isSteer
         }
