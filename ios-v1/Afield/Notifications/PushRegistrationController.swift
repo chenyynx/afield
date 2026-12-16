@@ -14,7 +14,7 @@ nonisolated enum PushAPNsBridge {
 
     /// Lowercase hex of an APNs device token (never logged).
     static func hexToken(from data: Data) -> String {
-        PushCoordinator.hexToken(from: data)
+        data.map { String(format: "%02x", $0) }.joined()
     }
 
     @discardableResult
@@ -74,7 +74,7 @@ final class PushRegistrationController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor [weak self] in
+            Task { @MainActor in
                 self?.remoteTokenDidChange()
             }
         }

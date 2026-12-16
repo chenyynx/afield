@@ -22,7 +22,7 @@ nonisolated struct V2NotificationAPI {
     }
 }
 
-extension V2DashboardNotification {
+nonisolated extension V2DashboardNotification {
     init(pushRecord record: PushNotificationRecord) {
         self.init(
             id: record.id,
