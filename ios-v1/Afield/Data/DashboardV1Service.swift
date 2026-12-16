@@ -61,6 +61,9 @@ actor DashboardV1Service {
     private var unconfirmedEmptyDevices: Set<String> = []
     private var revalidationTask: Task<Void, Never>?
     private var revalidationAttempts = 0
+    /// Bumped by every schedule and by `stop()`, so a task that was cancelled
+    /// and resumes late cannot clear the reference to a newer one.
+    private var revalidationGeneration = 0
     /// Longer than the guard's confirmation interval, so the re-read can
     /// confirm; short enough that a transient empty heals while the user is
     /// still looking at the list.
@@ -185,15 +188,18 @@ actor DashboardV1Service {
         guard revalidationTask == nil, continuation != nil else { return }
         guard revalidationAttempts < Self.maximumRevalidations else { return }
         revalidationAttempts += 1
+        revalidationGeneration += 1
+        let generation = revalidationGeneration
         revalidationTask = Task { [weak self] in
             try? await Task.sleep(for: Self.revalidationDelay)
-            await self?.revalidate()
+            await self?.revalidate(generation: generation)
         }
     }
 
-    private func revalidate() async {
+    private func revalidate(generation: Int) async {
+        guard generation == revalidationGeneration, !Task.isCancelled else { return }
         revalidationTask = nil
-        guard !Task.isCancelled, let inputs = lastRefreshInputs else { return }
+        guard let inputs = lastRefreshInputs else { return }
         ClientDiagnosticsLog.shared.record(
             kind: "dashboard.v1.revalidate",
             detail: [
@@ -395,6 +401,7 @@ actor DashboardV1Service {
         stopAllWatchers()
         lastEmitted = nil
         emptyReadGuard.reset()
+        revalidationGeneration += 1
         revalidationTask?.cancel()
         revalidationTask = nil
         revalidationAttempts = 0
