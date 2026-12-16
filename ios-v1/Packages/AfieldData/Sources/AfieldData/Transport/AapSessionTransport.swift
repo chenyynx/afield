@@ -246,12 +246,14 @@ public struct AapSessionTransport: Sendable {
     }
 
     /// Fetches an older timeline slice.
+    /// Default `maxTurns` matches upstream v3's history page
+    /// (`HISTORY_PAGE_MAX_TURNS = 10`, `web-v3/lib/mesh/device-tunnel.ts:134`).
     public func timeline(
         sessionID: String,
         slotID: String? = nil,
         epoch: String? = nil,
         beforeTurnSeq: Int? = nil,
-        maxTurns: Int = 20
+        maxTurns: Int = 10
     ) async throws -> AapTimelineSlice {
         try await backend.timeline(
             sessionID: sessionID,
@@ -262,11 +264,12 @@ public struct AapSessionTransport: Sendable {
         )
     }
 
-    /// Fetches a slot snapshot.
+    /// Fetches a slot snapshot. Default `maxTurns` matches upstream v3's
+    /// `SLOT_WATCH_MAX_TURNS = 10` (`web-v3/lib/mesh/device-tunnel.ts:136, 1637`).
     public func slotSnapshot(
         sessionID: String,
         slotID: String,
-        maxTurns: Int? = nil
+        maxTurns: Int? = 10
     ) async throws -> AapSlotSnapshot {
         try await backend.slotSnapshot(
             sessionID: sessionID,

@@ -184,7 +184,7 @@ struct V2SessionProjection {
             outcome = mergeSingle(try payload("item", in: event))
         case "timeline.snapshot":
             let items: [V2TimelineItem] = try lossyItems(in: event)
-            applySnapshot(items)
+            applySnapshot(items, preserveOlder: event.payload["preserveOlder"]?.boolValue ?? false)
         case "timeline.active_agents":
             // AAP keeps active SubAgent cards as slot summaries rather than
             // timeline rows; this sidecar event replaces only the capsule's
@@ -369,27 +369,36 @@ struct V2SessionProjection {
         settleDeferredNewer(pageNextSeq: hasNewerAfterApply ? nil : page.nextSeq)
     }
 
-    /// A `timeline.snapshot` is the server's **complete** timeline: rows absent
-    /// from it are deletions, so only its rows survive. It must not, however,
-    /// drop the reader's browse window: replacing the timeline cleared the
-    /// window anchor and trimmed to the idle `maximumItems`, so a snapshot
-    /// landing right after a send collapsed a 498-item history view to 199 and
-    /// jumped the viewport (device 2026-10-31 14:43: offset 88831 → 40145).
-    /// Keep the anchor across the replacement so the snapshot's rows are kept
-    /// whole around the reader (an anchored window is never trimmed).
-    private mutating func applySnapshot(_ items: [V2TimelineItem]) {
+    /// A `timeline.snapshot` replaces the window with the snapshot's rows: rows
+    /// absent from it inside its range are deletions, so only its rows survive.
+    /// With `preserveOlder` (a same-epoch reconnect; upstream v3
+    /// `aap-chat-controller.ts` `applySnapshot` → `prependOlder`) the rows the
+    /// reader already held below the snapshot's first row stay: the watch
+    /// snapshot is a bounded recent window and those rows are the history pages
+    /// scrolled in earlier. An epoch reset passes `preserveOlder == false`.
+    /// Replacing the timeline must not drop the reader's browse window either:
+    /// replacing it cleared the window anchor and trimmed to the idle
+    /// `maximumItems`, so a snapshot landing right after a send collapsed a
+    /// 498-item history view to 199 and jumped the viewport (device
+    /// 2026-10-31 14:43: offset 88831 → 40145). Keep the anchor across the
+    /// replacement so the snapshot's rows are kept whole around the reader (an
+    /// anchored window is never trimmed).
+    private mutating func applySnapshot(_ items: [V2TimelineItem], preserveOlder: Bool = false) {
         // A complete timeline replaces the window: the display order rebases
         // and the presentation adopts the server's placement wholesale.
         data.displayEpoch &+= 1
         let heldAnchor = windowAnchor
         let previous = data.items
+        let previousHasOlder = data.hasOlderItems
         defer { TimelineMoveCounter.bump(by: TimelineMoveCounter.movedCount(from: previous, to: data.items)) }
         data.items = []
         data.hasNewerItems = false
         data.hasOlderItems = false
+        let rowSet = AapSnapshotOlderRows.merge(
+            incoming: items, held: previous, preserveOlder: preserveOlder)
         windowAnchor = items.isEmpty ? nil : heldAnchor
-        let trim = merge(items, history: true)
-        data.hasOlderItems = trim.droppedOlder
+        let trim = merge(rowSet.items, history: true)
+        data.hasOlderItems = trim.droppedOlder || (rowSet.preservedOlderCount > 0 && previousHasOlder)
         // A snapshot is the server's complete timeline: a deferred row it does
         // not carry was deleted/reset, not missed. Do not keep retrying it.
         uncoveredDeferredItem = nil

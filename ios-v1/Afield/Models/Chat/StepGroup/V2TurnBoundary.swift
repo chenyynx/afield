@@ -18,8 +18,10 @@ nonisolated enum V2TurnBoundary {
     static let maximumExtraPages = 3
     /// Turns per `pageBy=turn` history read. The server caps one page at
     /// 3000 rows by dropping whole turns, and the client window holds 3000
-    /// rows, so a modest count keeps a prepend well under the window.
-    static let turnsPerPage = 8
+    /// rows, so a modest count keeps a prepend well under the window. 10
+    /// matches upstream v3's history page (`HISTORY_PAGE_MAX_TURNS`,
+    /// `web-v3/lib/mesh/device-tunnel.ts:134`).
+    static let turnsPerPage = 10
 
     /// True when the window's oldest main-line row cannot be the tail of a
     /// step run that continues in older history.

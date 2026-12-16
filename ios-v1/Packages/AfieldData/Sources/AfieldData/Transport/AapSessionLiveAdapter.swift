@@ -246,6 +246,10 @@ public struct AapSessionLiveAdapter: Sendable {
     private var lastActiveAgents: [V2TimelineItem] = []
     private var lastQueued: [AapMappedQueuedMessage]?
     private var lastItemsByID: [V2TimelineItemID: V2TimelineItem] = [:]
+    /// Row ids the last accepted snapshot carried (merged older history pages
+    /// are not in here), so a reconnect snapshot that drops a row is seen as a
+    /// change even though the older pages stay in `lastItemsByID`.
+    private var lastSnapshotItemIDs: Set<V2TimelineItemID> = []
 
     public init(mapper: AapSnapshotMapper = AapSnapshotMapper()) {
         self.mapper = mapper
@@ -327,6 +331,7 @@ public struct AapSessionLiveAdapter: Sendable {
             mapped.timeline.items.map { ($0.id, $0) },
             uniquingKeysWith: { _, latest in latest }
         )
+        lastSnapshotItemIDs = Set(mapped.timeline.items.map(\.id))
         return mapped
     }
 
@@ -489,6 +494,8 @@ public struct AapSessionLiveAdapter: Sendable {
         now: Date
     ) -> [AapSyntheticSessionEvent] {
         let mapped = mapper.map(snapshot: snapshot, context: context, slotDocuments: slotDocuments, now: now)
+        let items = mapped.timeline.items
+        let incomingIDs = Set(items.map(\.id))
         guard let previous = state else {
             let reset = AapSessionViewState(snapshot: snapshot)
             state = reset
@@ -499,8 +506,13 @@ public struct AapSessionLiveAdapter: Sendable {
             lastActiveAgents = []
             lastQueued = nil
             lastItemsByID = [:]
-            var events: [AapSyntheticSessionEvent] = []
-            for item in mapped.timeline.items { events.append(contentsOf: itemEvents(item)) }
+            lastSnapshotItemIDs = []
+            var events = snapshotEvents(items, preserveOlder: false)
+            lastItemsByID = Dictionary(
+                items.map { ($0.id, $0) },
+                uniquingKeysWith: { _, latest in latest }
+            )
+            lastSnapshotItemIDs = incomingIDs
             events.append(contentsOf: summaryEvents(
                 reset, context: context,
                 slotDocuments: slotDocuments, now: now,
@@ -511,36 +523,33 @@ public struct AapSessionLiveAdapter: Sendable {
             return events
         }
 
-        if previous.epoch != snapshot.epoch {
-            // A new epoch is an authoritative timeline reset (rewind/rewrite).
-            // Let the repository's snapshot-refetch merge preserve the reader's
-            // loaded history window instead of replacing it here. The epoch
-            // snapshot's queue can predate the reset; the hydrate read that
-            // follows `session.refetch_required` applies the authoritative
-            // snapshot (and its queued baseline via loadSnapshot). Emitting a
-            // queued event here would race that hydrate and overwrite the newer
-            // queue after the projection cursor reset.
-            let reset = AapSessionViewState(snapshot: snapshot)
-            state = reset
-            lastMeta = mapped.session
-            lastState = mapped.state
-            lastCapabilities = mapped.effectiveCapabilities
-            lastNotices = mapped.notices
-            lastActiveAgents = mapped.activeAgents
-            lastItemsByID = Dictionary(
-                mapped.timeline.items.map { ($0.id, $0) },
-                uniquingKeysWith: { _, latest in latest }
-            )
-            return [AapSyntheticSessionEvent(type: "session.refetch_required")]
-        }
-
-        // Same epoch: the watch snapshot is a bounded recent window, not the
-        // complete timeline. Rows absent from it may be older history pages
-        // the reader loaded, so only created/changed rows become events.
+        // Upstream v3 replaces its view with a watch snapshot and, on a
+        // same-epoch reconnect, carries over the rows older than the
+        // snapshot's first row (`web-v3/lib/mobile-embed/aap-chat-controller.ts`
+        // `applySnapshot`). Rows the snapshot no longer mentions inside its
+        // range are gone — the earlier upsert-only diff left them as ghosts
+        // until the next full hydrate. A new epoch (rewind/rewrite) is an
+        // authoritative reset: the snapshot replaces the whole view and
+        // nothing is carried across.
+        let epochChanged = previous.epoch != snapshot.epoch
+        let itemsChanged = epochChanged
+            || incomingIDs != lastSnapshotItemIDs
+            || items.contains { lastItemsByID[$0.id] != $0 }
         let current = AapSessionViewState(snapshot: snapshot)
         state = current
+        lastSnapshotItemIDs = incomingIDs
+        if epochChanged {
+            lastItemsByID = Dictionary(
+                items.map { ($0.id, $0) },
+                uniquingKeysWith: { _, latest in latest }
+            )
+        } else {
+            for item in items { lastItemsByID[item.id] = item }
+        }
         var events: [AapSyntheticSessionEvent] = []
-        for item in mapped.timeline.items { events.append(contentsOf: itemEvents(item)) }
+        if itemsChanged {
+            events.append(contentsOf: snapshotEvents(items, preserveOlder: !epochChanged))
+        }
         events.append(contentsOf: summaryEvents(
             current, context: context,
             slotDocuments: slotDocuments, now: now,
@@ -549,6 +558,23 @@ public struct AapSessionLiveAdapter: Sendable {
         ))
         events.append(contentsOf: queuedEvents(current))
         return events
+    }
+
+    /// One `timeline.snapshot` event carrying the whole mapped window. The
+    /// projection replaces the window with these rows; `preserveOlder` keeps
+    /// the rows the reader already held below the snapshot's first row (v3's
+    /// `prependOlder` after `applySnapshot`) and is off for an epoch reset.
+    private func snapshotEvents(
+        _ items: [V2TimelineItem],
+        preserveOlder: Bool
+    ) -> [AapSyntheticSessionEvent] {
+        [AapSyntheticSessionEvent(
+            type: "timeline.snapshot",
+            payload: .object([
+                "items": .array(items.map(\.raw)),
+                "preserveOlder": .bool(preserveOlder),
+            ])
+        )]
     }
 
     /// Emits one `session.queued.updated` carrying the complete server queue

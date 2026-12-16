@@ -125,7 +125,7 @@ import Testing
         #expect(adapter.state?.queued.isEmpty == true)
     }
 
-    @Test func snapshotResetsQueuedAndEpochChangeEmitsRefetchAndReset() throws {
+    @Test func snapshotResetsQueuedAndEpochChangeReplacesTheView() throws {
         var snapshot = try AapFixtures.snapshot("snapshot_idle.json")
         snapshot.queued = [
             AAPQueuedMessage(id: "q_one", parts: [.text("one")], createdAt: "2026-12-15T00:02:00.000Z")
@@ -152,19 +152,22 @@ import Testing
         let resetItems = try queuedPayload(resetQueued)
         #expect(resetItems.map(\.id) == ["q_two"])
 
-        // A new epoch resets the queue and asks the repository to refetch
-        // only: the hydrate snapshot that follows carries the authoritative
-        // queue, so emitting this reset snapshot's queue here would race the
-        // hydrate and overwrite the newer queue after the cursor reset.
+        // A new epoch is an authoritative reset: the snapshot replaces the
+        // whole view and its queue without asking the repository for another
+        // read (v3 replaces on every snapshot).
         var nextEpoch = bounded
         nextEpoch.epoch = "ep_reset"
         nextEpoch.queued = []
         let epochEvents = adapter.ingest(try snapshotEvent(nextEpoch), context: AapFixtures.context)
-        #expect(epochEvents.map(\.type) == ["session.refetch_required"])
+        #expect(epochEvents.first?.type == "timeline.snapshot")
+        #expect(epochEvents.first?.payload["preserveOlder"]?.boolValue == false)
+        #expect(!epochEvents.contains { $0.type == "session.refetch_required" })
+        let epochQueued = try queuedPayload(try #require(epochEvents.first { $0.type == "session.queued.updated" }))
+        #expect(epochQueued.isEmpty)
         #expect(adapter.state?.queued.isEmpty == true)
 
-        // The refetch hydrate seeds the authoritative queue baseline; a
-        // following watch event with the same queue stays quiet.
+        // A hydrate read seeds the authoritative queue baseline; a following
+        // watch event with the same queue stays quiet.
         let hydrated = AAPQueuedMessage(
             id: "q_hydrated", parts: [.text("hydrated")], createdAt: "2026-12-15T00:02:10.000Z")
         nextEpoch.queued = [hydrated]

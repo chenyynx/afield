@@ -24,7 +24,21 @@ actor AapSessionService {
     /// Recent turns requested for the opening snapshot and the watch stream.
     /// Both must use the same bound so the watch's leading snapshot matches the
     /// hydrated window instead of looking like a shorter/older timeline.
-    static let snapshotMaxTurns = 20
+    /// Upstream v3: `INITIAL_WATCH_MAX_TURNS = 12`
+    /// (`web-v3/lib/mesh/device-tunnel.ts:133`).
+    static let snapshotMaxTurns = 12
+    /// Upstream v3 history page: `HISTORY_PAGE_MAX_TURNS = 10`, capped at
+    /// `HISTORY_PAGE_MAX_TURNS_CAP = 25` (`device-tunnel.ts:134-135, 1320`).
+    static let historyPageMaxTurns = 10
+    static let historyPageMaxTurnsCap = 25
+    /// Upstream v3 `SLOT_WATCH_MAX_TURNS = 10` (`device-tunnel.ts:136`): slot
+    /// snapshots / slot watches (`getSlot` `:1637`, `watchSlot` `:1652`).
+    static let slotWatchMaxTurns = 10
+
+    /// The v3 page bound: `Math.max(1, Math.min(max_turns, 25))`.
+    static func clampedPageTurns(_ turns: Int) -> Int {
+        max(1, min(turns, historyPageMaxTurnsCap))
+    }
     private static let exportPageTurns = 50
     private static let maximumExportPages = 500
 
@@ -168,7 +182,7 @@ actor AapSessionService {
             slotID: nil,
             epoch: epoch,
             beforeTurnSeq: max(1, beforeTurnSeq),
-            maxTurns: max(1, maxTurns)
+            maxTurns: Self.clampedPageTurns(maxTurns)
         )
         let page = try bridge.adapter.mergeHistory(
             slice,
@@ -192,9 +206,14 @@ actor AapSessionService {
         )
     }
 
+    /// The newest page for the frozen v2 refresh paths. Upstream v3 has no
+    /// separate latest page — the newest state arrives as a session snapshot —
+    /// so this reads a snapshot bounded by the requested page size (the v2 row
+    /// limit converted to turns, 10 rows per turn like history pages) instead
+    /// of ignoring `limit`.
     func latestPage(sessionID: String, limit: Int) async throws -> V2SessionTimelinePage {
-        _ = limit
-        let snapshot = try await loadSnapshot(sessionID: sessionID, trackQueued: false)
+        let turns = Self.clampedPageTurns(max(1, limit / 10))
+        let snapshot = try await loadSnapshot(sessionID: sessionID, maxTurns: turns, trackQueued: false)
         return V2SessionTimelinePage(
             sessionId: snapshot.session.id,
             items: snapshot.timeline.items,
@@ -232,13 +251,13 @@ actor AapSessionService {
         beforeOrderSeq: Int?,
         limit: Int
     ) async throws -> V2SessionTimelinePage {
+        _ = limit
         let context = try await resolvedContext(for: sessionID)
         let transport = try await sessionTransport(for: context)
-        let maxTurns = max(20, min(max(limit, 1), 200))
         let slot = try await transport.slotSnapshot(
             sessionID: sessionID,
             slotID: parentItemID,
-            maxTurns: maxTurns
+            maxTurns: Self.slotWatchMaxTurns
         )
         let turns = slot.kind == "timeline" ? (slot.turns ?? []) : []
         let items = mapper.mapTimelineItems(
@@ -1137,7 +1156,7 @@ actor AapSessionService {
             if let snapshot = try? await transport.slotSnapshot(
                 sessionID: sessionID,
                 slotID: slotID,
-                maxTurns: nil
+                maxTurns: Self.slotWatchMaxTurns
             ), let text = snapshot.content ?? snapshot.text, !text.isEmpty {
                 docs[slotID] = text
             }
