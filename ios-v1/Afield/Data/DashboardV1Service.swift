@@ -209,7 +209,7 @@ actor DashboardV1Service {
         case let .control(status, value):
             detail["path"] = "control"
             detail["status"] = status
-            detail["sessions"] = String(value?.sessions.count ?? -1)
+            detail["sessions"] = String(value?.sessions?.count ?? -1)
         case let .failed(reason):
             detail["path"] = "failed"
             detail["reason"] = reason
