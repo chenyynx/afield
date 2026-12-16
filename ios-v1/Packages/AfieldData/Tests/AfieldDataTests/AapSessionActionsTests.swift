@@ -113,6 +113,7 @@ private actor FakeSessionActionsBackend: AapSessionActionsBackend {
             initialClientMsgID: String?
         )
         case rename(sessionID: String, title: String)
+        case delete(sessionID: String)
     }
 
     private(set) var calls: [Call] = []
@@ -243,6 +244,10 @@ private actor FakeSessionActionsBackend: AapSessionActionsBackend {
     func rename(sessionID: String, title: String) async throws -> AAPSession {
         calls.append(Call.rename(sessionID: sessionID, title: title))
         return results.rename
+    }
+
+    func delete(sessionID: String) async throws {
+        calls.append(Call.delete(sessionID: sessionID))
     }
 }
 
@@ -406,6 +411,10 @@ struct AapSessionActionsTests {
         let renamed = try await actions.rename(sessionID: "s1", title: "Renamed")
         #expect(renamed == results.rename)
 
+        // Upstream v3's client surface calls `aap.v1.Sessions/delete`
+        // (`web-v3/lib/aap/web-client.ts:341-342`); the action forwards it.
+        try await actions.delete(sessionID: "s1")
+
         let calls = await backend.recordedCalls()
         let expected: [FakeSessionActionsBackend.Call] = [
             .fork(sessionID: "s1", uptoTurnID: "turn-2", title: "Branch"),
@@ -421,6 +430,7 @@ struct AapSessionActionsTests {
                 initialClientMsgID: "cmid-initial"
             ),
             .rename(sessionID: "s1", title: "Renamed"),
+            .delete(sessionID: "s1"),
         ]
         #expect(calls == expected)
     }
@@ -735,5 +745,78 @@ struct AapInteractionInputCodecTests {
             actionID: "decline",
             v2Input: nil
         ) == nil)
+    }
+
+    @Test("encodeForInteract without the interaction flattens answers without a schema")
+    func interactWithoutInteraction() throws {
+        let interaction = try decodeJSON(AapInteraction.self, Self.questionInteractionJSON)
+        let payload: JSONValue = .object([
+            "answers": .object([
+                "q0": .object(["optionIds": .array([.string("b")])]),
+                "q1": .object([
+                    "optionIds": .array([.string("x"), .string("y")]),
+                    "customText": .string("extra"),
+                ]),
+                "q2": .object(["optionIds": .array([]), "customText": .string("  note  ")]),
+                "q3": .object(["optionIds": .array([]), "customText": .string("   ")]),
+            ]),
+        ])
+        // With the interaction the schema decides the shape.
+        let withSchema = AapInteractionInputCodec.encodeForInteract(
+            interaction: interaction,
+            actionID: "submit",
+            v2Input: payload
+        )
+        #expect(withSchema == AapInteractionInputCodec.encode(
+            interaction: interaction,
+            actionID: "submit",
+            v2Input: payload
+        ))
+        #expect(withSchema == .object([
+            "q0": .string("b"),
+            "q1": .array([.string("x"), .string("y"), .string("extra")]),
+            "q2": .string("note"),
+        ]))
+        // Without it (a notice the local snapshot has moved past) the same
+        // answers still flatten: one selection → string, several → array,
+        // custom text → string, empty/skipped → omitted.
+        let withoutSchema = AapInteractionInputCodec.encodeForInteract(
+            interaction: nil,
+            actionID: "submit",
+            v2Input: payload
+        )
+        #expect(withoutSchema == .object([
+            "q0": .string("b"),
+            "q1": .array([.string("x"), .string("y"), .string("extra")]),
+            "q2": .string("note"),
+        ]))
+    }
+
+    @Test("encodeForInteract without the interaction leaves other payloads untouched")
+    func interactWithoutInteractionPassthrough() throws {
+        #expect(AapInteractionInputCodec.encodeForInteract(interaction: nil, actionID: "approve", v2Input: nil) == nil)
+        #expect(AapInteractionInputCodec.encodeForInteract(interaction: nil, actionID: "approve", v2Input: .null) == nil)
+        // A generic form payload is already keyed by field id: unchanged.
+        let form: JSONValue = .object(["field": .string("value"), "flag": .bool(true)])
+        #expect(AapInteractionInputCodec.encodeForInteract(interaction: nil, actionID: "submit", v2Input: form) == form)
+        // A text input object is not the question `answers` wrapper: unchanged.
+        let text: JSONValue = .object(["text": .string("hello")])
+        #expect(AapInteractionInputCodec.encodeForInteract(interaction: nil, actionID: "revise", v2Input: text) == text)
+        let raw: JSONValue = .string("hello")
+        #expect(AapInteractionInputCodec.encodeForInteract(interaction: nil, actionID: "revise", v2Input: raw) == raw)
+        // Non-answer keys next to `answers` are carried through, other values
+        // in `answers` pass unchanged.
+        let mixed: JSONValue = .object([
+            "comment": .string("note"),
+            "answers": .object([
+                "q0": .object(["optionIds": .array([.string("a")])]),
+                "q1": .string("already flat"),
+            ]),
+        ])
+        #expect(AapInteractionInputCodec.encodeForInteract(interaction: nil, actionID: "submit", v2Input: mixed) == .object([
+            "comment": .string("note"),
+            "q0": .string("a"),
+            "q1": .string("already flat"),
+        ]))
     }
 }

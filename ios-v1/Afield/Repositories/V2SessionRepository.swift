@@ -2365,6 +2365,13 @@ final class V2SessionRepository {
                         await Task.yield()
                     }
                     let events = try await self.detail.updates(sessionId: entry.id, clientId: "ios-session-\(connectionID)")
+                    // AAP has no `session.subscribed` frame: the watch stream's
+                    // first event (the snapshot) is the subscription signal
+                    // (upstream v3 marks the view loaded on the first snapshot,
+                    // `web-v3/lib/mobile-embed/aap-chat-controller.ts`
+                    // `applySnapshot`). The legacy realtime socket still sends
+                    // an explicit `session.subscribed` first.
+                    var subscribed = false
                     for try await event in events {
                         try self.requireCurrent(entry)
                         guard entry.connectionID == connectionID else { return }
@@ -2386,11 +2393,12 @@ final class V2SessionRepository {
                                 dedupe: false
                             )
                         }
-                        if event.type == "session.subscribed" {
+                        if event.type == "session.subscribed" || !subscribed {
                             // The socket is registered before recovery, closing
                             // the snapshot/subscribe race. Only a round launched
                             // after this frame can stand in for that read; an
                             // older in-flight round is awaited, then replaced.
+                            subscribed = true
                             let sequenceAtSubscribe = entry.recoverySequence
                             try await self.reconcile(entry, requiringRoundAfter: sequenceAtSubscribe)
                             try self.requireCurrent(entry)
@@ -2404,9 +2412,9 @@ final class V2SessionRepository {
                             )
                             attempt = 0
                             self.emit(entry, persist: false)
-                        } else {
-                            try await self.receive(event, entry: entry)
+                            if event.type == "session.subscribed" { continue }
                         }
+                        try await self.receive(event, entry: entry)
                     }
                     throw CacheError.connectionClosed
                 } catch {

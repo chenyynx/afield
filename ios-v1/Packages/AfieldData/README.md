@@ -40,9 +40,13 @@ macOS CI without compiling the app target.
   delete and protected clear.
 - `Sources/AfieldData/Transport/` — AAP read transport
   (`AapSessionTransport`, `AapsClientSessionBackend`) and pure client reducer
-  (`AapSessionViewState`); write actions (`AapSessionActions`) and
-  `AapInteractionInputCodec` converting the frozen v2 notice payload back to
-  AAP interact input shapes; `AapSessionLiveAdapter` turning snapshots, watch
+  (`AapSessionViewState`); write actions (`AapSessionActions`, including the
+  v3 client's `sessions.delete` call) and `AapInteractionInputCodec`
+  converting the frozen v2 notice payload back to AAP interact input shapes
+  (`encodeForInteract`: schema-driven when the bridge still holds the
+  interaction, a schema-less `answers` flatten when it does not — the answer
+  is sent either way and the server's atomic gate answers
+  `interaction_closed`); `AapSessionLiveAdapter` turning snapshots, watch
   frames and history slices into the synthetic v2 events/pages the frozen
   repository consumes (a watch `snapshot` becomes one `timeline.snapshot`
   event: the projection replaces the window with its rows and, with
@@ -129,12 +133,16 @@ macOS CI without compiling the app target.
     turn are both outside the loaded window produces no row until that page is
     loaded (parking it after the window put finished subagents below the newest
     messages);
-  - the dispatch call is a link (`content.dispatchItemId`), never a parent;
+  - the dispatch call is a link (`content.dispatchItemId`), never a parent:
+    `ext["claude/dispatch_item_id"]`, or the wire `parent_item_id` some
+    adapters send (it is the dispatch tool call's item id — upstream v3
+    attaches the slot to the tool item with that id,
+    `web-v3/lib/aap/timeline-adapter.ts:439`);
   - a settled row is nested (`content.parentItemId`) only for
-    `ext["claude/parent_slot_id"]` or a wire `parent_item_id`. A running card
-    never names a parent — the client keeps only top-level cards in its live
-    sidecar, so a nested one would vanish while it works — and carries the link
-    as `content.parentSlotId` instead;
+    `ext["claude/parent_slot_id"]` (a slot id). A running card never names a
+    parent — the client keeps only top-level cards in its live sidecar, so a
+    nested one would vanish while it works — and carries the link as
+    `content.parentSlotId` instead;
   - a running slot row carries `content.agents[slotID] = {taskId, status:
     "running", subagentType?}`, the live-task map the stop control reads
     (`taskId` is the slot id, which is what `interrupt(slotID:)` takes);

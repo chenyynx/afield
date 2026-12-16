@@ -1,6 +1,7 @@
 import AfieldClientCore
 import AfieldData
 import Foundation
+import MeshCall
 
 /// Context for one AAP session: which paired device owns it and how the frozen
 /// v2 UI metadata should describe that device.
@@ -245,6 +246,12 @@ actor AapSessionService {
         return nil
     }
 
+    /// One subagent card's child rows.
+    ///
+    /// `parentItemID` is the card row's id, which for AAP slots is the slot id
+    /// (`makeSlotItem` sets `id = slot.id`); upstream v3 reads a slot's rows
+    /// the same way (`web-v3/lib/aap/use-slot-watch.ts` → `get_slot(slot_id)`),
+    /// never by the dispatch tool call's item id.
     func childrenPage(
         sessionID: String,
         parentItemID: String,
@@ -542,6 +549,16 @@ actor AapSessionService {
         return V2RuntimeActionResponse(ok: true, result: nil, error: nil)
     }
 
+    /// Answer a notice interaction.
+    ///
+    /// Upstream v3 sends `interact(interaction_id, action_id, input)` without a
+    /// local precondition: whether the interaction is still open is the
+    /// server's atomic gate (the first valid answer wins, later ones get
+    /// `interaction_closed`; `web-v3/lib/aap/web-client.ts:455-462`,
+    /// `docs/v3/next-architecture-proposal.md:97`). The bridge's copy is still
+    /// read for the v2→AAP payload conversion when it is there, but a notice
+    /// the local snapshot has moved past is sent anyway and its answer comes
+    /// back as the adapter's `interaction_closed`.
     func respond(
         sessionID: String,
         noticeID: String,
@@ -550,22 +567,34 @@ actor AapSessionService {
     ) async throws -> V2RuntimeActionResponse {
         let context = try await resolvedContext(for: sessionID)
         let actions = try await sessionActions(for: context)
-        if bridges[sessionID]?.adapter.state?.interactions.first(where: { $0.id == noticeID }) == nil {
-            _ = try await loadSnapshot(sessionID: sessionID, trackQueued: false)
-        }
-        guard let interaction = bridges[sessionID]?.adapter.state?.interactions.first(where: { $0.id == noticeID }) else {
-            throw V2RuntimeError(code: "interaction_closed", message: String(localized: "该交互已结束。"))
-        }
-        let resolved = try await actions.respond(
-            sessionID: sessionID,
+        let interaction = bridges[sessionID]?.adapter.state?.interactions.first(where: { $0.id == noticeID })
+        let encoded = AapInteractionInputCodec.encodeForInteract(
             interaction: interaction,
             actionID: actionID,
             v2Input: input
         )
-        guard resolved else {
-            throw V2RuntimeError(code: "interaction_not_resolved", message: String(localized: "该交互未能提交，请重试。"))
+        do {
+            let resolved = try await actions.interact(
+                sessionID: sessionID,
+                interactionID: noticeID,
+                actionID: actionID,
+                input: encoded
+            )
+            guard resolved else {
+                throw V2RuntimeError(code: "interaction_not_resolved", message: String(localized: "该交互未能提交，请重试。"))
+            }
+        } catch let error as V2RuntimeError {
+            throw error
+        } catch let error as MeshCallError where Self.aapErrorCode(of: error) == "interaction_closed" {
+            throw V2RuntimeError(code: "interaction_closed", message: String(localized: "该交互已结束。"))
         }
         return V2RuntimeActionResponse(ok: true, result: nil, error: nil)
+    }
+
+    /// The AAP error code behind a MeshCall failure (`@afield/aap` maps
+    /// `AapError` onto `MeshCallError` with `details.aap_code`).
+    private static func aapErrorCode(of error: MeshCallError) -> String? {
+        error.details["aap_code"]?.stringValue ?? error.reason
     }
 
     func executeCommand(
@@ -669,6 +698,24 @@ actor AapSessionService {
             slots: state?.slots ?? [],
             context: context
         )
+    }
+
+    /// Delete a session through AAP `sessions.delete` — the upstream v3
+    /// client surface (`web-v3/lib/aap/web-client.ts:341-342`,
+    /// `ios-v3/.../AppModel.swift:861-870`). The bundled connector advertises
+    /// `delete` as `not_supported` and rejects the call with
+    /// `unsupported_capability` ("hide it instead"), which the caller sees as
+    /// a rejected failure; a runtime that can delete makes the same call
+    /// succeed, and the local bridge/snapshot are dropped for it.
+    func deleteSession(sessionID: String) async throws {
+        let context = try await resolvedContext(for: sessionID)
+        let actions = try await sessionActions(for: context)
+        try await actions.delete(sessionID: sessionID)
+        bridges.removeValue(forKey: sessionID)
+        pendingSnapshotSaves.removeValue(forKey: sessionID)?.cancel()
+        if let snapshotCache, !context.deviceID.isEmpty {
+            await snapshotCache.delete(deviceID: context.deviceID, sessionID: sessionID)
+        }
     }
 
     func forkSession(sessionID: String, uptoTurnID: String?, title: String?) async throws -> V2SessionMeta {
@@ -866,18 +913,15 @@ actor AapSessionService {
         return AsyncThrowingStream<V2SessionEvent, Error> { continuation in
             let task = Task {
                 do {
-                    var isFirst = true
+                    // No `session.subscribed` marker: AAP has no such frame
+                    // (upstream v3 treats the watch stream's first frame — the
+                    // snapshot — as the subscription signal, see
+                    // `aap-chat-controller.ts` `applySnapshot` setting
+                    // `loaded`). The repository marks the session connected on
+                    // the first event it receives.
                     for try await event in raw {
                         try Task.checkCancellation()
                         let mapped = await self.processWatchEvent(event, sessionID: sessionID, transport: transport)
-                        if isFirst {
-                            isFirst = false
-                            continuation.yield(await self.makeSessionEvent(
-                                sessionID: sessionID,
-                                type: "session.subscribed",
-                                payload: .object([:])
-                            ))
-                        }
                         for synthetic in mapped {
                             continuation.yield(await self.makeSessionEvent(
                                 sessionID: sessionID,

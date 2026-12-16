@@ -4,10 +4,12 @@ import AfieldClientCore
 
 /// Package-level write adapter for one AAP session.
 ///
-/// Deliberately exposes no `delete`: the connector's `MultiAgentAapHub` always
-/// advertises `delete` as unsupported (`not_supported`) and rejects
-/// `aap.v1.Sessions/delete` with `unsupported_capability`; conversations are
-/// hidden through Afield session metadata instead.
+/// `delete` mirrors the upstream v3 client surface (`web-v3/lib/aap/web-client.ts:341-342`,
+/// `ios-v3/.../AppModel.swift:861-870` call `aap.v1.Sessions/delete`). The
+/// connector's `MultiAgentAapHub` advertises `delete` as `not_supported` and
+/// rejects the call with `unsupported_capability` ("hide it instead"), so
+/// callers see that failure; an adapter that can delete a conversation makes
+/// the same call succeed.
 public struct AapSessionActions: Sendable {
     private let backend: any AapSessionActionsBackend
 
@@ -151,5 +153,9 @@ public struct AapSessionActions: Sendable {
 
     public func rename(sessionID: String, title: String) async throws -> AAPSession {
         try await backend.rename(sessionID: sessionID, title: title)
+    }
+
+    public func delete(sessionID: String) async throws {
+        try await backend.delete(sessionID: sessionID)
     }
 }

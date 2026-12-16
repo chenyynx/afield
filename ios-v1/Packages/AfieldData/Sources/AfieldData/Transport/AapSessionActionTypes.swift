@@ -93,6 +93,8 @@ public protocol AapSessionActionsBackend: Sendable {
     ) async throws -> AAPCreateSessionResponse
 
     func rename(sessionID: String, title: String) async throws -> AAPSession
+
+    func delete(sessionID: String) async throws
 }
 
 /// Production backend over the typed `aap.v1.Sessions` MeshCall client.
@@ -216,6 +218,10 @@ public struct AapsClientSessionActionsBackend: AapSessionActionsBackend {
 
     public func rename(sessionID: String, title: String) async throws -> AAPSession {
         try await client.rename(sessionID: sessionID, title: title)
+    }
+
+    public func delete(sessionID: String) async throws {
+        try await client.delete(sessionID: sessionID)
     }
 }
 

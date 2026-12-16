@@ -9,6 +9,62 @@ import AfieldClientCore
 /// `V2RuntimeNotice.raw`; callers pass that interaction, the tapped `actionID`,
 /// and the v2 payload.
 public enum AapInteractionInputCodec {
+    /// The payload an `interact` call sends, with or without the interaction
+    /// still in the bridge state.
+    ///
+    /// Upstream v3 sends `interact(interaction_id, action_id, input)` and lets
+    /// the server gate the answer atomically (`interaction_closed`); the client
+    /// never refuses a tap because its local snapshot has moved on
+    /// (`web-v3/lib/aap/web-client.ts:455-462`,
+    /// `next-architecture-proposal.md:97`). When the bridge still holds the
+    /// interaction the schema-driven `encode` is used; when it does not, the
+    /// v2 `answers` wrapper is still flattened without the field schema so the
+    /// values reach AAP in the shape adapters read.
+    public static func encodeForInteract(
+        interaction: AapInteraction?,
+        actionID: String,
+        v2Input: JSONValue?
+    ) -> JSONValue? {
+        if let interaction {
+            return encode(interaction: interaction, actionID: actionID, v2Input: v2Input)
+        }
+        guard let v2Input, !v2Input.isNull else { return nil }
+        return encodeWithoutSchema(v2Input)
+    }
+
+    /// Schema-less fallback: unwrap the v2 question-form `answers` wrapper and
+    /// flatten `{optionIds, customText}` entries the way the schema-driven
+    /// path does. A single selection becomes a string and several become an
+    /// array — the one ambiguity left without the field's declared type.
+    /// Anything else passes through untouched.
+    private static func encodeWithoutSchema(_ v2Input: JSONValue) -> JSONValue {
+        guard let object = v2Input.objectValue,
+              let answers = object["answers"]?.objectValue else {
+            return v2Input
+        }
+        var result: [String: JSONValue] = [:]
+        for (key, value) in object where key != "answers" {
+            result[key] = value
+        }
+        for (fieldID, value) in answers {
+            if let converted = convertFieldValueWithoutSchema(value) {
+                result[fieldID] = converted
+            }
+        }
+        return .object(result)
+    }
+
+    private static func convertFieldValueWithoutSchema(_ value: JSONValue) -> JSONValue? {
+        if value.isNull { return nil }
+        guard let object = value.objectValue, isAnswerObject(object) else { return value }
+        let optionIds = (object["optionIds"]?.arrayValue ?? []).compactMap { $0.stringValue }
+        let customText = normalizedCustomText(object["customText"])
+        if let customText { return .string(customText) }
+        if optionIds.count == 1 { return .string(optionIds[0]) }
+        if optionIds.isEmpty { return nil }
+        return .array(optionIds.map { .string($0) })
+    }
+
     public static func encode(
         interaction: AapInteraction,
         actionID: String,
