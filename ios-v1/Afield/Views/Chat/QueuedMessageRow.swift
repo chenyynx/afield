@@ -33,9 +33,10 @@ struct QueuedMessageRow: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The whole queue is paused: this row shows the paused outline and glyph,
-    /// even while it is still only waiting its turn.
-    private var isPaused: Bool { model.session.isSendQueuePaused }
+    /// The whole local queue is paused: this row shows the paused outline and
+    /// glyph, even while it is still only waiting its turn. Server-mirrored
+    /// rows are not held by this device's send path.
+    private var isPaused: Bool { model.session.isSendQueuePaused && item.isLocal }
     /// `.sending` and the echo-wait both render as the on-the-wire bubble.
     private var isOnWire: Bool { item.state != .queued }
 
@@ -108,7 +109,7 @@ struct QueuedMessageRow: View {
             Button(String(localized: "编辑"), systemImage: "pencil") {
                 model.session.editQueuedMessage(id: item.id)
             }
-            .disabled(isOnWire)
+            .disabled(isOnWire || !item.isEditable)
             Button(String(localized: "撤回"), systemImage: "trash", role: .destructive) {
                 model.session.withdrawQueuedMessage(id: item.id)
             }

@@ -443,6 +443,14 @@ final class V2SessionModel: Identifiable {
     /// and back keeps it, and persisted with the archive so it survives a
     /// relaunch.
     let sendQueue = V2SendQueue()
+    /// Latest server-reported AAP queue (from the snapshot and `queued_upsert`
+    /// events) and the subset currently hidden by an optimistic cancel. The
+    /// mirrored rows live in `sendQueue` beside local rows but are rebuilt only
+    /// when the server list or hide set changes.
+    @ObservationIgnored private var latestServerQueued: [AapMappedQueuedMessage] = []
+    @ObservationIgnored private var displayedServerQueued: [AapMappedQueuedMessage] = []
+    @ObservationIgnored private var hiddenServerQueueIDs: Set<String> = []
+    @ObservationIgnored private var serverCancelTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var queueDrainTask: Task<Void, Never>?
     /// Ticks the current head's echo window. The direct-send `watchEcho` is a
     /// display heal (an authoritative read); this one is a delivery verdict:
@@ -488,6 +496,10 @@ final class V2SessionModel: Identifiable {
     /// `SessionChatModel`; the hook only schedules work, so the rest of the
     /// apply that observed the flip lands first.
     @ObservationIgnored var onSendPathRestored: (() -> Void)?
+    /// A queue action that failed after an optimistic UI change (currently a
+    /// server-side cancel). The chat layer wires this to its operation-error
+    /// toast channel; it is separate from `failure`, which drives reconnect.
+    @ObservationIgnored var onQueueActionError: ((String) -> Void)?
     @ObservationIgnored private var rowsByID: [V2TimelineItemID: V2TimelineItemModel] = [:]
 
     init(id: V2SessionID, scope: V2ClientScope, repository: V2SessionRepository,
@@ -530,7 +542,7 @@ final class V2SessionModel: Identifiable {
     }
 
     var canSend: Bool { isValid && runtime.allows("session.send_message") && !notices.notices.contains { $0.blocks(id) } }
-    var hasLocalWork: Bool { !draft.isEmpty || !composer.attachments.isEmpty || !draftAttachmentIDs.isEmpty || !pendingMessages.isEmpty || notices.hasDraft || !sendQueue.items.isEmpty }
+    var hasLocalWork: Bool { !draft.isEmpty || !composer.attachments.isEmpty || !draftAttachmentIDs.isEmpty || !pendingMessages.isEmpty || notices.hasDraft || sendQueue.hasLocalItems }
 
     // MARK: Send queue
 
@@ -543,9 +555,11 @@ final class V2SessionModel: Identifiable {
         return send.supported && send.allowed
     }
     /// The queue is held when it was explicitly paused (a drain/retry failure)
-    /// or when the network is down and there is something waiting.
+    /// or when the network is down and there is something waiting. Only local
+    /// rows can be held: server-mirrored rows are not sent by this device.
     var isSendQueuePaused: Bool {
-        sendQueue.explicitPause != nil || (network.availability == .offline && !sendQueue.isEmpty)
+        sendQueue.hasLocalItems
+            && (sendQueue.explicitPause != nil || network.availability == .offline)
     }
     /// The send path is down on this side: the phone has no network, or the
     /// session link reports offline. Mirrors `SessionChatModel.responseBlock`'s
@@ -559,7 +573,7 @@ final class V2SessionModel: Identifiable {
     /// its failure; a purely offline pause reads as a connection problem.
     var queuePauseForDisplay: V2SendQueuePause? {
         if let explicit = sendQueue.explicitPause { return explicit }
-        if network.availability == .offline && !sendQueue.isEmpty { return .offline }
+        if network.availability == .offline && sendQueue.hasLocalItems { return .offline }
         return nil
     }
 
@@ -594,12 +608,71 @@ final class V2SessionModel: Identifiable {
 
     /// Drops a waiting message. A message already on the wire is past the point
     /// of a safe local withdrawal, so it is left alone (the UI greys the item).
+    /// Server-mirrored rows are cancelled through AAP instead; the row leaves
+    /// optimistically and a failed request restores it from the last server
+    /// list unless a newer queued event already removed it.
     func withdrawQueuedMessage(id: String) {
         guard let item = sendQueue.items.first(where: { $0.id == id }), item.state == .queued else { return }
+        if let queueID = item.serverQueueID {
+            cancelServerQueuedMessage(queueID: queueID)
+            return
+        }
         sendQueue.remove(id: id)
         // `id` is the queue item's here; the repository wants the session's.
         repository?.localWorkDidChange(sessionID: self.id)
         evaluateSendQueue()
+    }
+
+    private func cancelServerQueuedMessage(queueID: String) {
+        guard isValid, serverCancelTasks[queueID] == nil else { return }
+        hiddenServerQueueIDs.insert(queueID)
+        applyDisplayedServerQueued()
+        let sessionID = self.id
+        serverCancelTasks[queueID] = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { _ = self.serverCancelTasks.removeValue(forKey: queueID) }
+            do {
+                guard let repository = self.repository else {
+                    throw V2ClientFailure(
+                        kind: .unavailable,
+                        message: String(localized: "当前无法取消排队消息，请稍后重试。")
+                    )
+                }
+                try await repository.cancelQueued(sessionId: sessionID, queueID: queueID)
+            } catch {
+                guard self.isValid else { return }
+                let failure = V2ClientFailure(error)
+                guard failure.kind != .cancelled else { return }
+                self.hiddenServerQueueIDs.remove(queueID)
+                let restored = self.latestServerQueued.contains { $0.id == queueID }
+                self.applyDisplayedServerQueued()
+                if restored {
+                    self.onQueueActionError?(failure.message)
+                }
+            }
+        }
+    }
+
+    /// Applies a fresh server queue list. A hidden id leaves the hide set as
+    /// soon as the server omits it, so a later entry reusing that id shows
+    /// again; an incoming list that still names a pending cancel keeps it
+    /// hidden until the cancel settles or the next event removes it.
+    private func reconcileServerQueued(_ incoming: [AapMappedQueuedMessage]) {
+        if !hiddenServerQueueIDs.isEmpty {
+            hiddenServerQueueIDs.formIntersection(Set(incoming.map(\.id)))
+        }
+        guard incoming != latestServerQueued else { return }
+        latestServerQueued = incoming
+        applyDisplayedServerQueued()
+    }
+
+    private func applyDisplayedServerQueued() {
+        let visible = latestServerQueued.filter { !hiddenServerQueueIDs.contains($0.id) }
+        guard visible != displayedServerQueued else { return }
+        displayedServerQueued = visible
+        sendQueue.replaceServerItems(visible.map {
+            V2QueuedMessage.serverQueued($0, sessionID: id)
+        })
     }
 
     /// Moves a waiting message back into the composer so it can be rewritten:
@@ -607,7 +680,8 @@ final class V2SessionModel: Identifiable {
     /// already present (a fresh line), never overwriting it. Attachments merge
     /// in too. As with withdraw, only a still-`queued` item may be edited.
     func editQueuedMessage(id: String) {
-        guard let item = sendQueue.items.first(where: { $0.id == id }), item.state == .queued else { return }
+        guard let item = sendQueue.items.first(where: { $0.id == id }),
+              item.state == .queued, item.isEditable else { return }
         sendQueue.remove(id: id)
         // The retry chain travels back with the text, so the next send from
         // this edited draft still retires the records the queued retry replaced.
@@ -640,7 +714,7 @@ final class V2SessionModel: Identifiable {
     /// Binds one eager upload to its queued message. Kept on the session so the
     /// chat layer never reaches into the message's storage directly.
     func bindQueueUpload(itemID: String, localID: String, file: V2AttachmentReference) {
-        guard let item = sendQueue.items.first(where: { $0.id == itemID }) else { return }
+        guard let item = sendQueue.items.first(where: { $0.id == itemID && $0.origin.isLocal }) else { return }
         item.bindUpload(file, localID: localID)
         // Binding replaces the content's `local:<uuid>` fileId with the server
         // id, which changes its cacheKey. Re-key the local preview under the
@@ -745,7 +819,7 @@ final class V2SessionModel: Identifiable {
         // A head whose echo never landed must not pin the queue forever, so the
         // staleness check runs before any guard that a stuck head would satisfy.
         demoteStaleAwaitingEcho(now: Date())
-        guard isValid, !sendQueue.items.isEmpty, !isSendQueuePaused, queueDrainTask == nil else { return }
+        guard isValid, sendQueue.hasLocalItems, !isSendQueuePaused, queueDrainTask == nil else { return }
         // Only a waiting head is drainable; while one is on the wire the queue
         // is holding by design, so there is nothing to evaluate.
         guard sendQueue.head?.state == .queued else { return }
@@ -848,7 +922,7 @@ final class V2SessionModel: Identifiable {
     /// remains in the queue.
     @discardableResult func drainSendQueueIfPossible() async -> Bool {
         guard let repository, isValid, !Task.isCancelled else { return false }
-        guard !sendQueue.items.isEmpty, !isSendQueuePaused else { return false }
+        guard sendQueue.hasLocalItems, !isSendQueuePaused else { return false }
         guard network.availability != .offline else { return false }
         guard runtime.isFresh, let status = runtime.state?.status, status == .idle || status == .error else { return false }
         guard canSend else { return false }
@@ -1408,6 +1482,7 @@ final class V2SessionModel: Identifiable {
         let data = observation.data
         let wasSendPathOffline = isSendPathOffline
         if metadata != data?.session { metadata = data?.session }
+        reconcileServerQueued(data?.serverQueuedMessages ?? [])
         if connection != observation.connection { connection = observation.connection }
         if self.network != network { self.network = network }
         // Offline → online. Only the flip fires (both down states collapse into
@@ -1498,7 +1573,7 @@ final class V2SessionModel: Identifiable {
         // pending bubble, so gating on `pendingMessages` alone would skip a
         // queue echo that only arrives through a bulk read (hydrate / reconnect
         // catch-up / paging) and leave the head stuck until the stale timeout.
-        if !pendingMessages.isEmpty || !sendQueue.items.isEmpty {
+        if !pendingMessages.isEmpty || sendQueue.hasLocalItems {
             for item in items { confirmEcho(item) }
         }
         if let id = awaitingReplyID, let data {
@@ -1544,7 +1619,7 @@ final class V2SessionModel: Identifiable {
         }
         // A queued message reconciles the same way: the authoritative echo
         // removes its row (the rest slide up) and releases the next message.
-        if let queued = sendQueue.items.first(where: { $0.id == clientID }) {
+        if let queued = sendQueue.items.first(where: { $0.id == clientID && $0.origin.isLocal }) {
             let superseded = Set(queued.supersededPendingIDs)
             if !superseded.isEmpty {
                 pendingMessages.removeAll { superseded.contains($0.id) }
@@ -1684,7 +1759,7 @@ final class V2SessionModel: Identifiable {
         // assembly): restoring them re-arms the queue, which is legal because a
         // queued item was never sent, so no unconfirmed write is being replayed.
         if let queued = archive.queued {
-            var queuedIDs = Set(sendQueue.items.map(\.id))
+            var queuedIDs = Set(sendQueue.localItems.map(\.id))
             for value in queued where !queuedIDs.contains(value.id) {
                 queuedIDs.insert(value.id)
                 attachmentPreviews.remember(value.attachments, clientID: value.id)
@@ -1699,6 +1774,11 @@ final class V2SessionModel: Identifiable {
     func invalidate() {
         runtime.update(nil, connection: .inactive)
         queueDrainTask?.cancel(); queueDrainTask = nil
+        for task in serverCancelTasks.values { task.cancel() }
+        serverCancelTasks.removeAll()
+        latestServerQueued = []
+        displayedServerQueued = []
+        hiddenServerQueueIDs.removeAll()
         cancelAwaitingEchoWatchdog()
         awaitingEchoSince = nil
         sendQueue.replaceAll([])

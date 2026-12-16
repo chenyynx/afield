@@ -13,8 +13,8 @@ struct SendQueueBanner: View {
     @ScaledMetric(relativeTo: .footnote) private var pillHeight: CGFloat = 32
 
     var body: some View {
-        if model.session.isSendQueuePaused, !model.session.sendQueue.isEmpty {
-            let count = model.session.sendQueue.count
+        if model.session.isSendQueuePaused, model.session.sendQueue.hasLocalItems {
+            let count = model.session.sendQueue.localCount
             HStack(spacing: 12) {
                 Label(message(count: count), appSymbol: "exclamationmark.circle")
                     .font(.footnote.weight(.medium))

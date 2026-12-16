@@ -61,6 +61,10 @@ nonisolated struct V2SessionData: Hashable {
     /// it. Fed by every merge, window guards included, so a card that has been
     /// pushed out of the window by later traffic still drives the capsule.
     var activeAgentCards: [V2ActiveAgentCard] = []
+    /// Server-side AAP queue rows (`snapshot.queued` / `queued_upsert`),
+    /// mirrored into the session's send queue for display and cancellation.
+    /// Transient server state: never archived as local unsent work.
+    var serverQueuedMessages: [AapMappedQueuedMessage] = []
 
     init(snapshot: V2SessionSnapshot, now: Date = Date()) {
         session = snapshot.session
@@ -70,6 +74,7 @@ nonisolated struct V2SessionData: Hashable {
         capabilities = snapshot.effectiveCapabilities
         notices = snapshot.notices
         cursor = snapshot.eventCursor
+        serverQueuedMessages = snapshot.serverQueued
         windowExcludesAgentChildren = snapshot.excludesAgentChildren
         windowDeferredActivity = snapshot.deferredActivity == true
         // session-open-coverage P1: the snapshot's active cards seed the

@@ -1945,7 +1945,7 @@ final class V2SessionRepository {
     /// the turn running".
     var hasPendingOutbound: Bool {
         entries.values.contains {
-            !$0.model.pendingMessages.isEmpty || !$0.model.sendQueue.items.isEmpty
+            !$0.model.pendingMessages.isEmpty || $0.model.sendQueue.hasLocalItems
         }
     }
 

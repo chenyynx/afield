@@ -186,6 +186,9 @@ final class SessionChatModel {
         session.onSendPathRestored = { [weak self] in
             Task { @MainActor [weak self] in await self?.resumeSendQueueAfterReconnect() }
         }
+        session.onQueueActionError = { [weak self] message in
+            Task { @MainActor [weak self] in self?.surfaceQueueActionError(message) }
+        }
     }
 
     /// b1926: a reopened session the client already knows (cached window and
@@ -1352,6 +1355,13 @@ final class SessionChatModel {
     /// Refuses the current action and bumps the tick so the explanation can
     /// re-open on every tap, not only when its copy changes.
     private func refuse(_ message: String) {
+        error = message
+        blockedSendTick += 1
+    }
+
+    /// Reports a failed queue action (server-side cancel) through the page's
+    /// operation toast; the optimistic row was restored by the session model.
+    private func surfaceQueueActionError(_ message: String) {
         error = message
         blockedSendTick += 1
     }
