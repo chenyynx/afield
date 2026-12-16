@@ -15,6 +15,10 @@ nonisolated enum PushAPNsBridge {
     /// or a successful PUT re-registration.
     static let pendingUnregisterDefaultsKey = "afield.push.pendingUnregister"
     static let tokenDidChangeNotification = Notification.Name("afield.push.apnsTokenDidChange")
+    /// JPush registration id is device/AppKey-scoped (not account-scoped), so
+    /// it survives sign-out and account switches.
+    static let jpushRegistrationDefaultsKey = "afield.push.jpushRegistrationID"
+    static let jpushRegistrationDidChangeNotification = Notification.Name("afield.push.jpushRegistrationDidChange")
 
     /// Lowercase hex of an APNs device token (never logged).
     static func hexToken(from data: Data) -> String {
@@ -55,14 +59,38 @@ nonisolated enum PushAPNsBridge {
             defaults.removeObject(forKey: pendingUnregisterDefaultsKey)
         }
     }
+
+    /// Persists the JPush registration id only when it changed; returns the
+    /// trimmed id and whether callers should log/sync.
+    @discardableResult
+    static func persistJPushRegistrationIDIfChanged(
+        _ registrationID: String,
+        defaults: UserDefaults = .standard
+    ) -> (id: String, changed: Bool) {
+        let trimmed = registrationID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return ("", false) }
+        let previous = storedJPushRegistrationID(defaults: defaults)
+        guard previous != trimmed else { return (trimmed, false) }
+        defaults.set(trimmed, forKey: jpushRegistrationDefaultsKey)
+        return (trimmed, true)
+    }
+
+    static func storedJPushRegistrationID(defaults: UserDefaults = .standard) -> String? {
+        guard let raw = defaults.string(forKey: jpushRegistrationDefaultsKey)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+            !raw.isEmpty
+        else { return nil }
+        return raw
+    }
 }
 
-/// Owns APNs remote-push registration for the signed-in v1 session.
+/// Owns remote-push registration for the signed-in v1 session.
 ///
-/// The server's `ios_route` selects the token kind: this build implements the
-/// APNs direct route only. When the server reports `ios_route == "jpush"` no
-/// token is uploaded or faked; `state.routeUnsupported` surfaces that honestly
-/// for diagnostics and the settings page.
+/// The server's `ios_route` selects the token kind: direct APNs (hex device
+/// token) or JPush (`registrationID` from the JPush SDK adapter). When the
+/// JPush SDK is linked and configured the adapter's registration id is
+/// uploaded; otherwise a JPush route is reported unsupported without faking
+/// a token.
 ///
 /// All sync/unregister work runs through one serialized operation chain so a
 /// rapid off→on toggle cannot let an in-flight DELETE land after a new PUT.
@@ -72,6 +100,7 @@ final class PushRegistrationController {
     private let coordinator: PushCoordinator
     private let defaults: UserDefaults
     private var tokenObserver: NSObjectProtocol?
+    private var jpushObserver: NSObjectProtocol?
     private var workerTask: Task<Void, Never>?
     private var queuedSyncReason: String?
     private var queuedUnregisterReason: String?
@@ -106,6 +135,15 @@ final class PushRegistrationController {
                 self?.remoteTokenDidChange()
             }
         }
+        jpushObserver = NotificationCenter.default.addObserver(
+            forName: PushAPNsBridge.jpushRegistrationDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.jpushRegistrationDidChange()
+            }
+        }
     }
 
     /// Signed-in restore/login/foreground entry point.
@@ -122,6 +160,12 @@ final class PushRegistrationController {
     func remoteTokenDidChange() {
         guard NotificationSettings.isEnabled else { return }
         syncRegistration(reason: "token")
+    }
+
+    /// JPush SDK produced a (new) registration id; re-sync only while enabled.
+    func jpushRegistrationDidChange() {
+        guard NotificationSettings.isEnabled else { return }
+        syncRegistration(reason: "jpush")
     }
 
     /// User turned notifications off in Settings, or the unregister needs to
@@ -251,6 +295,12 @@ final class PushRegistrationController {
         if let storedHex = PushAPNsBridge.storedTokenHex(defaults: defaults) {
             await coordinator.setAPNsHexToken(storedHex)
         }
+        let jpushAvailable = JPushAdapter.shared.isSDKLinked
+            && JPushAdapter.shared.configuredAppKey != nil
+        await coordinator.setJPushAdapterAvailable(jpushAvailable)
+        if let jpushID = PushAPNsBridge.storedJPushRegistrationID(defaults: defaults) {
+            await coordinator.setJPushRegistrationID(jpushID)
+        }
         let newState = await coordinator.syncRegistration(clientID: clientID, enabledByUser: true)
         if newState.lastError == nil, newState.registeredToken != nil {
             // A completed PUT re-registration resolves any persisted intent.
@@ -297,6 +347,8 @@ final class PushRegistrationController {
             "unsupported": newState.routeUnsupported ? "1" : "0",
             "pendingUnregister": PushAPNsBridge.isPendingUnregister(defaults: defaults) ? "1" : "0",
             "remoteActive": NotificationService.shared.remotePushActive ? "1" : "0",
+            "jpushSDK": JPushAdapter.shared.isSDKLinked ? "1" : "0",
+            "jpushRegistered": PushAPNsBridge.storedJPushRegistrationID(defaults: defaults) == nil ? "0" : "1",
         ]
         ClientDiagnosticsLog.shared.record(kind: "push.route", detail: detail, dedupe: true)
         if let error = newState.lastError, !error.isEmpty {

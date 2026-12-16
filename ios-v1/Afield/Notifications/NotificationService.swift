@@ -191,7 +191,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
     }
 
     private func refreshRemotePushActive() {
-        remotePushActive = remotePushRoute == .apns
+        remotePushActive = (remotePushRoute == .apns || remotePushRoute == .jpush)
             && remotePushRegistered
             && remoteAuthorizationGranted
     }
@@ -219,6 +219,9 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         guard NotificationSettings.isEnabled else { return }
         #if os(iOS)
         Task { @MainActor in
+            // Start the optional JPush SDK once notifications are enabled and
+            // authorized; idempotent and a no-op without an AppKey.
+            JPushAdapter.shared.startIfConfigured(launchOptions: nil)
             UIApplication.shared.registerForRemoteNotifications()
         }
         #endif
@@ -246,6 +249,21 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
                 "reason": String(error.localizedDescription.prefix(120)),
             ],
             dedupe: true)
+    }
+
+    /// JPush SDK produced a registration id (callback from JPushAdapter on the
+    /// main actor). Persist it for relaunch re-sync and notify the registration
+    /// controller; the id itself is never logged, only its presence/length.
+    func handleJPushRegistrationID(_ registrationID: String) {
+        let persisted = PushAPNsBridge.persistJPushRegistrationIDIfChanged(registrationID)
+        guard persisted.changed else { return }
+        ClientDiagnosticsLog.shared.record(
+            kind: "push.jpush",
+            detail: ["registered": "1", "length": String(persisted.id.count)],
+            dedupe: false)
+        NotificationCenter.default.post(
+            name: PushAPNsBridge.jpushRegistrationDidChangeNotification,
+            object: nil)
     }
 
     /// Non-tap remote delivery (background fetch). Content is logged only as

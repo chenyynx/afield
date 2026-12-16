@@ -12,6 +12,8 @@
 		000000000000000130000003 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000003 /* GRDB */; };
 		000000000000000130000004 /* AfieldClientCore in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000022 /* AfieldClientCore */; };
 		000000000000000130000005 /* AfieldData in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000023 /* AfieldData */; };
+		000000000000000130000006 /* JPush in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000024 /* JPush */; };
+		000000000000000130000007 /* JCore in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000300000025 /* JCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +39,8 @@
 				000000000000000130000003 /* GRDB in Frameworks */,
 				000000000000000130000004 /* AfieldClientCore in Frameworks */,
 				000000000000000130000005 /* AfieldData in Frameworks */,
+				000000000000000130000006 /* JPush in Frameworks */,
+				000000000000000130000007 /* JCore in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -83,6 +87,8 @@
 				000000000000000300000003 /* GRDB */,
 				000000000000000300000022 /* AfieldClientCore */,
 				000000000000000300000023 /* AfieldData */,
+				000000000000000300000024 /* JPush */,
+				000000000000000300000025 /* JCore */,
 			);
 			productName = MyApp;
 			productReference = 000000000000000000000120 /* Afield.app */;
@@ -122,6 +128,8 @@
 				000000000000000300000021 /* XCLocalSwiftPackageReference "../Packages/AfieldData" */,
 				000000000000000300000010 /* XCRemoteSwiftPackageReference "CDMarkdownKit" */,
 				000000000000000300000011 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
+				000000000000000300000012 /* XCRemoteSwiftPackageReference "jpush-sdk" */,
+				000000000000000300000013 /* XCRemoteSwiftPackageReference "jcore-sdk" */,
 			);
 			preferredProjectObjectVersion = 90;
 			productRefGroup = 000000000000000000000020 /* Products */;
@@ -323,6 +331,7 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
 				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = "$(inherited) -ObjC";
 				PRODUCT_BUNDLE_IDENTIFIER = com.afield.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -381,6 +390,7 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
 				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = "$(inherited) -ObjC";
 				PRODUCT_BUNDLE_IDENTIFIER = com.afield.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -451,6 +461,22 @@
 				version = 7.11.1;
 			};
 		};
+		000000000000000300000012 /* XCRemoteSwiftPackageReference "jpush-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/jpush/jpush-sdk.git";
+			requirement = {
+				kind = exactVersion;
+				version = 6.3.0;
+			};
+		};
+		000000000000000300000013 /* XCRemoteSwiftPackageReference "jcore-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/jpush/jcore-sdk.git";
+			requirement = {
+				kind = exactVersion;
+				version = 5.6.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -478,6 +504,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 000000000000000300000021 /* XCLocalSwiftPackageReference "../Packages/AfieldData" */;
 			productName = AfieldData;
+		};
+		000000000000000300000024 /* JPush */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000300000012 /* XCRemoteSwiftPackageReference "jpush-sdk" */;
+			productName = JPush;
+		};
+		000000000000000300000025 /* JCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000300000013 /* XCRemoteSwiftPackageReference "jcore-sdk" */;
+			productName = JCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -29338,6 +29338,57 @@
           }
         }
       }
+    },
+    "Remote push: JPush connected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote push: JPush connected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程推送：JPush 已连接。"
+          }
+        }
+      }
+    },
+    "Remote push: JPush enabled; waiting for registration.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote push: JPush enabled; waiting for registration."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程推送：JPush 已启用，正在等待注册。"
+          }
+        }
+      }
+    },
+    "Remote push: JPush registration failed; using local notifications only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote push: JPush registration failed; using local notifications only."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程推送：JPush 注册失败，仅使用本地通知。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

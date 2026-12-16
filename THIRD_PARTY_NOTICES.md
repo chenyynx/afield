@@ -80,3 +80,14 @@ Licensed under the MIT License.
 Copyright the frp contributors (https://github.com/fatedier/frp).
 
 Licensed under the Apache License, Version 2.0.
+
+## JPush iOS SDK and JCore
+
+Copyright (c) jiguang.cn (Shenzhen HXHG Information Technology Co., Ltd.).
+All rights reserved.
+
+This product links the JPush iOS SDK 6.3.0
+(https://github.com/jpush/jpush-sdk) and JCore SDK 5.6.0
+(https://github.com/jpush/jcore-sdk) for the optional JPush push channel.
+These binaries are distributed under their publisher's license
+("Copyright jiguang.cn"); see `licenses/JPush.txt`.

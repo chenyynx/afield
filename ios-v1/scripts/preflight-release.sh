@@ -67,6 +67,14 @@ if ! /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$here/Info.plist" 2>
 fi
 pass "Push configuration present: aps-environment=$aps_env, UIBackgroundModes includes remote-notification"
 
+# 3c. JPush iOS (optional channel): empty AppKey means the adapter is a no-op
+jpush_key="$(/usr/libexec/PlistBuddy -c 'Print :AFIELDJPushAppKey' "$here/Info.plist" 2>/dev/null || true)"
+if [[ -n "$jpush_key" ]]; then
+  pass "JPush iOS configured (AFIELDJPushAppKey present; server needs AFIELD_CONTROL_JPUSH_* and ios_route=jpush)"
+else
+  warn "AFIELDJPushAppKey empty — JPush iOS disabled (no-op); APNs direct + local fallback only"
+fi
+
 # 4. Version alignment across the single Afield app target
 marketing_versions="$(grep -E 'MARKETING_VERSION = ' "$pbxproj" | sed -E 's/.*= ([^;]+);/\1/' | sort -u)"
 build_numbers="$(grep -E 'CURRENT_PROJECT_VERSION = ' "$pbxproj" | sed -E 's/.*= ([^;]+);/\1/' | sort -u)"

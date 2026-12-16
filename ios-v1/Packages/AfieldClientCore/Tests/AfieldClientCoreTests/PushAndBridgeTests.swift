@@ -126,6 +126,66 @@ private actor FakePushRegistrar: PushTokenRegistrar {
     #expect(await registrar.uploadedTokens.count == 1)
 }
 
+@Test func pushCoordinatorWaitsForJPushRegistrationWhenAdapterAvailable() async {
+    let registrar = FakePushRegistrar(config: .success(PushConfigResponse(iosRoute: .jpush)))
+    let coordinator = PushCoordinator(registrar: registrar, fallbackRoute: .apns, deviceLabel: "iOS")
+    await coordinator.setJPushAdapterAvailable(true)
+
+    // Adapter available but no registration id yet: wait, do not report the
+    // route unsupported and do not upload a placeholder.
+    let waiting = await coordinator.syncRegistration(clientID: "cli_jpush_wait")
+    #expect(waiting.activeRoute == .jpush)
+    #expect(waiting.routeUnsupported == false)
+    #expect(waiting.registeredToken == nil)
+    #expect(waiting.lastError == nil)
+    #expect(await registrar.uploadedTokens.isEmpty)
+    #expect(await registrar.deletedClientIDs.isEmpty)
+
+    // Registration id arrives -> uploaded as the JPush token.
+    await coordinator.setJPushRegistrationID("jpush_reg_ios_123")
+    let uploaded = await coordinator.syncRegistration(clientID: "cli_jpush_wait")
+    #expect(uploaded.activeRoute == .jpush)
+    #expect(uploaded.routeUnsupported == false)
+    #expect(uploaded.registeredToken == "jpush_reg_ios_123")
+    #expect(await registrar.uploadedTokens.count == 1)
+    let uploadedToken = await registrar.uploadedTokens.first?.token
+    #expect(uploadedToken == "jpush_reg_ios_123")
+
+    // resetSyncState forgets the upload decision but keeps the device's
+    // JPush registration id so the next account re-uploads it.
+    await coordinator.resetSyncState()
+    let reUploaded = await coordinator.syncRegistration(clientID: "cli_jpush_wait")
+    #expect(reUploaded.registeredToken == "jpush_reg_ios_123")
+    #expect(await registrar.uploadedTokens.count == 2)
+}
+
+@Test func pushCoordinatorDeletesStaleAPNsTokenWhenSwitchingToPendingJPush() async {
+    let registrar = FakePushRegistrar(config: .success(PushConfigResponse(iosRoute: .apns)))
+    let coordinator = PushCoordinator(registrar: registrar, fallbackRoute: .apns, deviceLabel: "iOS")
+    await coordinator.setAPNsDeviceToken(Data([0xDE, 0xAD, 0xBE, 0xEF]))
+    let registered = await coordinator.syncRegistration(clientID: "cli_switch_jpush")
+    #expect(registered.registeredToken == "deadbeef")
+
+    // Route switches to JPush while the SDK has not produced an id yet: the
+    // APNs hex token is deleted so the JPush sender never treats it as a
+    // registration id.
+    await coordinator.setJPushAdapterAvailable(true)
+    await registrar.setConfig(.success(PushConfigResponse(iosRoute: .jpush)))
+    let waiting = await coordinator.syncRegistration(clientID: "cli_switch_jpush")
+    #expect(waiting.activeRoute == .jpush)
+    #expect(waiting.routeUnsupported == false)
+    #expect(waiting.registeredToken == nil)
+    #expect(waiting.lastError == nil)
+    #expect(await registrar.deletedClientIDs == ["cli_switch_jpush"])
+
+    await coordinator.setJPushRegistrationID("jpush_reg_switch")
+    let uploaded = await coordinator.syncRegistration(clientID: "cli_switch_jpush")
+    #expect(uploaded.registeredToken == "jpush_reg_switch")
+    let tokens = await registrar.uploadedTokens
+    let tokenValues = tokens.map { $0.token }
+    #expect(tokenValues == ["deadbeef", "jpush_reg_switch"])
+}
+
 @Test func pushNotificationDestinationStripsSessionOnEncryptedDevice() {
     let normal = PushNotificationDestination.parse(userInfo: [
         "device_id": "dev-1",

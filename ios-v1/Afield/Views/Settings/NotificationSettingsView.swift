@@ -67,7 +67,16 @@ struct NotificationSettingsView: View {
             }
             return String(localized: "Remote push: APNs connected.")
         case .jpush:
-            return String(localized: "Remote push: JPush is not supported in this build; using local notifications only.")
+            if state.lastError != nil {
+                return String(localized: "Remote push: JPush registration failed; using local notifications only.")
+            }
+            if state.routeUnsupported {
+                return String(localized: "Remote push: JPush is not supported in this build; using local notifications only.")
+            }
+            if state.registeredToken == nil {
+                return String(localized: "Remote push: JPush enabled; waiting for registration.")
+            }
+            return String(localized: "Remote push: JPush connected.")
         case .disabled:
             return String(localized: "Remote push: disabled by the server; using local notifications only.")
         }
