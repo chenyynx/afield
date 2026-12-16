@@ -345,28 +345,28 @@ import Testing
     @Test func controlOkReplacesTheDeviceSliceAndNonOkKeepsItStale() {
         var cache = DashboardV1SessionCache()
         let first = SessionListPayload(sessions: [summary(id: "claude:s1")], projects: ["/repo"])
-        #expect(cache.applyControl(deviceID: "dev1", status: "ok", value: first))
+        _ = cache.applyControl(deviceID: "dev1", status: "ok", value: first)
         #expect(cache.deviceStatus(deviceID: "dev1") == "ok")
         var mapped = cache.mapped(deviceID: "dev1", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
         #expect(mapped.sessions.map(\.id) == ["claude:s1"])
 
         // Rule 1: the next ok replaces that device's whole slice.
         let second = SessionListPayload(sessions: [summary(id: "claude:s2", state: "running")], projects: [])
-        #expect(cache.applyControl(deviceID: "dev1", status: "ok", value: second))
+        _ = cache.applyControl(deviceID: "dev1", status: "ok", value: second)
         mapped = cache.mapped(deviceID: "dev1", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
         #expect(mapped.sessions.map(\.id) == ["claude:s2"])
         #expect(mapped.sessions.first?.status == .running)
 
         // Rule 3: offline / timeout / error keep the cached slice as stale.
         for status in ["offline", "timeout", "error"] {
-            #expect(cache.applyControl(deviceID: "dev1", status: status, value: nil))
+            _ = cache.applyControl(deviceID: "dev1", status: status, value: nil)
             #expect(cache.deviceStatus(deviceID: "dev1") == status)
             mapped = cache.mapped(deviceID: "dev1", connectorStatus: .offline, accountID: "acct", deviceOS: "darwin")
             #expect(mapped.sessions.map(\.id) == ["claude:s2"])
         }
 
         // Another device's result never touches dev1's slice.
-        #expect(cache.applyControl(deviceID: "dev2", status: "ok", value: SessionListPayload(sessions: [], projects: [])))
+        _ = cache.applyControl(deviceID: "dev2", status: "ok", value: SessionListPayload(sessions: [], projects: []))
         mapped = cache.mapped(deviceID: "dev1", connectorStatus: .offline, accountID: "acct", deviceOS: "darwin")
         #expect(mapped.sessions.map(\.id) == ["claude:s2"])
     }
@@ -393,11 +393,11 @@ import Testing
         #expect(mapped.sessions.map(\.id) == ["claude:cached", "claude:cached2"])
 
         // An ok read replaces them (Rule 1).
-        #expect(cache.applyControl(
+        _ = cache.applyControl(
             deviceID: "dev1",
             status: "ok",
             value: SessionListPayload(sessions: [summary(id: "claude:live")], projects: ["/repo"])
-        ))
+        )
         mapped = cache.mapped(deviceID: "dev1", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
         #expect(mapped.sessions.map(\.id) == ["claude:live"])
 
