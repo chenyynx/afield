@@ -49,6 +49,24 @@ actor DashboardV1Service {
     /// Confirms an authoritative read that maps to zero sessions before it may
     /// replace rows the user already sees (see `admitAuthoritativeSessions`).
     private var emptyReadGuard = DashboardEmptyReadGuard()
+    /// The last full refresh's inputs, kept so an unconfirmed empty read can be
+    /// re-read on its own a few seconds later.
+    private struct RefreshInputs: Sendable {
+        let connectors: [V2Connector]
+        let cachedProjects: [V2Project]
+        let cachedSessions: [V2SessionMeta]
+    }
+    private var lastRefreshInputs: RefreshInputs?
+    /// Devices whose last empty read is still waiting for its confirmation.
+    private var unconfirmedEmptyDevices: Set<String> = []
+    private var revalidationTask: Task<Void, Never>?
+    private var revalidationAttempts = 0
+    /// Longer than the guard's confirmation interval, so the re-read can
+    /// confirm; short enough that a transient empty heals while the user is
+    /// still looking at the list.
+    private static let revalidationDelay = Duration.seconds(6)
+    /// A device that keeps failing its re-reads must not turn into a poll loop.
+    private static let maximumRevalidations = 3
     private var watches: [String: DeviceWatch] = [:]
     private var continuation: AsyncStream<DashboardV1Snapshot>.Continuation?
     private var continuationID: UUID?
@@ -70,6 +88,12 @@ actor DashboardV1Service {
         cachedSessions: [V2SessionMeta]
     ) async -> DashboardV1Snapshot {
         updateConnectorSnapshot(connectors)
+        lastRefreshInputs = RefreshInputs(
+            connectors: connectors,
+            cachedProjects: cachedProjects,
+            cachedSessions: cachedSessions
+        )
+        unconfirmedEmptyDevices.removeAll()
         let validIDs = Set(deviceOrder)
         cache.retainDevices(validIDs)
         staleProjects = staleProjects.filter { validIDs.contains($0.key) }
@@ -114,14 +138,18 @@ actor DashboardV1Service {
                 _ = cache.applyDirect(deviceID: id, sessions: sessions, projects: projects)
                 staleProjects.removeValue(forKey: id)
                 freshProjects.insert(id)
-                admitAuthoritativeSessions(deviceID: id, heldRows: cachedS, source: "direct")
+                if !admitAuthoritativeSessions(deviceID: id, heldRows: cachedS, source: "direct") {
+                    unconfirmedEmptyDevices.insert(id)
+                }
             case let .control(status, value):
                 switch status {
                 case "ok":
                     _ = cache.applyControl(deviceID: id, status: status, value: value)
                     staleProjects.removeValue(forKey: id)
                     freshProjects.insert(id)
-                    admitAuthoritativeSessions(deviceID: id, heldRows: cachedS, source: "control")
+                    if !admitAuthoritativeSessions(deviceID: id, heldRows: cachedS, source: "control") {
+                        unconfirmedEmptyDevices.insert(id)
+                    }
                 case "offline", "timeout":
                     _ = cache.applyControl(
                         deviceID: id,
@@ -140,7 +168,45 @@ actor DashboardV1Service {
             }
         }
         let snapshot = currentSnapshot()
+        scheduleRevalidationIfNeeded()
         return snapshot
+    }
+
+    /// An empty read that is not authoritative yet is a question, not an
+    /// answer: re-read those devices once the guard's interval has passed, so
+    /// a transient empty heals by itself and a real empty is confirmed without
+    /// the user pulling to refresh. Only while a consumer is attached; a
+    /// backgrounded app has no reason to poll.
+    private func scheduleRevalidationIfNeeded() {
+        if unconfirmedEmptyDevices.isEmpty {
+            revalidationAttempts = 0
+            return
+        }
+        guard revalidationTask == nil, continuation != nil else { return }
+        guard revalidationAttempts < Self.maximumRevalidations else { return }
+        revalidationAttempts += 1
+        revalidationTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.revalidationDelay)
+            await self?.revalidate()
+        }
+    }
+
+    private func revalidate() async {
+        revalidationTask = nil
+        guard !Task.isCancelled, let inputs = lastRefreshInputs else { return }
+        ClientDiagnosticsLog.shared.record(
+            kind: "dashboard.v1.revalidate",
+            detail: [
+                "devices": unconfirmedEmptyDevices.sorted().joined(separator: ","),
+                "attempt": String(revalidationAttempts),
+            ],
+            dedupe: false)
+        _ = await refresh(
+            connectors: inputs.connectors,
+            cachedProjects: inputs.cachedProjects,
+            cachedSessions: inputs.cachedSessions
+        )
+        emitSnapshot()
     }
 
     private static func fetch(runtime: V1SessionRuntime, target: RefreshTarget) async -> FetchOutcome {
@@ -218,16 +284,19 @@ actor DashboardV1Service {
     }
 
     /// Decides whether an authoritative session read may replace the rows the
-    /// user already sees. A read that maps to zero sessions while rows are
-    /// held is only trusted the second time in a row: a transient empty read
-    /// (failed tunnel, empty fallback payload, empty watch frame) must not
-    /// wipe the list (device log: `dashboard.sessions.cleared held=218`).
+    /// user already sees, and returns whether it may. A read that maps to zero
+    /// sessions while rows are held is only trusted once a later read confirms
+    /// it: a transient empty read (failed tunnel, empty fallback payload, empty
+    /// watch frame) must not wipe the list (device log:
+    /// `dashboard.sessions.cleared held=218`). The caller re-reads an
+    /// unconfirmed device (`scheduleRevalidationIfNeeded`).
+    @discardableResult
     private func admitAuthoritativeSessions(
         deviceID: String,
         heldRows: [V2SessionMeta],
         source: String
-    ) {
-        guard let connector = connectorsByID[deviceID] else { return }
+    ) -> Bool {
+        guard let connector = connectorsByID[deviceID] else { return true }
         let mapped = cache.mapped(
             deviceID: deviceID,
             connectorStatus: connector.status,
@@ -237,7 +306,7 @@ actor DashboardV1Service {
         if emptyReadGuard.admits(deviceID: deviceID, mappedCount: mapped, heldCount: heldRows.count) {
             staleSessions.removeValue(forKey: deviceID)
             freshSessions.insert(deviceID)
-            return
+            return true
         }
         ClientDiagnosticsLog.shared.record(
             kind: "dashboard.v1.empty_read",
@@ -252,6 +321,7 @@ actor DashboardV1Service {
         // next snapshot must publish.
         if !heldRows.isEmpty { staleSessions[deviceID] = heldRows }
         freshSessions.remove(deviceID)
+        return false
     }
 
     /// One consumer stream of full snapshots. Re-attaching yields the current
@@ -325,6 +395,11 @@ actor DashboardV1Service {
         stopAllWatchers()
         lastEmitted = nil
         emptyReadGuard.reset()
+        revalidationTask?.cancel()
+        revalidationTask = nil
+        revalidationAttempts = 0
+        unconfirmedEmptyDevices.removeAll()
+        lastRefreshInputs = nil
     }
 
     // MARK: - Live streams
@@ -420,10 +495,14 @@ actor DashboardV1Service {
                         ],
                         dedupe: false)
                     // A transient empty watch frame must not wipe the list.
+                    unconfirmedEmptyDevices.insert(deviceID)
+                    scheduleRevalidationIfNeeded()
                     return
                 }
+                unconfirmedEmptyDevices.remove(deviceID)
             } else {
                 _ = emptyReadGuard.admits(deviceID: deviceID, mappedCount: incoming.count, heldCount: 0)
+                unconfirmedEmptyDevices.remove(deviceID)
             }
         }
         let hadStale = staleSessions[deviceID] != nil
