@@ -183,10 +183,34 @@ final class V2DashboardRepository {
         validConnectorIDs: Set<String>
     ) -> [V2SessionMeta] {
         let incomingIDs = Set(incoming.map(\.id))
+        // An empty connector list is a directory state, not proof that every
+        // device is gone (removals arrive through `removeConnector`): with
+        // nothing valid every held row would be dropped at once.
+        let valid = validConnectorIDs.isEmpty ? Set(sessions.map(\.connectorId)) : validConnectorIDs
+        // Rows whose connector is not in the current list are cleanup for a
+        // device that left while the app was closed — but only a snapshot that
+        // carries rows proves the directory and the read are live. An empty
+        // snapshot proves nothing, so it must not drop them (b11: 218 rows
+        // cleared by an empty snapshot with one connector in the list).
+        let dropUnknownConnectors = !incoming.isEmpty
         let kept = sessions.filter {
-            validConnectorIDs.contains($0.connectorId)
+            (valid.contains($0.connectorId) || !dropUnknownConnectors)
                 && !authoritative.contains($0.connectorId)
                 && !incomingIDs.contains($0.id)
+        }
+        if kept.isEmpty, !sessions.isEmpty, incoming.isEmpty {
+            // The list is about to be emptied: say on what grounds, so the next
+            // log names the path instead of only the symptom (b11: 218 rows
+            // cleared with no read of the v1 service in the log at all).
+            ClientDiagnosticsLog.shared.record(
+                kind: "dashboard.sessions.held_dropped",
+                detail: [
+                    "held": String(sessions.count),
+                    "authoritative": authoritative.sorted().joined(separator: ","),
+                    "valid": validConnectorIDs.sorted().joined(separator: ","),
+                    "heldConnectors": Set(sessions.map(\.connectorId)).sorted().joined(separator: ","),
+                ],
+                dedupe: false)
         }
         return kept.isEmpty ? incoming : incoming + kept
     }
@@ -246,6 +270,11 @@ final class V2DashboardRepository {
         let probeMerge = CFAbsoluteTimeGetCurrent()
 #endif
         if sessions != merged { sessions = merged; mutated = true }
+        // The v1 service's empty-read guard has to know what the list on screen
+        // holds: its own copy of the rows can be gone while these are not.
+        let heldNow = sessions
+        let v1 = service.v1
+        Task { await v1?.noteHeldRows(heldNow) }
         if !hasLoaded { hasLoaded = true }
         if !isFresh { isFresh = true }
         if error != nil { error = nil }

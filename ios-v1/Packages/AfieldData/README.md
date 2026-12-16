@@ -98,7 +98,11 @@ macOS CI without compiling the app target.
     that still send it);
   - terminal slots (completed / failed / cancelled) map to settled `agent_call`
     rows in the timeline (`mapSettledSlotItems`), so a finished subagent keeps
-    its real outcome and summary instead of vanishing;
+    its real outcome and summary instead of vanishing. The row is placed in the
+    band of the turn that dispatched it; a slot whose dispatch call and parent
+    turn are both outside the loaded window produces no row until that page is
+    loaded (parking it after the window put finished subagents below the newest
+    messages);
   - the dispatch call is a link (`content.dispatchItemId`), never a parent;
   - a settled row is nested (`content.parentItemId`) only for
     `ext["claude/parent_slot_id"]` or a wire `parent_item_id`. A running card
@@ -108,9 +112,6 @@ macOS CI without compiling the app target.
   - a running slot row carries `content.agents[slotID] = {taskId, status:
     "running", subagentType?}`, the live-task map the stop control reads
     (`taskId` is the slot id, which is what `interrupt(slotID:)` takes);
-  - a settled row placed under its dispatch call or parent turn carries
-    `revision: 2`, one parked after the window `revision: 1`, so the corrected
-    (smaller) order sequence still supersedes the parked version.
 - Question tools keep the adapter's structured output under `content.output`
   (`{questions, answers}` / `{questions, declined}`); `QuestionAnsweredModel`
   reads the answers there and renders a declined question without answers.
