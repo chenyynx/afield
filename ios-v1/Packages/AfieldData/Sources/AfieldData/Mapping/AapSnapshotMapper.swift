@@ -54,8 +54,24 @@ public struct AapSnapshotMapper: Sendable {
     ) -> V2SessionSnapshot {
         let session = snapshot.session
         let ordered = orderedItems(snapshot.turns)
-        let items = mapTimelineItems(sessionID: session.id, turns: snapshot.turns, sessionUpdatedAt: session.updatedAt)
+        var items = mapTimelineItems(sessionID: session.id, turns: snapshot.turns, sessionUpdatedAt: session.updatedAt)
+        let settledSlots = mapSettledSlotItems(
+            sessionID: session.id,
+            slots: snapshot.slots,
+            turns: snapshot.turns,
+            sessionUpdatedAt: session.updatedAt
+        )
+        if !settledSlots.isEmpty {
+            // A finished subagent must stay readable as a settled card; the
+            // active sidecar only ever holds running slots.
+            let known = Set(items.map(\.id))
+            items.append(contentsOf: settledSlots.filter { !known.contains($0.id) })
+            items.sort { lhs, rhs in
+                lhs.orderSeq == rhs.orderSeq ? lhs.id < rhs.id : lhs.orderSeq < rhs.orderSeq
+            }
+        }
         let maxOrderSeq = ordered.last?.orderSeq ?? 0
+        let nextSeq = (items.map(\.orderSeq).max() ?? maxOrderSeq) + 1
         let meta = mapSessionMeta(
             session: session,
             turns: snapshot.turns,
@@ -88,7 +104,7 @@ public struct AapSnapshotMapper: Sendable {
             state: state,
             timeline: V2TimelineSnapshot(
                 items: items,
-                nextSeq: maxOrderSeq + 1,
+                nextSeq: nextSeq,
                 hasMore: snapshot.hasMore
             ),
             approvals: mappedInteractions.compactMap(\.approval),
@@ -359,7 +375,8 @@ public struct AapSnapshotMapper: Sendable {
             caps: session.capabilities,
             selections: session.selections,
             hasCommands: !session.commands.isEmpty,
-            hasUsage: hasUsage
+            hasUsage: hasUsage,
+            perTaskStopAffordance: session.ext?[AapExtKeys.perTaskStopAffordanceKey]?.boolValue
         )
     }
 
@@ -388,7 +405,8 @@ public struct AapSnapshotMapper: Sendable {
         caps: [String: AAPCapabilityState],
         selections: [AAPSelection],
         hasCommands: Bool,
-        hasUsage: Bool
+        hasUsage: Bool,
+        perTaskStopAffordance: Bool? = nil
     ) -> V2RuntimeCapabilitySnapshot {
         var capabilities: [V2RuntimeCapability] = []
 
@@ -425,6 +443,23 @@ public struct AapSnapshotMapper: Sendable {
         )
         append("session.queue", state: caps["queue"])
         append("session.interrupt", state: caps["interrupt"])
+        // The per-task stop affordance is a session ext flag: the adapter
+        // declares whether a task can be stopped on its own. Absent means the
+        // runtime does not declare it, so no control is offered.
+        if let perTaskStopAffordance {
+            capabilities.append(V2RuntimeCapability(
+                capabilityId: "session.subagent_control",
+                version: "1",
+                scope: .session,
+                runtime: runtime,
+                sessionId: sessionID,
+                supported: true,
+                available: perTaskStopAffordance,
+                allowed: perTaskStopAffordance,
+                unavailableReason: perTaskStopAffordance ? nil : "not_available",
+                parameters: .object([:])
+            ))
+        }
         append("session.rename", state: caps["rename"])
         append("session.delete", state: caps["delete"])
         append("session.fork", state: caps["fork"])
@@ -604,7 +639,10 @@ public struct AapSnapshotMapper: Sendable {
         for slot in slots where slot.role == "subagent" || slot.role == "task" {
             let status = mapSlotStatus(slot.status)
             guard status != .done && status != .failed && status != .interrupted else { continue }
-            let orderSeq = slot.parentItemID.flatMap { parentOrder[$0] } ?? (maxOrderSeq + fallbackOffset)
+            // A top-level subagent no longer names a parent item; its dispatch
+            // tool call (`claude/dispatch_item_id`) is where the card belongs.
+            let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID
+            let orderSeq = anchor.flatMap { parentOrder[$0] } ?? (maxOrderSeq + fallbackOffset)
             fallbackOffset += 1
             let updatedAt = slot.updatedAt.isEmpty ? sessionUpdatedAt : slot.updatedAt
             guard let item = makeSlotItem(
@@ -618,6 +656,71 @@ public struct AapSnapshotMapper: Sendable {
         }
         return cards
     }
+
+    /// Subagent/task slots that reached a terminal state, as settled card rows
+    /// in the timeline. Active slots stay in the `activeAgents` sidecar; a
+    /// finished slot must not vanish when it stops being active, so its real
+    /// outcome (completed / failed / cancelled, with the adapter's summary)
+    /// becomes an ordinary `agent_call` row.
+    public func mapSettledSlotItems(
+        sessionID: String,
+        slots: [AapSlotSummary],
+        turns: [AapTurn],
+        sessionUpdatedAt: String
+    ) -> [V2TimelineItem] {
+        let ordered = orderedItems(turns)
+        var orderByItemID: [String: Int] = [:]
+        for entry in ordered {
+            orderByItemID[entry.item.id] = entry.orderSeq
+            if let stableID = entry.item.stableID, !stableID.isEmpty {
+                orderByItemID[stableID] = entry.orderSeq
+            }
+        }
+        var turnSeqByID: [String: Int] = [:]
+        for turn in turns { turnSeqByID[turn.id] = turn.seq }
+        let maxOrderSeq = ordered.last?.orderSeq ?? 0
+        var usedInBand: [Int: Int] = [:]
+        var fallbackOffset = 1
+        var rows: [V2TimelineItem] = []
+        for slot in slots where slot.role == "subagent" || slot.role == "task" {
+            let status = mapSlotStatus(slot.status)
+            guard status == .done || status == .failed || status == .interrupted else { continue }
+            let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID
+            let orderSeq: Int
+            if let anchor, let anchorOrder = orderByItemID[anchor] {
+                // Stay in the dispatch call's turn band, after its rows: no
+                // turn comes close to `settledSlotBand` item seqs, so the card
+                // sits under the call that started it without colliding.
+                let index = usedInBand[anchorOrder, default: 0]
+                usedInBand[anchorOrder] = index + 1
+                orderSeq = anchorOrder + Self.settledSlotBand + index
+            } else if let turnID = slot.parentTurnID, let turnSeq = turnSeqByID[turnID] {
+                let band = AapSnapshotMapper.orderSeq(turnSeq: turnSeq, itemSeq: 0)
+                let index = usedInBand[band, default: 0]
+                usedInBand[band] = index + 1
+                orderSeq = band + Self.settledSlotBand + index
+            } else {
+                // The dispatch call is outside the loaded window; keep the row
+                // after the window rather than dropping the outcome.
+                orderSeq = maxOrderSeq + fallbackOffset
+                fallbackOffset += 1
+            }
+            let updatedAt = slot.updatedAt.isEmpty ? sessionUpdatedAt : slot.updatedAt
+            guard let item = makeSlotItem(
+                sessionID: sessionID,
+                slot: slot,
+                status: status,
+                orderSeq: orderSeq,
+                updatedAt: updatedAt
+            ) else { continue }
+            rows.append(item)
+        }
+        return rows
+    }
+
+    /// Offset inside a turn's order band for settled slot cards: high enough
+    /// to follow every real item seq of that turn, below the 1_000_000 stride.
+    static let settledSlotBand = 900_000
 
     // MARK: - Private helpers
 
@@ -691,7 +794,20 @@ public struct AapSnapshotMapper: Sendable {
             "rawType": .string(item.type),
         ]
         if let stableID = item.stableID, !stableID.isEmpty { source["stableId"] = .string(stableID) }
-        if let ext = item.ext { source["ext"] = .object(ext) }
+        if let ext = item.ext {
+            source["ext"] = .object(ext)
+            // Ordering hints the adapter states where it can prove them. They
+            // are carried, not applied: re-ordering is a later wave.
+            if let native = ext[AapExtKeys.nativeMessageIDKey]?.stringValue, !native.isEmpty {
+                source["nativeMessageId"] = .string(native)
+            }
+            if let index = ext[AapExtKeys.contentBlockIndexKey]?.intValue {
+                source["contentBlockIndex"] = .number(Double(index))
+            }
+            if let origin = ext[AapExtKeys.contentBlockIndexSourceKey]?.stringValue, !origin.isEmpty {
+                source["contentBlockIndexSource"] = .string(origin)
+            }
+        }
         if case let .user(clientMsgID, _, _) = payload {
             if let clientMsgID { source["clientMessageId"] = .string(clientMsgID) }
         }
@@ -887,7 +1003,24 @@ public struct AapSnapshotMapper: Sendable {
         ]
         if let input = tool.input, input != .null { content["input"] = input }
         if let output = tool.output, output != .null { content["output"] = output }
-        if let ext = item.ext { content["ext"] = .object(ext) }
+        if let ext = item.ext {
+            content["ext"] = .object(ext)
+            // Line statistics are tri-state on the wire (`counted` / `skipped`
+            // / `uncounted`): only a counted result becomes the v2 `lineStat`,
+            // so a reader never draws a guessed zero for a case the runtime
+            // did not count. The raw state stays under `lineStatState`.
+            if let stat = ext[AapExtKeys.lineStatKey]?.objectValue {
+                if stat["kind"]?.stringValue == "counted",
+                   let added = stat["added"]?.intValue,
+                   let removed = stat["removed"]?.intValue {
+                    content["lineStat"] = .object([
+                        "addedLineCount": .number(Double(added)),
+                        "removedLineCount": .number(Double(removed)),
+                    ])
+                }
+                content["lineStatState"] = .object(stat)
+            }
+        }
         if !tool.locations.isEmpty { content["locations"] = encodeJSON(tool.locations) }
         if !tool.diffs.isEmpty { content["diffs"] = encodeJSON(tool.diffs) }
         let inputObject = tool.input?.objectValue
@@ -1367,7 +1500,16 @@ public struct AapSnapshotMapper: Sendable {
             "slotRole": .string(slot.role),
         ]
         if let summary = slot.summary { content["summary"] = .string(summary) }
-        if let parent = slot.parentItemID { content["parentItemId"] = .string(parent) }
+        // Only a genuinely nested subagent (`claude/parent_slot_id`) or a wire
+        // `parent_item_id` (other adapters, non-subagent slots) attributes the
+        // row to a parent. A top-level subagent merely links to the dispatch
+        // call that started it and must never read as a child of it.
+        if let parent = AapExtKeys.parentSlotID(in: slot.ext) ?? slot.parentItemID {
+            content["parentItemId"] = .string(parent)
+        }
+        if let dispatch = AapExtKeys.dispatchItemID(in: slot.ext) {
+            content["dispatchItemId"] = .string(dispatch)
+        }
         if let agentType = AapExtKeys.subagentType(in: slot.ext) { content["agentType"] = .string(agentType) }
         if let agentID = AapExtKeys.agentID(in: slot.ext) { content["agentId"] = .string(agentID) }
         if let capabilities = slot.capabilities { content["capabilities"] = encodeJSON(capabilities) }
@@ -1422,6 +1564,13 @@ enum AapExtKeys {
     static let toolInputKeys = ["claude/input"]
     static let subagentTypeKeys = ["claude/subagent_type"]
     static let agentIDKeys = ["claude/agent_id"]
+    static let dispatchItemIDKeys = ["claude/dispatch_item_id"]
+    static let parentSlotIDKeys = ["claude/parent_slot_id"]
+    static let lineStatKey = "afield/line_stat"
+    static let nativeMessageIDKey = "afield/native_message_id"
+    static let contentBlockIndexKey = "afield/content_block_index"
+    static let contentBlockIndexSourceKey = "afield/content_block_index_source"
+    static let perTaskStopAffordanceKey = "afield/per_task_stop_affordance"
 
     static func toolName(in ext: [String: JSONValue]?) -> String? {
         firstString(in: ext, keys: toolNameKeys)
@@ -1441,6 +1590,14 @@ enum AapExtKeys {
 
     static func agentID(in ext: [String: JSONValue]?) -> String? {
         firstString(in: ext, keys: agentIDKeys)
+    }
+
+    static func dispatchItemID(in ext: [String: JSONValue]?) -> String? {
+        firstString(in: ext, keys: dispatchItemIDKeys)
+    }
+
+    static func parentSlotID(in ext: [String: JSONValue]?) -> String? {
+        firstString(in: ext, keys: parentSlotIDKeys)
     }
 
     private static func firstString(in ext: [String: JSONValue]?, keys: [String]) -> String? {

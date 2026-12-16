@@ -91,8 +91,33 @@ macOS CI without compiling the app target.
   `catalog.permission`.
 - `Session.usage` → `V2ContextUsage` summary (used/limit; model from the model
   selection); the raw usage also rides in `V2RuntimeState.metadata["usage"]`.
-- SubAgent slots (`role == "subagent" | "task"`, non-terminal) map to synthetic
-  `agent_call` tool items in `activeAgents` / `V2ActiveAgentCard`.
+- SubAgent slots (`role == "subagent" | "task"`):
+  - running / waiting slots map to synthetic `agent_call` tool items in
+    `activeAgents` / `V2ActiveAgentCard`, ordered at the dispatch call named by
+    `ext["claude/dispatch_item_id"]` (or the wire `parent_item_id` for adapters
+    that still send it);
+  - terminal slots (completed / failed / cancelled) map to settled `agent_call`
+    rows in the timeline (`mapSettledSlotItems`), so a finished subagent keeps
+    its real outcome and summary instead of vanishing;
+  - a row is nested (`content.parentItemId`) only for
+    `ext["claude/parent_slot_id"]` or a wire `parent_item_id`; the dispatch call
+    is a link (`content.dispatchItemId`), never a parent.
+- Question tools keep the adapter's structured output under `content.output`
+  (`{questions, answers}` / `{questions, declined}`); `QuestionAnsweredModel`
+  reads the answers there and renders a declined question without answers.
+- Tool line statistics are tri-state on the wire
+  (`ext["afield/line_stat"]`: `counted` / `skipped` / `uncounted`); only
+  `counted` becomes `content.lineStat` (`addedLineCount` / `removedLineCount`),
+  the raw state stays in `content.lineStatState`. Nothing is ever a guessed
+  zero.
+- Ordering hints `ext["afield/native_message_id"]`,
+  `ext["afield/content_block_index"]`, `ext["afield/content_block_index_source"]`
+  are carried into `source.nativeMessageId` / `source.contentBlockIndex` /
+  `source.contentBlockIndexSource`; they are not applied to the row order yet.
+- Session `ext["afield/per_task_stop_affordance"]` becomes the
+  `session.subagent_control` capability; an absent flag declares no capability.
+- Reloaded turns may be `interrupted` (terminal, `completedAt` from
+  `ended_at`); a stored subagent turn can be `error` without an error object.
 
 ## Test
 

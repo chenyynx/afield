@@ -325,9 +325,14 @@ import Testing
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let snapshot = mapper.map(snapshot: source, context: AapFixtures.context, now: now)
 
-        #expect(snapshot.timeline.items.count == 1)
+        // The completed slot stays readable as a settled card row next to the
+        // call that dispatched it; only the running one is an active card.
+        #expect(snapshot.timeline.items.count == 2)
         #expect(snapshot.timeline.items[0].id == "call-1")
         #expect(snapshot.timeline.items[0].orderSeq == 1_000_000)
+        #expect(snapshot.timeline.items[1].id == "sub_2")
+        #expect(snapshot.timeline.items[1].status == .done)
+        #expect(snapshot.timeline.items[1].orderSeq == 1_900_000)
 
         #expect(snapshot.activeAgents.count == 1)
         let item = snapshot.activeAgents[0]
