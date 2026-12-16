@@ -14,6 +14,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        JPushAdapter.shared.onRegistrationID = { registrationID in
+            Task { @MainActor in
+                NotificationService.shared.handleJPushRegistrationID(registrationID)
+            }
+        }
+        // Privacy: do not initialize the JPush SDK while notifications are
+        // disabled; enabling them later starts it from NotificationService.
+        if NotificationSettings.isEnabled {
+            JPushAdapter.shared.startIfConfigured(launchOptions: launchOptions)
+        }
         NotificationService.shared.activate()
         return true
     }
@@ -22,8 +32,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
     ) {
-        // Persists the hex token and notifies the signed-in registration
-        // controller; token bytes are never logged.
+        // Forward the APNs token to JPush (if configured) so it can bind the
+        // registration id to this device; then persist the hex token and
+        // notify the signed-in registration controller. Token bytes are never
+        // logged.
+        JPushAdapter.shared.registerAPNsDeviceToken(deviceToken)
         NotificationService.shared.handleRemoteDeviceToken(deviceToken)
     }
 

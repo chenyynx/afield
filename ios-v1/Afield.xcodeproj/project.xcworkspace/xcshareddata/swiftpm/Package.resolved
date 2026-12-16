@@ -2,6 +2,24 @@
   "originHash" : "c5ccc4b258d456d92943aa97bdb3358f08eda7041d986985a8fb99d4d7dee93b",
   "pins" : [
     {
+      "identity" : "jcore-sdk",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jpush/jcore-sdk.git",
+      "state" : {
+        "revision" : "1de3d0e0a56e0875fda456dc54d1f31181a3fd57",
+        "version" : "5.6.0"
+      }
+    },
+    {
+      "identity" : "jpush-sdk",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jpush/jpush-sdk.git",
+      "state" : {
+        "revision" : "6f594516dd436d20851dd0261e87341270b4c9b0",
+        "version" : "6.3.0"
+      }
+    },
+    {
       "identity" : "swift-concurrency-extras",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/pointfreeco/swift-concurrency-extras",

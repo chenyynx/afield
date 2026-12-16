@@ -165,8 +165,9 @@ public struct PushSyncState: Sendable, Hashable {
     public var registeredToken: String?
     public var lastError: String?
     /// True when the server selects a route this build has no token source for
-    /// (currently `ios_route == "jpush"` without a JPush iOS adapter). No
-    /// token is uploaded and nothing is faked; clients surface the state.
+    /// (currently `ios_route == "jpush"` without a linked/configured JPush
+    /// iOS adapter). No token is uploaded and nothing is faked; clients
+    /// surface the state.
     public var routeUnsupported: Bool
 
     public init(
@@ -192,6 +193,14 @@ public actor PushCoordinator {
 
     private var apnsHexToken: String?
     private var jpushRegistrationID: String?
+    /// Whether this build has a usable JPush SDK adapter configured. While
+    /// false, a server `ios_route == "jpush"` is reported as unsupported
+    /// instead of waiting forever for a registration id that cannot arrive.
+    private var jpushAdapterAvailable = false
+    /// Which route the token currently uploaded on the server belongs to, so
+    /// an APNs hex token is deleted when the route switches to JPush while a
+    /// registration id is still pending (and a JPush id is kept).
+    private var registeredTokenRoute: IosPushRoute?
     public private(set) var state = PushSyncState()
 
     public init(
@@ -220,6 +229,13 @@ public actor PushCoordinator {
     public func setJPushRegistrationID(_ registrationID: String) {
         let trimmed = registrationID.trimmingCharacters(in: .whitespacesAndNewlines)
         jpushRegistrationID = trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Tells the coordinator whether a usable JPush iOS adapter is present.
+    /// With the adapter available, a JPush route with no registration id yet
+    /// waits (not unsupported); without it, the route is reported unsupported.
+    public func setJPushAdapterAvailable(_ available: Bool) {
+        jpushAdapterAvailable = available
     }
 
     /// Queries `GET /push/config` (falling back to `fallbackRoute` on HTTP 404) and uploads the matching token.
@@ -260,17 +276,17 @@ public actor PushCoordinator {
         case .disabled:
             tokenToUpload = nil
         }
-        // JPush iOS currently has no SDK adapter in this build: never upload a
-        // placeholder token; report the route as unsupported so the UI/logs
-        // can say so honestly. A real registration id (e.g. injected by a
-        // future adapter) still uploads and clears the flag below.
-        state.routeUnsupported = route == .jpush && tokenToUpload == nil
-        // When the server no longer delivers over APNs (disabled, or JPush
-        // with no client adapter), a previously uploaded token is stale:
-        // delete it before returning so the server does not keep a dead token
-        // (and so a later fallback cannot reuse it by mistake). A failed
-        // DELETE keeps the old token and error in state so the caller can
-        // retry.
+        // JPush iOS is supported only when the SDK adapter is linked and
+        // configured; never upload a placeholder token. Without the adapter
+        // the route is reported unsupported; with it, a pending registration
+        // id is a wait state rather than an error.
+        state.routeUnsupported = route == .jpush && tokenToUpload == nil && !jpushAdapterAvailable
+        // When the server no longer delivers over the token we uploaded
+        // (disabled, or JPush with no client adapter), a previously uploaded
+        // token is stale: delete it before returning so the server does not
+        // keep a dead token (and so a later fallback cannot reuse it by
+        // mistake). A failed DELETE keeps the old token and error in state so
+        // the caller can retry.
         if state.routeUnsupported || route == .disabled {
             if state.registeredToken != nil {
                 await unregister(clientID: clientID)
@@ -280,13 +296,28 @@ public actor PushCoordinator {
             return state
         }
 
+        if route == .jpush, tokenToUpload == nil, jpushAdapterAvailable {
+            // The SDK is configured but has not produced a registration id
+            // yet. If the previous upload was an APNs hex token, delete it so
+            // the JPush dispatcher does not treat it as a registration id; a
+            // previously uploaded JPush id is kept while we wait.
+            if state.registeredToken != nil, registeredTokenRoute == .apns {
+                await unregister(clientID: clientID)
+            } else {
+                state.lastError = nil
+            }
+            return state
+        }
+
         guard let tokenToUpload, !tokenToUpload.isEmpty else {
             state.registeredToken = nil
+            registeredTokenRoute = nil
             state.lastError = nil
             return state
         }
 
         if state.registeredToken == tokenToUpload {
+            registeredTokenRoute = route
             state.lastError = nil
             return state
         }
@@ -294,6 +325,7 @@ public actor PushCoordinator {
         do {
             try await registrar.putPushToken(clientID: clientID, token: tokenToUpload, label: deviceLabel)
             state.registeredToken = tokenToUpload
+            registeredTokenRoute = route
             state.lastError = nil
         } catch {
             state.lastError = error.localizedDescription
@@ -305,6 +337,7 @@ public actor PushCoordinator {
         do {
             try await registrar.deletePushToken(clientID: clientID)
             state.registeredToken = nil
+            registeredTokenRoute = nil
             state.lastError = nil
         } catch {
             state.lastError = error.localizedDescription
@@ -312,8 +345,10 @@ public actor PushCoordinator {
     }
 
     /// Forget the remembered upload (account switch / sign-out boundary) while
-    /// keeping the device's own APNs token so the next account can register it.
+    /// keeping the device's own APNs token and JPush registration id so the
+    /// next account can register them.
     public func resetSyncState() {
         state = PushSyncState()
+        registeredTokenRoute = nil
     }
 }
