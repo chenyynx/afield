@@ -54,7 +54,8 @@ public struct AapDashboardMapper: Sendable {
             createdAt: session.createdAt,
             sortKey: session.sortKey,
             hidden: session.isHidden,
-            takeoverSupported: false
+            takeoverSupported: false,
+            changesSupported: false
         )
     }
 
@@ -106,7 +107,8 @@ public struct AapDashboardMapper: Sendable {
             createdAt: nil,
             sortKey: nil,
             hidden: hidden,
-            takeoverSupported: false
+            takeoverSupported: false,
+            changesSupported: false
         )
     }
 
@@ -157,7 +159,8 @@ public struct AapDashboardMapper: Sendable {
             createdAt: nil,
             sortKey: item.sortKey,
             hidden: item.hidden,
-            takeoverSupported: false
+            takeoverSupported: false,
+            changesSupported: false
         )
     }
 

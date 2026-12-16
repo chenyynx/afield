@@ -38,6 +38,8 @@ import Testing
         #expect(meta.updatedSeq == 1_000_002)
         #expect(meta.lastItemOrderSeq == 1_000_002)
         #expect(meta.lastItemAt == "2026-12-14T15:02:05.576Z")
+        #expect(meta.changesSupported == false)
+        #expect(snapshot.serverQueued.isEmpty)
 
         #expect(snapshot.serverTime == AapFixtures.serverTime)
         #expect(snapshot.eventCursor == "seq:0")

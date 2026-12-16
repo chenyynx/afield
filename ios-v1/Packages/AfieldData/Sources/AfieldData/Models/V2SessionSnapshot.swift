@@ -94,6 +94,9 @@ public struct V2SessionSnapshot: Decodable, Hashable, Sendable {
     public var excludesAgentChildren = false
     /// Whether the server applied the `deferActivity` opt-in to this snapshot.
     public var deferredActivity: Bool? = nil
+    /// Server-side AAP queue rows (`snapshot.queued`) mapped into the v2
+    /// message shape. Additive and absent on legacy v2 snapshots (empty).
+    public var serverQueued: [AapMappedQueuedMessage] = []
 
     public init(
         session: V2SessionMeta,
@@ -108,7 +111,8 @@ public struct V2SessionSnapshot: Decodable, Hashable, Sendable {
         serverTime: String,
         activeAgents: [V2TimelineItem] = [],
         excludesAgentChildren: Bool = false,
-        deferredActivity: Bool? = nil
+        deferredActivity: Bool? = nil,
+        serverQueued: [AapMappedQueuedMessage] = []
     ) {
         self.session = session
         self.state = state
@@ -123,6 +127,7 @@ public struct V2SessionSnapshot: Decodable, Hashable, Sendable {
         self.activeAgents = activeAgents
         self.excludesAgentChildren = excludesAgentChildren
         self.deferredActivity = deferredActivity
+        self.serverQueued = serverQueued
     }
 
     /// A custom `init(from:)` suppresses the synthesized keys, so they are
@@ -141,6 +146,7 @@ public struct V2SessionSnapshot: Decodable, Hashable, Sendable {
         case activeAgents
         case excludesAgentChildren
         case deferredActivity
+        case serverQueued
     }
 }
 
@@ -164,5 +170,6 @@ extension V2SessionSnapshot {
         activeAgents = ((try? container.decode(LossyElements<V2TimelineItem>.self, forKey: .activeAgents))?.elements) ?? []
         excludesAgentChildren = try container.decodeIfPresent(Bool.self, forKey: .excludesAgentChildren) ?? false
         deferredActivity = try container.decodeIfPresent(Bool.self, forKey: .deferredActivity)
+        serverQueued = ((try? container.decode(LossyElements<AapMappedQueuedMessage>.self, forKey: .serverQueued))?.elements) ?? []
     }
 }

@@ -100,8 +100,28 @@ public struct AapSnapshotMapper: Sendable {
             serverTime: serverTime,
             activeAgents: activeCards.map(\.item),
             excludesAgentChildren: false,
-            deferredActivity: nil
+            deferredActivity: nil,
+            serverQueued: mapQueuedMessages(snapshot.queued)
         )
+    }
+
+    // MARK: - Queued messages
+
+    /// Maps AAP server-queued prompts onto the v2 message content shape. Parts
+    /// reuse `mapMessageContent`, so text, attachments, file references and
+    /// command metadata flatten the same way a timeline user message does; an
+    /// unknown/encrypted part stays in `content.parts` instead of dropping the
+    /// whole queue row.
+    public func mapQueuedMessages(_ queued: [AAPQueuedMessage]) -> [AapMappedQueuedMessage] {
+        queued.map { message in
+            AapMappedQueuedMessage(
+                id: message.id,
+                clientMsgID: message.clientMsgID,
+                content: mapMessageContent(parts: message.parts, command: message.command),
+                createdAt: message.createdAt,
+                origin: AapMappedQueuedMessage.serverOrigin
+            )
+        }
     }
 
     // MARK: - Session meta
@@ -168,7 +188,8 @@ public struct AapSnapshotMapper: Sendable {
             createdAt: session.createdAt,
             sortKey: session.sortKey,
             hidden: session.isHidden,
-            takeoverSupported: false
+            takeoverSupported: false,
+            changesSupported: false
         )
     }
 

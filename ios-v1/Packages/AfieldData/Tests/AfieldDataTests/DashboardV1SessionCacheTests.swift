@@ -97,6 +97,7 @@ import Testing
         #expect(meta.unread)
         #expect(meta.takeover)
         #expect(meta.takeoverSupported == false)
+        #expect(meta.changesSupported == false)
         #expect(meta.sortKey == "a0")
         #expect(meta.status == .idle)
 
