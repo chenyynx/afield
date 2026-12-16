@@ -602,6 +602,64 @@ import Testing
         #expect(item.displayText == "look at this\n\nlet x = 1")
     }
 
+    @Test func mapsContextUsageBreakdownOntoTheV2UsageModel() throws {
+        let selections = """
+        [{"id": "model", "kind": "single", "role": "model", "label": "Model", "value": "smart"}]
+        """
+        let source = try AapFixtures.decodeJSON(
+            AapSnapshot.self,
+            from: snapshotJSON(status: "idle", selections: selections)
+        )
+        let decoded = try AapFixtures.decodeJSON(AapContextUsage.self, from: """
+        {
+          "detail": "full",
+          "model": "claude-sonnet-5-5",
+          "total_tokens": 58000,
+          "max_tokens": 200000,
+          "percentage": 29,
+          "source": "runtime",
+          "measured_at": "2026-12-16T00:00:05.000Z",
+          "categories": [
+            {"id": "system_prompt", "name": "System prompt", "tokens": 1500, "kind": "used"},
+            {"id": "free_space", "name": "Free space", "tokens": 142000, "kind": "free"}
+          ],
+          "mcp_tools": [{"name": "mcp__linear__create_issue", "server_name": "linear", "tokens": 900}],
+          "memory_files": [{"path": "/tmp/CLAUDE.md", "type": "Project", "tokens": 320}],
+          "agents": [{"agent_type": "reviewer", "source": "projectSettings", "tokens": 120}],
+          "skills": [{"name": "commit", "source": "userSettings", "plugin_name": "core", "tokens": 140}]
+        }
+        """)
+        let usage = mapper.mapContextUsage(decoded, session: source.session)
+        #expect(usage.runtime == "claude")
+        #expect(usage.model == "claude-sonnet-5-5")
+        #expect(usage.totalTokens == 58000)
+        #expect(usage.maxTokens == 200000)
+        #expect(usage.percentage == 29)
+        #expect(usage.detail == "full")
+        #expect(usage.source == "runtime")
+        #expect(usage.measuredAt == "2026-12-16T00:00:05.000Z")
+        #expect(usage.hasBreakdown)
+        #expect(usage.visibleCategories.map(\.name) == ["System prompt", "Free space"])
+        #expect(usage.categories.last?.isFreeOrBuffer == true)
+        #expect(usage.mcpTools.first?.serverName == "linear")
+        #expect(usage.mcpTools.first?.tokens == 900)
+        #expect(usage.memoryFiles.first?.path == "/tmp/CLAUDE.md")
+        #expect(usage.agents.first?.agentType == "reviewer")
+        #expect(usage.skills.first?.pluginName == "core")
+        #expect(usage.skills.first?.tokens == 140)
+
+        let minimal = try AapFixtures.decodeJSON(AapContextUsage.self, from: """
+        {"total_tokens": 1234, "max_tokens": 0}
+        """)
+        let fallback = mapper.mapContextUsage(minimal, session: source.session)
+        #expect(fallback.model == "smart")
+        #expect(fallback.maxTokens == nil)
+        #expect(fallback.detail == "summary")
+        #expect(fallback.source == "runtime")
+        #expect(fallback.measuredAt == source.session.updatedAt)
+        #expect(fallback.categories.isEmpty)
+    }
+
     @Test func runningSessionHeaderWithoutRunningTurnDoesNotClaimRunning() throws {
         // The watch stream around a send can deliver session headers
         // idle → running → idle before the turn_upsert carrying the running

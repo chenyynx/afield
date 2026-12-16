@@ -1043,6 +1043,7 @@ export class DshAgentAdapter implements AapHandler {
   rewindSession: AapHandler["rewindSession"] = (p, ctx) => this.conn.client.rewindSession(p, ctx);
   runSessionAction: AapHandler["runSessionAction"] = (p, ctx) => this.conn.client.runSessionAction(p, ctx);
   getSnapshot: AapHandler["getSnapshot"] = (p, ctx) => this.conn.client.getSnapshot(p, ctx);
+  getContextUsage: AapHandler["getContextUsage"] = (p, ctx) => this.conn.client.getContextUsage(p, ctx);
   getTimeline: AapHandler["getTimeline"] = (p, ctx) => this.conn.client.getTimeline(p, ctx);
   watchSession: AapHandler["watchSession"] = (p, ctx) => this.conn.client.watchSession(p, ctx);
   send: AapHandler["send"] = (p, ctx) => this.conn.client.send(p, ctx);

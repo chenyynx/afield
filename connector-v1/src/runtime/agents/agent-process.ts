@@ -92,6 +92,7 @@ export function aapClientToHandler(c: AapClient): AapHandler {
     rewindSession: (p, ctx) => c.rewindSession(p, ctx),
     runSessionAction: (p, ctx) => c.runSessionAction(p, ctx),
     getSnapshot: (p, ctx) => c.getSnapshot(p, ctx),
+    getContextUsage: (p, ctx) => c.getContextUsage(p, ctx),
     getTimeline: (p, ctx) => c.getTimeline(p, ctx),
     watchSession: (p, ctx) => c.watchSession(p, ctx),
     send: (p, ctx) => c.send(p, ctx),

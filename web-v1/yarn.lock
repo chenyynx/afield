@@ -7,7 +7,7 @@ __metadata:
 
 "@afield/aap@file:../vendor/aap/afield-aap-0.1.0.tgz::locator=%40afield%2Fweb-v1%40workspace%3A.":
   version: 0.1.0
-  resolution: "@afield/aap@file:../vendor/aap/afield-aap-0.1.0.tgz#../vendor/aap/afield-aap-0.1.0.tgz::hash=80f324&locator=%40afield%2Fweb-v1%40workspace%3A."
+  resolution: "@afield/aap@file:../vendor/aap/afield-aap-0.1.0.tgz#../vendor/aap/afield-aap-0.1.0.tgz::hash=759168&locator=%40afield%2Fweb-v1%40workspace%3A."
   dependencies:
     ws: "npm:^8.18.0"
     zod: "npm:^4.0.0"
@@ -16,7 +16,7 @@ __metadata:
   peerDependenciesMeta:
     meshcall:
       optional: true
-  checksum: 10c0/2b69c7a2b12684eff0259798df9c3e5e0f65f9abac492f9ce172c3c3f84c90c6ca42f8ae6df201203812afdf1a53b4022c5085be3da064ad1d80c42dd741a349
+  checksum: 10c0/f88f5b26db516b18f94d33487e15287cac588795f318097b8b946d54b3dff6dade640f9e4c462535a36931059e1dba211bd6a7c295dd97347a44c26336e0c9d5
   languageName: node
   linkType: hard
 

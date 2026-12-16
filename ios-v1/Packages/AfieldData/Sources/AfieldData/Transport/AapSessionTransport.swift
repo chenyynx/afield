@@ -13,6 +13,12 @@ public protocol AapSessionBackend: Sendable {
         slotKinds: [String]?
     ) async throws -> AapSnapshot
 
+    /// Fetches the runtime's context-window usage (`summary` or `full`).
+    func contextUsage(
+        sessionID: String,
+        detail: String
+    ) async throws -> AapContextUsage
+
     /// Fetches one older timeline page, optionally scoped to a slot.
     func timeline(
         sessionID: String,
@@ -89,6 +95,17 @@ public struct AapsClientSessionBackend: AapRawSnapshotBackend {
         )
         let value = JSONValue(mesh: raw)
         return (try value.decode(as: AapSnapshot.self), value)
+    }
+
+    public func contextUsage(
+        sessionID: String,
+        detail: String
+    ) async throws -> AapContextUsage {
+        let raw = try await client.getContextUsageRaw(
+            sessionID: sessionID,
+            detail: detail
+        )
+        return try raw.decode(as: AapContextUsage.self)
     }
 
     public func timeline(
@@ -218,6 +235,14 @@ public struct AapSessionTransport: Sendable {
         )
         let raw = try JSONValue(encoding: snapshot)
         return (snapshot, raw)
+    }
+
+    /// Fetches the runtime's context-window usage with the requested detail level.
+    public func contextUsage(
+        sessionID: String,
+        detail: String
+    ) async throws -> AapContextUsage {
+        try await backend.contextUsage(sessionID: sessionID, detail: detail)
     }
 
     /// Fetches an older timeline slice.
