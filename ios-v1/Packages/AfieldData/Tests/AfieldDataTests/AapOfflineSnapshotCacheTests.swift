@@ -61,6 +61,32 @@ import Testing
         #expect(seed.mapped == directMapped)
     }
 
+    @Test("Cached raw snapshot preserves server queued rows")
+    func cachedSnapshotPreservesQueuedRows() async throws {
+        let (cache, base) = makeCache()
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        var direct = try AapFixtures.snapshot("snapshot_idle.json")
+        direct.queued = [
+            AAPQueuedMessage(
+                id: "q_offline",
+                parts: [.text("queued while offline")],
+                createdAt: "2026-12-15T00:00:01.000Z"
+            )
+        ]
+        await cache.save(snapshot: direct, deviceID: AapFixtures.deviceID)
+
+        let offline = await cache.offlineSnapshot(
+            sessionID: direct.session.id,
+            context: AapFixtures.context
+        )
+        let seed = try #require(offline)
+        #expect(seed.raw.queued.map(\.id) == ["q_offline"])
+        #expect(seed.mapped.serverQueued.map(\.id) == ["q_offline"])
+        let first = try #require(seed.mapped.serverQueued.first)
+        #expect(V2MessageContent(rawContent: first.content).text == "queued while offline")
+    }
+
     @Test("Session-id lookup falls back when the owning device context is missing")
     func sessionLookupWithoutDevice() async throws {
         let (cache, base) = makeCache()

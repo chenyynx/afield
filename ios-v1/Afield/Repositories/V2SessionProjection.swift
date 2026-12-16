@@ -208,6 +208,8 @@ struct V2SessionProjection {
             }
         case "runtime.catalog.updated":
             break // Catalog reads are independently cached and invalidated by the repository.
+        case "session.queued.updated":
+            data.serverQueuedMessages = try payload("queued", in: event)
         case "session.subscribed", "session.refetch_required":
             return nil // These are recovery signals, never cursor acknowledgements.
         default:

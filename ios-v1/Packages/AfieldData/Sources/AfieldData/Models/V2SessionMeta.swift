@@ -63,6 +63,11 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
     /// to hide that legacy control while still keeping `takeover == true` for
     /// the composer/writability gates. Absent means true (legacy sessions).
     public var takeoverSupported: Bool? = nil
+    /// Whether the workspace Changes entry (branch diff / change scopes) has a
+    /// data source for this session. AAP sessions emit false: M1 has no v1
+    /// changes feed yet (M2 #10), and the frozen UI must not fall back to the
+    /// legacy `/api/v2` changes endpoints. Absent means true (legacy sessions).
+    public var changesSupported: Bool? = nil
 
     public var effectiveRuntimeId: V2RuntimeID { runtimeId ?? runtime }
 
@@ -106,7 +111,8 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
         createdAt: String? = nil,
         sortKey: String? = nil,
         hidden: Bool? = nil,
-        takeoverSupported: Bool? = nil
+        takeoverSupported: Bool? = nil,
+        changesSupported: Bool? = nil
     ) {
         self.id = id
         self.connectorId = connectorId
@@ -148,5 +154,6 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
         self.sortKey = sortKey
         self.hidden = hidden
         self.takeoverSupported = takeoverSupported
+        self.changesSupported = changesSupported
     }
 }

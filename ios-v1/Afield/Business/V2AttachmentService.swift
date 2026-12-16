@@ -62,8 +62,18 @@ struct V2AttachmentService {
     }
 
     func download(sessionId: V2SessionID, fileId: V2AttachmentID) async throws -> Data {
-        if let aap, let deviceFiles, !fileId.isEmpty,
-           let deviceID = await aap.connectorID(for: sessionId) {
+        if let aap {
+            // AAP attachments live on the owning device; a missing device or
+            // path is an explicit failure, never a legacy `/api/v2` fallback.
+            guard let deviceFiles else {
+                throw V2ClientFailure(kind: .unavailable, message: String(localized: "当前会话不支持下载附件。"))
+            }
+            guard !fileId.isEmpty else {
+                throw V2ClientFailure(kind: .invalidResponse, message: String(localized: "附件路径无效。"))
+            }
+            guard let deviceID = await aap.connectorID(for: sessionId) else {
+                throw V2ClientFailure(kind: .unavailable, message: String(localized: "无法确定会话所在设备，暂时无法下载附件。"))
+            }
             return try await deviceFiles.downloadData(connectorId: deviceID, path: fileId)
         }
         let response = try await attachmentAPI.download(sessionId: sessionId, fileId: fileId)

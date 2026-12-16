@@ -1,4 +1,5 @@
 import Foundation
+import MeshCall
 
 /// Presentation can choose recovery actions without interpreting localized messages.
 nonisolated struct V2ClientFailure: Error, Hashable, LocalizedError {
@@ -16,7 +17,11 @@ nonisolated struct V2ClientFailure: Error, Hashable, LocalizedError {
     init(_ error: Error) {
         if let failure = error as? Self { self = failure; return }
         message = (error as? DecodingError)?.v2Description ?? error.localizedDescription
-        code = (error as? HTTPError)?.serverCode ?? (error as? V2RuntimeError)?.code
+        if let mesh = error as? MeshCallError {
+            code = mesh.details["aap_code"]?.stringValue ?? mesh.reason
+        } else {
+            code = (error as? HTTPError)?.serverCode ?? (error as? V2RuntimeError)?.code
+        }
         if error is CancellationError || (error as? URLError)?.code == .cancelled {
             kind = .cancelled
         } else if let error = error as? URLError {
@@ -38,6 +43,23 @@ nonisolated struct V2ClientFailure: Error, Hashable, LocalizedError {
             case .streamOverflow: kind = .transient
             default: kind = .invalidResponse
             }
+        } else if let mesh = error as? MeshCallError {
+            let aapCode = mesh.details["aap_code"]?.stringValue
+            if mesh.code == .cancelled {
+                kind = .cancelled
+            } else if mesh.code == .unauthenticated || mesh.code == .permissionDenied {
+                kind = .authentication
+            } else if aapCode == "not_found" {
+                kind = .unavailable
+            } else if mesh.code == .deadlineExceeded {
+                kind = .timeout
+            } else if mesh.code == .invalidArgument || aapCode == "invalid_argument"
+                        || aapCode == "unsupported_capability" || aapCode == "already_exists"
+                        || aapCode == "conflict" {
+                kind = .rejected
+            } else {
+                kind = .transient
+            }
         } else if error is DecodingError { kind = .invalidResponse }
         else if error is V2BusinessError { kind = .rejected }
         else { kind = .transient }
@@ -57,5 +79,24 @@ nonisolated struct V2ClientFailure: Error, Hashable, LocalizedError {
         if case .unauthorized = error { return true }
         guard let status = error.statusCode else { return false }
         return (400..<500).contains(status) && status != 408
+    }
+}
+
+/// Recognises an AAP queue-cancel that lost its race: the message already
+/// drained or was cancelled elsewhere, so the desired state (not queued)
+/// holds and the operation is a success.
+nonisolated enum QueueCancelOutcome {
+    static func meansAlreadyGone(_ error: Error) -> Bool {
+        if let failure = error as? V2ClientFailure {
+            return failure.code == "not_found"
+        }
+        if let runtime = error as? V2RuntimeError {
+            return runtime.code == "not_found"
+        }
+        if let mesh = error as? MeshCallError {
+            if mesh.details["aap_code"]?.stringValue == "not_found" { return true }
+            if mesh.reason == "not_found" { return true }
+        }
+        return false
     }
 }

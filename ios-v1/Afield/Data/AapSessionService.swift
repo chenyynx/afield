@@ -108,7 +108,11 @@ actor AapSessionService {
     // MARK: - Read
 
     @discardableResult
-    func loadSnapshot(sessionID: String, maxTurns: Int? = nil) async throws -> V2SessionSnapshot {
+    func loadSnapshot(
+        sessionID: String,
+        maxTurns: Int? = nil,
+        trackQueued: Bool = true
+    ) async throws -> V2SessionSnapshot {
         let context = try await resolvedContext(for: sessionID)
         let transport = try await sessionTransport(for: context)
         let loaded = try await transport.snapshotWithRaw(
@@ -129,7 +133,8 @@ actor AapSessionService {
         )
         var bridge = bridges[sessionID] ?? BridgeState()
         let mapped = bridge.adapter.loadSnapshot(
-            snapshot, context: context, slotDocuments: docs, now: Date()
+            snapshot, context: context, slotDocuments: docs, now: Date(),
+            trackQueued: trackQueued
         )
         bridge.context = context
         bridge.slotDocuments = docs
@@ -150,7 +155,7 @@ actor AapSessionService {
         maxTurns: Int
     ) async throws -> V2SessionTimelinePage {
         if bridges[sessionID]?.adapter.state == nil {
-            _ = try await loadSnapshot(sessionID: sessionID)
+            _ = try await loadSnapshot(sessionID: sessionID, trackQueued: false)
         }
         let context = try await resolvedContext(for: sessionID)
         let transport = try await sessionTransport(for: context)
@@ -189,7 +194,7 @@ actor AapSessionService {
 
     func latestPage(sessionID: String, limit: Int) async throws -> V2SessionTimelinePage {
         _ = limit
-        let snapshot = try await loadSnapshot(sessionID: sessionID)
+        let snapshot = try await loadSnapshot(sessionID: sessionID, trackQueued: false)
         return V2SessionTimelinePage(
             sessionId: snapshot.session.id,
             items: snapshot.timeline.items,
@@ -203,7 +208,7 @@ actor AapSessionService {
 
     func timelineItem(sessionID: String, itemID: V2TimelineItemID) async throws -> V2TimelineItem {
         if let item = findItem(sessionID: sessionID, itemID: itemID) { return item }
-        _ = try await loadSnapshot(sessionID: sessionID)
+        _ = try await loadSnapshot(sessionID: sessionID, trackQueued: false)
         if let item = findItem(sessionID: sessionID, itemID: itemID) { return item }
         throw V2ClientFailure(kind: .unavailable, message: String(localized: "无法找到该时间线条目。"))
     }
@@ -405,7 +410,7 @@ actor AapSessionService {
     /// Explicit timeline export. Walks AAP history slices from the opening
     /// snapshot back to the session start, with a bounded page count.
     func exportTimeline(sessionID: String) async throws -> AapSessionExportResult {
-        let snapshot = try await loadSnapshot(sessionID: sessionID)
+        let snapshot = try await loadSnapshot(sessionID: sessionID, trackQueued: false)
         var byID: [V2TimelineItemID: V2TimelineItem] = Dictionary(
             snapshot.timeline.items.map { ($0.id, $0) },
             uniquingKeysWith: { _, latest in latest }
@@ -527,7 +532,7 @@ actor AapSessionService {
         let context = try await resolvedContext(for: sessionID)
         let actions = try await sessionActions(for: context)
         if bridges[sessionID]?.adapter.state?.interactions.first(where: { $0.id == noticeID }) == nil {
-            _ = try await loadSnapshot(sessionID: sessionID)
+            _ = try await loadSnapshot(sessionID: sessionID, trackQueued: false)
         }
         guard let interaction = bridges[sessionID]?.adapter.state?.interactions.first(where: { $0.id == noticeID }) else {
             throw V2RuntimeError(code: "interaction_closed", message: String(localized: "该交互已结束。"))
@@ -659,7 +664,7 @@ actor AapSessionService {
         let context = try await resolvedContext(for: sessionID)
         let actions = try await sessionActions(for: context)
         let epoch = try await actions.rewind(sessionID: sessionID, afterTurnID: afterTurnID, mode: mode)
-        _ = try? await loadSnapshot(sessionID: sessionID)
+        _ = try? await loadSnapshot(sessionID: sessionID, trackQueued: false)
         return epoch
     }
 
@@ -831,7 +836,7 @@ actor AapSessionService {
         let context = try await resolvedContext(for: sessionID)
         let transport = try await sessionTransport(for: context)
         if bridges[sessionID]?.adapter.state == nil {
-            _ = try await loadSnapshot(sessionID: sessionID)
+            _ = try await loadSnapshot(sessionID: sessionID, trackQueued: false)
         }
         let raw = try await transport.watch(
             sessionID: sessionID,
@@ -1109,7 +1114,7 @@ actor AapSessionService {
 
     private func ensureSnapshot(sessionID: String) async throws {
         if bridges[sessionID]?.adapter.state == nil {
-            _ = try await loadSnapshot(sessionID: sessionID)
+            _ = try await loadSnapshot(sessionID: sessionID, trackQueued: false)
         }
     }
 

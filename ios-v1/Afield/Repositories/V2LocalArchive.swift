@@ -172,7 +172,9 @@ nonisolated struct V2SessionArchive: Codable {
         // have reached the server, so it is demoted to an uncertain Pending
         // record and is never sent again automatically.
         var storedQueued: [Queued] = []
-        for item in model.sendQueue.items {
+        // Server-mirrored rows are transient server state: they return from the
+        // next snapshot/queued event, never from this device's archive.
+        for item in model.sendQueue.items where item.origin.isLocal {
             if item.state == .queued, item.isUploadComplete {
                 storedQueued.append(Queued(id: item.id, content: item.content,
                     attachmentIDs: item.attachmentIDs, attachments: item.attachments.map { $0.archived() },

@@ -108,6 +108,9 @@ nonisolated struct TimelineQueueEntrySignature: Equatable {
     /// `V2QueuedMessage.State` rendered as a stable token; the model type is a
     /// main-actor class, the signature stays a value.
     let state: String
+    /// Text + attachment identity. A server-queued row can be replaced under
+    /// the same queue id with different content, which changes its height.
+    let content: String
 }
 
 nonisolated struct TimelineTailContentSignature: Equatable {
@@ -127,6 +130,7 @@ nonisolated struct TimelineTailContentSignature: Equatable {
         for entry in queue {
             hasher.combine(entry.id)
             hasher.combine(entry.state)
+            hasher.combine(entry.content)
         }
         hasher.combine(isAwaitingReply)
         hasher.combine(orbActivity)

@@ -215,6 +215,11 @@ final class TimelineChatContentAdapter: TimelineCollectionContentProviding {
         for item in model.session.sendQueue.items {
             hasher.combine(item.id)
             hasher.combine(String(describing: item.state))
+            // A server-mirrored row can be replaced under the same queue id
+            // with different text/attachments; the tail signature includes
+            // this content, so the update fingerprint must too or the row's
+            // measured height keeps the stale signature.
+            hasher.combine("\(item.content)|\(item.attachments.map(\.id).joined(separator: ","))")
         }
         for notice in model.session.notices.notices {
             hasher.combine(notice.id)
@@ -3074,7 +3079,7 @@ final class TimelineChatContentAdapter: TimelineCollectionContentProviding {
             // for one refresh and returns with the echo.
             hasLiveSteps: chatLiveTurnHasSteps && anchorPendingIDs.isEmpty
                 && !lastUnitIsSteeringRow,
-            queueCount: model.session.sendQueue.items.count)
+            queueCount: model.session.sendQueue.localCount)
         let workingStatusShowsText = SendFramePresentation.showsWorkingRowText(
             latestDelivery: openPending.last?.delivery,
             runtimeIsInFlight: runtimeIsInFlight)
@@ -4521,7 +4526,11 @@ final class TimelineChatContentAdapter: TimelineCollectionContentProviding {
     private func tailSignature() -> TimelineTailContentSignature {
         TimelineTailContentSignature(
             queue: model.session.sendQueue.items.map {
-                TimelineQueueEntrySignature(id: $0.id, state: String(describing: $0.state))
+                TimelineQueueEntrySignature(
+                    id: $0.id,
+                    state: String(describing: $0.state),
+                    content: "\($0.content)|\($0.attachments.map(\.id).joined(separator: ","))"
+                )
             },
             isAwaitingReply: model.isAwaitingReply,
             orbActivity: String(describing: model.orbActivity),

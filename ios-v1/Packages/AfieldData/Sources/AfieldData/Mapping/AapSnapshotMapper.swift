@@ -100,8 +100,50 @@ public struct AapSnapshotMapper: Sendable {
             serverTime: serverTime,
             activeAgents: activeCards.map(\.item),
             excludesAgentChildren: false,
-            deferredActivity: nil
+            deferredActivity: nil,
+            serverQueued: mapQueuedMessages(snapshot.queued)
         )
+    }
+
+    // MARK: - Queued messages
+
+    /// Maps AAP server-queued prompts onto the v2 message content shape. Parts
+    /// reuse `mapMessageContent`, so text, attachments, file references and
+    /// command metadata flatten the same way a timeline user message does; an
+    /// unknown/encrypted part stays in `content.parts` instead of dropping the
+    /// whole queue row.
+    public func mapQueuedMessages(_ queued: [AAPQueuedMessage]) -> [AapMappedQueuedMessage] {
+        queued.map { message in
+            AapMappedQueuedMessage(
+                id: message.id,
+                clientMsgID: message.clientMsgID,
+                content: mapQueuedContent(parts: message.parts, command: message.command),
+                createdAt: message.createdAt,
+                origin: AapMappedQueuedMessage.serverOrigin
+            )
+        }
+    }
+
+    /// Command-only queued rows have no text parts; synthesize the same
+    /// `/name args` text the user typed so the bubble is not blank, while the
+    /// raw `command` object stays on the content for structured consumers.
+    private func mapQueuedContent(parts: [AAPContentPart], command: AAPCommandInvocation?) -> JSONValue {
+        let mapped = mapMessageContent(parts: parts, command: command)
+        guard let command,
+              case let .object(fields) = mapped,
+              (fields["text"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return mapped }
+        let trimmedName = command.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawName = trimmedName.isEmpty
+            ? command.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            : trimmedName
+        guard !rawName.isEmpty else { return mapped }
+        let head = rawName.hasPrefix("/") ? rawName : "/\(rawName)"
+        let args = command.args?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let display = args.isEmpty ? head : "\(head) \(args)"
+        var updated = fields
+        updated["text"] = .string(display)
+        return .object(updated)
     }
 
     // MARK: - Session meta
@@ -168,7 +210,8 @@ public struct AapSnapshotMapper: Sendable {
             createdAt: session.createdAt,
             sortKey: session.sortKey,
             hidden: session.isHidden,
-            takeoverSupported: false
+            takeoverSupported: false,
+            changesSupported: false
         )
     }
 

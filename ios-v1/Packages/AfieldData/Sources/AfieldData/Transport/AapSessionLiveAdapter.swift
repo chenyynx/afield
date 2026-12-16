@@ -244,6 +244,7 @@ public struct AapSessionLiveAdapter: Sendable {
     private var lastCapabilities: V2RuntimeCapabilitySnapshot?
     private var lastNotices: [V2RuntimeNotice]?
     private var lastActiveAgents: [V2TimelineItem] = []
+    private var lastQueued: [AapMappedQueuedMessage]?
     private var lastItemsByID: [V2TimelineItemID: V2TimelineItem] = [:]
 
     public init(mapper: AapSnapshotMapper = AapSnapshotMapper()) {
@@ -307,7 +308,8 @@ public struct AapSessionLiveAdapter: Sendable {
         _ snapshot: AapSnapshot,
         context: AapMappingContext,
         slotDocuments: [String: String] = [:],
-        now: Date = Date()
+        now: Date = Date(),
+        trackQueued: Bool = true
     ) -> V2SessionSnapshot {
         let mapped = mapper.map(snapshot: snapshot, context: context, slotDocuments: slotDocuments, now: now)
         state = AapSessionViewState(snapshot: snapshot)
@@ -316,6 +318,11 @@ public struct AapSessionLiveAdapter: Sendable {
         lastCapabilities = mapped.effectiveCapabilities
         lastNotices = mapped.notices
         lastActiveAgents = mapped.activeAgents
+        // Reads whose mapped snapshot the caller discards must not advance the
+        // queued baseline; otherwise the next watch snapshot/queued_upsert equal
+        // to that discarded queue would be suppressed while the projection kept
+        // the older queue.
+        if trackQueued { lastQueued = mapped.serverQueued }
         lastItemsByID = Dictionary(
             mapped.timeline.items.map { ($0.id, $0) },
             uniquingKeysWith: { _, latest in latest }
@@ -440,7 +447,11 @@ public struct AapSessionLiveAdapter: Sendable {
                 includeNotices: true, includeActiveAgents: true
             )
 
-        case "queued_upsert", "session_deleted":
+        case "queued_upsert":
+            state = updated
+            return queuedEvents(updated)
+
+        case "session_deleted":
             state = updated
             return []
 
@@ -459,29 +470,38 @@ public struct AapSessionLiveAdapter: Sendable {
     ) -> [AapSyntheticSessionEvent] {
         let mapped = mapper.map(snapshot: snapshot, context: context, slotDocuments: slotDocuments, now: now)
         guard let previous = state else {
-            state = AapSessionViewState(snapshot: snapshot)
+            let reset = AapSessionViewState(snapshot: snapshot)
+            state = reset
             lastMeta = nil
             lastState = nil
             lastCapabilities = nil
             lastNotices = nil
             lastActiveAgents = []
+            lastQueued = nil
             lastItemsByID = [:]
             var events: [AapSyntheticSessionEvent] = []
             for item in mapped.timeline.items { events.append(contentsOf: itemEvents(item)) }
             events.append(contentsOf: summaryEvents(
-                AapSessionViewState(snapshot: snapshot), context: context,
+                reset, context: context,
                 slotDocuments: slotDocuments, now: now,
                 includeMeta: true, includeState: true, includeCapabilities: true,
                 includeNotices: true, includeActiveAgents: true
             ))
+            events.append(contentsOf: queuedEvents(reset))
             return events
         }
 
         if previous.epoch != snapshot.epoch {
             // A new epoch is an authoritative timeline reset (rewind/rewrite).
             // Let the repository's snapshot-refetch merge preserve the reader's
-            // loaded history window instead of replacing it here.
-            state = AapSessionViewState(snapshot: snapshot)
+            // loaded history window instead of replacing it here. The epoch
+            // snapshot's queue can predate the reset; the hydrate read that
+            // follows `session.refetch_required` applies the authoritative
+            // snapshot (and its queued baseline via loadSnapshot). Emitting a
+            // queued event here would race that hydrate and overwrite the newer
+            // queue after the projection cursor reset.
+            let reset = AapSessionViewState(snapshot: snapshot)
+            state = reset
             lastMeta = mapped.session
             lastState = mapped.state
             lastCapabilities = mapped.effectiveCapabilities
@@ -497,16 +517,32 @@ public struct AapSessionLiveAdapter: Sendable {
         // Same epoch: the watch snapshot is a bounded recent window, not the
         // complete timeline. Rows absent from it may be older history pages
         // the reader loaded, so only created/changed rows become events.
-        state = AapSessionViewState(snapshot: snapshot)
+        let current = AapSessionViewState(snapshot: snapshot)
+        state = current
         var events: [AapSyntheticSessionEvent] = []
         for item in mapped.timeline.items { events.append(contentsOf: itemEvents(item)) }
         events.append(contentsOf: summaryEvents(
-            AapSessionViewState(snapshot: snapshot), context: context,
+            current, context: context,
             slotDocuments: slotDocuments, now: now,
             includeMeta: true, includeState: true, includeCapabilities: true,
             includeNotices: true, includeActiveAgents: true
         ))
+        events.append(contentsOf: queuedEvents(current))
         return events
+    }
+
+    /// Emits one `session.queued.updated` carrying the complete server queue
+    /// when (and only when) the mapped queue changed. The payload always
+    /// replaces the app's mirrored rows wholesale, so add/replace/remove all
+    /// converge from the same event.
+    private mutating func queuedEvents(_ state: AapSessionViewState) -> [AapSyntheticSessionEvent] {
+        let queued = mapper.mapQueuedMessages(state.queued)
+        guard queued != lastQueued else { return [] }
+        lastQueued = queued
+        return [AapSyntheticSessionEvent(
+            type: "session.queued.updated",
+            payload: .object(["queued": .array(queued.map { Self.encode($0) })])
+        )]
     }
 
     private mutating func itemEvents(_ item: V2TimelineItem) -> [AapSyntheticSessionEvent] {

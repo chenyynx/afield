@@ -55,7 +55,8 @@ extension V2SessionMeta {
             createdAt: createdAt,
             sortKey: sortKey ?? self.sortKey,
             hidden: hidden ?? self.hidden,
-            takeoverSupported: takeoverSupported
+            takeoverSupported: takeoverSupported,
+            changesSupported: changesSupported
         )
     }
 
