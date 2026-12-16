@@ -34,6 +34,7 @@ import {
   type Command,
   type CommandInvocation,
   type ContentPart,
+  type ContextUsage,
   type CreateSessionRequest,
   type CreateSessionResponse,
   type ID,
@@ -2374,6 +2375,18 @@ export class MultiAgentAapHub implements AapHandler {
         ...(params.include_commands !== undefined ? { includeCommands: params.include_commands } : {}),
         ...(params.slot_kinds !== undefined ? { slotKinds: params.slot_kinds } : {}),
       });
+    });
+  }
+
+  async getContextUsage(
+    params: { session_id: ID; detail?: "summary" | "full" },
+    ctx: CallOptions,
+  ): Promise<ContextUsage> {
+    return this.scoped(params.session_id, async (handler, childId, rt) => {
+      if (typeof handler.getContextUsage !== "function") {
+        throw new AapError("unsupported_capability", `${this.agentName(rt.id)} does not report context usage`);
+      }
+      return handler.getContextUsage({ ...params, session_id: childId }, ctx);
     });
   }
 
