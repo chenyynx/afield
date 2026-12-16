@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
 from afield_control.api.deps import current_user, get_push_service
 from afield_control.core.models import (
@@ -10,6 +10,7 @@ from afield_control.core.models import (
     DeleteMobilePushTokenResponse,
     DeleteWebPushSubscriptionResponse,
     PushConfigResponse,
+    PushNotificationsResponse,
     PutLiveActivityTokenRequest,
     PutLiveActivityTokenResponse,
     PutMobilePushTokenRequest,
@@ -35,6 +36,34 @@ async def get_push_config(
         web_push_enabled=bool(push.vapid_public_key),
         vapid_public_key=push.vapid_public_key,
         apns_live_activity_enabled=push.apns_live_activity_enabled,
+    )
+
+
+@router.get("/notifications", response_model=PushNotificationsResponse, response_model_exclude_none=True)
+async def get_push_notifications(
+    request: Request,
+    user: Annotated[UserView, Depends(current_user)],
+    push: Annotated[PushService, Depends(get_push_service)],
+    wait: int = Query(default=0, description="Long-poll hold in seconds, clamped to 0..25."),
+    known: str | None = Query(
+        default=None,
+        max_length=16384,
+        description="Comma-separated notification ids already seen (empty entries ignored, capped at 128).",
+    ),
+) -> PushNotificationsResponse:
+    """Return this user's short-lived recent notification projection (newest first).
+
+    The projection is transient (Redis, ~10 minutes, newest 50) and is written
+    even when no remote push route is configured, so clients can surface local
+    notifications and long-poll (``wait`` > 0) until a new record appears.
+    Encrypted-device records are content-free and never carry session/agent
+    identifiers or device text.
+    """
+    return await push.recent_notifications(
+        user_id=user.id,
+        wait_seconds=wait,
+        known_raw=known,
+        is_disconnected=request.is_disconnected,
     )
 
 

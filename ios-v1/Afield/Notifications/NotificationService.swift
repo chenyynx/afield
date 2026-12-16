@@ -1,5 +1,9 @@
+import AfieldClientCore
 import Foundation
 import UserNotifications
+#if os(iOS)
+import UIKit
+#endif
 
 /// The only switches are the notification master switch and display choices.
 /// Background keep-alive has none: while notifications are on, going to the
@@ -42,6 +46,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
     static let shared = NotificationService()
     /// Posted on the main queue after a tap; `userInfo["sessionId"]`.
     static let openSessionNotification = Notification.Name("afield.notification.openSession")
+    /// Posted on the main queue after an encrypted/device-only tap; `userInfo["deviceId"]`.
+    static let openDeviceNotification = Notification.Name("afield.notification.openDevice")
 
     private static let postedKey = "afield.notification.postedIds"
     /// Ids this device delivered and has not withdrawn. A delivered banner
@@ -55,11 +61,16 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
     private var activated = false
     /// The session on screen, kept current by `AppState.setVisibleSession`.
     private(set) var visibleSessionId: String?
-    /// Every record id this device has seen in a projection, with its session.
-    /// A record for the session on screen is consumed by id, so leaving the
-    /// app later cannot re-deliver a reply the user already read — the server
-    /// read marker is asynchronous and can still call it unread.
-    private var knownRecords: [String: String] = [:]
+    /// Every record id this device has seen in a projection, with its routing
+    /// owner. A session record for the session on screen is consumed by id, so
+    /// leaving the app later cannot re-deliver a reply the user already read —
+    /// the server read marker is asynchronous and can still call it unread.
+    /// Device-only / encrypted records never match a visible session.
+    private struct KnownNotificationOwner {
+        let sessionId: String?
+        let deviceId: String?
+    }
+    private var knownRecords: [String: KnownNotificationOwner] = [:]
     /// The `serverTime` of the newest notification projection applied. The
     /// catch-up reads and the dashboard websocket race, so a response built
     /// before this one must not reconcile the ledger (it would withdraw
@@ -73,13 +84,32 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
     /// False only when the OS explicitly denies notifications. The background
     /// keep-alive is pointless (and costly) when no banner can ever show.
     private(set) var authorizationGranted = true
+    /// Remote push registration inputs synced by PushRegistrationController.
+    private var remotePushRoute: IosPushRoute = .disabled
+    private var remotePushRegistered = false
+    /// Strict notification authorization for remote delivery (authorized /
+    /// provisional / ephemeral; `.notDetermined` is not usable). Separate from
+    /// `authorizationGranted`, which keeps its historical not-denied meaning
+    /// for the background keep-alive ladder.
+    private var remoteAuthorizationGranted = false
+    /// True when APNs remote push is primary (server route APNs, token
+    /// registered, authorization granted). The local projection path then
+    /// only maintains dedupe/withdrawal state and never schedules banners.
+    private(set) var remotePushActive = false
+    /// Background transition captured by AppState so records already on screen
+    /// at the moment of leaving are consumed instead of re-bannered.
+    private var backgroundedAtEpoch: TimeInterval?
+    private var backgroundedVisibleSessionId: String?
 
     func activate() {
         guard !activated else { return }
         activated = true
         center.delegate = self
         center.getNotificationSettings { [weak self] settings in
-            self?.authorizationGranted = settings.authorizationStatus != .denied
+            guard let self else { return }
+            self.authorizationGranted = settings.authorizationStatus != .denied
+            self.remoteAuthorizationGranted = Self.isAuthorizedForRemote(settings.authorizationStatus)
+            self.refreshRemotePushActive()
             ClientDiagnosticsLog.shared.record(
                 kind: "notification.settings",
                 detail: [
@@ -89,6 +119,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
                     "authorization": String(settings.authorizationStatus.rawValue),
                 ],
                 dedupe: false)
+            self.requestRemoteRegistrationIfAuthorized(settings.authorizationStatus)
         }
         if NotificationSettings.isEnabled {
             requestAuthorization()
@@ -107,6 +138,9 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         knownRecords.removeAll()
         lastAppliedServerTime = nil
         visibleSessionId = nil
+        backgroundedAtEpoch = nil
+        backgroundedVisibleSessionId = nil
+        updateRemotePushRegistration(route: .disabled, registeredTokenPresent: false)
     }
 
     func requestAuthorization() {
@@ -116,16 +150,117 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
             // at its optimistic default for the rest of the install.
             Task { @MainActor in
                 self?.authorizationGranted = granted
+                self?.remoteAuthorizationGranted = granted
+                self?.refreshRemotePushActive()
+                if granted {
+                    self?.registerForRemoteNotificationsIfEnabled()
+                }
             }
         }
     }
 
     /// Re-read the OS decision (the user can change it in Settings while the
-    /// app is away). Called on every foreground.
+    /// app is away). Called on every foreground; also re-registers for remote
+    /// notifications so a rotated APNs token is picked up.
     func refreshAuthorization() {
         center.getNotificationSettings { [weak self] settings in
-            self?.authorizationGranted = settings.authorizationStatus != .denied
+            guard let self else { return }
+            self.authorizationGranted = settings.authorizationStatus != .denied
+            self.remoteAuthorizationGranted = Self.isAuthorizedForRemote(settings.authorizationStatus)
+            self.refreshRemotePushActive()
+            self.requestRemoteRegistrationIfAuthorized(settings.authorizationStatus)
         }
+    }
+
+    /// Called by PushRegistrationController on every apply/reset/route change.
+    func updateRemotePushRegistration(route: IosPushRoute, registeredTokenPresent: Bool) {
+        remotePushRoute = route
+        remotePushRegistered = registeredTokenPresent
+        refreshRemotePushActive()
+    }
+
+    private static func isAuthorizedForRemote(_ status: UNAuthorizationStatus) -> Bool {
+        switch status {
+        case .authorized, .provisional, .ephemeral:
+            return true
+        case .denied, .notDetermined:
+            return false
+        @unknown default:
+            return false
+        }
+    }
+
+    private func refreshRemotePushActive() {
+        remotePushActive = remotePushRoute == .apns
+            && remotePushRegistered
+            && remoteAuthorizationGranted
+    }
+
+    /// Called by AppState at the background transition before the long poll
+    /// starts: captures the transition time and the session still on screen.
+    func appDidEnterBackground(visibleSessionId: String?, now: Date = Date()) {
+        backgroundedAtEpoch = now.timeIntervalSince1970
+        backgroundedVisibleSessionId = visibleSessionId
+    }
+
+    private func requestRemoteRegistrationIfAuthorized(_ status: UNAuthorizationStatus) {
+        guard NotificationSettings.isEnabled else { return }
+        switch status {
+        case .authorized, .provisional, .ephemeral:
+            registerForRemoteNotificationsIfEnabled()
+        case .denied, .notDetermined:
+            break
+        @unknown default:
+            break
+        }
+    }
+
+    private func registerForRemoteNotificationsIfEnabled() {
+        guard NotificationSettings.isEnabled else { return }
+        #if os(iOS)
+        Task { @MainActor in
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+        #endif
+    }
+
+    // MARK: - Remote push callbacks (AppDelegate bridge)
+
+    /// APNs device token arrived (callback is on the main thread). The token is
+    /// persisted for relaunch re-sync and never logged.
+    func handleRemoteDeviceToken(_ deviceToken: Data) {
+        let persisted = PushAPNsBridge.persistTokenIfChanged(from: deviceToken)
+        guard persisted.changed else { return }
+        ClientDiagnosticsLog.shared.record(
+            kind: "push.token",
+            detail: ["bytes": String(deviceToken.count), "hexLength": String(persisted.hex.count)],
+            dedupe: false)
+        NotificationCenter.default.post(name: PushAPNsBridge.tokenDidChangeNotification, object: nil)
+    }
+
+    func handleRemoteRegistrationFailure(_ error: Error) {
+        ClientDiagnosticsLog.shared.record(
+            kind: "push.error",
+            detail: [
+                "stage": "register",
+                "reason": String(error.localizedDescription.prefix(120)),
+            ],
+            dedupe: true)
+    }
+
+    /// Non-tap remote delivery (background fetch). Content is logged only as
+    /// presence flags; the banner itself is rendered by the OS from the payload.
+    func handleRemoteNotification(_ userInfo: [AnyHashable: Any]) {
+        let destination = PushNotificationDestination.parse(userInfo: userInfo)
+        ClientDiagnosticsLog.shared.record(
+            kind: "notification.remote",
+            detail: [
+                "parsed": destination == nil ? "0" : "1",
+                "encrypted": destination?.encryptedDevice == true ? "1" : "0",
+                "hasSession": destination?.sessionID == nil ? "0" : "1",
+                "foreground": appInForeground ? "1" : "0",
+            ],
+            dedupe: false)
     }
 
     /// Displays every record this device has not shown yet. Called from the
@@ -141,7 +276,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
     /// `received` is the server's full notification projection, never a delta;
     /// `nil` is an older server's snapshot without the field, not an empty
     /// projection. After displaying, delivered banners whose record vanished
-    /// (read on another device, or aged out of the server's recent window) are
+    /// (aged out of the server's 10-minute recent window; the v1 projection has
+    /// no read state, so a cross-device read does not withdraw early) are
     /// withdrawn so they do not linger in the Notification Center.
     func handle(records received: [V2DashboardNotification]?, serverTime: String) {
         let records = received ?? []
@@ -184,31 +320,58 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
             lastAppliedServerTime = serverTime
         }
         for record in records {
-            knownRecords[record.id] = record.sessionId
+            knownRecords[record.id] = KnownNotificationOwner(
+                sessionId: record.effectiveSessionId,
+                deviceId: record.deviceId)
         }
+        let remoteActive = remotePushActive
         let foreground = appInForeground
         for record in records {
-            if foreground {
-                let isVisible = visibleSessionId.map { $0 == record.sessionId } ?? false
-                if isVisible {
-                    // The reply is on screen. Consume the id: the server's
-                    // read marker may not have caught up, and the background
-                    // long poll must not deliver this record later.
-                    consume(record)
-                    continue
-                }
-                if !NotificationSettings.foregroundEnabled {
-                    // Leave the id unposted: the record is still unread on the
-                    // server, so the background long poll delivers it if the
-                    // user leaves without reading. Dedupe keeps this log line
-                    // to one per record.
-                    ClientDiagnosticsLog.shared.record(
-                        kind: "notification.deferred",
-                        sessionID: record.sessionId,
-                        detail: ["id": record.id, "visible": "0"],
-                        dedupe: true)
-                    continue
-                }
+            let recordSession = record.effectiveSessionId
+            let isVisible = foreground && (recordSession.flatMap { visible in
+                visibleSessionId.map { $0 == visible }
+            } ?? false)
+            if isVisible {
+                // The reply is on screen. Consume the id: the server's read
+                // marker may not have caught up, and the background long poll
+                // must not deliver this record later.
+                consume(record)
+                continue
+            }
+            if !foreground,
+               let backgroundSession = backgroundedVisibleSessionId,
+               recordSession == backgroundSession,
+               let created = V2Timestamp.seconds(record.createdAt),
+               let backgroundedAt = backgroundedAtEpoch,
+               created <= backgroundedAt + 1.0 {
+                // Created while that session was already on screen, before
+                // the app left; do not banner it on backgrounding.
+                consume(record, reason: "visible-background")
+                continue
+            }
+            if remoteActive {
+                // Remote push is primary. Never schedule a duplicate local
+                // banner, but remember the id as posted so a later fallback
+                // cannot re-deliver an event APNs already carried.
+                rememberPosted(record.id)
+                ClientDiagnosticsLog.shared.record(
+                    kind: "notification.remote_active",
+                    sessionID: recordSession,
+                    detail: ["id": record.id, "reason": "remote-active"],
+                    dedupe: true)
+                continue
+            }
+            if foreground, !NotificationSettings.foregroundEnabled {
+                // Leave the id unposted: the record is still unread on the
+                // server, so the background long poll delivers it if the user
+                // leaves without reading. Dedupe keeps this log line to one
+                // per record.
+                ClientDiagnosticsLog.shared.record(
+                    kind: "notification.deferred",
+                    sessionID: recordSession,
+                    detail: ["id": record.id, "visible": "0"],
+                    dedupe: true)
+                continue
             }
             post(record)
         }
@@ -227,34 +390,38 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
     /// The app came back to the foreground. The conversation already on screen
     /// may have received a banner while the app was away; it is stale now.
     func appDidBecomeForeground() {
+        backgroundedAtEpoch = nil
+        backgroundedVisibleSessionId = nil
         consumeVisibleRecords()
     }
 
     private func consumeVisibleRecords() {
         guard let sessionId = visibleSessionId, appInForeground else { return }
-        for (id, owner) in knownRecords where owner == sessionId {
+        for (id, owner) in knownRecords where owner.sessionId == sessionId {
             consume(id: id)
         }
     }
 
     /// Records the id without scheduling anything: what it described is on
     /// screen already.
-    private func consume(_ record: V2DashboardNotification) {
-        knownRecords[record.id] = record.sessionId
-        consume(id: record.id)
+    private func consume(_ record: V2DashboardNotification, reason: String = "visible") {
+        knownRecords[record.id] = KnownNotificationOwner(
+            sessionId: record.effectiveSessionId,
+            deviceId: record.deviceId)
+        consume(id: record.id, reason: reason)
     }
 
-    private func consume(id: String) {
+    private func consume(id: String, reason: String = "visible") {
         let withdrawn = withdrawDelivered(id)
         let firstConsume = !isPosted(id)
         if firstConsume { rememberPosted(id) }
         guard withdrawn || firstConsume else { return }
         ClientDiagnosticsLog.shared.record(
             kind: "notification.consumed",
-            sessionID: knownRecords[id],
+            sessionID: knownRecords[id]?.sessionId,
             detail: [
                 "id": id,
-                "reason": "visible",
+                "reason": reason,
                 "withdrawn": withdrawn ? "1" : "0",
             ],
             dedupe: true)
@@ -263,6 +430,9 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
     private func post(_ record: V2DashboardNotification) {
         guard !isPosted(record.id) else { return }
 
+        let sessionId = record.effectiveSessionId
+        let deviceId = record.deviceId?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedDeviceId: String? = deviceId?.isEmpty == false ? deviceId : nil
         let content = UNMutableNotificationContent()
         content.title = record.title
         let preview = record.preview ?? ""
@@ -271,8 +441,11 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
             ? preview
             : summary
         content.sound = .default
-        content.threadIdentifier = record.sessionId
-        content.userInfo = ["sessionId": record.sessionId]
+        content.threadIdentifier = sessionId ?? resolvedDeviceId ?? record.id
+        var userInfo: [AnyHashable: Any] = ["encrypted": record.encrypted ? "1" : "0"]
+        if let sessionId { userInfo["sessionId"] = sessionId }
+        if let resolvedDeviceId { userInfo["deviceId"] = resolvedDeviceId }
+        content.userInfo = userInfo
         let request = UNNotificationRequest(
             identifier: record.id,
             content: content,
@@ -284,8 +457,12 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         rememberDelivered(record.id)
         ClientDiagnosticsLog.shared.record(
             kind: "notification.posted",
-            sessionID: record.sessionId,
-            detail: ["type": record.type, "id": record.id],
+            sessionID: sessionId,
+            detail: [
+                "type": record.type,
+                "id": record.id,
+                "encrypted": record.encrypted ? "1" : "0",
+            ],
             dedupe: false)
     }
 
@@ -330,9 +507,11 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
     }
 
     /// Withdraws every delivered banner whose record the authoritative
-    /// projection no longer holds: another device read the conversation, or
-    /// the record aged out of the server's 10-minute recent window. A nil
-    /// projection (an older server's snapshot) reconciles nothing.
+    /// projection no longer holds. The v1 projection has no read state, so a
+    /// read on another device does not withdraw early; a record leaves the
+    /// projection when it ages out of the 10-minute recent window (or this
+    /// device consumed it as visible). A nil projection (an older server's
+    /// snapshot) reconciles nothing.
     private func withdrawStaleBanners(against projection: [String]?) {
         let delivered = UserDefaults.standard.stringArray(forKey: Self.deliveredKey) ?? []
         guard let stale = DeliveredNotificationLedger.staleIDs(
@@ -345,7 +524,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
             guard withdrawDelivered(id) else { continue }
             ClientDiagnosticsLog.shared.record(
                 kind: "notification.withdrawn",
-                sessionID: knownRecords[id],
+                sessionID: knownRecords[id]?.sessionId,
                 detail: ["id": id, "reason": "record-gone"],
                 dedupe: true)
         }
@@ -363,10 +542,10 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        let sessionId = notification.request.content
-            .userInfo["sessionId"] as? String
+        let target = Self.routingTarget(from: notification.request.content.userInfo)
+        let sessionId = target.sessionId
         let visible = visibleSessionId
-        let isVisible = visible != nil && sessionId == visible
+        let isVisible = sessionId != nil && sessionId == visible
         let show = NotificationSettings.foregroundEnabled && !isVisible
         ClientDiagnosticsLog.shared.record(
             kind: "notification.foreground",
@@ -374,6 +553,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
                 "id": notification.request.identifier,
                 "visible": isVisible ? "1" : "0",
                 "enabled": NotificationSettings.foregroundEnabled ? "1" : "0",
+                "encrypted": target.encrypted ? "1" : "0",
                 "show": show ? "1" : "0",
             ],
             dedupe: false)
@@ -384,11 +564,45 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        guard let sessionId = response.notification.request.content
-            .userInfo["sessionId"] as? String, !sessionId.isEmpty else { return }
-        NotificationCenter.default.post(
-            name: Self.openSessionNotification,
-            object: nil,
-            userInfo: ["sessionId": sessionId])
+        let userInfo = response.notification.request.content.userInfo
+        let target = Self.routingTarget(from: userInfo)
+        if let sessionId = target.sessionId {
+            NotificationCenter.default.post(
+                name: Self.openSessionNotification,
+                object: nil,
+                userInfo: ["sessionId": sessionId])
+        } else if let deviceId = target.deviceId {
+            NotificationCenter.default.post(
+                name: Self.openDeviceNotification,
+                object: nil,
+                userInfo: ["deviceId": deviceId])
+        }
+    }
+
+    /// Resolves remote (`afield.*` / `afield_*`) and local (`sessionId`,
+    /// `deviceId`, `encrypted`) payloads into one routing target. Encrypted
+    /// notices never expose a session, even from a malformed payload.
+    private static func routingTarget(
+        from userInfo: [AnyHashable: Any]
+    ) -> (sessionId: String?, deviceId: String?, encrypted: Bool) {
+        if let destination = PushNotificationDestination.parse(userInfo: userInfo) {
+            let sessionId = destination.encryptedDevice ? nil : destination.sessionID
+            return (sessionId, destination.deviceID, destination.encryptedDevice)
+        }
+        let encryptedRaw = userInfo["encrypted"]
+        let encrypted: Bool = {
+            if let flag = encryptedRaw as? Bool { return flag }
+            if let text = encryptedRaw as? String {
+                return text == "1" || text.lowercased() == "true"
+            }
+            return false
+        }()
+        let rawSession = (userInfo["sessionId"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let sessionId = !encrypted && rawSession?.isEmpty == false ? rawSession : nil
+        let rawDevice = (userInfo["deviceId"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let deviceId = rawDevice?.isEmpty == false ? rawDevice : nil
+        return (sessionId, deviceId, encrypted)
     }
 }

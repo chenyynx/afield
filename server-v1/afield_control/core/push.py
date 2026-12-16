@@ -31,6 +31,14 @@ DEFAULT_NORMAL_TITLES: dict[PushEventType, str] = {
     "error": "运行异常",
 }
 
+# Short fallback shown when a client hides the message preview on a local
+# notification record (the app uses `preview` when previews are enabled).
+DEFAULT_NORMAL_SUMMARIES: dict[PushEventType, str] = {
+    "approval": "待处理审批",
+    "activity": "回复已完成",
+    "error": "运行异常",
+}
+
 # How long APNs / JPush / Web Push keep an undelivered notice before dropping it.
 PUSH_TTL_SECONDS: dict[PushEventType, int] = {
     "approval": 24 * 3600,

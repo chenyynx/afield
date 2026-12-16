@@ -29236,6 +29236,108 @@
           }
         }
       }
+    },
+    "Afield delivers notifications through remote push (APNs) when the server has it configured, and also keeps a local background fallback: while iOS lets the app run it polls for new activity and falls back to silent audio or coarse location if needed (it never reads or sends your location). This does not depend on the session switch below. If background execution is unavailable, it waits until the app opens again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afield delivers notifications through remote push (APNs) when the server has it configured, and also keeps a local background fallback: while iOS lets the app run it polls for new activity and falls back to silent audio or coarse location if needed (it never reads or sends your location). This does not depend on the session switch below. If background execution is unavailable, it waits until the app opens again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务端配置了远程推送（APNs）时，Afield 通过远程推送送达通知，同时保留本地后台兜底：在 iOS 允许应用运行时轮询新动态，必要时回退到静音音频或粗略定位（绝不读取或上传你的位置）。此功能不依赖下面的会话开关。若后台执行不可用，将在再次打开应用后送达。"
+          }
+        }
+      }
+    },
+    "Remote push: APNs connected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote push: APNs connected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程推送：APNs 已连接。"
+          }
+        }
+      }
+    },
+    "Remote push: APNs enabled; waiting for the device token.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote push: APNs enabled; waiting for the device token."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程推送：APNs 已启用，正在等待设备令牌。"
+          }
+        }
+      }
+    },
+    "Remote push: APNs registration failed; using local notifications only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote push: APNs registration failed; using local notifications only."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程推送：APNs 注册失败，仅使用本地通知。"
+          }
+        }
+      }
+    },
+    "Remote push: JPush is not supported in this build; using local notifications only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote push: JPush is not supported in this build; using local notifications only."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程推送：此版本不支持 JPush；仅使用本地通知。"
+          }
+        }
+      }
+    },
+    "Remote push: disabled by the server; using local notifications only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote push: disabled by the server; using local notifications only."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程推送：服务端未启用；仅使用本地通知。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

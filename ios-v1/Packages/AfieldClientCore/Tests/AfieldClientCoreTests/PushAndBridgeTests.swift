@@ -55,12 +55,14 @@ private actor FakePushRegistrar: PushTokenRegistrar {
     #expect(state2.registeredToken == "jpush_reg_ios_999")
     #expect(await registrar.uploadedTokens.count == 2)
 
-    // Server with push disabled -> clears registered token and marks both push and Live Activity push disabled.
+    // Server with push disabled -> clears registered token (deleting the stale JPush token)
+    // and marks both push and Live Activity push disabled.
     await registrar.setConfig(.success(PushConfigResponse(iosRoute: .disabled, apnsLiveActivityEnabled: false)))
     let stateDisabled = await coordinator.syncRegistration(clientID: "cli_ios_1")
     #expect(stateDisabled.activeRoute == .disabled)
     #expect(stateDisabled.liveActivityPushEnabled == false)
     #expect(stateDisabled.registeredToken == nil)
+    #expect(await registrar.deletedClientIDs == ["cli_ios_1"])
 
     // Older server returning 404 falls back to injected fallbackRoute (.apns here).
     await registrar.setConfig(.failure(ControlHTTPError.notFound("")))
@@ -68,11 +70,60 @@ private actor FakePushRegistrar: PushTokenRegistrar {
     #expect(state3.activeRoute == .apns)
     #expect(state3.liveActivityPushEnabled == true)
     #expect(state3.registeredToken == "deadbeef")
+    #expect(await registrar.uploadedTokens.count == 3)
 
     // Disabling push deletes token on server.
     let state4 = await coordinator.syncRegistration(clientID: "cli_ios_1", enabledByUser: false)
     #expect(state4.registeredToken == nil)
-    #expect(await registrar.deletedClientIDs == ["cli_ios_1"])
+    #expect(await registrar.deletedClientIDs == ["cli_ios_1", "cli_ios_1"])
+}
+
+@Test func pushCoordinatorDeletesStaleTokenWhenRouteLeavesAPNs() async {
+    let registrar = FakePushRegistrar(config: .success(PushConfigResponse(iosRoute: .apns)))
+    let coordinator = PushCoordinator(registrar: registrar, fallbackRoute: .apns, deviceLabel: "iOS")
+    await coordinator.setAPNsDeviceToken(Data([0xDE, 0xAD, 0xBE, 0xEF]))
+    let registered = await coordinator.syncRegistration(clientID: "cli_switch")
+    #expect(registered.registeredToken == "deadbeef")
+    #expect(await registrar.deletedClientIDs.isEmpty)
+
+    // APNs -> JPush unsupported deletes the previously uploaded APNs token.
+    await registrar.setConfig(.success(PushConfigResponse(iosRoute: .jpush)))
+    let unsupported = await coordinator.syncRegistration(clientID: "cli_switch")
+    #expect(unsupported.activeRoute == .jpush)
+    #expect(unsupported.routeUnsupported == true)
+    #expect(unsupported.registeredToken == nil)
+    #expect(await registrar.deletedClientIDs == ["cli_switch"])
+
+    // Re-register APNs, then APNs -> disabled deletes the token too.
+    await registrar.setConfig(.success(PushConfigResponse(iosRoute: .apns)))
+    let reRegistered = await coordinator.syncRegistration(clientID: "cli_switch")
+    #expect(reRegistered.registeredToken == "deadbeef")
+    await registrar.setConfig(.success(PushConfigResponse(iosRoute: .disabled)))
+    let disabled = await coordinator.syncRegistration(clientID: "cli_switch")
+    #expect(disabled.activeRoute == .disabled)
+    #expect(disabled.registeredToken == nil)
+    #expect(await registrar.deletedClientIDs == ["cli_switch", "cli_switch"])
+}
+
+@Test func pushCoordinatorReportsUnsupportedJPushRouteWithoutFakingToken() async {
+    let registrar = FakePushRegistrar(config: .success(PushConfigResponse(iosRoute: .jpush)))
+    let coordinator = PushCoordinator(registrar: registrar, fallbackRoute: .apns, deviceLabel: "iOS")
+    await coordinator.setAPNsDeviceToken(Data([0xDE, 0xAD, 0xBE, 0xEF]))
+
+    let state = await coordinator.syncRegistration(clientID: "cli_ios_jpush")
+    #expect(state.activeRoute == .jpush)
+    #expect(state.routeUnsupported == true)
+    #expect(state.registeredToken == nil)
+    #expect(state.lastError == nil)
+    #expect(await registrar.uploadedTokens.isEmpty)
+
+    // Switching back to APNs clears the unsupported flag and uploads the APNs token.
+    await registrar.setConfig(.success(PushConfigResponse(iosRoute: .apns)))
+    let apnsState = await coordinator.syncRegistration(clientID: "cli_ios_jpush")
+    #expect(apnsState.activeRoute == .apns)
+    #expect(apnsState.routeUnsupported == false)
+    #expect(apnsState.registeredToken == "deadbeef")
+    #expect(await registrar.uploadedTokens.count == 1)
 }
 
 @Test func pushNotificationDestinationStripsSessionOnEncryptedDevice() {
@@ -85,6 +136,14 @@ private actor FakePushRegistrar: PushTokenRegistrar {
     #expect(normal?.deviceID == "dev-1")
     #expect(normal?.sessionID == "claude:s1")
     #expect(normal?.encryptedDevice == false)
+    #expect(normal?.route == .session(deviceID: "dev-1", sessionID: "claude:s1"))
+
+    let deviceOnly = PushNotificationDestination.parse(userInfo: [
+        "device_id": "dev-2",
+        "event_type": "activity",
+        "encrypted_device": false,
+    ])
+    #expect(deviceOnly?.route == .device(deviceID: "dev-2"))
 
     let encrypted = PushNotificationDestination.parse(userInfo: [
         "afield": [
@@ -97,6 +156,64 @@ private actor FakePushRegistrar: PushTokenRegistrar {
     #expect(encrypted?.deviceID == "dev-enc")
     #expect(encrypted?.sessionID == nil)
     #expect(encrypted?.encryptedDevice == true)
+    #expect(encrypted?.route == .device(deviceID: "dev-enc"))
+
+    // The initializer also enforces the encrypted redline even on direct construction.
+    let constructed = PushNotificationDestination(
+        deviceID: "dev-enc",
+        sessionID: "secret",
+        eventType: "approval",
+        encryptedDevice: true,
+        agentID: "secret-agent"
+    )
+    #expect(constructed.sessionID == nil)
+    #expect(constructed.agentID == nil)
+    #expect(constructed.route == .device(deviceID: "dev-enc"))
+}
+
+@Test func pushNotificationsResponseDecodesSnakeCaseAndStripsEncryptedSession() throws {
+    let json = Data("""
+    {
+      "notifications": [
+        {
+          "id": "push:activity:1",
+          "type": "activity",
+          "device_id": "dev-1",
+          "encrypted": false,
+          "session_id": "codex:s1",
+          "agent_id": "codex",
+          "title": "会话更新",
+          "preview": "Codex · Mac",
+          "summary": "回复已完成",
+          "deep_link": "/sessions/dev-1/codex%3As1",
+          "created_at": "2026-12-15T00:00:00Z"
+        },
+        {
+          "id": "push:approval:2",
+          "type": "approval",
+          "device_id": "dev-enc",
+          "encrypted": true,
+          "session_id": "must-not-leak",
+          "agent_id": "must-not-leak",
+          "title": "Afield",
+          "preview": "加密设备有新动态，请打开客户端查看。",
+          "created_at": "2026-12-15T00:00:01Z"
+        }
+      ],
+      "server_time": "2026-12-15T00:00:02Z"
+    }
+    """.utf8)
+    let response = try JSONDecoder().decode(PushNotificationsResponse.self, from: json)
+    #expect(response.serverTime == "2026-12-15T00:00:02Z")
+    #expect(response.notifications.count == 2)
+    #expect(response.notifications[0].deviceID == "dev-1")
+    #expect(response.notifications[0].sessionID == "codex:s1")
+    #expect(response.notifications[0].agentID == "codex")
+    #expect(response.notifications[0].deepLink == "/sessions/dev-1/codex%3As1")
+    #expect(response.notifications[0].createdAt == "2026-12-15T00:00:00Z")
+    #expect(response.notifications[1].encrypted == true)
+    #expect(response.notifications[1].sessionID == nil)
+    #expect(response.notifications[1].agentID == nil)
 }
 
 @Test func nativeWebBridgeQueuesUntilReadyAndBatchesWithNativeOverlays() throws {

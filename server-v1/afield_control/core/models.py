@@ -497,6 +497,34 @@ class PushConfigResponse(BaseModel):
     apns_live_activity_enabled: bool = False
 
 
+class PushNotificationRecord(BaseModel):
+    """One short-lived recent notification projection record for a user's devices.
+
+    Privacy: records about encrypted devices are content-free (fixed title and
+    generic alert text), never carry `session_id` / `agent_id` / device text,
+    and live in Redis for ~10 minutes only (never in the database).
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    type: PushEventType
+    device_id: str
+    encrypted: bool = False
+    session_id: str | None = None
+    agent_id: str | None = None
+    title: str
+    preview: str | None = None
+    summary: str | None = None
+    deep_link: str | None = None
+    created_at: str
+
+
+class PushNotificationsResponse(BaseModel):
+    notifications: list[PushNotificationRecord]
+    server_time: str
+
+
 class EmptyRequest(BaseModel):
     pass
 

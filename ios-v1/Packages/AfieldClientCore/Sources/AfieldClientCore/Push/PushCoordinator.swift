@@ -4,6 +4,26 @@
 
 import Foundation
 
+public enum PushNotificationRoute: Sendable, Hashable {
+    /// Normal device with a session id: open the session on the device.
+    case session(deviceID: String, sessionID: String)
+    /// Encrypted device, or a notice without a session id: open the device page.
+    case device(deviceID: String)
+
+    public var deviceID: String {
+        switch self {
+        case let .session(deviceID, _), let .device(deviceID): return deviceID
+        }
+    }
+
+    public var sessionID: String? {
+        switch self {
+        case let .session(_, sessionID): return sessionID
+        case .device: return nil
+        }
+    }
+}
+
 public struct PushNotificationDestination: Sendable, Hashable {
     public let deviceID: String
     public let sessionID: String?
@@ -21,11 +41,23 @@ public struct PushNotificationDestination: Sendable, Hashable {
         deviceColor: String? = nil
     ) {
         self.deviceID = deviceID
-        self.sessionID = sessionID
+        self.sessionID = encryptedDevice ? nil : sessionID
         self.eventType = eventType
         self.encryptedDevice = encryptedDevice
         self.agentID = encryptedDevice ? nil : agentID
         self.deviceColor = deviceColor
+    }
+
+    /// Encrypted devices or records without a session id route to the device
+    /// page; only a normal device with a non-empty session id opens a session.
+    public var route: PushNotificationRoute {
+        guard !encryptedDevice,
+              let sessionID,
+              !sessionID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
+            return .device(deviceID: deviceID)
+        }
+        return .session(deviceID: deviceID, sessionID: sessionID)
     }
 
     /// Parses APNs (`afield.*`) and JPush (`afield_*` top-level or `extras.afield_*`) notification `userInfo` dictionaries
@@ -132,17 +164,23 @@ public struct PushSyncState: Sendable, Hashable {
     public var liveActivityPushEnabled: Bool
     public var registeredToken: String?
     public var lastError: String?
+    /// True when the server selects a route this build has no token source for
+    /// (currently `ios_route == "jpush"` without a JPush iOS adapter). No
+    /// token is uploaded and nothing is faked; clients surface the state.
+    public var routeUnsupported: Bool
 
     public init(
         activeRoute: IosPushRoute = .disabled,
         liveActivityPushEnabled: Bool = false,
         registeredToken: String? = nil,
-        lastError: String? = nil
+        lastError: String? = nil,
+        routeUnsupported: Bool = false
     ) {
         self.activeRoute = activeRoute
         self.liveActivityPushEnabled = liveActivityPushEnabled
         self.registeredToken = registeredToken
         self.lastError = lastError
+        self.routeUnsupported = routeUnsupported
     }
 }
 
@@ -222,6 +260,25 @@ public actor PushCoordinator {
         case .disabled:
             tokenToUpload = nil
         }
+        // JPush iOS currently has no SDK adapter in this build: never upload a
+        // placeholder token; report the route as unsupported so the UI/logs
+        // can say so honestly. A real registration id (e.g. injected by a
+        // future adapter) still uploads and clears the flag below.
+        state.routeUnsupported = route == .jpush && tokenToUpload == nil
+        // When the server no longer delivers over APNs (disabled, or JPush
+        // with no client adapter), a previously uploaded token is stale:
+        // delete it before returning so the server does not keep a dead token
+        // (and so a later fallback cannot reuse it by mistake). A failed
+        // DELETE keeps the old token and error in state so the caller can
+        // retry.
+        if state.routeUnsupported || route == .disabled {
+            if state.registeredToken != nil {
+                await unregister(clientID: clientID)
+            } else {
+                state.lastError = nil
+            }
+            return state
+        }
 
         guard let tokenToUpload, !tokenToUpload.isEmpty else {
             state.registeredToken = nil
@@ -252,5 +309,11 @@ public actor PushCoordinator {
         } catch {
             state.lastError = error.localizedDescription
         }
+    }
+
+    /// Forget the remembered upload (account switch / sign-out boundary) while
+    /// keeping the device's own APNs token so the next account can register it.
+    public func resetSyncState() {
+        state = PushSyncState()
     }
 }

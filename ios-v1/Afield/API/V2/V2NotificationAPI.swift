@@ -1,34 +1,40 @@
+import AfieldClientCore
 import Foundation
 
-/// Reads the server-decided notification records directly.
-///
-/// The dashboard websocket is the live channel; this read lets the client
-/// poll while it holds the background keep-alive, so a turn that ends during
-/// a stalled push still surfaces. The server owns the decision either way.
+/// Reads the server's recent notification projection from the v1 control
+/// plane (`GET /push/notifications`), long-polling while the app holds the
+/// background keep-alive. The legacy `/api/v2/dashboard/notifications` route
+/// does not exist on server-v1 and is intentionally gone.
 nonisolated struct V2NotificationAPI {
-    let transport: any HTTPTransport
+    let auth: AuthSession
 
-    /// `wait > 0` asks the server to hold the request until a record the
-    /// client does not already hold appears, or the wait expires (long
-    /// polling). Without `known`, any unread record answers immediately — the
-    /// server cannot tell it apart from a new one. The shared session's 30 s
-    /// request timeout leaves room for the server's 25 s cap.
+    /// `wait > 0` asks the server to hold until a record outside `known`
+    /// appears (server clamps to 0..25 s, polling every ~0.45 s).
     func notifications(
         wait: Int = 0,
         known: [String] = []
     ) async throws -> V2DashboardNotificationsResponse {
-        var query: [URLQueryItem] = []
-        if wait > 0 {
-            query.append(URLQueryItem(name: "wait", value: String(wait)))
-        }
-        if !known.isEmpty {
-            query.append(URLQueryItem(name: "known", value: known.joined(separator: ",")))
-        }
-        let request = HTTPRequest<EmptyRequestBody, V2DashboardNotificationsResponse>(
-            method: .get,
-            path: "/dashboard/notifications",
-            queryItems: query
+        let response = try await auth.pushNotifications(wait: wait, known: known)
+        return V2DashboardNotificationsResponse(
+            notifications: response.notifications.map(V2DashboardNotification.init(pushRecord:)),
+            serverTime: response.serverTime
         )
-        return try await transport.send(request)
+    }
+}
+
+nonisolated extension V2DashboardNotification {
+    init(pushRecord record: PushNotificationRecord) {
+        self.init(
+            id: record.id,
+            sessionId: record.sessionID,
+            deviceId: record.deviceID,
+            encrypted: record.encrypted,
+            type: record.type,
+            title: record.title,
+            preview: record.preview,
+            summary: record.summary,
+            deepLink: record.deepLink,
+            createdAt: record.createdAt
+        )
     }
 }

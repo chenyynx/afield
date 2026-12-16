@@ -124,14 +124,20 @@ nonisolated struct ShellPanesModel: Codable, Equatable, Sendable {
         lastSessionID = id
     }
 
-    /// A notification tap outranks the restored pane snapshot: it lands on the
-    /// Chat tab's conversation in place, dropping the restored list stack.
+    /// A notification tap outranks the restored pane snapshot: a session tap
+    /// lands on the Chat tab's conversation in place, dropping the restored
+    /// list stack; an encrypted/device-only tap lands on that device's page.
     /// Nil (no tap was waiting for the shell) leaves the restored panes
     /// untouched. `ChatShellView.loadPanes` applies this after the start-page
     /// preference, so a tap also beats the launch page.
-    mutating func applyNotificationTarget(_ id: V2SessionID?) {
-        guard let id else { return }
-        openChatSession(id)
+    mutating func applyNotificationTarget(_ target: NotificationLaunchTarget?) {
+        guard let target else { return }
+        switch target {
+        case let .session(id):
+            openChatSession(id)
+        case let .device(id):
+            openDevice(id)
+        }
     }
 
     /// Sidebar/global compose replaces the conversation.

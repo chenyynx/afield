@@ -4,11 +4,15 @@
 # Checks:
 #   1. Vendor/meshcall-swift dependency link
 #   2. Built web-v1/out-mobile embed bundle (and warns if web-v1 sources are newer)
-#   3. plutil -lint on all PrivacyInfo.xcprivacy, Info.plist, and .entitlements files
-#   4. Version consistency across Afield, NotificationServiceExtension, and LiveActivityExtension
+#   3. plutil -lint on the app Info.plist, Afield.entitlements, and PrivacyInfo.xcprivacy manifests
+#   4. Version consistency across the single Afield app target
 #   5. AfieldClientCore Swift 6 unit tests
 #   6. Generated Swift MeshCall contract drift (when meshcall CLI is available)
 #   7. LocalSigning.xcconfig / DEVELOPMENT_TEAM readiness
+#
+# Note: NotificationServiceExtension/ and LiveActivityExtension/ contain dormant
+# source/plist assets that are not Xcode targets in this project yet; they are
+# not validated or version-checked here.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -40,17 +44,11 @@ else
   fail "Missing web-v1 mobile embed bundle at $web_bundle — run 'cd web-v1 && AFIELD_MOBILE_EMBED=1 corepack yarn mobile:build'"
 fi
 
-# 3. Validate all PrivacyInfo.xcprivacy, Info.plist, and .entitlements
+# 3. Validate the app target's Info.plist, entitlements, and PrivacyInfo.xcprivacy
 plist_files=(
   "$here/Info.plist"
-  "$here/NotificationServiceExtension/Info.plist"
-  "$here/LiveActivityExtension/Info.plist"
   "$here/Afield.entitlements"
-  "$here/NotificationServiceExtension/AfieldNotificationService.entitlements"
-  "$here/LiveActivityExtension/AfieldLiveActivity.entitlements"
-  "$here/Afield/PrivacyInfo.xcprivacy"
-  "$here/NotificationServiceExtension/PrivacyInfo.xcprivacy"
-  "$here/LiveActivityExtension/PrivacyInfo.xcprivacy"
+  "$here/Afield/Resources/PrivacyInfo.xcprivacy"
   "$here/Packages/AfieldClientCore/Sources/AfieldClientCore/PrivacyInfo.xcprivacy"
 )
 for f in "${plist_files[@]}"; do
@@ -59,18 +57,27 @@ for f in "${plist_files[@]}"; do
 done
 pass "All ${#plist_files[@]} plist / entitlements / PrivacyInfo.xcprivacy files valid"
 
-# 4. Version alignment across all 3 targets
+# 3b. Required push entitlement and background mode (APNs direct + background handling)
+aps_env="$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$here/Afield.entitlements" 2>/dev/null || true)"
+if [[ -z "$aps_env" ]]; then
+  fail "Afield.entitlements is missing aps-environment (expected development; distribution profiles set production)"
+fi
+if ! /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$here/Info.plist" 2>/dev/null | grep -q "remote-notification"; then
+  fail "Info.plist UIBackgroundModes is missing remote-notification"
+fi
+pass "Push configuration present: aps-environment=$aps_env, UIBackgroundModes includes remote-notification"
+
+# 4. Version alignment across the single Afield app target
 marketing_versions="$(grep -E 'MARKETING_VERSION = ' "$pbxproj" | sed -E 's/.*= ([^;]+);/\1/' | sort -u)"
 build_numbers="$(grep -E 'CURRENT_PROJECT_VERSION = ' "$pbxproj" | sed -E 's/.*= ([^;]+);/\1/' | sort -u)"
-display_version="$(/usr/libexec/PlistBuddy -c 'Print :AADisplayVersion' "$here/Info.plist")"
 
-if [[ "$(echo "$marketing_versions" | wc -l | tr -d ' ')" != "1" ]]; then
+if [[ -z "$marketing_versions" || "$(echo "$marketing_versions" | wc -l | tr -d ' ')" != "1" ]]; then
   fail "MARKETING_VERSION mismatch across targets: $marketing_versions"
 fi
-if [[ "$(echo "$build_numbers" | wc -l | tr -d ' ')" != "1" ]]; then
+if [[ -z "$build_numbers" || "$(echo "$build_numbers" | wc -l | tr -d ' ')" != "1" ]]; then
   fail "CURRENT_PROJECT_VERSION mismatch across targets: $build_numbers"
 fi
-pass "Versions aligned across all 3 targets: MARKETING_VERSION=$marketing_versions, CURRENT_PROJECT_VERSION=$build_numbers, AADisplayVersion=$display_version"
+pass "Versions aligned for the Afield app target: MARKETING_VERSION=$marketing_versions, CURRENT_PROJECT_VERSION=$build_numbers"
 
 # 5. AfieldClientCore unit tests
 echo "--- Running AfieldClientCore swift test ---"
