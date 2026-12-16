@@ -116,6 +116,10 @@ struct SubAgentCard: Identifiable, Equatable {
     let summary: String?
     /// Non-nil for a nested card (a frame parented to another Agent call).
     let parentItemID: String?
+    /// The dispatch tool call that started this card, when the connector links
+    /// it (`content.dispatchItemId`). A link, never a parent: a top-level
+    /// subagent is not nested under the call that dispatched it.
+    let dispatchItemID: String?
     let isBackgrounded: Bool?
     /// The card's live tasks, one stop control each (§A3). Empty for a
     /// dispatch with no task receipt — the shape that must not grow a button.
@@ -170,6 +174,11 @@ enum SubAgentProgress {
         TimelineText.first(item.raw["content"]?["parentItemId"])
     }
 
+    /// The dispatch tool call a card links to, when it names one.
+    static func dispatchItemID(_ item: V2TimelineItem) -> String? {
+        TimelineText.first(item.raw["content"]?["dispatchItemId"])
+    }
+
     /// Parse one Agent call item; nil for every other item.
     static func card(_ item: V2TimelineItem) -> SubAgentCard? {
         guard isAgentCall(item) else { return nil }
@@ -199,6 +208,7 @@ enum SubAgentProgress {
             durationMs: usage["durationMs"]?.intValue,
             summary: TimelineText.first(raw["summary"]),
             parentItemID: parent,
+            dispatchItemID: dispatchItemID(item),
             isBackgrounded: entry?["isBackgrounded"]?.boolValue ?? raw["runInBackground"]?.boolValue,
             liveTasks: liveTasks(in: item),
             taskIDs: taskIDs(in: item),

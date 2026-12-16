@@ -91,8 +91,46 @@ macOS CI without compiling the app target.
   `catalog.permission`.
 - `Session.usage` → `V2ContextUsage` summary (used/limit; model from the model
   selection); the raw usage also rides in `V2RuntimeState.metadata["usage"]`.
-- SubAgent slots (`role == "subagent" | "task"`, non-terminal) map to synthetic
-  `agent_call` tool items in `activeAgents` / `V2ActiveAgentCard`.
+- SubAgent slots (`role == "subagent" | "task"`):
+  - running / waiting slots map to synthetic `agent_call` tool items in
+    `activeAgents` / `V2ActiveAgentCard`, ordered at the dispatch call named by
+    `ext["claude/dispatch_item_id"]` (or the wire `parent_item_id` for adapters
+    that still send it);
+  - terminal slots (completed / failed / cancelled) map to settled `agent_call`
+    rows in the timeline (`mapSettledSlotItems`), so a finished subagent keeps
+    its real outcome and summary instead of vanishing;
+  - the dispatch call is a link (`content.dispatchItemId`), never a parent;
+  - a settled row is nested (`content.parentItemId`) only for
+    `ext["claude/parent_slot_id"]` or a wire `parent_item_id`. A running card
+    never names a parent — the client keeps only top-level cards in its live
+    sidecar, so a nested one would vanish while it works — and carries the link
+    as `content.parentSlotId` instead;
+  - a running slot row carries `content.agents[slotID] = {taskId, status:
+    "running", subagentType?}`, the live-task map the stop control reads
+    (`taskId` is the slot id, which is what `interrupt(slotID:)` takes);
+  - a settled row placed under its dispatch call or parent turn carries
+    `revision: 2`, one parked after the window `revision: 1`, so the corrected
+    (smaller) order sequence still supersedes the parked version.
+- Question tools keep the adapter's structured output under `content.output`
+  (`{questions, answers}` / `{questions, declined}`); `QuestionAnsweredModel`
+  reads the answers there and renders a declined question without answers.
+- Tool line statistics are tri-state on the wire
+  (`ext["afield/line_stat"]`: `counted` / `skipped` / `uncounted`); `counted`
+  becomes `content.lineStat` with `addedLineCount` / `removedLineCount`, the
+  other two become the verdict `content.lineStat = {skipped: true}` /
+  `{uncounted: true}` (a `counted` state missing a number counts as
+  `uncounted`), and the raw state stays in `content.lineStatState`. The verdict
+  is what stops the Code page from prefix-counting the row's pseudo diff.
+- Ordering hints `ext["afield/native_message_id"]`,
+  `ext["afield/content_block_index"]`, `ext["afield/content_block_index_source"]`
+  ride `source.ext` verbatim. They are not promoted into `source` yet:
+  `nativeMessageId` is the Code page's message group key, so writing it would
+  merge the rows of one API message into a single unit before block order is
+  applied.
+- Session `ext["afield/per_task_stop_affordance"]` becomes the
+  `session.subagent_control` capability; an absent flag declares no capability.
+- Reloaded turns may be `interrupted` (terminal, `completedAt` from
+  `ended_at`); a stored subagent turn can be `error` without an error object.
 
 ## Test
 

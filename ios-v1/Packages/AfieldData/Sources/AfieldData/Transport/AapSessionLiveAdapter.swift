@@ -439,7 +439,27 @@ public struct AapSessionLiveAdapter: Sendable {
                 includeNotices: true, includeActiveAgents: false
             )
 
-        case "slot_summary_upsert", "slot_deleted":
+        case "slot_summary_upsert":
+            state = updated
+            var events = summaryEvents(
+                updated, context: context, slotDocuments: slotDocuments, now: now,
+                includeMeta: false, includeState: false, includeCapabilities: false,
+                includeNotices: true, includeActiveAgents: true
+            )
+            // A slot that just finished leaves the active sidecar; its settled
+            // card row has to arrive in the same frame or the outcome is lost
+            // until the next snapshot.
+            for item in mapper.mapSettledSlotItems(
+                sessionID: updated.session.id,
+                slots: updated.slots,
+                turns: updated.turns,
+                sessionUpdatedAt: updated.session.updatedAt
+            ) {
+                events.append(contentsOf: itemEvents(item))
+            }
+            return events
+
+        case "slot_deleted":
             state = updated
             return summaryEvents(
                 updated, context: context, slotDocuments: slotDocuments, now: now,

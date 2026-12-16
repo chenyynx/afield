@@ -25,6 +25,11 @@ nonisolated struct QuestionAnsweredPair: Hashable, Identifiable, Sendable {
 /// existing skip in the Code profile (a pending question lives in the dock).
 nonisolated struct QuestionAnsweredModel: Hashable, Sendable {
     let pairs: [QuestionAnsweredPair]
+    /// The user declined the whole question set: the adapter records `declined`
+    /// instead of an answers map, and every pair here carries no answer, so the
+    /// row cannot read as answered. The flag itself is carried for callers that
+    /// need to tell a declined set from an answered one; no view reads it yet.
+    let isDeclined: Bool
 
     init?(item: V2TimelineItem) {
         guard item.type == .tool || item.type == .fileChange else { return nil }
@@ -33,7 +38,15 @@ nonisolated struct QuestionAnsweredModel: Hashable, Sendable {
     }
 
     init?(content: JSONValue) {
-        guard let answers = Self.answers(in: content), !answers.isEmpty else { return nil }
+        guard let answers = Self.answers(in: content), !answers.isEmpty else {
+            // A declined question still has a record: draw it without answers.
+            guard Self.isDeclined(content) else { return nil }
+            let texts = Self.questionTexts(in: content)
+            guard !texts.isEmpty else { return nil }
+            self.pairs = texts.map { QuestionAnsweredPair(question: $0, answer: nil) }
+            self.isDeclined = true
+            return
+        }
 
         var pairs = Self.questionTexts(in: content).map { question in
             QuestionAnsweredPair(question: question,
@@ -48,6 +61,7 @@ nonisolated struct QuestionAnsweredModel: Hashable, Sendable {
             }
         }
         self.pairs = pairs
+        self.isDeclined = false
     }
 
     // MARK: - Wire reads
@@ -59,12 +73,21 @@ nonisolated struct QuestionAnsweredModel: Hashable, Sendable {
     }
 
     private static func questionTexts(in content: JSONValue) -> [String] {
+        // The adapter keeps the questions next to the answers on the tool
+        // output (`{questions, answers}` / `{questions, declined}`).
         let raw = content["questions"]?.arrayValue
+            ?? content["output"]?.objectValue?["questions"]?.arrayValue
             ?? content["result"]?["questions"]?.arrayValue
             ?? content["input"]?["questions"]?.arrayValue
         return (raw ?? []).compactMap {
             $0["question"]?.stringValue ?? $0["prompt"]?.stringValue
         }
+    }
+
+    private static func isDeclined(_ content: JSONValue) -> Bool {
+        content["declined"]?.boolValue == true
+            || content["output"]?.objectValue?["declined"]?.boolValue == true
+            || content["result"]?["declined"]?.boolValue == true
     }
 
     private static func answerText(_ value: JSONValue?) -> String? {
