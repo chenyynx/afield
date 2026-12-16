@@ -37,8 +37,9 @@ final class V2ClientServices {
     /// in-flight table for the whole signed-in session.
     let attachmentImageLoader: AttachmentImageLoader
     let interactions: V2RuntimeInteractionService
-    /// Direct read of the server's notification records (background poll).
-    var notificationAPI: V2NotificationAPI { V2NotificationAPI(transport: api.transport) }
+    /// Direct read of the server's notification projection (background poll),
+    /// backed by the v1 control plane's `GET /push/notifications`.
+    let notificationAPI: V2NotificationAPI
     private var agentModels: [String: DeviceAgentModel] = [:]
     let deviceManagement: V2DeviceManagementService
     let workspaceFiles: V2WorkspaceFilesService
@@ -50,6 +51,7 @@ final class V2ClientServices {
 
     init(api: V2APIClient, accountID: String, runtime: V1SessionRuntime) {
         self.api = api
+        notificationAPI = V2NotificationAPI(auth: runtime.auth)
         let clientScope = V2ClientScope(serverURL: api.serverURL, accountID: accountID)
         scope = clientScope
         // G1: the raw AAP snapshot cache is the single offline content owner.

@@ -548,6 +548,33 @@ public struct ControlHTTPClient: Sendable {
         )
     }
 
+    /// Reads the server's short-lived recent notification projection;
+    /// `wait > 0` long-polls up to 25 s until an id outside `known` appears.
+    public func pushNotifications(
+        accessToken: String,
+        wait: Int = 0,
+        known: [String] = []
+    ) async throws -> PushNotificationsResponse {
+        var components = URLComponents()
+        components.path = "/push/notifications"
+        var query: [URLQueryItem] = []
+        if wait > 0 {
+            query.append(URLQueryItem(name: "wait", value: String(wait)))
+        }
+        if !known.isEmpty {
+            query.append(URLQueryItem(name: "known", value: known.joined(separator: ",")))
+        }
+        if !query.isEmpty {
+            components.queryItems = query
+        }
+        return try await requestJSON(
+            method: "GET",
+            path: components.string ?? "/push/notifications",
+            accessToken: accessToken,
+            as: PushNotificationsResponse.self
+        )
+    }
+
     // MARK: - Generic Relative-Path Proxy (for afield.native/3 bridge)
 
     /// Executes an authenticated relative-path request against `baseURL` without exposing the token to WebView.

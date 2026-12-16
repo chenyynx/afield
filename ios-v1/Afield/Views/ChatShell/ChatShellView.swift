@@ -508,9 +508,14 @@ struct ChatShellView: View {
             if tabSelection.tab != .chat { tabSelection.tab = .chat }
             // One line per applied launch tap: distinguishes "the tap never
             // reached the app" from "the shell never applied it".
+            let targetKind: String
+            switch launchTarget {
+            case .session: targetKind = "session"
+            case .device: targetKind = "device"
+            }
             ClientDiagnosticsLog.shared.record(
                 kind: "notification.launch",
-                detail: ["applied": "1"],
+                detail: ["applied": "1", "target": targetKind],
                 dedupe: false)
         }
         panes = loaded

@@ -688,6 +688,73 @@ struct AuthSessionTests {
         #expect(announcement.announcement?.publishedAt == "2026-12-15T00:00:00Z")
     }
 
+    @Test func pushNotificationsLongPollRetriesAfter401Refresh() async throws {
+        defer { StubURLProtocol.reset() }
+        let notificationAttempts = CounterBox()
+        let (session, _) = makeSession { request in
+            switch (request.method, request.path) {
+            case ("POST", "/api/control/auth/login"):
+                return .init(json: tokenJSON(accessToken: "at1", refreshToken: "rt1"))
+            case ("POST", "/api/control/auth/refresh"):
+                #expect(request.json()["refresh_token"] as? String == "rt1")
+                return .init(json: tokenJSON(accessToken: "at2", refreshToken: "rt2"))
+            case ("GET", "/api/control/push/notifications"):
+                let components = URLComponents(url: request.url, resolvingAgainstBaseURL: false)
+                let items = components?.queryItems ?? []
+                #expect(items.first { $0.name == "wait" }?.value == "5")
+                #expect(items.first { $0.name == "known" }?.value == "push:activity:1,push:activity:2")
+                let attempt = notificationAttempts.increment()
+                if attempt == 1 {
+                    #expect(request.header("Authorization") == "Bearer at1")
+                    return .init(status: 401, json: ["detail": "token expired"])
+                }
+                #expect(request.header("Authorization") == "Bearer at2")
+                return .init(json: [
+                    "notifications": [
+                        [
+                            "id": "push:approval:3",
+                            "type": "approval",
+                            "device_id": "dev-1",
+                            "encrypted": false,
+                            "session_id": "claude:s1",
+                            "agent_id": "claude",
+                            "title": "Run tests?",
+                            "preview": "Claude Code · Mac",
+                            "summary": "待处理审批",
+                            "created_at": "2026-12-15T00:00:00Z",
+                        ],
+                        [
+                            "id": "push:activity:4",
+                            "type": "activity",
+                            "device_id": "dev-enc",
+                            "encrypted": true,
+                            "title": "Afield",
+                            "preview": "加密设备有新动态，请打开客户端查看。",
+                            "summary": "加密设备有新动态，请打开客户端查看。",
+                            "created_at": "2026-12-15T00:00:01Z",
+                        ],
+                    ],
+                    "server_time": "2026-12-15T00:00:02Z",
+                ])
+            default:
+                Issue.record("unexpected request \(request.method) \(request.path)")
+                return .init(status: 500, json: ["detail": "unexpected"])
+            }
+        }
+
+        _ = try await session.signInLocal(serverURL: controlBase, email: "push@example.test", password: "pw")
+        let response = try await session.pushNotifications(wait: 5, known: ["push:activity:1", "push:activity:2"])
+        #expect(notificationAttempts.increment() == 3)
+        #expect(response.serverTime == "2026-12-15T00:00:02Z")
+        #expect(response.notifications.count == 2)
+        #expect(response.notifications[0].deviceID == "dev-1")
+        #expect(response.notifications[0].sessionID == "claude:s1")
+        #expect(response.notifications[0].encrypted == false)
+        #expect(response.notifications[1].encrypted == true)
+        #expect(response.notifications[1].sessionID == nil)
+        #expect(response.notifications[1].agentID == nil)
+    }
+
     @Test func oauthCallbackParserHandlesLocalAndOidcCallbacks() throws {
         let local = try #require(URL(string: "afield://auth/callback?code=abc&state=s1"))
         let parsedLocal = try OAuthCallbackParser.parse(local, expectedState: "s1", host: "auth", path: "/callback")

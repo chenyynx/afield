@@ -61,7 +61,10 @@ final class AppState {
     private(set) var accountError: String?
 
     /// Single v1 session stack (keychain identity/trust, AuthSession, control plane, tunnel pool).
-    @ObservationIgnored let v1Runtime = V1SessionRuntime()
+    @ObservationIgnored let v1Runtime: V1SessionRuntime
+    /// Remote push registration owner for the signed-in v1 session. Reads the
+    /// same `v1Runtime.auth` so token upload/sign-out ordering uses its tokens.
+    @ObservationIgnored let pushRegistration: PushRegistrationController
     @ObservationIgnored private let legacyKeychain = KeychainStore()
     @ObservationIgnored private let restoration = V2RestorationStore()
     @ObservationIgnored private var accountSyncTask: Task<Void, Never>?
@@ -125,10 +128,13 @@ final class AppState {
     /// foreground; ids dedupe against anything already posted.
     @ObservationIgnored private var notificationCatchUpTask: Task<Void, Never>?
     @ObservationIgnored private var openSessionObserver: NSObjectProtocol?
+    @ObservationIgnored private var openDeviceObserver: NSObjectProtocol?
     /// A notification tap that can arrive before the launch restore finishes.
-    /// Buffered so the saved selection cannot overwrite the tapped session
-    /// (OpenMinis `NotificationNavigationStore`); entries expire after 30 s.
-    @ObservationIgnored private var notificationTarget: (session: V2SessionID, at: Date)?
+    /// Buffered so the saved selection cannot overwrite the tapped session or
+    /// device page (OpenMinis `NotificationNavigationStore`); entries expire
+    /// after 30 s. Session taps keep their historical behavior; device taps
+    /// cover encrypted devices and notices without a session id.
+    @ObservationIgnored private var notificationTarget: (target: NotificationLaunchTarget, at: Date)?
     /// The same tap, held for the tab shell. This buffer is separate from
     /// `notificationTarget` on purpose: the launch restore consumes that one
     /// to keep `chatSelection`, but the shell's pane snapshot (the tab shell's
@@ -141,6 +147,9 @@ final class AppState {
     @ObservationIgnored private var watchedSessionID: V2SessionID?
 
     init() {
+        let runtime = V1SessionRuntime()
+        v1Runtime = runtime
+        pushRegistration = PushRegistrationController(auth: runtime.auth)
         let build = Bundle.main.object(
             forInfoDictionaryKey: "CFBundleVersion"
         ) as? String ?? "?"
@@ -184,6 +193,17 @@ final class AppState {
             // selection is written on this turn rather than the next one.
             MainActor.assumeIsolated {
                 self?.openSessionFromNotification(sessionID)
+            }
+        }
+        openDeviceObserver = NotificationCenter.default.addObserver(
+            forName: NotificationService.openDeviceNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            guard let deviceID = note.userInfo?["deviceId"] as? String,
+                  !deviceID.isEmpty else { return }
+            MainActor.assumeIsolated {
+                self?.openDeviceFromNotification(deviceID)
             }
         }
         NotificationService.shared.activate()
@@ -235,6 +255,7 @@ final class AppState {
         route = .signedIn
         startDashboardUpdates()
         beginAccountSynchronization()
+        pushRegistration.syncRegistration(reason: "restore")
         if snapshot.authMode == nil {
             let auth = v1Runtime.auth
             Task { [weak self] in
@@ -253,26 +274,50 @@ final class AppState {
     /// and without the buffer it overwrites the conversation the user asked
     /// for. The tap itself lands on this main-queue turn (no extra Task hop).
     private func openSessionFromNotification(_ sessionID: V2SessionID) {
+        openNotificationTarget(.session(sessionID))
+    }
+
+    /// Routes an encrypted-device or session-less notification tap to the
+    /// device page with the same cold-launch buffering as session taps.
+    private func openDeviceFromNotification(_ deviceID: V2ConnectorID) {
+        openNotificationTarget(.device(deviceID))
+    }
+
+    private func openNotificationTarget(_ target: NotificationLaunchTarget) {
         let beforeRestore = route != .signedIn
         if beforeRestore {
-            notificationTarget = (sessionID, Date())
+            notificationTarget = (target, Date())
         }
         // Always held for the shell, not only before `route == .signedIn`: the
         // shell may not have loaded its panes yet, and on the tab shell those
         // restored panes outrank `chatSelection`. One-shot; `loadPanes` or the
         // warm selection sync consumes/discards it.
-        notificationLaunch.note(sessionID)
-        chatSelection = .session(sessionID)
-        ClientDiagnosticsLog.shared.record(
-            kind: "notification.tap",
-            sessionID: sessionID,
-            detail: ["preRestore": beforeRestore ? "1" : "0"],
-            dedupe: false)
+        switch target {
+        case let .session(sessionID):
+            notificationLaunch.note(sessionID)
+            chatSelection = .session(sessionID)
+            ClientDiagnosticsLog.shared.record(
+                kind: "notification.tap",
+                sessionID: sessionID,
+                detail: ["preRestore": beforeRestore ? "1" : "0"],
+                dedupe: false)
+        case let .device(deviceID):
+            notificationLaunch.note(deviceID: deviceID)
+            chatSelection = .device(deviceID)
+            ClientDiagnosticsLog.shared.record(
+                kind: "notification.tap",
+                detail: [
+                    "preRestore": beforeRestore ? "1" : "0",
+                    "target": "device",
+                    "device": deviceID,
+                ],
+                dedupe: false)
+        }
     }
 
     /// The tab shell's first pane load: a tap that raced the restore is applied
     /// over the restored panes exactly once. Nil means no tap was waiting.
-    func consumeNotificationLaunchTarget() -> V2SessionID? {
+    func consumeNotificationLaunchTarget() -> NotificationLaunchTarget? {
         // The tap may have landed inside `restoreCache`, after the launch
         // restore already adopted its selection: dropping that buffer too
         // keeps a leftover tap from being re-adopted by an account switch in
@@ -295,12 +340,21 @@ final class AppState {
         notificationTarget = nil
         let age = Date().timeIntervalSince(target.at)
         guard age <= 30 else { return restored }
-        ClientDiagnosticsLog.shared.record(
-            kind: "notification.tap.restore",
-            sessionID: target.session,
-            detail: ["ageSec": String(Int(age))],
-            dedupe: false)
-        return .session(target.session)
+        switch target.target {
+        case let .session(sessionID):
+            ClientDiagnosticsLog.shared.record(
+                kind: "notification.tap.restore",
+                sessionID: sessionID,
+                detail: ["ageSec": String(Int(age))],
+                dedupe: false)
+            return .session(sessionID)
+        case let .device(deviceID):
+            ClientDiagnosticsLog.shared.record(
+                kind: "notification.tap.restore",
+                detail: ["ageSec": String(Int(age)), "target": "device", "device": deviceID],
+                dedupe: false)
+            return .device(deviceID)
+        }
     }
 
     func retryServerConnection() async {
@@ -333,6 +387,7 @@ final class AppState {
                         // new account does not own; drop the previous
                         // account's control connection and pooled tunnels too.
                         NotificationService.shared.reset()
+                        pushRegistration.resetLocalState()
                         lastCreationBind = nil
                         let runtime = v1Runtime
                         Task { await runtime.closeConnections() }
@@ -342,6 +397,9 @@ final class AppState {
                         }
                     }
                     me = profile
+                    if accountChanged {
+                        pushRegistration.syncRegistration(reason: "accountChange")
+                    }
                     if accountChanged, let services = makeV2Services() { await services.restoreCache(selection: chatSelection) }
                     guard !Task.isCancelled, authenticationEpoch == epoch else { return }
                     restoreConnectionError = nil
@@ -509,6 +567,7 @@ final class AppState {
             await refreshDashboard()
             startDashboardUpdates()
         }
+        pushRegistration.syncRegistration(reason: "login")
         if authMode == nil {
             let auth = v1Runtime.auth
             Task { [weak self] in
@@ -1185,9 +1244,13 @@ final class AppState {
         try? legacyKeychain.delete(account: legacyTokenAccount)
         clearAuthenticatedState(showSignedOutRoute: showSignedOutRoute)
         let runtime = v1Runtime
+        let registration = pushRegistration
         let previous = signOutTask
         signOutTask = Task {
             await previous?.value
+            // Unregister while the session token is still valid: DELETE
+            // /push/token needs authorization before AuthSession clears.
+            await registration.unregisterForSignOut()
             await runtime.auth.signOut()
             await runtime.closeConnections()
         }
@@ -1212,6 +1275,7 @@ final class AppState {
         watchedSessionID = nil
         mobileLoginSecrets = [:]
         NotificationService.shared.reset()
+        pushRegistration.resetLocalState()
         me = nil
         serverURL = nil
         serverAuthMode = nil
@@ -1258,6 +1322,7 @@ final class AppState {
         route = .signedIn
         await refreshDashboard()
         startDashboardUpdates()
+        pushRegistration.syncRegistration(reason: "signedIn")
     }
 
     func activateSignedInRoute() {
@@ -1266,6 +1331,7 @@ final class AppState {
             await refreshDashboard()
             startDashboardUpdates()
         }
+        pushRegistration.syncRegistration(reason: "signedIn")
     }
 
     /// Single-flight dashboard ingest: one store transaction at a time; only
@@ -1316,6 +1382,10 @@ final class AppState {
             // server answered each one with the same unread record.
             var poll = NotificationPollBackoff()
             let hold = 25
+            // Failures (server not deployed, offline, 5xx) back off
+            // exponentially so a broken route cannot tight-loop every second;
+            // a successful response resets the ladder.
+            var failureDelay: TimeInterval = 1
             while !Task.isCancelled {
                 guard !Task.isCancelled, let self,
                       self.autoKeepAlive, self.isInBackground else { return }
@@ -1333,6 +1403,7 @@ final class AppState {
                     let elapsed = started.duration(to: .now)
                     guard !Task.isCancelled, self.autoKeepAlive,
                           self.isInBackground else { return }
+                    failureDelay = 1
                     ClientDiagnosticsLog.shared.record(
                         kind: "notification.longpoll",
                         detail: ["records": String(response.notifications.count)],
@@ -1355,9 +1426,10 @@ final class AppState {
                     if Task.isCancelled { return }
                     ClientDiagnosticsLog.shared.record(
                         kind: "notification.longpoll",
-                        detail: ["error": "1"],
+                        detail: ["error": "1", "backoff": String(Int(failureDelay))],
                         dedupe: true)
-                    try? await Task.sleep(for: .seconds(1))
+                    try? await Task.sleep(for: .seconds(failureDelay))
+                    failureDelay = min(failureDelay * 2, 30)
                 }
             }
         }
@@ -1422,6 +1494,11 @@ final class AppState {
             // A banner delivered while the app was away for the conversation
             // still on screen is stale now; the same consume path withdraws it.
             NotificationService.shared.appDidBecomeForeground()
+            if NotificationSettings.isEnabled {
+                pushRegistration.syncRegistration(reason: "foreground")
+            } else {
+                pushRegistration.ensureUnregistered(reason: "foreground")
+            }
         }
         cachedServices?.sessionReads.setActive(!background)
         if background {

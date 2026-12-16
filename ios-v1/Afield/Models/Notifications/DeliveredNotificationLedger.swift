@@ -11,7 +11,7 @@ import Foundation
 ///
 /// `delivered` is the persisted ledger (`afield.notification.deliveredIds`);
 /// `projection` is one authoritative `notifications` list from a dashboard
-/// snapshot or `GET /dashboard/notifications`. Both endpoints always send the
+/// snapshot or `GET /push/notifications`. Both endpoints always send the
 /// full projection, never a delta.
 nonisolated enum DeliveredNotificationLedger {
     /// The delivered ids the projection no longer holds, in ledger order

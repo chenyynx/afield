@@ -22,6 +22,11 @@ import Foundation
 /// Consuming is one-shot and expiry-bounded, so a stale tap cannot hijack a
 /// later launch or account change (OpenMinis `NotificationNavigationStore`
 /// uses the same 30 s rule).
+nonisolated enum NotificationLaunchTarget: Equatable, Sendable {
+    case session(V2SessionID)
+    case device(V2ConnectorID)
+}
+
 nonisolated struct NotificationLaunchBuffer: Equatable, Sendable {
     /// How long a tap stays valid. It must cover the launch restore's local
     /// cache read plus the shell's first pane load; beyond that the tap is
@@ -29,7 +34,7 @@ nonisolated struct NotificationLaunchBuffer: Equatable, Sendable {
     static let lifetime: TimeInterval = 30
 
     nonisolated struct Entry: Equatable, Sendable {
-        var sessionID: V2SessionID
+        var target: NotificationLaunchTarget
         var notedAt: Date
     }
 
@@ -40,16 +45,21 @@ nonisolated struct NotificationLaunchBuffer: Equatable, Sendable {
     /// A newer tap replaces whatever was pending: only the user's latest
     /// choice is worth placing.
     mutating func note(_ sessionID: V2SessionID, now: Date = Date()) {
-        pending = Entry(sessionID: sessionID, notedAt: now)
+        pending = Entry(target: .session(sessionID), notedAt: now)
     }
 
-    /// Returns the tapped session at most once. A second call returns nil even
+    /// A device-only or encrypted-device notification tap opens the device page.
+    mutating func note(deviceID: V2ConnectorID, now: Date = Date()) {
+        pending = Entry(target: .device(deviceID), notedAt: now)
+    }
+
+    /// Returns the tapped target at most once. A second call returns nil even
     /// when the first delivered one; an entry older than `lifetime` returns
     /// nil (and is dropped) instead of hijacking the launch.
-    mutating func consume(now: Date = Date()) -> V2SessionID? {
+    mutating func consume(now: Date = Date()) -> NotificationLaunchTarget? {
         guard let entry = pending else { return nil }
         pending = nil
-        return now.timeIntervalSince(entry.notedAt) <= Self.lifetime ? entry.sessionID : nil
+        return now.timeIntervalSince(entry.notedAt) <= Self.lifetime ? entry.target : nil
     }
 
     /// The selection path already placed the tap; nothing is left to replay.

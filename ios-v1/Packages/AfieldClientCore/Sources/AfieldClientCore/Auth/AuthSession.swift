@@ -415,6 +415,17 @@ public actor AuthSession {
         }
     }
 
+    /// Fetches the short-lived recent notification projection with one automatic
+    /// 401 refresh retry (long-poll `wait` up to 25 s).
+    public func pushNotifications(
+        wait: Int = 0,
+        known: [String] = []
+    ) async throws -> PushNotificationsResponse {
+        try await withFreshAccessToken { http, token in
+            try await http.pushNotifications(accessToken: token, wait: wait, known: known)
+        }
+    }
+
     public func fetchDriveQuota() async throws -> DriveQuotaResponse {
         let http = try httpClient()
         let token = try await validAccessToken()

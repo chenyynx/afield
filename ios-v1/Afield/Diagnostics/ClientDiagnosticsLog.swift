@@ -135,6 +135,8 @@ nonisolated final class ClientDiagnosticsLog: @unchecked Sendable {
         "notification.longpoll", "notification.catchup", "notification.snapshot",
         "notification.settings", "notification.posted", "notification.deferred",
         "notification.consumed",
+        "push.route", "push.registered", "push.unsupported", "push.token",
+        "notification.remote",
         "keepalive.level", "keepalive.audio.start", "keepalive.audio.stop",
         "keepalive.continued.end", "keepalive.location.authorization",
         "keepalive.probe.button",

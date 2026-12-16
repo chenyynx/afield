@@ -25,6 +25,7 @@
 	<array>
 		<string>audio</string>
 		<string>location</string>
+		<string>remote-notification</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>拍摄照片并作为附件发送给 Agent。</string>
