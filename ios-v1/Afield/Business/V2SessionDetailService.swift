@@ -346,7 +346,7 @@ struct V2SessionDetailService {
 
     func sync(sessionId: V2SessionID) async throws -> V2RuntimeActionResponse {
         if let aap {
-            _ = try await aap.loadSnapshot(sessionID: sessionId)
+            _ = try await aap.loadSnapshot(sessionID: sessionId, trackQueued: false)
             return V2RuntimeActionResponse(ok: true, result: nil, error: nil)
         }
         return try await sessionAPI.sync(sessionId: sessionId).requireSuccess()
@@ -356,7 +356,14 @@ struct V2SessionDetailService {
         guard let aap else {
             throw V2ClientFailure(kind: .rejected, message: String(localized: "此会话不支持取消排队消息。"))
         }
-        try await aap.cancelQueued(sessionID: sessionId, queueID: queueID)
+        do {
+            try await aap.cancelQueued(sessionID: sessionId, queueID: queueID)
+        } catch {
+            // The queue id already drained or was cancelled elsewhere: the
+            // desired state (not queued) holds, so the cancel is a success.
+            if QueueCancelOutcome.meansAlreadyGone(error) { return }
+            throw error
+        }
     }
 
     func promoteQueued(

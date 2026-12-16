@@ -152,16 +152,119 @@ import Testing
         let resetItems = try queuedPayload(resetQueued)
         #expect(resetItems.map(\.id) == ["q_two"])
 
-        // A new epoch resets the queue and still asks the repository to refetch.
+        // A new epoch resets the queue and asks the repository to refetch
+        // only: the hydrate snapshot that follows carries the authoritative
+        // queue, so emitting this reset snapshot's queue here would race the
+        // hydrate and overwrite the newer queue after the cursor reset.
         var nextEpoch = bounded
         nextEpoch.epoch = "ep_reset"
         nextEpoch.queued = []
         let epochEvents = adapter.ingest(try snapshotEvent(nextEpoch), context: AapFixtures.context)
-        #expect(epochEvents.map(\.type) == ["session.refetch_required", "session.queued.updated"])
-        let epochClearedEvent = try #require(epochEvents.last)
-        let cleared = try queuedPayload(epochClearedEvent)
-        #expect(cleared.isEmpty)
+        #expect(epochEvents.map(\.type) == ["session.refetch_required"])
         #expect(adapter.state?.queued.isEmpty == true)
+
+        // The refetch hydrate seeds the authoritative queue baseline; a
+        // following watch event with the same queue stays quiet.
+        let hydrated = AAPQueuedMessage(
+            id: "q_hydrated", parts: [.text("hydrated")], createdAt: "2026-12-15T00:02:10.000Z")
+        nextEpoch.queued = [hydrated]
+        _ = adapter.loadSnapshot(nextEpoch, context: AapFixtures.context)
+        let afterHydrate = adapter.ingest(try queuedUpsertEvent([hydrated]), context: AapFixtures.context)
+        #expect(afterHydrate.isEmpty)
+    }
+
+    @Test func discardedSnapshotReadKeepsQueuedBaseline() throws {
+        var snapshot = try AapFixtures.snapshot("snapshot_idle.json")
+        var adapter = AapSessionLiveAdapter()
+        adapter.loadSnapshot(snapshot, context: AapFixtures.context)
+
+        let queued = AAPQueuedMessage(
+            id: "q_discarded",
+            parts: [.text("newer queue")],
+            createdAt: "2026-12-15T00:02:20.000Z"
+        )
+        snapshot.queued = [queued]
+
+        // A page/row/export read maps the snapshot but discards it; it must
+        // not advance the queued baseline or the next watch event is swallowed
+        // while the projection keeps the old queue.
+        let mapped = adapter.loadSnapshot(snapshot, context: AapFixtures.context, trackQueued: false)
+        #expect(mapped.serverQueued.map(\.id) == ["q_discarded"])
+        let events = adapter.ingest(try queuedUpsertEvent([queued]), context: AapFixtures.context)
+        #expect(events.map(\.type) == ["session.queued.updated"])
+        let emitted = try queuedPayload(try #require(events.first))
+        #expect(emitted.map(\.id) == ["q_discarded"])
+
+        // A hydrate read that applies the snapshot advances the baseline and
+        // suppresses an equal follow-up event.
+        _ = adapter.loadSnapshot(snapshot, context: AapFixtures.context)
+        let suppressed = adapter.ingest(try queuedUpsertEvent([queued]), context: AapFixtures.context)
+        #expect(suppressed.isEmpty)
+    }
+
+    @Test func commandOnlyQueuedMessageGetsDisplayText() throws {
+        let mapper = AapSnapshotMapper()
+        let command = AAPCommandInvocation(id: "cmd_1", name: "review", args: "--fast")
+        let commandOnly = mapper.mapQueuedMessages([
+            AAPQueuedMessage(id: "q_cmd", parts: [], command: command, createdAt: "2026-12-15T00:04:00.000Z")
+        ])
+        let first = try #require(commandOnly.first)
+        #expect(V2MessageContent(rawContent: first.content).text == "/review --fast")
+        #expect(first.content["command"]?["name"]?.stringValue == "review")
+
+        // An explicit text part wins; the synthesized fallback only fills an
+        // otherwise blank bubble.
+        let withText = mapper.mapQueuedMessages([
+            AAPQueuedMessage(
+                id: "q_cmd_text",
+                parts: [.text("hello")],
+                command: command,
+                createdAt: "2026-12-15T00:04:05.000Z"
+            )
+        ])
+        let textFirst = try #require(withText.first)
+        #expect(V2MessageContent(rawContent: textFirst.content).text == "hello")
+
+        // A command name that already carries the slash is not doubled.
+        let slashed = mapper.mapQueuedMessages([
+            AAPQueuedMessage(
+                id: "q_cmd_slash",
+                parts: [],
+                command: AAPCommandInvocation(id: "cmd_2", name: "/review", args: nil),
+                createdAt: "2026-12-15T00:04:10.000Z"
+            )
+        ])
+        let slashFirst = try #require(slashed.first)
+        #expect(V2MessageContent(rawContent: slashFirst.content).text == "/review")
+    }
+
+    @Test func legacySnapshotWithoutServerQueuedDecodesEmpty() throws {
+        let json = """
+        {
+          "session": {
+            "id": "sess_legacy", "connectorId": "dev_legacy", "runtime": "claude",
+            "externalSessionId": null, "title": "Legacy", "cwd": "/tmp",
+            "status": "idle", "takeover": true, "connectorStatus": "online",
+            "pinned": false, "pinnedAt": null, "archived": false, "archivedAt": null,
+            "userArchived": false, "sourceAvailability": "available",
+            "unread": false, "lastReadSeq": 0, "latestTurnEndSeq": 0,
+            "lastSyncedAt": null, "sourceObservedAt": null, "lastActivityAt": null,
+            "lastItemAt": null, "lastItemOrderSeq": null, "sortAt": null, "updatedSeq": 0
+          },
+          "state": null,
+          "timeline": {"items": [], "nextSeq": 0, "hasMore": false},
+          "approvals": [],
+          "notices": [],
+          "effectiveCapabilities": {"revision": 0, "capabilities": []},
+          "runtimeCapabilities": {"revision": 0, "capabilities": []},
+          "catalogs": {},
+          "eventCursor": "seq:0",
+          "serverTime": "2026-12-15T00:00:00Z"
+        }
+        """
+        let snapshot = try JSONDecoder().decode(V2SessionSnapshot.self, from: Data(json.utf8))
+        #expect(snapshot.session.id == "sess_legacy")
+        #expect(snapshot.serverQueued.isEmpty)
     }
 
     @Test func unknownAndEncryptedPartsAreTolerated() throws {

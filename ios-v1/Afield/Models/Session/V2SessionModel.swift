@@ -450,6 +450,10 @@ final class V2SessionModel: Identifiable {
     @ObservationIgnored private var latestServerQueued: [AapMappedQueuedMessage] = []
     @ObservationIgnored private var displayedServerQueued: [AapMappedQueuedMessage] = []
     @ObservationIgnored private var hiddenServerQueueIDs: Set<String> = []
+    /// Server queue id → local pending/queue id, learned from a send response
+    /// with `outcome == "queued"`. Covers adapters whose queue rows omit
+    /// `client_msg_id`; entries live only while the row or local id is active.
+    @ObservationIgnored private var serverQueueLocalOwners: [String: String] = [:]
     @ObservationIgnored private var serverCancelTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var queueDrainTask: Task<Void, Never>?
     /// Ticks the current head's echo window. The direct-send `watchEcho` is a
@@ -625,7 +629,18 @@ final class V2SessionModel: Identifiable {
 
     private func cancelServerQueuedMessage(queueID: String) {
         guard isValid, serverCancelTasks[queueID] == nil else { return }
+        let active = activeLocalMessageIDs()
+        let associated = latestServerQueued
+            .first(where: { $0.id == queueID })
+            .flatMap { associatedLocalID(for: $0, active: active) }
         hiddenServerQueueIDs.insert(queueID)
+        if let associated {
+            // The mirror row was still visible for a locally-originated
+            // message (e.g. a race before the send response was applied):
+            // settle the local pending/queue row too so it cannot hang waiting
+            // for an echo the cancelled server message will never produce.
+            settleLocalQueuedSend(id: associated)
+        }
         applyDisplayedServerQueued()
         let sessionID = self.id
         serverCancelTasks[queueID] = Task { @MainActor [weak self] in
@@ -641,6 +656,15 @@ final class V2SessionModel: Identifiable {
                 try await repository.cancelQueued(sessionId: sessionID, queueID: queueID)
             } catch {
                 guard self.isValid else { return }
+                if QueueCancelOutcome.meansAlreadyGone(error) {
+                    // The message already drained or was cancelled elsewhere;
+                    // keep it hidden and drop it from the local projection so a
+                    // stale queued list cannot bring it back.
+                    self.latestServerQueued.removeAll { $0.id == queueID }
+                    self.serverQueueLocalOwners.removeValue(forKey: queueID)
+                    self.applyDisplayedServerQueued()
+                    return
+                }
                 let failure = V2ClientFailure(error)
                 guard failure.kind != .cancelled else { return }
                 self.hiddenServerQueueIDs.remove(queueID)
@@ -653,21 +677,99 @@ final class V2SessionModel: Identifiable {
         }
     }
 
+    /// Local optimistic rows still represented on screen: pending sends and
+    /// local queue rows. A server mirror row matching one of these is the same
+    /// message and must not render twice.
+    private func activeLocalMessageIDs() -> Set<String> {
+        Set(pendingMessages.map(\.id)).union(sendQueue.localItems.map(\.id))
+    }
+
+    private func associatedLocalID(
+        for message: AapMappedQueuedMessage,
+        active: Set<String>
+    ) -> String? {
+        if let owner = serverQueueLocalOwners[message.id], active.contains(owner) {
+            return owner
+        }
+        if let clientID = message.clientMsgID, active.contains(clientID) {
+            return clientID
+        }
+        return nil
+    }
+
+    /// A send accepted into the server queue is represented by the server
+    /// mirror row (which carries the cancel affordance). Drop the optimistic
+    /// local pending/queue row so the message never renders twice and cannot
+    /// hang waiting for an echo the server only emits after the queue drains.
+    private func handleQueuedSendResponse(
+        _ response: V2RuntimeActionResponse,
+        localMessageID: String
+    ) {
+        guard response.ok, response.result?["outcome"]?.stringValue == "queued" else { return }
+        if let queueID = response.result?["queueId"]?.stringValue, !queueID.isEmpty {
+            serverQueueLocalOwners[queueID] = localMessageID
+        }
+        settleLocalQueuedSend(id: localMessageID)
+        applyDisplayedServerQueued()
+    }
+
+    /// Removes the local optimistic representation of a message the server now
+    /// owns (queued server-side) or that no longer exists there.
+    private func settleLocalQueuedSend(id localID: String) {
+        if let pending = pendingMessages.first(where: { $0.id == localID }) {
+            let superseded = Set(pending.supersededPendingIDs)
+            pendingMessages.removeAll { $0.id == localID || superseded.contains($0.id) }
+            echoWatchdogs[localID]?.cancel()
+            echoWatchdogs[localID] = nil
+            if awaitingReplyID == localID { awaitingReplyID = nil }
+        }
+        if let queued = sendQueue.items.first(where: { $0.id == localID && $0.origin.isLocal }) {
+            let superseded = Set(queued.supersededPendingIDs)
+            if !superseded.isEmpty { pendingMessages.removeAll { superseded.contains($0.id) } }
+            if queued.state == .awaitingEcho {
+                cancelAwaitingEchoWatchdog()
+                awaitingEchoSince = nil
+            }
+            sendQueue.remove(id: localID)
+            if awaitingReplyID == localID { awaitingReplyID = nil }
+        }
+        localWorkDidChange()
+    }
+
     /// Applies a fresh server queue list. A hidden id leaves the hide set as
     /// soon as the server omits it, so a later entry reusing that id shows
     /// again; an incoming list that still names a pending cancel keeps it
-    /// hidden until the cancel settles or the next event removes it.
+    /// hidden until the cancel settles or the next event removes it. A row
+    /// that disappears while it was associated with a local optimistic row
+    /// settles that local row (the queue drained or another client cancelled).
     private func reconcileServerQueued(_ incoming: [AapMappedQueuedMessage]) {
+        let incomingIDs = Set(incoming.map(\.id))
         if !hiddenServerQueueIDs.isEmpty {
-            hiddenServerQueueIDs.formIntersection(Set(incoming.map(\.id)))
+            hiddenServerQueueIDs.formIntersection(incomingIDs)
         }
-        guard incoming != latestServerQueued else { return }
-        latestServerQueued = incoming
+        if incoming != latestServerQueued {
+            let active = activeLocalMessageIDs()
+            for old in latestServerQueued where !incomingIDs.contains(old.id) {
+                if let localID = associatedLocalID(for: old, active: active) {
+                    settleLocalQueuedSend(id: localID)
+                }
+                serverQueueLocalOwners.removeValue(forKey: old.id)
+            }
+            latestServerQueued = incoming
+        }
         applyDisplayedServerQueued()
     }
 
     private func applyDisplayedServerQueued() {
-        let visible = latestServerQueued.filter { !hiddenServerQueueIDs.contains($0.id) }
+        let active = activeLocalMessageIDs()
+        let incomingIDs = Set(latestServerQueued.map(\.id))
+        serverQueueLocalOwners = serverQueueLocalOwners.filter { entry in
+            incomingIDs.contains(entry.key) || active.contains(entry.value)
+        }
+        let visible = latestServerQueued.filter { message in
+            guard !hiddenServerQueueIDs.contains(message.id) else { return false }
+            return associatedLocalID(for: message, active: active) == nil
+        }
         guard visible != displayedServerQueued else { return }
         displayedServerQueued = visible
         sendQueue.replaceServerItems(visible.map {
@@ -948,8 +1050,15 @@ final class V2SessionModel: Identifiable {
                 head.update(.queued)
                 return false
             }
-            _ = try await repository.send(sessionId: id, content: head.content, attachmentIDs: head.attachmentIDs, clientMessageID: head.id)
+            let response = try await repository.send(
+                sessionId: id, content: head.content,
+                attachmentIDs: head.attachmentIDs, clientMessageID: head.id)
             guard isValid else { return true }
+            if response.ok, response.result?["outcome"]?.stringValue == "queued" {
+                handleQueuedSendResponse(response, localMessageID: head.id)
+                scheduleSendQueueEvaluationAfterDrain()
+                return true
+            }
             // The send is on the wire; the echo upgrades this same pending
             // row. Until then no further message is drained, and this stamp
             // arms the echo window. An echo can win the race against the HTTP
@@ -1181,7 +1290,15 @@ final class V2SessionModel: Identifiable {
             didSubmit = true
             switch delivery {
             case .send:
-                _ = try await repository.send(sessionId: id, content: content, attachmentIDs: pending.attachmentIDs, clientMessageID: pending.id)
+                let response = try await repository.send(
+                    sessionId: id, content: content,
+                    attachmentIDs: pending.attachmentIDs, clientMessageID: pending.id)
+                guard isValid else { return pending }
+                if response.ok, response.result?["outcome"]?.stringValue == "queued" {
+                    handleQueuedSendResponse(response, localMessageID: pending.id)
+                    clearDraft(ifMatching: pending)
+                    return pending
+                }
             case .steer:
                 _ = try await repository.steer(sessionId: id, content: content, attachmentIDs: pending.attachmentIDs, clientMessageID: pending.id)
             }
@@ -1222,6 +1339,7 @@ final class V2SessionModel: Identifiable {
                     : failure
             }
         }
+        applyDisplayedServerQueued()
         repository.localWorkDidChange(sessionID: id)
         return pending
     }
@@ -1633,6 +1751,7 @@ final class V2SessionModel: Identifiable {
             if awaitingReplyID == clientID { awaitingReplyID = nil }
             localWorkDidChange()
         }
+        applyDisplayedServerQueued()
     }
 
     /// Publishes one live receive pulse. Every call carries a fresh id; two
@@ -1779,6 +1898,7 @@ final class V2SessionModel: Identifiable {
         latestServerQueued = []
         displayedServerQueued = []
         hiddenServerQueueIDs.removeAll()
+        serverQueueLocalOwners.removeAll()
         cancelAwaitingEchoWatchdog()
         awaitingEchoSince = nil
         sendQueue.replaceAll([])

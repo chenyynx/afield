@@ -117,11 +117,33 @@ public struct AapSnapshotMapper: Sendable {
             AapMappedQueuedMessage(
                 id: message.id,
                 clientMsgID: message.clientMsgID,
-                content: mapMessageContent(parts: message.parts, command: message.command),
+                content: mapQueuedContent(parts: message.parts, command: message.command),
                 createdAt: message.createdAt,
                 origin: AapMappedQueuedMessage.serverOrigin
             )
         }
+    }
+
+    /// Command-only queued rows have no text parts; synthesize the same
+    /// `/name args` text the user typed so the bubble is not blank, while the
+    /// raw `command` object stays on the content for structured consumers.
+    private func mapQueuedContent(parts: [AAPContentPart], command: AAPCommandInvocation?) -> JSONValue {
+        let mapped = mapMessageContent(parts: parts, command: command)
+        guard let command,
+              case let .object(fields) = mapped,
+              (fields["text"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return mapped }
+        let trimmedName = command.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawName = trimmedName.isEmpty
+            ? command.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            : trimmedName
+        guard !rawName.isEmpty else { return mapped }
+        let head = rawName.hasPrefix("/") ? rawName : "/\(rawName)"
+        let args = command.args?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let display = args.isEmpty ? head : "\(head) \(args)"
+        var updated = fields
+        updated["text"] = .string(display)
+        return .object(updated)
     }
 
     // MARK: - Session meta

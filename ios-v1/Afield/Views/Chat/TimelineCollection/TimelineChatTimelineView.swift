@@ -446,10 +446,11 @@ struct TimelineChatTimelineView: View, Equatable {
                     controller.requestBottom(animated: true, forced: true, source: "send")
                 }
             }
-            // A queued message is the same intent while a turn is running.
-            // The id list only changes on additions/removals; a removal must
-            // not yank the page.
-            .onChange(of: model.session.sendQueue.items.map(\.id)) { oldIDs, newIDs in
+            // A locally queued message is the same intent while a turn is
+            // running. Server-mirrored rows (queued by another client) must
+            // not yank a reader out of history. The id list only changes on
+            // additions/removals; a removal must not move the page either.
+            .onChange(of: model.session.sendQueue.localItems.map(\.id)) { oldIDs, newIDs in
                 let added = Set(newIDs).subtracting(oldIDs)
                 guard !added.isEmpty, model.isOpeningReady, !hasInteractions,
                       let controller = bridge.controller, controller.isViewLoaded,

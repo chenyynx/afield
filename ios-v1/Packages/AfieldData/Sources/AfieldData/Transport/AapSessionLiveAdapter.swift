@@ -308,7 +308,8 @@ public struct AapSessionLiveAdapter: Sendable {
         _ snapshot: AapSnapshot,
         context: AapMappingContext,
         slotDocuments: [String: String] = [:],
-        now: Date = Date()
+        now: Date = Date(),
+        trackQueued: Bool = true
     ) -> V2SessionSnapshot {
         let mapped = mapper.map(snapshot: snapshot, context: context, slotDocuments: slotDocuments, now: now)
         state = AapSessionViewState(snapshot: snapshot)
@@ -317,7 +318,11 @@ public struct AapSessionLiveAdapter: Sendable {
         lastCapabilities = mapped.effectiveCapabilities
         lastNotices = mapped.notices
         lastActiveAgents = mapped.activeAgents
-        lastQueued = mapped.serverQueued
+        // Reads whose mapped snapshot the caller discards must not advance the
+        // queued baseline; otherwise the next watch snapshot/queued_upsert equal
+        // to that discarded queue would be suppressed while the projection kept
+        // the older queue.
+        if trackQueued { lastQueued = mapped.serverQueued }
         lastItemsByID = Dictionary(
             mapped.timeline.items.map { ($0.id, $0) },
             uniquingKeysWith: { _, latest in latest }
@@ -489,7 +494,12 @@ public struct AapSessionLiveAdapter: Sendable {
         if previous.epoch != snapshot.epoch {
             // A new epoch is an authoritative timeline reset (rewind/rewrite).
             // Let the repository's snapshot-refetch merge preserve the reader's
-            // loaded history window instead of replacing it here.
+            // loaded history window instead of replacing it here. The epoch
+            // snapshot's queue can predate the reset; the hydrate read that
+            // follows `session.refetch_required` applies the authoritative
+            // snapshot (and its queued baseline via loadSnapshot). Emitting a
+            // queued event here would race that hydrate and overwrite the newer
+            // queue after the projection cursor reset.
             let reset = AapSessionViewState(snapshot: snapshot)
             state = reset
             lastMeta = mapped.session
@@ -501,9 +511,7 @@ public struct AapSessionLiveAdapter: Sendable {
                 mapped.timeline.items.map { ($0.id, $0) },
                 uniquingKeysWith: { _, latest in latest }
             )
-            var events = [AapSyntheticSessionEvent(type: "session.refetch_required")]
-            events.append(contentsOf: queuedEvents(reset))
-            return events
+            return [AapSyntheticSessionEvent(type: "session.refetch_required")]
         }
 
         // Same epoch: the watch snapshot is a bounded recent window, not the
