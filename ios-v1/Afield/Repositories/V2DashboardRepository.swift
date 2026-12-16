@@ -187,8 +187,14 @@ final class V2DashboardRepository {
         // device is gone (removals arrive through `removeConnector`): with
         // nothing valid every held row would be dropped at once.
         let valid = validConnectorIDs.isEmpty ? Set(sessions.map(\.connectorId)) : validConnectorIDs
+        // Rows whose connector is not in the current list are cleanup for a
+        // device that left while the app was closed — but only a snapshot that
+        // carries rows proves the directory and the read are live. An empty
+        // snapshot proves nothing, so it must not drop them (b11: 218 rows
+        // cleared by an empty snapshot with one connector in the list).
+        let dropUnknownConnectors = !incoming.isEmpty
         let kept = sessions.filter {
-            valid.contains($0.connectorId)
+            (valid.contains($0.connectorId) || !dropUnknownConnectors)
                 && !authoritative.contains($0.connectorId)
                 && !incomingIDs.contains($0.id)
         }
