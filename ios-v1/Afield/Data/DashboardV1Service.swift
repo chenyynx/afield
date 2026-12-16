@@ -5,8 +5,10 @@ import MeshCall
 
 /// Full dashboard rows emitted by the v1 session/project store.
 /// `authoritative*DeviceIDs` names the devices whose rows were actually
-/// loaded (live refresh/watch or seeded cache); other devices must keep the
-/// repository's held rows instead of being treated as deleted.
+/// loaded; other devices must keep the repository's held rows instead of
+/// being treated as deleted. For sessions that means an admitted read
+/// (`freshSessions`) and nothing else: stale rows and unread slices are
+/// published, but they never authorize dropping what the repository shows.
 nonisolated struct DashboardV1Snapshot: Sendable, Equatable {
     let projects: [V2Project]
     let sessions: [V2SessionMeta]
@@ -146,7 +148,9 @@ actor DashboardV1Service {
             let hasCached = !cachedP.isEmpty || !cachedS.isEmpty
             if hasCached {
                 staleProjects[id] = cachedP
-                staleSessions[id] = cachedS
+                // An empty cached list must not turn into an empty stale array:
+                // rows seeded earlier stay until a read replaces them.
+                if !cachedS.isEmpty { staleSessions[id] = cachedS }
             } else {
                 staleProjects.removeValue(forKey: id)
                 staleSessions.removeValue(forKey: id)
@@ -178,7 +182,9 @@ actor DashboardV1Service {
                     )
                     if !hasCached, value != nil {
                         freshProjects.insert(id)
-                        freshSessions.insert(id)
+                        if !admitAuthoritativeSessions(deviceID: id, heldRows: cachedS, source: "control-digest") {
+                            unconfirmedEmptyDevices.insert(id)
+                        }
                     }
                 default:
                     _ = cache.applyControl(deviceID: id, status: status, value: nil)
@@ -326,7 +332,11 @@ actor DashboardV1Service {
             accountID: accountID,
             deviceOS: connector.deviceOs
         ).sessions.count
-        if emptyReadGuard.admits(deviceID: deviceID, mappedCount: mapped, heldCount: heldRows.count) {
+        // The caller may pass no rows for a device the repository still shows
+        // (a refresh that started before the list was restored): the guard
+        // reads the repository's own count as a floor.
+        let heldCount = max(heldRows.count, heldRowCounts[deviceID] ?? 0)
+        if emptyReadGuard.admits(deviceID: deviceID, mappedCount: mapped, heldCount: heldCount) {
             staleSessions.removeValue(forKey: deviceID)
             freshSessions.insert(deviceID)
             return true
@@ -336,7 +346,7 @@ actor DashboardV1Service {
             detail: [
                 "device": deviceID,
                 "source": source,
-                "held": String(heldRows.count),
+                "held": String(heldCount),
             ],
             dedupe: false)
         // Unconfirmed empty read: keep the rows the user already sees. The
@@ -685,13 +695,15 @@ actor DashboardV1Service {
             } else {
                 projects.append(contentsOf: mapped.projects)
             }
-            // An emptied slice (a burst of delete frames) is not authority on
-            // its own: only a confirmed read (`freshSessions`) or rows this
-            // service still holds may replace what the repository shows.
+            // Authority to drop the rows the repository shows belongs to an
+            // admitted read and to nothing else. Stale rows, an emptied slice
+            // or a slice this service never read are all states it can publish
+            // from, but none of them may replace the list on screen: b14
+            // cleared 218 rows from a snapshot that claimed authority with
+            // zero sessions before any read had answered.
             let hasSessionAuthority = freshSessions.contains(id)
-                || staleSessions[id] != nil
-                || !(cache.slice(for: id)?.sessions.isEmpty ?? true)
             if hasSessionAuthority { authoritativeSessions.insert(id) }
+            let before = sessions.count
             if freshSessions.contains(id) {
                 sessions.append(contentsOf: mapped.sessions)
             } else if let stale = staleSessions[id] {
@@ -702,6 +714,20 @@ actor DashboardV1Service {
                 })
             } else {
                 sessions.append(contentsOf: mapped.sessions)
+            }
+            if sessions.count == before,
+               staleSessions[id] != nil || cache.hasSlice(deviceID: id) {
+                // This device has state and publishes no row: say what it has.
+                ClientDiagnosticsLog.shared.record(
+                    kind: "dashboard.v1.empty_publish",
+                    detail: [
+                        "device": id,
+                        "fresh": freshSessions.contains(id) ? "1" : "0",
+                        "stale": String(staleSessions[id]?.count ?? -1),
+                        "slice": String(cache.slice(for: id)?.sessions.count ?? -1),
+                        "mapped": String(mapped.sessions.count),
+                    ],
+                    dedupe: false)
             }
         }
         return DashboardV1Snapshot(
