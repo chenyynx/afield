@@ -134,6 +134,7 @@ import {
   type PresenceSnapshot,
 } from "./cloud-client.js";
 import { LocalRouterHost } from "./local-router-host.js";
+import { SessionInventoryReporter } from "./session-inventory-reporter.js";
 
 import { CONNECTOR_VERSION } from "../common/version.js";
 export { CONNECTOR_VERSION };
@@ -146,6 +147,7 @@ const REMOTE_RETRY_MAX_MS = 60_000;
 const DEFAULT_REMOTE_LINK_MONITOR_INTERVAL_MS = 2_000;
 const DEFAULT_NOTIFY_PUSH_COOLDOWN_MS = 4_000;
 const NOTIFY_PUSH_TIMEOUT_MS = 5_000;
+const SESSION_INVENTORY_TIMEOUT_MS = 5_000;
 
 export interface ConnectorHostOptions {
   dataDir: string;
@@ -181,6 +183,8 @@ export interface ConnectorHostOptions {
   remoteLinkMonitorIntervalMs?: number;
   /** Per-session push notification cooldown in ms (default 4000; 0 disables). */
   notifyPushCooldownMs?: number;
+  /** Override the session-inventory report debounce in ms (tests; default 750). */
+  sessionInventoryDebounceMs?: number;
   /** Force-install global HTTP/HTTPS proxy routing agents even when test hooks are injected. */
   enableGlobalProxyAgents?: boolean;
 }
@@ -355,6 +359,8 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
   #routerToken: { token: string; expiresAtMs: number } | null = null;
   #pushCooldowns = new Map<string, number>();
   #pushMethodMissingLogged = false;
+  #sessionInventoryReporter: SessionInventoryReporter | null = null;
+  #unsubscribeHubSessions: (() => void) | null = null;
 
   #connection: Connection = "offline";
   #lastError: string | null = null;
@@ -524,6 +530,43 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
         });
 
         this.#buildServices();
+        this.#sessionInventoryReporter = new SessionInventoryReporter({
+          getDeviceId: () => this.#activeProfile()?.binding?.deviceId ?? null,
+          // Session metadata never leaves an encrypted device, and nothing is reported while the remote mesh is down.
+          isEnabled: () => {
+            const binding = this.#activeProfile()?.binding;
+            return (
+              this.#stopping === null &&
+              binding?.mode === "normal" &&
+              this.#remoteMesh !== null &&
+              this.remoteConnected
+            );
+          },
+          getSessions: async () => (await this.#hub.getSessions({}, {})).sessions,
+          sendReport: async (payload) => {
+            const mesh = this.#remoteMesh;
+            if (!mesh) return;
+            await mesh.unary(CONTROL_SERVICE, "report_session_inventory", payload, {
+              timeoutMs: SESSION_INVENTORY_TIMEOUT_MS,
+            });
+          },
+          isMethodNotFound,
+          onMethodMissing: () => {
+            this.#log("warn", `control plane does not implement ${CONTROL_SERVICE}/report_session_inventory yet`);
+          },
+          onError: (error) => {
+            this.#log(
+              "warn",
+              `session inventory report failed: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          },
+          ...(this.options.sessionInventoryDebounceMs !== undefined
+            ? { debounceMs: this.options.sessionInventoryDebounceMs }
+            : {}),
+        });
+        this.#unsubscribeHubSessions = this.#hub.subscribeSessions(() => {
+          this.#sessionInventoryReporter?.requestReport();
+        });
 
         this.#localMcp = new LocalMcpHttpServer({
           dataDir: this.dataDir,
@@ -666,6 +709,10 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
     await quiet(() => this.#localMcp?.stop());
     this.#unsubscribeHubRuntime?.();
     this.#unsubscribeHubRuntime = null;
+    this.#unsubscribeHubSessions?.();
+    this.#unsubscribeHubSessions = null;
+    this.#sessionInventoryReporter?.dispose();
+    this.#sessionInventoryReporter = null;
     this.#releaseGlobalProxyAgents?.();
     this.#releaseGlobalProxyAgents = null;
     await quiet(() => this.#previews?.disposeAll());
@@ -2144,6 +2191,10 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
         void this.#syncAppearanceToCloud();
       }
       this.#log("info", "remote mesh online", { mode: binding.mode });
+      if (binding.mode === "normal") {
+        // The control-plane session index starts complete: push the whole list as soon as the mesh is up.
+        void this.#sessionInventoryReporter?.reportNow();
+      }
     } catch (error) {
       if (!throwOnError && isRevokedDeviceCredentialsError(error)) {
         if (options?.allowFullLogoutOnRevoked !== false) {
@@ -2276,6 +2327,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
 
   async #disconnectRemoteInternal(): Promise<void> {
     this.#remoteGeneration += 1;
+    this.#sessionInventoryReporter?.cancelPending();
     if (this.#remoteLinkMonitor) {
       clearInterval(this.#remoteLinkMonitor);
       this.#remoteLinkMonitor = null;

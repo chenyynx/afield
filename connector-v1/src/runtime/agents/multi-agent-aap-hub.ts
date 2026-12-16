@@ -316,7 +316,7 @@ interface AgentRuntime {
   turnEndTimer: NodeJS.Timeout | null;
 }
 
-interface SessionsBusEvent {
+export interface SessionsBusEvent {
   event: SessionsWatchEvent;
   agentId: string;
   cwd: string | undefined;
@@ -871,6 +871,11 @@ export class MultiAgentAapHub implements AapHandler {
   /** Whoever changed something about an agent (status, settings, enabled): `listener(agentId)`. */
   subscribeRuntime(listener: (agentId: string) => void): () => void {
     return this.runtimeBus.subscribe(listener);
+  }
+
+  /** Session list changes (upsert / delete) — the control-plane session index reporter listens here. */
+  subscribeSessions(listener: (event: SessionsBusEvent) => void): () => void {
+    return this.sessionsBus.subscribe(listener);
   }
 
   /** The last scan, without scanning. */
