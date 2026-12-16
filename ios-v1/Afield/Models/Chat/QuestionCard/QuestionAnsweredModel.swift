@@ -25,9 +25,10 @@ nonisolated struct QuestionAnsweredPair: Hashable, Identifiable, Sendable {
 /// existing skip in the Code profile (a pending question lives in the dock).
 nonisolated struct QuestionAnsweredModel: Hashable, Sendable {
     let pairs: [QuestionAnsweredPair]
-    /// The user declined the whole question set: the row lists its questions
-    /// with no answers and must never read as answered. The adapter records
-    /// `declined` instead of an answers map for this case.
+    /// The user declined the whole question set: the adapter records `declined`
+    /// instead of an answers map, and every pair here carries no answer, so the
+    /// row cannot read as answered. The flag itself is carried for callers that
+    /// need to tell a declined set from an answered one; no view reads it yet.
     let isDeclined: Bool
 
     init?(item: V2TimelineItem) {

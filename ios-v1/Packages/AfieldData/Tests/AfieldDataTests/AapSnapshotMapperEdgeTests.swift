@@ -309,6 +309,15 @@ import Testing
             "updated_at": "2026-12-15T00:00:03.000Z"
           },
           {
+            "id": "sub_3",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Done in turn",
+            "status": "completed",
+            "parent_turn_id": "turn-1",
+            "updated_at": "2026-12-15T00:00:03.500Z"
+          },
+          {
             "id": "plan",
             "kind": "document",
             "role": "plan",
@@ -325,14 +334,22 @@ import Testing
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let snapshot = mapper.map(snapshot: source, context: AapFixtures.context, now: now)
 
-        // The completed slot stays readable as a settled card row next to the
-        // call that dispatched it; only the running one is an active card.
-        #expect(snapshot.timeline.items.count == 2)
+        // Completed slots stay readable as settled card rows; only the running
+        // one is an active card. A slot that names its turn sits in that
+        // turn's settled band; one that names nothing is parked after the
+        // window at the lower revision, so a later read that resolves its
+        // dispatch call can still move it.
+        #expect(snapshot.timeline.items.count == 3)
         #expect(snapshot.timeline.items[0].id == "call-1")
         #expect(snapshot.timeline.items[0].orderSeq == 1_000_000)
         #expect(snapshot.timeline.items[1].id == "sub_2")
         #expect(snapshot.timeline.items[1].status == .done)
-        #expect(snapshot.timeline.items[1].orderSeq == 1_900_000)
+        #expect(snapshot.timeline.items[1].orderSeq == 1_000_001)
+        #expect(snapshot.timeline.items[1].revision == 1)
+        #expect(snapshot.timeline.items[2].id == "sub_3")
+        #expect(snapshot.timeline.items[2].status == .done)
+        #expect(snapshot.timeline.items[2].orderSeq == 1_900_000)
+        #expect(snapshot.timeline.items[2].revision == 2)
 
         #expect(snapshot.activeAgents.count == 1)
         let item = snapshot.activeAgents[0]
@@ -349,7 +366,13 @@ import Testing
         #expect(item.raw["content"]?["summary"]?.stringValue == "working")
         #expect(item.raw["content"]?["agentType"]?.stringValue == "Explore")
         #expect(item.raw["content"]?["agentId"]?.stringValue == "agent-9")
-        #expect(item.raw["content"]?["parentItemId"]?.stringValue == "call-1")
+        // A running card never names a parent: the client drops nested cards
+        // from its live sidecar, so the subagent would vanish while it works.
+        #expect(item.raw["content"]?["parentItemId"] == nil)
+        #expect(item.raw["content"]?["parentSlotId"]?.stringValue == "call-1")
+        // The live-task map is what the stop control reads.
+        #expect(item.raw["content"]?["agents"]?["sub_1"]?["taskId"]?.stringValue == "sub_1")
+        #expect(item.raw["content"]?["agents"]?["sub_1"]?["status"]?.stringValue == "running")
         #expect(item.raw["content"]?["slotId"]?.stringValue == "sub_1")
         #expect(item.raw["content"]?["slotKind"]?.stringValue == "timeline")
         #expect(item.raw["content"]?["slotRole"]?.stringValue == "subagent")

@@ -71,7 +71,12 @@ public struct AapSnapshotMapper: Sendable {
             }
         }
         let maxOrderSeq = ordered.last?.orderSeq ?? 0
-        let nextSeq = (items.map(\.orderSeq).max() ?? maxOrderSeq) + 1
+        // The watermark stays the real items' high sequence. Settled slot rows
+        // carry mapper-invented order sequences above the last turn's band, so
+        // counting them in would move a watermark the projection reads as the
+        // server's (`applyLatest` keeps held rows newer than the page's
+        // `nextSeq`, `settleDeferredNewer` compares it with a row's update).
+        let nextSeq = maxOrderSeq + 1
         let meta = mapSessionMeta(
             session: session,
             turns: snapshot.turns,
@@ -650,7 +655,8 @@ public struct AapSnapshotMapper: Sendable {
                 slot: slot,
                 status: status,
                 orderSeq: orderSeq,
-                updatedAt: updatedAt
+                updatedAt: updatedAt,
+                isActive: true
             ) else { continue }
             cards.append(V2ActiveAgentCard(item: item, confirmedAt: confirmedAt))
         }
@@ -662,6 +668,13 @@ public struct AapSnapshotMapper: Sendable {
     /// finished slot must not vanish when it stops being active, so its real
     /// outcome (completed / failed / cancelled, with the adapter's summary)
     /// becomes an ordinary `agent_call` row.
+    ///
+    /// A row placed under its dispatch call or parent turn carries revision 2,
+    /// a row parked after the window (the call is not loaded) revision 1: when
+    /// the window later reaches the call, the better-placed version has a
+    /// *smaller* order sequence, and `supersedes` breaks an equal revision by
+    /// `updatedSeq`, so without the bump the projection would drop the
+    /// correction and leave the card at the bottom of the timeline.
     public func mapSettledSlotItems(
         sessionID: String,
         slots: [AapSlotSummary],
@@ -669,11 +682,16 @@ public struct AapSnapshotMapper: Sendable {
         sessionUpdatedAt: String
     ) -> [V2TimelineItem] {
         let ordered = orderedItems(turns)
-        var orderByItemID: [String: Int] = [:]
+        // Every settled row of one turn shares that turn's band as its counter
+        // key, whether it was placed through its dispatch call or through
+        // `parent_turn_id`: keying the call's own sequence and the turn's band
+        // separately could hand two rows the same order sequence.
+        var turnBandByItemID: [String: Int] = [:]
         for entry in ordered {
-            orderByItemID[entry.item.id] = entry.orderSeq
+            let band = AapSnapshotMapper.orderSeq(turnSeq: entry.turn.seq, itemSeq: 0)
+            turnBandByItemID[entry.item.id] = band
             if let stableID = entry.item.stableID, !stableID.isEmpty {
-                orderByItemID[stableID] = entry.orderSeq
+                turnBandByItemID[stableID] = band
             }
         }
         var turnSeqByID: [String: Int] = [:]
@@ -686,19 +704,24 @@ public struct AapSnapshotMapper: Sendable {
             let status = mapSlotStatus(slot.status)
             guard status == .done || status == .failed || status == .interrupted else { continue }
             let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID
+            let band: Int?
+            if let anchor, let anchorBand = turnBandByItemID[anchor] {
+                band = anchorBand
+            } else if let turnID = slot.parentTurnID, let turnSeq = turnSeqByID[turnID] {
+                band = AapSnapshotMapper.orderSeq(turnSeq: turnSeq, itemSeq: 0)
+            } else {
+                band = nil
+            }
             let orderSeq: Int
-            if let anchor, let anchorOrder = orderByItemID[anchor] {
+            var revision = 1
+            if let band {
                 // Stay in the dispatch call's turn band, after its rows: no
                 // turn comes close to `settledSlotBand` item seqs, so the card
                 // sits under the call that started it without colliding.
-                let index = usedInBand[anchorOrder, default: 0]
-                usedInBand[anchorOrder] = index + 1
-                orderSeq = anchorOrder + Self.settledSlotBand + index
-            } else if let turnID = slot.parentTurnID, let turnSeq = turnSeqByID[turnID] {
-                let band = AapSnapshotMapper.orderSeq(turnSeq: turnSeq, itemSeq: 0)
                 let index = usedInBand[band, default: 0]
                 usedInBand[band] = index + 1
                 orderSeq = band + Self.settledSlotBand + index
+                revision = 2
             } else {
                 // The dispatch call is outside the loaded window; keep the row
                 // after the window rather than dropping the outcome.
@@ -711,7 +734,9 @@ public struct AapSnapshotMapper: Sendable {
                 slot: slot,
                 status: status,
                 orderSeq: orderSeq,
-                updatedAt: updatedAt
+                updatedAt: updatedAt,
+                isActive: false,
+                revision: revision
             ) else { continue }
             rows.append(item)
         }
@@ -794,20 +819,14 @@ public struct AapSnapshotMapper: Sendable {
             "rawType": .string(item.type),
         ]
         if let stableID = item.stableID, !stableID.isEmpty { source["stableId"] = .string(stableID) }
-        if let ext = item.ext {
-            source["ext"] = .object(ext)
-            // Ordering hints the adapter states where it can prove them. They
-            // are carried, not applied: re-ordering is a later wave.
-            if let native = ext[AapExtKeys.nativeMessageIDKey]?.stringValue, !native.isEmpty {
-                source["nativeMessageId"] = .string(native)
-            }
-            if let index = ext[AapExtKeys.contentBlockIndexKey]?.intValue {
-                source["contentBlockIndex"] = .number(Double(index))
-            }
-            if let origin = ext[AapExtKeys.contentBlockIndexSourceKey]?.stringValue, !origin.isEmpty {
-                source["contentBlockIndexSource"] = .string(origin)
-            }
-        }
+        // Ordering hints (`afield/native_message_id`, `afield/content_block_index`,
+        // `afield/content_block_index_source`) ride the raw ext verbatim and are
+        // deliberately not promoted into `source`: `nativeMessageId` is the Code
+        // page's message group key (`nativeMessageId ?? itemId`), so writing it
+        // merges every row of one API message into a single unit — a visible
+        // change in a frozen view that no test or device run covers yet. Applying
+        // it (grouping and block order together) is its own wave.
+        if let ext = item.ext { source["ext"] = .object(ext) }
         if case let .user(clientMsgID, _, _) = payload {
             if let clientMsgID { source["clientMessageId"] = .string(clientMsgID) }
         }
@@ -1006,17 +1025,27 @@ public struct AapSnapshotMapper: Sendable {
         if let ext = item.ext {
             content["ext"] = .object(ext)
             // Line statistics are tri-state on the wire (`counted` / `skipped`
-            // / `uncounted`): only a counted result becomes the v2 `lineStat`,
-            // so a reader never draws a guessed zero for a case the runtime
-            // did not count. The raw state stays under `lineStatState`.
+            // / `uncounted`). Only a counted result carries numbers; the other
+            // two must reach the reader as the verdict it already knows
+            // (`lineStat.skipped` / `lineStat.uncounted`), because a missing
+            // `lineStat` makes the Code page fall back to prefix-counting the
+            // row's pseudo diff — a guessed number for a case the runtime
+            // refused to count. A `counted` state without both numbers is
+            // treated as uncounted for the same reason. The raw state stays
+            // under `lineStatState`.
             if let stat = ext[AapExtKeys.lineStatKey]?.objectValue {
-                if stat["kind"]?.stringValue == "counted",
+                let kind = stat["kind"]?.stringValue
+                if kind == "counted",
                    let added = stat["added"]?.intValue,
                    let removed = stat["removed"]?.intValue {
                     content["lineStat"] = .object([
                         "addedLineCount": .number(Double(added)),
                         "removedLineCount": .number(Double(removed)),
                     ])
+                } else if kind == "skipped" {
+                    content["lineStat"] = .object(["skipped": .bool(true)])
+                } else {
+                    content["lineStat"] = .object(["uncounted": .bool(true)])
                 }
                 content["lineStatState"] = .object(stat)
             }
@@ -1488,7 +1517,9 @@ public struct AapSnapshotMapper: Sendable {
         slot: AapSlotSummary,
         status: V2TimelineItemStatus,
         orderSeq: Int,
-        updatedAt: String
+        updatedAt: String,
+        isActive: Bool,
+        revision: Int = 1
     ) -> V2TimelineItem? {
         var content: [String: JSONValue] = [
             "kind": .string("agent_call"),
@@ -1501,11 +1532,36 @@ public struct AapSnapshotMapper: Sendable {
         ]
         if let summary = slot.summary { content["summary"] = .string(summary) }
         // Only a genuinely nested subagent (`claude/parent_slot_id`) or a wire
-        // `parent_item_id` (other adapters, non-subagent slots) attributes the
-        // row to a parent. A top-level subagent merely links to the dispatch
-        // call that started it and must never read as a child of it.
-        if let parent = AapExtKeys.parentSlotID(in: slot.ext) ?? slot.parentItemID {
+        // `parent_item_id` (other adapters, non-subagent slots) names a parent.
+        // A top-level subagent merely links to the dispatch call that started
+        // it and must never read as a child of it.
+        let parent = AapExtKeys.parentSlotID(in: slot.ext) ?? slot.parentItemID
+        if isActive {
+            // A running slot has no timeline row to nest into, and the client
+            // keeps only top-level cards in its live sidecar: a running card
+            // that names a parent is dropped, so the subagent would vanish
+            // while it works (no capsule, no panel, no stop control) and only
+            // reappear as a child row once it settles. The link is carried as
+            // `parentSlotId` for the wave that renders nesting inside the
+            // parent's panel.
+            if let parent { content["parentSlotId"] = .string(parent) }
+        } else if let parent {
+            // A settled row is an ordinary child row of the card that owns it.
             content["parentItemId"] = .string(parent)
+        }
+        if isActive, status == .running {
+            // The live-task map the stop control reads (`content.agents`, keyed
+            // by task id, `status` in the runtime's live set). One running slot
+            // is one live task, and its id is what `interrupt(slotID:)` takes,
+            // so a card with this entry grows exactly one stop control.
+            var entry: [String: JSONValue] = [
+                "taskId": .string(slot.id),
+                "status": .string("running"),
+            ]
+            if let agentType = AapExtKeys.subagentType(in: slot.ext) {
+                entry["subagentType"] = .string(agentType)
+            }
+            content["agents"] = .object([slot.id: .object(entry)])
         }
         if let dispatch = AapExtKeys.dispatchItemID(in: slot.ext) {
             content["dispatchItemId"] = .string(dispatch)
@@ -1531,7 +1587,7 @@ public struct AapSnapshotMapper: Sendable {
             "content": contentValue,
             "source": .object(source),
             "orderSeq": .number(Double(orderSeq)),
-            "revision": .number(1),
+            "revision": .number(Double(revision)),
             "contentHash": .string(StableContentHash.hash(contentValue)),
             "updatedSeq": .number(Double(orderSeq)),
             "createdAt": .string(updatedAt),
@@ -1567,9 +1623,6 @@ enum AapExtKeys {
     static let dispatchItemIDKeys = ["claude/dispatch_item_id"]
     static let parentSlotIDKeys = ["claude/parent_slot_id"]
     static let lineStatKey = "afield/line_stat"
-    static let nativeMessageIDKey = "afield/native_message_id"
-    static let contentBlockIndexKey = "afield/content_block_index"
-    static let contentBlockIndexSourceKey = "afield/content_block_index_source"
     static let perTaskStopAffordanceKey = "afield/per_task_stop_affordance"
 
     static func toolName(in ext: [String: JSONValue]?) -> String? {

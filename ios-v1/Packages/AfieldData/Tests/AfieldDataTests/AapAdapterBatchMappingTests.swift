@@ -166,7 +166,7 @@ import Testing
         #expect(card.orderSeq == 1_000_000)
     }
 
-    @Test func nestedSubagentIsAttributedToItsParentSlot() throws {
+    @Test func runningNestedSubagentStaysTopLevelAndCarriesItsParentSlot() throws {
         let slots = """
         [
           {
@@ -198,8 +198,107 @@ import Testing
         let parent = try #require(snapshot.activeAgents.first { $0.id == "sub_parent" })
         let child = try #require(snapshot.activeAgents.first { $0.id == "sub_child" })
         #expect(parent.raw["content"]?["parentItemId"] == nil)
-        #expect(child.raw["content"]?["parentItemId"]?.stringValue == "sub_parent")
+        // A running card that named a parent would be dropped by the client's
+        // live sidecar: no capsule, no panel, no stop control while it works.
+        #expect(child.raw["content"]?["parentItemId"] == nil)
+        #expect(child.raw["content"]?["parentSlotId"]?.stringValue == "sub_parent")
         #expect(child.raw["content"]?["dispatchItemId"]?.stringValue == "call-nested")
+    }
+
+    @Test func settledNestedSubagentBecomesAChildRowOfItsParentSlot() throws {
+        let slots = """
+        [
+          {
+            "id": "sub_parent",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Parent",
+            "status": "running",
+            "parent_turn_id": "turn-1",
+            "updated_at": "2026-12-15T00:00:02.000Z",
+            "ext": {"claude/dispatch_item_id": "call-1"}
+          },
+          {
+            "id": "sub_child",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Child",
+            "status": "completed",
+            "summary": "nested done",
+            "parent_turn_id": "turn-1",
+            "updated_at": "2026-12-15T00:00:03.000Z",
+            "ext": {
+              "claude/dispatch_item_id": "call-nested",
+              "claude/parent_slot_id": "sub_parent"
+            }
+          }
+        ]
+        """
+        let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
+        #expect(snapshot.activeAgents.map(\.id) == ["sub_parent"])
+        let child = try #require(snapshot.timeline.items.first { $0.id == "sub_child" })
+        #expect(child.status == .done)
+        #expect(child.raw["content"]?["parentItemId"]?.stringValue == "sub_parent")
+        #expect(child.raw["content"]?["parentSlotId"] == nil)
+        #expect(child.raw["content"]?["summary"]?.stringValue == "nested done")
+        // The dispatch call is not in the window, so the parent turn's settled
+        // band is where the row goes.
+        #expect(child.orderSeq == 1_900_000)
+        #expect(child.revision == 2)
+        #expect(child.raw["content"]?["agents"] == nil)
+    }
+
+    @Test func resolvingTheDispatchCallMovesTheSettledRowAndSupersedesTheParkedOne() throws {
+        let slot = """
+        {
+          "id": "sub_done",
+          "kind": "timeline",
+          "role": "subagent",
+          "title": "Done",
+          "status": "completed",
+          "updated_at": "2026-12-15T00:00:04.000Z",
+          "ext": {"claude/dispatch_item_id": "call-1"}
+        }
+        """
+        // The dispatch call is not loaded yet: the row is parked after the
+        // window at the lower revision.
+        let parked = try #require(try map(turns: "[]", slots: "[\(slot)]").timeline.items.first)
+        #expect(parked.orderSeq == 1)
+        #expect(parked.revision == 1)
+        // The window reaches the call: the same row moves into its turn band.
+        // The move is a correction (a smaller sequence) and must still win.
+        let placedSnapshot = try map(turns: Self.dispatchTurn, slots: "[\(slot)]")
+        let placed = try #require(placedSnapshot.timeline.items.first { $0.id == "sub_done" })
+        #expect(placed.orderSeq == 1_900_000)
+        #expect(placed.revision == 2)
+        #expect(placed.supersedes(parked))
+        #expect(!parked.supersedes(placed))
+    }
+
+    @Test func runningSlotCarriesTheLiveTaskTheStopControlReads() throws {
+        let slots = """
+        [{
+          "id": "sub_call-1",
+          "kind": "timeline",
+          "role": "subagent",
+          "title": "Explore code",
+          "status": "running",
+          "parent_turn_id": "turn-1",
+          "updated_at": "2026-12-15T00:00:02.000Z",
+          "ext": {
+            "claude/dispatch_item_id": "call-1",
+            "claude/subagent_type": "Explore",
+            "claude/agent_id": "agent-9"
+          }
+        }]
+        """
+        let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
+        let card = try #require(snapshot.activeAgents.first)
+        let entry = try #require(card.raw["content"]?["agents"]?["sub_call-1"]?.objectValue)
+        // The task id is the slot id: that is what `interrupt(slotID:)` takes.
+        #expect(entry["taskId"]?.stringValue == "sub_call-1")
+        #expect(entry["status"]?.stringValue == "running")
+        #expect(entry["subagentType"]?.stringValue == "Explore")
     }
 
     @Test func finishedSubagentsBecomeSettledTimelineRows() throws {
@@ -254,10 +353,13 @@ import Testing
         #expect(failed.orderSeq == 1_900_001)
         #expect(cancelled.orderSeq == 1_900_002)
         #expect(snapshot.timeline.items.map(\.orderSeq) == [1_000_000, 1_900_000, 1_900_001, 1_900_002])
-        #expect(snapshot.timeline.nextSeq == 1_900_003)
+        #expect([done, failed, cancelled].allSatisfy { $0.revision == 2 })
+        // The watermark stays the real items' high sequence: settled rows carry
+        // mapper-invented sequences above the last turn's band.
+        #expect(snapshot.timeline.nextSeq == 1_000_001)
     }
 
-    @Test func lineStatisticsMapOnlyWhenCounted() throws {
+    @Test func lineStatisticsCarryTheTriStateVerdict() throws {
         let turns = """
         [{
           "id": "turn-1",
@@ -291,6 +393,15 @@ import Testing
               "kind": "write",
               "status": "completed",
               "ext": {"claude/tool": "Write", "afield/line_stat": {"kind": "uncounted", "reason": "unknown_write_kind"}}
+            },
+            {
+              "id": "edit-malformed",
+              "seq": 3,
+              "type": "tool",
+              "title": "Edit",
+              "kind": "edit",
+              "status": "completed",
+              "ext": {"claude/tool": "Edit", "afield/line_stat": {"kind": "counted", "added": 4}}
             }
           ]
         }]
@@ -299,14 +410,20 @@ import Testing
         let counted = try #require(snapshot.timeline.items.first { $0.id == "edit-counted" })
         #expect(counted.raw["content"]?["lineStat"]?["addedLineCount"]?.intValue == 3)
         #expect(counted.raw["content"]?["lineStat"]?["removedLineCount"]?.intValue == 1)
-        for id in ["write-update", "write-unknown"] {
-            let item = try #require(snapshot.timeline.items.first { $0.id == id })
-            #expect(item.raw["content"]?["lineStat"] == nil)
-            #expect(item.raw["content"]?["lineStatState"]?.objectValue != nil)
-        }
+        // A state without numbers must reach the reader as the verdict it
+        // knows: a missing `lineStat` makes the Code page prefix-count the
+        // row's pseudo diff and show a guessed number.
         let skipped = try #require(snapshot.timeline.items.first { $0.id == "write-update" })
+        #expect(skipped.raw["content"]?["lineStat"]?.objectValue?["skipped"]?.boolValue == true)
+        #expect(skipped.raw["content"]?["lineStat"]?.objectValue?["addedLineCount"] == nil)
         #expect(skipped.raw["content"]?["lineStatState"]?["kind"]?.stringValue == "skipped")
         #expect(skipped.raw["content"]?["lineStatState"]?["reason"]?.stringValue == "write_update")
+        for id in ["write-unknown", "edit-malformed"] {
+            let item = try #require(snapshot.timeline.items.first { $0.id == id })
+            #expect(item.raw["content"]?["lineStat"]?.objectValue?["uncounted"]?.boolValue == true)
+            #expect(item.raw["content"]?["lineStat"]?.objectValue?["addedLineCount"] == nil)
+            #expect(item.raw["content"]?["lineStatState"]?.objectValue != nil)
+        }
     }
 
     @Test func orderingKeysAreCarriedWithoutReordering() throws {
@@ -341,12 +458,19 @@ import Testing
         let snapshot = try map(turns: turns)
         #expect(snapshot.timeline.items.map(\.id) == ["m_msg_1_1", "th_msg_1_0"])
         let message = try #require(snapshot.timeline.items.first)
-        #expect(message.source["nativeMessageId"]?.stringValue == "msg_1")
-        #expect(message.source["contentBlockIndex"]?.intValue == 1)
-        #expect(message.source["contentBlockIndexSource"]?.stringValue == "message")
+        // The hints ride the raw ext. Promoting `nativeMessageId` into
+        // `source` would make it the Code page's message group key and merge
+        // these two rows into one unit, so it stays out until that wave.
+        #expect(message.source["nativeMessageId"] == nil)
+        #expect(message.source["contentBlockIndex"] == nil)
+        #expect(message.source["contentBlockIndexSource"] == nil)
+        #expect(message.source["ext"]?["afield/native_message_id"]?.stringValue == "msg_1")
+        #expect(message.source["ext"]?["afield/content_block_index"]?.intValue == 1)
+        #expect(message.source["ext"]?["afield/content_block_index_source"]?.stringValue == "message")
         let thinking = try #require(snapshot.timeline.items.last)
-        #expect(thinking.source["nativeMessageId"]?.stringValue == "msg_1")
-        #expect(thinking.source["contentBlockIndex"] == nil)
+        #expect(thinking.source["nativeMessageId"] == nil)
+        #expect(thinking.source["ext"]?["afield/native_message_id"]?.stringValue == "msg_1")
+        #expect(thinking.source["ext"]?["afield/content_block_index"] == nil)
     }
 
     @Test func perTaskStopAffordanceBecomesTheSubagentControlCapability() throws {
