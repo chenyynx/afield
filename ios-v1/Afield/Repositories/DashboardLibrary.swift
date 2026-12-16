@@ -50,7 +50,6 @@ final class DashboardLibrary {
             // transcript-cache switch or a failed database open must fall
             // back to the legacy projection, not silently show empty lists.
             guard let stream = await self.store.observeDashboard() else { return }
-            self.isLive = true
             for await rows in stream {
                 guard !Task.isCancelled else { return }
                 self.receive(rows)
@@ -154,6 +153,7 @@ final class DashboardLibrary {
         if projects != output.projects { projects = output.projects }
         if sessions != output.sessions { sessions = output.sessions }
         revision = output.revision
+        if !isLive { isLive = true }
         onPublish?(output)
     }
 }

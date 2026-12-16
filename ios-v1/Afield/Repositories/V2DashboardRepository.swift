@@ -46,6 +46,9 @@ final class V2DashboardRepository {
     @ObservationIgnored private var projectRefreshID: UUID?
     @ObservationIgnored private var projectRefreshGeneration: Int?
     @ObservationIgnored private var checkedMissingProjects: Set<String> = []
+    /// Session → owning device lookup while the local dashboard library is the
+    /// list source (its rows are not mirrored into `sessions`).
+    @ObservationIgnored private var lookupSessions: [String: V2SessionMeta] = [:]
     /// Set by list mutations; loading-flag changes republish without a disk write.
     @ObservationIgnored private var isDirty = false
 
@@ -54,9 +57,22 @@ final class V2DashboardRepository {
         sidebarPreferences = ProjectSidebarPreferences(scope: scope, defaults: defaults)
     }
     func restoreCache() async {
-        guard let localStore, let value = await localStore.dashboard(), isValid, !hasLoaded else { return }
-        connectors = value.connectors; projects = value.projects; sessions = value.sessions.map(reconcile)
+        guard let localStore, isValid, !hasLoaded else { return }
+        // The local dashboard library is the normal source; the JSON archive
+        // is the legacy fallback/migration seed. Reading the library first
+        // makes a cold launch show its rows and resolve session→device before
+        // the first network snapshot.
+        var restored: (connectors: [V2Connector], projects: [V2Project], sessions: [V2SessionMeta])?
+        if let rows = await localStore.dashboardRows(),
+           !(rows.connectors.isEmpty && rows.projects.isEmpty && rows.sessions.isEmpty) {
+            restored = (rows.connectors, rows.projects, rows.sessions)
+        } else if let value = await localStore.dashboard() {
+            restored = (value.connectors, value.projects, value.sessions)
+        }
+        guard let restored, isValid, !hasLoaded else { return }
+        connectors = restored.connectors; projects = restored.projects; sessions = restored.sessions.map(reconcile)
         hasLoaded = true; isFresh = false
+        lookupSessions = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         if let v1 = service.v1 {
             await v1.seedCached(projects: projects, sessions: sessions)
         }
@@ -190,7 +206,14 @@ final class V2DashboardRepository {
     }
 
     func sessionMeta(id: V2SessionID) -> V2SessionMeta? {
-        sessions.first { $0.id == id }
+        sessions.first { $0.id == id } ?? lookupSessions[id]
+    }
+
+    /// Mirrors the local dashboard library's current rows for session→device
+    /// lookup only. Library-mode lists stay owned by the library; this keeps
+    /// AAP context resolution working before the first network snapshot.
+    func noteLibrarySessions(_ values: [V2SessionMeta]) {
+        lookupSessions = Dictionary(values.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
     }
 
     private func apply(connectors: [V2Connector], projects: [V2Project], sessions incoming: [V2SessionMeta]) {
@@ -581,7 +604,7 @@ final class V2DashboardRepository {
     /// the owning device id; the project binding and live presence come from
     /// the same dashboard snapshot the list UI reads.
     func aapMappingContext(sessionID: String) -> AapMappingContext? {
-        guard let meta = sessions.first(where: { $0.id == sessionID }) else { return nil }
+        guard let meta = sessionMeta(id: sessionID) else { return nil }
         let presence = connectors.first(where: { $0.id == meta.connectorId })?.status ?? meta.connectorStatus
         return AapMappingContext(
             deviceID: meta.connectorId,
@@ -597,6 +620,7 @@ final class V2DashboardRepository {
         projectRefreshTask?.cancel(); projectRefreshTask = nil; projectRefreshID = nil
         checkedMissingProjects = []
         sessions = []; connectors = []; projects = []
+        lookupSessions.removeAll()
     }
     func upsertProject(_ project: V2Project) {
         guard isValid else { return }
