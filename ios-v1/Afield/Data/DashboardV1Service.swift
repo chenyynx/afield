@@ -32,7 +32,9 @@ actor DashboardV1Service {
     private enum FetchOutcome: Sendable {
         case direct(sessions: [AAPSession], projects: [ProjectsListResponseProjectRecord])
         case control(status: String, value: SessionListPayload?)
-        case failed
+        /// Carries a short reason so the diagnostics log says why a device
+        /// produced no rows (tunnel error, control-plane error, no result).
+        case failed(String)
     }
 
     private let runtime: V1SessionRuntime
@@ -44,6 +46,9 @@ actor DashboardV1Service {
     private var staleSessions: [String: [V2SessionMeta]] = [:]
     private var freshProjects: Set<String> = []
     private var freshSessions: Set<String> = []
+    /// Confirms an authoritative read that maps to zero sessions before it may
+    /// replace rows the user already sees (see `admitAuthoritativeSessions`).
+    private var emptyReadGuard = DashboardEmptyReadGuard()
     private var watches: [String: DeviceWatch] = [:]
     private var continuation: AsyncStream<DashboardV1Snapshot>.Continuation?
     private var continuationID: UUID?
@@ -103,21 +108,20 @@ actor DashboardV1Service {
                 staleSessions.removeValue(forKey: id)
             }
             guard let outcome = outcomes[id] else { continue }
+            Self.recordFetchOutcome(outcome, deviceID: id, online: connector.status == .online)
             switch outcome {
             case let .direct(sessions, projects):
                 _ = cache.applyDirect(deviceID: id, sessions: sessions, projects: projects)
                 staleProjects.removeValue(forKey: id)
-                staleSessions.removeValue(forKey: id)
                 freshProjects.insert(id)
-                freshSessions.insert(id)
+                admitAuthoritativeSessions(deviceID: id, heldRows: cachedS, source: "direct")
             case let .control(status, value):
                 switch status {
                 case "ok":
                     _ = cache.applyControl(deviceID: id, status: status, value: value)
                     staleProjects.removeValue(forKey: id)
-                    staleSessions.removeValue(forKey: id)
                     freshProjects.insert(id)
-                    freshSessions.insert(id)
+                    admitAuthoritativeSessions(deviceID: id, heldRows: cachedS, source: "control")
                 case "offline", "timeout":
                     _ = cache.applyControl(
                         deviceID: id,
@@ -131,7 +135,7 @@ actor DashboardV1Service {
                 default:
                     _ = cache.applyControl(deviceID: id, status: status, value: nil)
                 }
-            case .failed:
+            case .failed(_):
                 break
             }
         }
@@ -150,11 +154,20 @@ actor DashboardV1Service {
                 let projects = try await projectsTask
                 return .direct(sessions: sessions.sessions, projects: projects.projects)
             } catch is CancellationError {
-                return .failed
+                return .failed("direct:cancelled")
             } catch {
-                // Fall through to the Control-plane digest/placeholder.
+                // Fall through to the Control-plane digest/placeholder, but
+                // keep the reason: a silent empty list is what this log is for.
+                ClientDiagnosticsLog.shared.record(
+                    kind: "dashboard.v1.fetch_error",
+                    detail: [
+                        "device": target.id,
+                        "stage": "direct",
+                        "reason": Self.shortReason(error),
+                    ],
+                    dedupe: false)
             }
-            if Task.isCancelled { return .failed }
+            if Task.isCancelled { return .failed("direct:cancelled") }
         }
         do {
             let results = try await runtime.control.listSessionsOnce(
@@ -164,12 +177,81 @@ actor DashboardV1Service {
             if let result = results.first(where: { $0.deviceID == target.id }) {
                 return .control(status: result.status, value: result.value)
             }
-            return .failed
+            return .failed("control:no-result")
         } catch is CancellationError {
-            return .failed
+            return .failed("control:cancelled")
         } catch {
-            return .failed
+            ClientDiagnosticsLog.shared.record(
+                kind: "dashboard.v1.fetch_error",
+                detail: [
+                    "device": target.id,
+                    "stage": "control",
+                    "reason": Self.shortReason(error),
+                ],
+                dedupe: false)
+            return .failed("control:" + Self.shortReason(error))
         }
+    }
+
+    private static func shortReason(_ error: any Error) -> String {
+        String(describing: error).replacingOccurrences(of: "\n", with: " ").prefix(160).description
+    }
+
+    /// One diagnostics line per device read: which path answered and how many
+    /// rows it carried. An empty list on screen is traced to this line.
+    private static func recordFetchOutcome(_ outcome: FetchOutcome, deviceID: String, online: Bool) {
+        var detail: [String: String] = ["device": deviceID, "online": online ? "1" : "0"]
+        switch outcome {
+        case let .direct(sessions, projects):
+            detail["path"] = "direct"
+            detail["sessions"] = String(sessions.count)
+            detail["projects"] = String(projects.count)
+        case let .control(status, value):
+            detail["path"] = "control"
+            detail["status"] = status
+            detail["sessions"] = String(value?.sessions.count ?? -1)
+        case let .failed(reason):
+            detail["path"] = "failed"
+            detail["reason"] = reason
+        }
+        ClientDiagnosticsLog.shared.record(kind: "dashboard.v1.fetch", detail: detail, dedupe: false)
+    }
+
+    /// Decides whether an authoritative session read may replace the rows the
+    /// user already sees. A read that maps to zero sessions while rows are
+    /// held is only trusted the second time in a row: a transient empty read
+    /// (failed tunnel, empty fallback payload, empty watch frame) must not
+    /// wipe the list (device log: `dashboard.sessions.cleared held=218`).
+    private func admitAuthoritativeSessions(
+        deviceID: String,
+        heldRows: [V2SessionMeta],
+        source: String
+    ) {
+        guard let connector = connectorsByID[deviceID] else { return }
+        let mapped = cache.mapped(
+            deviceID: deviceID,
+            connectorStatus: connector.status,
+            accountID: accountID,
+            deviceOS: connector.deviceOs
+        ).sessions.count
+        if emptyReadGuard.admits(deviceID: deviceID, mappedCount: mapped, heldCount: heldRows.count) {
+            staleSessions.removeValue(forKey: deviceID)
+            freshSessions.insert(deviceID)
+            return
+        }
+        ClientDiagnosticsLog.shared.record(
+            kind: "dashboard.v1.empty_read",
+            detail: [
+                "device": deviceID,
+                "source": source,
+                "held": String(heldRows.count),
+            ],
+            dedupe: false)
+        // Unconfirmed empty read: keep the rows the user already sees. The
+        // cache already holds the empty slice, so the stale rows are what the
+        // next snapshot must publish.
+        if !heldRows.isEmpty { staleSessions[deviceID] = heldRows }
+        freshSessions.remove(deviceID)
     }
 
     /// One consumer stream of full snapshots. Re-attaching yields the current
@@ -223,6 +305,7 @@ actor DashboardV1Service {
         updateConnectorSnapshot(connectors)
         let validIDs = Set(deviceOrder)
         cache.retainDevices(validIDs)
+        emptyReadGuard.retain(devices: validIDs)
         staleProjects = staleProjects.filter { validIDs.contains($0.key) }
         staleSessions = staleSessions.filter { validIDs.contains($0.key) }
         let offlineIDs = Set(connectors.filter { $0.status != .online }.map(\.id))
@@ -241,6 +324,7 @@ actor DashboardV1Service {
         continuationID = nil
         stopAllWatchers()
         lastEmitted = nil
+        emptyReadGuard.reset()
     }
 
     // MARK: - Live streams
@@ -320,6 +404,28 @@ actor DashboardV1Service {
     }
 
     private func receiveSessionEvent(deviceID: String, event: AAPSessionsWatchEvent) {
+        if event.type == "sessions_snapshot" {
+            let incoming = event.sessions ?? []
+            let held = staleSessions[deviceID]?.count
+                ?? cache.slice(for: deviceID)?.sessions.count
+                ?? 0
+            if incoming.isEmpty {
+                if !emptyReadGuard.admits(deviceID: deviceID, mappedCount: 0, heldCount: held) {
+                    ClientDiagnosticsLog.shared.record(
+                        kind: "dashboard.v1.empty_read",
+                        detail: [
+                            "device": deviceID,
+                            "source": "watch",
+                            "held": String(held),
+                        ],
+                        dedupe: false)
+                    // A transient empty watch frame must not wipe the list.
+                    return
+                }
+            } else {
+                _ = emptyReadGuard.admits(deviceID: deviceID, mappedCount: incoming.count, heldCount: 0)
+            }
+        }
         let hadStale = staleSessions[deviceID] != nil
         if event.type == "sessions_snapshot" {
             staleSessions.removeValue(forKey: deviceID)
