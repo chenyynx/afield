@@ -57,8 +57,16 @@ final class JPushAdapter {
         #else
         let isProduction = true
         #endif
+        // The SDK declares `NSDictionary *` (imported as `[AnyHashable: Any]?`);
+        // convert the UIKit launch-options dictionary explicitly instead of
+        // relying on an implicit key-type bridge.
+        let options: [AnyHashable: Any]? = launchOptions.map { dictionary in
+            Dictionary(uniqueKeysWithValues: dictionary.map { key, value in
+                (AnyHashable(key.rawValue), value)
+            })
+        }
         JPUSHService.setup(
-            withOption: launchOptions,
+            withOption: options,
             appKey: appKey,
             channel: configuredChannel,
             apsForProduction: isProduction
