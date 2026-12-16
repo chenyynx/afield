@@ -82,6 +82,18 @@ actor AapSessionService {
             return fresh
         }
         if let cached = bridges[sessionID]?.context { return cached }
+        // Cold launch can restore the open conversation before the dashboard
+        // library has published the row that names its device. Wait briefly
+        // for that row instead of failing the first open with "cannot
+        // determine the session's device".
+        for _ in 0..<30 {
+            if Task.isCancelled { break }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { break }
+            if let fresh = await resolveContext(sessionID) {
+                bridges[sessionID, default: BridgeState()].context = fresh
+                return fresh
+            }
+        }
         throw V2ClientFailure(kind: .unavailable, message: String(localized: "无法确定会话所在设备。"))
     }
 

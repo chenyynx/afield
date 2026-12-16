@@ -1297,6 +1297,7 @@ final class AppState {
         // Only connectors stay mirrored: services' online checks read them.
         // Project/session lists are read from the library by their views.
         services.dashboardRepository.noteLibraryConnectors(rows.connectors)
+        services.dashboardRepository.noteLibrarySessions(rows.sessions)
         services.sessionRepository.applyMetadata(sessions)
         services.updateAgentConnections()
         if services.dashboardRepository.hasLoaded {
