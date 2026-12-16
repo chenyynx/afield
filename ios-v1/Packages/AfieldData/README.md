@@ -44,7 +44,10 @@ macOS CI without compiling the app target.
   `AapInteractionInputCodec` converting the frozen v2 notice payload back to
   AAP interact input shapes; `AapSessionLiveAdapter` turning snapshots, watch
   frames and history slices into the synthetic v2 events/pages the frozen
-  repository consumes, plus `AapSelectionIDCodec` and
+  repository consumes (a watch `snapshot` becomes one `timeline.snapshot`
+  event: the projection replaces the window with its rows and, with
+  `preserveOlder`, carries over the rows it held below the snapshot's first
+  row — `AapSnapshotOlderRows` is that rule), plus `AapSelectionIDCodec` and
   `mapSelectionCatalogs` (`model + effort` composite selection ids).
 - `Sources/AfieldData/Dashboard/DashboardV1SessionCache.swift` — pure
   cross-device state behind the v1 dashboard: `SessionMerger` per-device merge
@@ -74,6 +77,21 @@ macOS CI without compiling the app target.
 - `Session.status`: `idle | running | waiting_interaction | error` maps to
   `V2RuntimeStatus`; `waiting_interaction` becomes `waitingApproval` when a
   `permission` / `plan_approval` interaction is pending, otherwise `waiting`.
+  The runtime state also follows upstream v3's error shapes
+  (`web-v3/lib/aap/timeline-adapter.ts:599-615`): `load.state == "failed"`
+  reads as error regardless of the session status, and a session that is not
+  running/waiting whose last turn ended with `status == "error"` reads as
+  error too (adapters reset `session.status` to idle when a turn stops).
+- Watch snapshots replace the range they cover (v3 `aap-chat-controller.ts`
+  `applySnapshot`): rows the snapshot no longer carries inside its range are
+  deletions, while rows the reader already held below the snapshot's first
+  row stay on a same-epoch reconnect (`preserveOlder`). A new epoch is an
+  authoritative reset: the snapshot replaces the whole view and carries
+  nothing across (no client `session.refetch_required` on epoch change).
+- Page bounds follow upstream v3 (`web-v3/lib/mesh/device-tunnel.ts:133-136`):
+  opening snapshot and watch `max_turns` 12, history page 10 (capped at 25),
+  slot snapshot 10; the v2 "latest page" read is a snapshot bounded by the
+  requested page size instead of ignoring it.
 - Timeline mapping: `user`/`message` → `V2MessageContent`; `thinking` →
   `V2ReasoningContent`; `tool` → v2 tool kinds (`execute`→`command`,
   `edit|write|delete`→`file_change`, `fetch`→`web_search`, `mcp`→`mcp`, other →

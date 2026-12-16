@@ -173,15 +173,51 @@ import Testing
         #expect(active.payload["items"]?.arrayValue?.isEmpty == true)
     }
 
-    @Test func epochChangeSnapshotRequestsAuthoritativeRefetch() throws {
+    @Test func epochChangeSnapshotReplacesTheWholeView() throws {
         let snapshot = try AapFixtures.snapshot("snapshot_idle.json")
         var adapter = AapSessionLiveAdapter()
-        adapter.loadSnapshot(snapshot, context: AapFixtures.context)
+        let seeded = adapter.loadSnapshot(snapshot, context: AapFixtures.context)
         var next = snapshot
         next.epoch = "ep_rewound"
         let events = adapter.ingest(try snapshotEvent(next), context: AapFixtures.context)
-        #expect(events.map(\.type) == ["session.refetch_required"])
+        // A new epoch is an authoritative reset: the snapshot itself replaces
+        // the view (v3 replaces on every snapshot), nothing is carried over and
+        // no refetch round is asked for.
+        let replace = try #require(events.first)
+        #expect(replace.type == "timeline.snapshot")
+        #expect(!events.contains { $0.type == "session.refetch_required" })
+        #expect(replace.payload["preserveOlder"]?.boolValue == false)
+        let items = try #require(replace.payload["items"]).decode(as: [V2TimelineItem].self)
+        #expect(items.count == seeded.timeline.items.count)
         #expect(adapter.epoch == "ep_rewound")
+    }
+
+    @Test func sameEpochSnapshotReplacesTheRangeAndAsksToKeepOlderRows() throws {
+        let snapshot = try AapFixtures.snapshot("snapshot_idle.json")
+        var adapter = AapSessionLiveAdapter()
+        let seeded = adapter.loadSnapshot(snapshot, context: AapFixtures.context)
+        let fullCount = seeded.timeline.items.count
+
+        // An identical snapshot stays quiet.
+        #expect(adapter.ingest(try snapshotEvent(snapshot), context: AapFixtures.context).isEmpty)
+
+        // A row the reconnect snapshot no longer carries is a deletion: the
+        // watch snapshot replaces the range it covers instead of only
+        // upserting the rows it still names (v3 `aap-chat-controller.ts`
+        // `applySnapshot`), and the reader's older rows are carried across.
+        var shrunk = snapshot
+        let removedRawID = try #require(shrunk.turns.first?.items.last?.id)
+        let removedID = try #require(seeded.timeline.items.last?.id)
+        #expect(removedRawID == removedID)
+        shrunk.turns[0].items.removeLast()
+        let events = adapter.ingest(try snapshotEvent(shrunk), context: AapFixtures.context)
+        let replace = try #require(events.first)
+        #expect(replace.type == "timeline.snapshot")
+        #expect(replace.payload["preserveOlder"]?.boolValue == true)
+        let items = try #require(replace.payload["items"]).decode(as: [V2TimelineItem].self)
+        #expect(items.count == fullCount - 1)
+        #expect(!items.contains { $0.id == removedID })
+        #expect(adapter.state?.turns.first?.items.count == 2)
     }
 
     @Test func mergeHistoryMapsSliceAndRejectsEpochMismatch() throws {

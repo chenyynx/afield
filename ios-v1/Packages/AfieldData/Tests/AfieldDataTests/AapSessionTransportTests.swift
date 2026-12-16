@@ -295,14 +295,14 @@ private func makeSlot(
                 slotID: nil,
                 epoch: nil,
                 beforeTurnSeq: nil,
-                maxTurns: 20
+                maxTurns: 10
             ),
         ])
 
         let slotCalls = await backend.slotCalls
         #expect(slotCalls == [
             FakeAapSessionBackend.SlotCall(sessionID: "session-1", slotID: "plan", maxTurns: 3),
-            FakeAapSessionBackend.SlotCall(sessionID: "session-defaults", slotID: "plan", maxTurns: nil),
+            FakeAapSessionBackend.SlotCall(sessionID: "session-defaults", slotID: "plan", maxTurns: 10),
         ])
     }
 

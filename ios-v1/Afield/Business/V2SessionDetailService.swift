@@ -120,10 +120,13 @@ struct V2SessionDetailService {
     ) async throws -> V2SessionTimelinePage {
         try validatePageSize(limit)
         if let aap {
+            // The v2 `limit` counts rows; AAP history pages are bounded by
+            // whole turns. v3's page is `HISTORY_PAGE_MAX_TURNS` (10), capped
+            // at 25 — not a row-count conversion.
             return try await aap.loadOlder(
                 sessionID: sessionId,
                 beforeOrderSeq: beforeOrderSeq,
-                maxTurns: max(1, limit / 10)
+                maxTurns: AapSessionService.historyPageMaxTurns
             )
         }
         return try await sessionAPI.timelineHistory(

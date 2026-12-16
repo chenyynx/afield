@@ -276,7 +276,11 @@ public struct AapSnapshotMapper: Sendable {
         updatedSeq: Int
     ) -> V2RuntimeState {
         let orderedTurns = sortedTurns(turns)
-        let status = mapStatus(session: session, turns: orderedTurns, interactions: interactions)
+        let status = runtimeStatus(
+            sessionStatus: mapStatus(session: session, turns: orderedTurns, interactions: interactions),
+            load: load,
+            orderedTurns: orderedTurns
+        )
         var aap: [String: JSONValue] = [:]
         if let epoch, !epoch.isEmpty { aap["epoch"] = .string(epoch) }
         if let load {
@@ -310,6 +314,26 @@ public struct AapSnapshotMapper: Sendable {
             createdAt: session.createdAt,
             updatedAt: session.updatedAt
         )
+    }
+
+    /// Runtime status with the two error shapes upstream v3 folds into it
+    /// (`web-v3/lib/aap/timeline-adapter.ts:599-615`): a failed history load
+    /// wins over the session's own status ("what is on screen is incomplete"),
+    /// and adapters reset `session.status` to idle once a turn stops, recording
+    /// the failure on the last turn — a session that is not running/waiting
+    /// with an error-ending last turn reads as error.
+    private func runtimeStatus(
+        sessionStatus: V2RuntimeStatus,
+        load: AAPLoadState?,
+        orderedTurns: [AapTurn]
+    ) -> V2RuntimeStatus {
+        if load?.state == "failed" || sessionStatus == .error { return .error }
+        switch sessionStatus {
+        case .running, .waiting, .waitingApproval:
+            return sessionStatus
+        default:
+            return orderedTurns.last?.status == "error" ? .error : sessionStatus
+        }
     }
 
     public func mapSelections(_ session: AapSession) -> [V2RuntimeSelectionScope: V2SelectionID?] {

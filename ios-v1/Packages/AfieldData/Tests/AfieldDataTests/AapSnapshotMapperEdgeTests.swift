@@ -15,7 +15,8 @@ import Testing
         commands: String = "[]",
         actions: String = "[]",
         usage: String? = nil,
-        ext: String = "{}"
+        ext: String = "{}",
+        load: String = "{\"state\": \"ready\"}"
     ) -> String {
         let usageField = usage.map { ",\"usage\":\($0)" } ?? ""
         return """
@@ -34,7 +35,7 @@ import Testing
             "actions": \(actions),
             "ext": \(ext)\(usageField)
           },
-          "load": {"state": "ready"},
+          "load": \(load),
           "epoch": "ep_test",
           "turns": \(turns),
           "has_more": false,
@@ -695,5 +696,63 @@ import Testing
         let snapshot = mapper.map(snapshot: source, context: AapFixtures.context)
         #expect(snapshot.session.status == .idle)
         #expect(snapshot.state?.status == .idle)
+    }
+
+    @Test func failedLoadAndErrorEndingTurnReadAsError() throws {
+        // A history that could not be read wins over the session's own status
+        // (v3 `timeline-adapter.ts` `mapAapSnapshotToControl`).
+        let failedLoad = try AapFixtures.decodeJSON(
+            AapSnapshot.self,
+            from: snapshotJSON(
+                status: "idle",
+                load: "{\"state\": \"failed\", \"error\": {\"code\": \"load_failed\", \"message\": \"history unreadable\", \"retryable\": true}}"
+            )
+        )
+        let failed = mapper.map(snapshot: failedLoad, context: AapFixtures.context)
+        #expect(failed.state?.status == .error)
+        #expect(failed.state?.error?.message == "history unreadable")
+
+        // Adapters reset session.status to idle once a turn stops; the failure
+        // stays on the last turn and still reads as error.
+        let errorTurn = """
+        [{
+          "id": "turn-1", "seq": 1, "status": "error",
+          "started_at": "2026-12-15T00:00:00.000Z",
+          "error": {"code": "runtime_error", "message": "boom", "retryable": false},
+          "items": [{
+            "id": "m_err_0", "seq": 0, "type": "message",
+            "parts": [{"type": "text", "text": "failed"}]
+          }]
+        }]
+        """
+        let idleWithErrorTurn = try AapFixtures.decodeJSON(
+            AapSnapshot.self,
+            from: snapshotJSON(status: "idle", turns: errorTurn)
+        )
+        let idleMapped = mapper.map(snapshot: idleWithErrorTurn, context: AapFixtures.context)
+        #expect(idleMapped.state?.status == .error)
+        #expect(idleMapped.state?.error?.message == "boom")
+
+        // A running or waiting session keeps its own status over the last turn.
+        let runningTurn = """
+        [{
+          "id": "turn-2", "seq": 2, "status": "running",
+          "started_at": "2026-12-15T00:00:00.000Z",
+          "items": [{
+            "id": "m_run_0", "seq": 0, "type": "message",
+            "parts": [{"type": "text", "text": "working"}]
+          }]
+        }]
+        """
+        let running = try AapFixtures.decodeJSON(
+            AapSnapshot.self,
+            from: snapshotJSON(status: "running", turns: runningTurn)
+        )
+        #expect(mapper.map(snapshot: running, context: AapFixtures.context).state?.status == .running)
+        let waiting = try AapFixtures.decodeJSON(
+            AapSnapshot.self,
+            from: snapshotJSON(status: "waiting_interaction", turns: errorTurn)
+        )
+        #expect(mapper.map(snapshot: waiting, context: AapFixtures.context).state?.status == .waiting)
     }
 }
