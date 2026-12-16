@@ -924,6 +924,7 @@ final class AppState {
             let cache = coreLocalCache(for: services)
             await cache.deleteSessionSlice(deviceID: id)
         }
+        await services.dashboardV1.forgetDevices(removed)
     }
 
     private func coreLocalCache(for services: V2ClientServices) -> AfieldClientCore.LocalCache {

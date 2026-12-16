@@ -44,6 +44,13 @@ actor DashboardV1Service {
     private var deviceOrder: [String] = []
     private var staleProjects: [String: [V2Project]] = [:]
     private var staleSessions: [String: [V2SessionMeta]] = [:]
+    /// Rows the dashboard repository still shows, per connector, as last told
+    /// by `seedCached` / `refresh` / `noteHeldRows`. The service's own stale
+    /// rows and cache slice can be dropped by a device-list update or emptied
+    /// by a burst of delete frames while the list on screen is untouched; the
+    /// guard must still know the list is not empty (b11 log: an empty frame was
+    /// admitted with `held == 0` and 218 rows were cleared).
+    private var heldRowCounts: [String: Int] = [:]
     private var freshProjects: Set<String> = []
     private var freshSessions: Set<String> = []
     /// Confirms an authoritative read that maps to zero sessions before it may
@@ -96,11 +103,21 @@ actor DashboardV1Service {
             cachedProjects: cachedProjects,
             cachedSessions: cachedSessions
         )
+        noteHeldRows(cachedSessions)
         unconfirmedEmptyDevices.removeAll()
         let validIDs = Set(deviceOrder)
-        cache.retainDevices(validIDs)
-        staleProjects = staleProjects.filter { validIDs.contains($0.key) }
-        staleSessions = staleSessions.filter { validIDs.contains($0.key) }
+        // An empty device list says nothing about the rows the user sees (the
+        // directory can answer empty for a moment): keep every device's state.
+        if !connectors.isEmpty {
+            cache.retainDevices(validIDs)
+            staleProjects = staleProjects.filter { validIDs.contains($0.key) }
+            staleSessions = staleSessions.filter { validIDs.contains($0.key) }
+        } else {
+            ClientDiagnosticsLog.shared.record(
+                kind: "dashboard.v1.devices_empty",
+                detail: ["source": "refresh", "held": String(cachedSessions.count)],
+                dedupe: false)
+        }
 
         let cachedProjectsByDevice = Dictionary(grouping: cachedProjects, by: \.connectorId)
         let cachedSessionsByDevice = Dictionary(grouping: cachedSessions, by: \.connectorId)
@@ -375,9 +392,42 @@ actor DashboardV1Service {
         for (id, values) in Dictionary(grouping: sessions, by: \.connectorId) {
             staleSessions[id] = values
         }
+        noteHeldRows(sessions)
+    }
+
+    /// What the dashboard list on screen holds, per connector. The repository
+    /// reports it after every applied snapshot so the empty-read guard knows a
+    /// list exists even when this service's own copy is gone.
+    func noteHeldRows(_ sessions: [V2SessionMeta]) {
+        heldRowCounts = Dictionary(grouping: sessions, by: \.connectorId).mapValues(\.count)
+    }
+
+    /// A device left the account: drop everything this service kept for it.
+    func forgetDevices(_ ids: Set<String>) {
+        for id in ids {
+            staleProjects.removeValue(forKey: id)
+            staleSessions.removeValue(forKey: id)
+            heldRowCounts.removeValue(forKey: id)
+            freshProjects.remove(id)
+            freshSessions.remove(id)
+            emptyReadGuard.forget(deviceID: id)
+            unconfirmedEmptyDevices.remove(id)
+            stopWatchers(for: id)
+        }
+        cache.retainDevices(Set(deviceOrder).subtracting(ids))
     }
 
     func setDevices(_ connectors: [V2Connector]) {
+        // An empty list is a directory state, not a statement about the rows on
+        // screen: explicit removals arrive through `forgetDevices`. Wiping here
+        // made the next empty frame authoritative with nothing held.
+        guard !connectors.isEmpty else {
+            ClientDiagnosticsLog.shared.record(
+                kind: "dashboard.v1.devices_empty",
+                detail: ["source": "setDevices"],
+                dedupe: false)
+            return
+        }
         updateConnectorSnapshot(connectors)
         let validIDs = Set(deviceOrder)
         cache.retainDevices(validIDs)
@@ -407,6 +457,7 @@ actor DashboardV1Service {
         revalidationAttempts = 0
         unconfirmedEmptyDevices.removeAll()
         lastRefreshInputs = nil
+        heldRowCounts.removeAll()
     }
 
     // MARK: - Live streams
@@ -488,11 +539,26 @@ actor DashboardV1Service {
     private func receiveSessionEvent(deviceID: String, event: AAPSessionsWatchEvent) {
         if event.type == "sessions_snapshot" {
             let incoming = event.sessions ?? []
-            let held = staleSessions[deviceID]?.count
-                ?? cache.slice(for: deviceID)?.sessions.count
-                ?? 0
+            let held = max(
+                staleSessions[deviceID]?.count ?? 0,
+                cache.slice(for: deviceID)?.sessions.count ?? 0,
+                heldRowCounts[deviceID] ?? 0
+            )
+            let admitted = incoming.isEmpty
+                ? emptyReadGuard.admits(deviceID: deviceID, mappedCount: 0, heldCount: held)
+                : true
+            ClientDiagnosticsLog.shared.record(
+                kind: "dashboard.v1.watch",
+                detail: [
+                    "device": deviceID,
+                    "type": event.type,
+                    "sessions": String(incoming.count),
+                    "held": String(held),
+                    "admitted": admitted ? "1" : "0",
+                ],
+                dedupe: false)
             if incoming.isEmpty {
-                if !emptyReadGuard.admits(deviceID: deviceID, mappedCount: 0, heldCount: held) {
+                if !admitted {
                     ClientDiagnosticsLog.shared.record(
                         kind: "dashboard.v1.empty_read",
                         detail: [
@@ -518,6 +584,13 @@ actor DashboardV1Service {
             freshSessions.insert(deviceID)
         }
         let changed = cache.applyWatchEvent(deviceID: deviceID, event: event)
+        if event.type == "session_deleted", cache.slice(for: deviceID)?.sessions.isEmpty == true {
+            // The last row of the device just left through delete frames.
+            ClientDiagnosticsLog.shared.record(
+                kind: "dashboard.v1.watch",
+                detail: ["device": deviceID, "type": "session_deleted", "slice": "0"],
+                dedupe: false)
+        }
         if changed || hadStale { emitSnapshot() }
     }
 
@@ -612,9 +685,12 @@ actor DashboardV1Service {
             } else {
                 projects.append(contentsOf: mapped.projects)
             }
+            // An emptied slice (a burst of delete frames) is not authority on
+            // its own: only a confirmed read (`freshSessions`) or rows this
+            // service still holds may replace what the repository shows.
             let hasSessionAuthority = freshSessions.contains(id)
                 || staleSessions[id] != nil
-                || cache.hasSlice(deviceID: id)
+                || !(cache.slice(for: deviceID)?.sessions.isEmpty ?? true)
             if hasSessionAuthority { authoritativeSessions.insert(id) }
             if freshSessions.contains(id) {
                 sessions.append(contentsOf: mapped.sessions)

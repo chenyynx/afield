@@ -336,20 +336,15 @@ import Testing
 
         // Completed slots stay readable as settled card rows; only the running
         // one is an active card. A slot that names its turn sits in that
-        // turn's settled band; one that names nothing is parked after the
-        // window at the lower revision, so a later read that resolves its
-        // dispatch call can still move it.
-        #expect(snapshot.timeline.items.count == 3)
+        // turn's settled band; one that names nothing has no place in this
+        // window yet and must not be parked after the newest messages.
+        #expect(snapshot.timeline.items.count == 2)
         #expect(snapshot.timeline.items[0].id == "call-1")
         #expect(snapshot.timeline.items[0].orderSeq == 1_000_000)
-        #expect(snapshot.timeline.items[1].id == "sub_2")
+        #expect(snapshot.timeline.items[1].id == "sub_3")
         #expect(snapshot.timeline.items[1].status == .done)
-        #expect(snapshot.timeline.items[1].orderSeq == 1_000_001)
-        #expect(snapshot.timeline.items[1].revision == 1)
-        #expect(snapshot.timeline.items[2].id == "sub_3")
-        #expect(snapshot.timeline.items[2].status == .done)
-        #expect(snapshot.timeline.items[2].orderSeq == 1_900_000)
-        #expect(snapshot.timeline.items[2].revision == 2)
+        #expect(snapshot.timeline.items[1].orderSeq == 1_900_000)
+        #expect(!snapshot.timeline.items.contains { $0.id == "sub_2" })
 
         #expect(snapshot.activeAgents.count == 1)
         let item = snapshot.activeAgents[0]

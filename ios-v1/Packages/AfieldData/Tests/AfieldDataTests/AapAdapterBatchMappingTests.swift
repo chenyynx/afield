@@ -244,11 +244,10 @@ import Testing
         // The dispatch call is not in the window, so the parent turn's settled
         // band is where the row goes.
         #expect(child.orderSeq == 1_900_000)
-        #expect(child.revision == 2)
         #expect(child.raw["content"]?["agents"] == nil)
     }
 
-    @Test func resolvingTheDispatchCallMovesTheSettledRowAndSupersedesTheParkedOne() throws {
+    @Test func settledRowWaitsForItsTurnToLoad() throws {
         let slot = """
         {
           "id": "sub_done",
@@ -260,19 +259,15 @@ import Testing
           "ext": {"claude/dispatch_item_id": "call-1"}
         }
         """
-        // The dispatch call is not loaded yet: the row is parked after the
-        // window at the lower revision.
-        let parked = try #require(try map(turns: "[]", slots: "[\(slot)]").timeline.items.first)
-        #expect(parked.orderSeq == 1)
-        #expect(parked.revision == 1)
-        // The window reaches the call: the same row moves into its turn band.
-        // The move is a correction (a smaller sequence) and must still win.
-        let placedSnapshot = try map(turns: Self.dispatchTurn, slots: "[\(slot)]")
-        let placed = try #require(placedSnapshot.timeline.items.first { $0.id == "sub_done" })
+        // The dispatch call's turn is not loaded: the row has no place in this
+        // window, and parking it after the newest messages would put a finished
+        // subagent below the latest reply.
+        #expect(try map(turns: "[]", slots: "[\(slot)]").timeline.items.isEmpty)
+        // Once the turn is in the window the row sits in that turn's band.
+        let loaded = try map(turns: Self.dispatchTurn, slots: "[\(slot)]")
+        let placed = try #require(loaded.timeline.items.first { $0.id == "sub_done" })
         #expect(placed.orderSeq == 1_900_000)
-        #expect(placed.revision == 2)
-        #expect(placed.supersedes(parked))
-        #expect(!parked.supersedes(placed))
+        #expect(loaded.timeline.nextSeq == 1_000_001)
     }
 
     @Test func runningSlotCarriesTheLiveTaskTheStopControlReads() throws {
@@ -353,7 +348,7 @@ import Testing
         #expect(failed.orderSeq == 1_900_001)
         #expect(cancelled.orderSeq == 1_900_002)
         #expect(snapshot.timeline.items.map(\.orderSeq) == [1_000_000, 1_900_000, 1_900_001, 1_900_002])
-        #expect([done, failed, cancelled].allSatisfy { $0.revision == 2 })
+        #expect([done, failed, cancelled].allSatisfy { $0.revision == 1 })
         // The watermark stays the real items' high sequence: settled rows carry
         // mapper-invented sequences above the last turn's band.
         #expect(snapshot.timeline.nextSeq == 1_000_001)

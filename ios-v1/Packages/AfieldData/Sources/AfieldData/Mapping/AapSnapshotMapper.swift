@@ -669,12 +669,12 @@ public struct AapSnapshotMapper: Sendable {
     /// outcome (completed / failed / cancelled, with the adapter's summary)
     /// becomes an ordinary `agent_call` row.
     ///
-    /// A row placed under its dispatch call or parent turn carries revision 2,
-    /// a row parked after the window (the call is not loaded) revision 1: when
-    /// the window later reaches the call, the better-placed version has a
-    /// *smaller* order sequence, and `supersedes` breaks an equal revision by
-    /// `updatedSeq`, so without the bump the projection would drop the
-    /// correction and leave the card at the bottom of the timeline.
+    /// A slot whose dispatch call and parent turn are both outside the loaded
+    /// window produces no row: its place in the timeline is in a turn the
+    /// reader has not loaded, and the only alternative — parking it after the
+    /// window — put finished subagents below the newest messages (b11: a
+    /// "ran 11 agents" row at the bottom of a turn that never dispatched
+    /// them). The row appears in its turn once that page is loaded.
     public func mapSettledSlotItems(
         sessionID: String,
         slots: [AapSlotSummary],
@@ -696,9 +696,7 @@ public struct AapSnapshotMapper: Sendable {
         }
         var turnSeqByID: [String: Int] = [:]
         for turn in turns { turnSeqByID[turn.id] = turn.seq }
-        let maxOrderSeq = ordered.last?.orderSeq ?? 0
         var usedInBand: [Int: Int] = [:]
-        var fallbackOffset = 1
         var rows: [V2TimelineItem] = []
         for slot in slots where slot.role == "subagent" || slot.role == "task" {
             let status = mapSlotStatus(slot.status)
@@ -712,31 +710,21 @@ public struct AapSnapshotMapper: Sendable {
             } else {
                 band = nil
             }
-            let orderSeq: Int
-            var revision = 1
-            if let band {
-                // Stay in the dispatch call's turn band, after its rows: no
-                // turn comes close to `settledSlotBand` item seqs, so the card
-                // sits under the call that started it without colliding.
-                let index = usedInBand[band, default: 0]
-                usedInBand[band] = index + 1
-                orderSeq = band + Self.settledSlotBand + index
-                revision = 2
-            } else {
-                // The dispatch call is outside the loaded window; keep the row
-                // after the window rather than dropping the outcome.
-                orderSeq = maxOrderSeq + fallbackOffset
-                fallbackOffset += 1
-            }
+            // Not loaded yet: no row, rather than one in the wrong place.
+            guard let band else { continue }
+            // Stay in the dispatch call's turn band, after its rows: no turn
+            // comes close to `settledSlotBand` item seqs, so the card sits
+            // under the call that started it without colliding.
+            let index = usedInBand[band, default: 0]
+            usedInBand[band] = index + 1
             let updatedAt = slot.updatedAt.isEmpty ? sessionUpdatedAt : slot.updatedAt
             guard let item = makeSlotItem(
                 sessionID: sessionID,
                 slot: slot,
                 status: status,
-                orderSeq: orderSeq,
+                orderSeq: band + Self.settledSlotBand + index,
                 updatedAt: updatedAt,
-                isActive: false,
-                revision: revision
+                isActive: false
             ) else { continue }
             rows.append(item)
         }
@@ -1518,8 +1506,7 @@ public struct AapSnapshotMapper: Sendable {
         status: V2TimelineItemStatus,
         orderSeq: Int,
         updatedAt: String,
-        isActive: Bool,
-        revision: Int = 1
+        isActive: Bool
     ) -> V2TimelineItem? {
         var content: [String: JSONValue] = [
             "kind": .string("agent_call"),
@@ -1587,7 +1574,7 @@ public struct AapSnapshotMapper: Sendable {
             "content": contentValue,
             "source": .object(source),
             "orderSeq": .number(Double(orderSeq)),
-            "revision": .number(Double(revision)),
+            "revision": .number(1),
             "contentHash": .string(StableContentHash.hash(contentValue)),
             "updatedSeq": .number(Double(orderSeq)),
             "createdAt": .string(updatedAt),
