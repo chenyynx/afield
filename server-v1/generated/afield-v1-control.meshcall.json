@@ -2416,6 +2416,559 @@
           "duplex_reason": null
         },
         {
+          "name": "session_inventory",
+          "stream": "unary",
+          "request": {
+            "module": "afield_control.rpc.control_service",
+            "qualname": "ControlRpcServiceSessionInventoryRequest",
+            "schema": {
+              "properties": {},
+              "title": "ControlRpcServiceSessionInventoryRequest",
+              "type": "object"
+            }
+          },
+          "parameters": [],
+          "response": {
+            "module": "afield_control.core.models",
+            "qualname": "SessionInventoryResponse",
+            "schema": {
+              "$defs": {
+                "SessionInventoryEntry": {
+                  "additionalProperties": false,
+                  "description": "One session metadata row plus the live status of the device that owns it.",
+                  "properties": {
+                    "device_id": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "title": "Device Id",
+                      "type": "string"
+                    },
+                    "connector_status": {
+                      "default": "unknown",
+                      "enum": [
+                        "online",
+                        "offline",
+                        "unknown"
+                      ],
+                      "title": "Connector Status",
+                      "type": "string"
+                    },
+                    "session": {
+                      "$ref": "#/$defs/SessionSummary"
+                    }
+                  },
+                  "required": [
+                    "device_id",
+                    "session"
+                  ],
+                  "title": "SessionInventoryEntry",
+                  "type": "object"
+                },
+                "SessionSummary": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "title": "Id",
+                      "type": "string"
+                    },
+                    "title": {
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "agent": {
+                      "minLength": 1,
+                      "title": "Agent",
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "title": "Device Id",
+                      "type": "string"
+                    },
+                    "cwd": {
+                      "title": "Cwd",
+                      "type": "string"
+                    },
+                    "state": {
+                      "enum": [
+                        "idle",
+                        "running",
+                        "error",
+                        "disconnected",
+                        "waiting"
+                      ],
+                      "title": "State",
+                      "type": "string"
+                    },
+                    "unread": {
+                      "default": false,
+                      "title": "Unread",
+                      "type": "boolean"
+                    },
+                    "pinned": {
+                      "default": false,
+                      "title": "Pinned",
+                      "type": "boolean"
+                    },
+                    "archived": {
+                      "default": false,
+                      "title": "Archived",
+                      "type": "boolean"
+                    },
+                    "hidden": {
+                      "default": false,
+                      "title": "Hidden",
+                      "type": "boolean"
+                    },
+                    "updated_at": {
+                      "title": "Updated At",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "agent",
+                    "device_id",
+                    "cwd",
+                    "state",
+                    "updated_at"
+                  ],
+                  "title": "SessionSummary",
+                  "type": "object"
+                }
+              },
+              "additionalProperties": false,
+              "properties": {
+                "sessions": {
+                  "items": {
+                    "$ref": "#/$defs/SessionInventoryEntry"
+                  },
+                  "title": "Sessions",
+                  "type": "array"
+                },
+                "served_at": {
+                  "title": "Served At",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "served_at"
+              ],
+              "title": "SessionInventoryResponse",
+              "type": "object"
+            }
+          },
+          "input_item": null,
+          "output_item": null,
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "binding": "instance",
+          "description": "Return the workspace's session metadata index (the list's single source).",
+          "annotations": {
+            "idempotent": true,
+            "read_only": true,
+            "destructive": false
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
+          "name": "watch_session_inventory",
+          "stream": "server_stream",
+          "request": {
+            "module": "afield_control.rpc.control_service",
+            "qualname": "ControlRpcServiceWatchSessionInventoryRequest",
+            "schema": {
+              "properties": {},
+              "title": "ControlRpcServiceWatchSessionInventoryRequest",
+              "type": "object"
+            }
+          },
+          "parameters": [],
+          "response": null,
+          "input_item": null,
+          "output_item": {
+            "module": "afield_control.core.models",
+            "qualname": "WatchSessionInventoryEvent",
+            "schema": {
+              "$defs": {
+                "SessionInventoryEntry": {
+                  "additionalProperties": false,
+                  "description": "One session metadata row plus the live status of the device that owns it.",
+                  "properties": {
+                    "device_id": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "title": "Device Id",
+                      "type": "string"
+                    },
+                    "connector_status": {
+                      "default": "unknown",
+                      "enum": [
+                        "online",
+                        "offline",
+                        "unknown"
+                      ],
+                      "title": "Connector Status",
+                      "type": "string"
+                    },
+                    "session": {
+                      "$ref": "#/$defs/SessionSummary"
+                    }
+                  },
+                  "required": [
+                    "device_id",
+                    "session"
+                  ],
+                  "title": "SessionInventoryEntry",
+                  "type": "object"
+                },
+                "SessionSummary": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "title": "Id",
+                      "type": "string"
+                    },
+                    "title": {
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "agent": {
+                      "minLength": 1,
+                      "title": "Agent",
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "title": "Device Id",
+                      "type": "string"
+                    },
+                    "cwd": {
+                      "title": "Cwd",
+                      "type": "string"
+                    },
+                    "state": {
+                      "enum": [
+                        "idle",
+                        "running",
+                        "error",
+                        "disconnected",
+                        "waiting"
+                      ],
+                      "title": "State",
+                      "type": "string"
+                    },
+                    "unread": {
+                      "default": false,
+                      "title": "Unread",
+                      "type": "boolean"
+                    },
+                    "pinned": {
+                      "default": false,
+                      "title": "Pinned",
+                      "type": "boolean"
+                    },
+                    "archived": {
+                      "default": false,
+                      "title": "Archived",
+                      "type": "boolean"
+                    },
+                    "hidden": {
+                      "default": false,
+                      "title": "Hidden",
+                      "type": "boolean"
+                    },
+                    "updated_at": {
+                      "title": "Updated At",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "agent",
+                    "device_id",
+                    "cwd",
+                    "state",
+                    "updated_at"
+                  ],
+                  "title": "SessionSummary",
+                  "type": "object"
+                }
+              },
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "snapshot",
+                    "upsert",
+                    "delete"
+                  ],
+                  "title": "Type",
+                  "type": "string"
+                },
+                "sessions": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "$ref": "#/$defs/SessionInventoryEntry"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Sessions"
+                },
+                "entry": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SessionInventoryEntry"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "device_id": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Device Id"
+                },
+                "session_id": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Session Id"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "title": "WatchSessionInventoryEvent",
+              "type": "object"
+            }
+          },
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "binding": "instance",
+          "description": "Stream an inventory snapshot followed by metadata upsert and delete events.",
+          "annotations": {
+            "idempotent": true,
+            "read_only": true,
+            "destructive": false
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
+          "name": "report_session_inventory",
+          "stream": "unary",
+          "request": {
+            "module": "afield_control.rpc.control_service",
+            "qualname": "ControlRpcServiceReportSessionInventoryRequest",
+            "schema": {
+              "$defs": {
+                "SessionInventoryReportItem": {
+                  "additionalProperties": false,
+                  "description": "Session metadata a connector reports for itself (never message content).",
+                  "properties": {
+                    "id": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "title": "Id",
+                      "type": "string"
+                    },
+                    "title": {
+                      "default": "",
+                      "maxLength": 512,
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "agent": {
+                      "default": "",
+                      "maxLength": 128,
+                      "title": "Agent",
+                      "type": "string"
+                    },
+                    "cwd": {
+                      "default": "",
+                      "maxLength": 4096,
+                      "title": "Cwd",
+                      "type": "string"
+                    },
+                    "status": {
+                      "default": "idle",
+                      "maxLength": 64,
+                      "title": "Status",
+                      "type": "string"
+                    },
+                    "unread": {
+                      "default": false,
+                      "title": "Unread",
+                      "type": "boolean"
+                    },
+                    "pinned": {
+                      "default": false,
+                      "title": "Pinned",
+                      "type": "boolean"
+                    },
+                    "archived": {
+                      "default": false,
+                      "title": "Archived",
+                      "type": "boolean"
+                    },
+                    "hidden": {
+                      "default": false,
+                      "title": "Hidden",
+                      "type": "boolean"
+                    },
+                    "sort_key": {
+                      "anyOf": [
+                        {
+                          "maxLength": 256,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Sort Key"
+                    },
+                    "updated_at": {
+                      "default": "",
+                      "maxLength": 64,
+                      "title": "Updated At",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "title": "SessionInventoryReportItem",
+                  "type": "object"
+                }
+              },
+              "properties": {
+                "device_id": {
+                  "title": "Device Id",
+                  "type": "string"
+                },
+                "sessions": {
+                  "items": {
+                    "$ref": "#/$defs/SessionInventoryReportItem"
+                  },
+                  "title": "Sessions",
+                  "type": "array"
+                },
+                "mode": {
+                  "default": "replace",
+                  "enum": [
+                    "replace",
+                    "upsert"
+                  ],
+                  "title": "Mode",
+                  "type": "string"
+                },
+                "removed_session_ids": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Removed Session Ids"
+                }
+              },
+              "required": [
+                "device_id",
+                "sessions"
+              ],
+              "title": "ControlRpcServiceReportSessionInventoryRequest",
+              "type": "object"
+            }
+          },
+          "parameters": [
+            "device_id",
+            "sessions",
+            "mode",
+            "removed_session_ids"
+          ],
+          "response": {
+            "module": "afield_control.core.models",
+            "qualname": "SessionInventoryReportAck",
+            "schema": {
+              "additionalProperties": false,
+              "properties": {
+                "stored": {
+                  "title": "Stored",
+                  "type": "integer"
+                },
+                "removed": {
+                  "title": "Removed",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "stored",
+                "removed"
+              ],
+              "title": "SessionInventoryReportAck",
+              "type": "object"
+            }
+          },
+          "input_item": null,
+          "output_item": null,
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "binding": "instance",
+          "description": "Replace or merge the calling device's session metadata rows.",
+          "annotations": {
+            "idempotent": true,
+            "read_only": false,
+            "destructive": false
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
           "name": "ping_device",
           "stream": "unary",
           "request": {

@@ -22,6 +22,7 @@ from afield_control.core.models import (
     NormalDeviceSummary,
     SessionListPayload,
     WatchDevicesEvent,
+    WatchSessionInventoryEvent,
 )
 
 PRESENCE_PREFIX = "afield:v1:presence:"
@@ -1334,6 +1335,41 @@ class RedisControlStore:
                 try:
                     parsed = json.loads(data)
                     yield WatchDevicesEvent.model_validate(parsed)
+                except (ValueError, TypeError):
+                    continue
+        finally:
+            await sub.close()
+
+    @staticmethod
+    def _session_inventory_channel(user_id: str) -> str:
+        return f"{WATCH_CHANNEL_PREFIX}{user_id}:session-inventory"
+
+    async def publish_session_inventory_event(
+        self, user_id: str, event: WatchSessionInventoryEvent
+    ) -> None:
+        await self._redis.publish(
+            self._session_inventory_channel(user_id),
+            json.dumps(event.to_contract_dict()),
+        )
+
+    async def subscribe_session_inventory_events(
+        self, user_id: str
+    ) -> AsyncIterator[WatchSessionInventoryEvent]:
+        channel = self._session_inventory_channel(user_id)
+        sub = await self._pubsub_hub.subscribe(
+            channel,
+            max_per_channel=self._max_watch_streams_per_user,
+        )
+        try:
+            while not sub.closed:
+                data = await sub.next_raw(timeout=None)
+                if data is None:
+                    if sub.closed:
+                        break
+                    continue
+                try:
+                    parsed = json.loads(data)
+                    yield WatchSessionInventoryEvent.model_validate(parsed)
                 except (ValueError, TypeError):
                     continue
         finally:

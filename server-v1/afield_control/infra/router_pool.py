@@ -403,7 +403,10 @@ class MeshCallRouterPool:
                 for svc in TUNNEL_SCOPES
             ),
             RouterScope(service=DEVICE_ADMIN_SERVICE_NAME, register=True, instance_ids=[device_id]),
-            RouterScope(service=CONTROL_SERVICE_NAME, methods=["presence", "notify_push"]),
+            RouterScope(
+                service=CONTROL_SERVICE_NAME,
+                methods=["presence", "notify_push", "report_session_inventory"],
+            ),
         ]
 
         async def _issue_group(group: list[RouterEndpoint]) -> RouterTokenEntry:

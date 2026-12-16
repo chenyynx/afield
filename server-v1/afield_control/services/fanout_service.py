@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any, Literal
 
 from meshcall import DeadlineExceededError
@@ -24,6 +25,8 @@ from afield_control.infra.router_pool import (
     DEVICE_SERVICE_NAME,
     RouterPoolPort,
 )
+
+logger = logging.getLogger(__name__)
 
 _VALID_STATES: frozenset[str] = frozenset({"idle", "running", "error", "disconnected", "waiting"})
 
@@ -120,11 +123,13 @@ class FanoutService:
         repo: ControlRepository,
         redis_store: RedisControlStore,
         router_pool: RouterPoolPort,
+        on_session_digest: Callable[[str, SessionListPayload], Awaitable[Any]] | None = None,
     ) -> None:
         self._settings = settings
         self._repo = repo
         self._redis = redis_store
         self._routers = router_pool
+        self._on_session_digest = on_session_digest
 
     async def list_sessions_stream(
         self,
@@ -293,6 +298,12 @@ class FanoutService:
                     device_id=device_id,
                     payload=parsed,
                 )
+            # Feed the control-plane session index (connectors that do not report yet).
+            if self._on_session_digest is not None and via == "client":
+                try:
+                    await self._on_session_digest(device_id, parsed)
+                except Exception:  # noqa: BLE001
+                    logger.warning("session index backfill failed for device %s", device_id, exc_info=True)
             return DeviceSessionResult(
                 device_id=device_id,
                 status="ok",

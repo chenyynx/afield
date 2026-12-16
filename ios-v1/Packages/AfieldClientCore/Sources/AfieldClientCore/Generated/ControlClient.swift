@@ -568,6 +568,146 @@ public struct ListSessionsOnceResponse: Codable, Sendable, Hashable {
     }
 }
 
+public struct ControlRpcServiceSessionInventoryRequest: Codable, Sendable, Hashable {
+    public init() {}
+}
+
+/// One session metadata row plus the live status of the device that owns it.
+public struct SessionInventoryEntry: Codable, Sendable, Hashable {
+    public var deviceID: String
+    public var connectorStatus: String?
+    public var session: SessionSummary
+
+    public init(deviceID: String, connectorStatus: String? = nil, session: SessionSummary) {
+        self.deviceID = deviceID
+        self.connectorStatus = connectorStatus
+        self.session = session
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case deviceID = "device_id"
+        case connectorStatus = "connector_status"
+        case session
+    }
+}
+
+public struct SessionInventoryResponse: Codable, Sendable, Hashable {
+    public var sessions: [SessionInventoryEntry]?
+    public var servedAt: String
+
+    public init(sessions: [SessionInventoryEntry]? = nil, servedAt: String) {
+        self.sessions = sessions
+        self.servedAt = servedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case sessions
+        case servedAt = "served_at"
+    }
+}
+
+public struct ControlRpcServiceWatchSessionInventoryRequest: Codable, Sendable, Hashable {
+    public init() {}
+}
+
+public struct WatchSessionInventoryEvent: Codable, Sendable, Hashable {
+    public var type: String
+    public var sessions: [SessionInventoryEntry]?
+    public var entry: SessionInventoryEntry?
+    public var deviceID: String?
+    public var sessionID: String?
+
+    public init(type: String, sessions: [SessionInventoryEntry]? = nil, entry: SessionInventoryEntry? = nil, deviceID: String? = nil, sessionID: String? = nil) {
+        self.type = type
+        self.sessions = sessions
+        self.entry = entry
+        self.deviceID = deviceID
+        self.sessionID = sessionID
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case type
+        case sessions
+        case entry
+        case deviceID = "device_id"
+        case sessionID = "session_id"
+    }
+}
+
+/// Session metadata a connector reports for itself (never message content).
+public struct SessionInventoryReportItem: Codable, Sendable, Hashable {
+    public var id: String
+    public var title: String?
+    public var agent: String?
+    public var cwd: String?
+    public var status: String?
+    public var unread: Bool?
+    public var pinned: Bool?
+    public var archived: Bool?
+    public var hidden: Bool?
+    public var sortKey: String?
+    public var updatedAt: String?
+
+    public init(id: String, title: String? = nil, agent: String? = nil, cwd: String? = nil, status: String? = nil, unread: Bool? = nil, pinned: Bool? = nil, archived: Bool? = nil, hidden: Bool? = nil, sortKey: String? = nil, updatedAt: String? = nil) {
+        self.id = id
+        self.title = title
+        self.agent = agent
+        self.cwd = cwd
+        self.status = status
+        self.unread = unread
+        self.pinned = pinned
+        self.archived = archived
+        self.hidden = hidden
+        self.sortKey = sortKey
+        self.updatedAt = updatedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case agent
+        case cwd
+        case status
+        case unread
+        case pinned
+        case archived
+        case hidden
+        case sortKey = "sort_key"
+        case updatedAt = "updated_at"
+    }
+}
+
+public struct ControlRpcServiceReportSessionInventoryRequest: Codable, Sendable, Hashable {
+    public var deviceID: String
+    public var sessions: [SessionInventoryReportItem]
+    public var mode: String?
+    public var removedSessionIds: [String]?
+
+    public init(deviceID: String, sessions: [SessionInventoryReportItem], mode: String? = nil, removedSessionIds: [String]? = nil) {
+        self.deviceID = deviceID
+        self.sessions = sessions
+        self.mode = mode
+        self.removedSessionIds = removedSessionIds
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case deviceID = "device_id"
+        case sessions
+        case mode
+        case removedSessionIds = "removed_session_ids"
+    }
+}
+
+public struct SessionInventoryReportAck: Codable, Sendable, Hashable {
+    public var stored: Int
+    public var removed: Int
+
+    public init(stored: Int, removed: Int) {
+        self.stored = stored
+        self.removed = removed
+    }
+}
+
 public struct ControlRpcServicePingDeviceRequest: Codable, Sendable, Hashable {
     public var deviceID: String
 
@@ -881,6 +1021,21 @@ public struct ControlClient: Sendable {
     /// Return aggregated session lists across devices in a single unary response.
     public func listSessionsOnce(deviceIds: [String]? = nil, limitPerDevice: Int? = nil, options: CallOptions = CallOptions()) async throws -> ListSessionsOnceResponse {
         return try await rpc.unary(Self.serviceName, "list_sessions_once", ControlRpcServiceListSessionsOnceRequest(deviceIds: deviceIds, limitPerDevice: limitPerDevice), as: ListSessionsOnceResponse.self, options: CallOptions(idempotent: true).merged(with: options))
+    }
+
+    /// Return the workspace's session metadata index (the list's single source).
+    public func sessionInventory(options: CallOptions = CallOptions()) async throws -> SessionInventoryResponse {
+        return try await rpc.unary(Self.serviceName, "session_inventory", ControlRpcServiceSessionInventoryRequest(), as: SessionInventoryResponse.self, options: CallOptions(idempotent: true).merged(with: options))
+    }
+
+    /// Stream an inventory snapshot followed by metadata upsert and delete events.
+    public func watchSessionInventory(options: CallOptions = CallOptions()) async throws -> ServerStream<WatchSessionInventoryEvent> {
+        return try await rpc.serverStream(Self.serviceName, "watch_session_inventory", ControlRpcServiceWatchSessionInventoryRequest(), of: WatchSessionInventoryEvent.self, options: options)
+    }
+
+    /// Replace or merge the calling device's session metadata rows.
+    public func reportSessionInventory(deviceID: String, sessions: [SessionInventoryReportItem], mode: String = "replace", removedSessionIds: [String]? = nil, options: CallOptions = CallOptions()) async throws -> SessionInventoryReportAck {
+        return try await rpc.unary(Self.serviceName, "report_session_inventory", ControlRpcServiceReportSessionInventoryRequest(deviceID: deviceID, sessions: sessions, mode: mode, removedSessionIds: removedSessionIds), as: SessionInventoryReportAck.self, options: CallOptions(idempotent: true).merged(with: options))
     }
 
     /// Probe latency and reachability of an online owned device via DeviceAdmin/ping.

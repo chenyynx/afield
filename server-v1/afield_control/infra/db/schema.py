@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
     ForeignKey,
     Index,
@@ -461,4 +462,33 @@ device_share_invites = Table(
     Column("revoked_at", Text),
     Column("created_at", Text, nullable=False),
     Index("idx_device_share_invites_device", "device_id", "revoked_at", "expires_at"),
+)
+
+# ---------------------------------------------------------------------------
+# Afield session metadata index
+#
+# The control plane keeps the workspace's session metadata (never message
+# content) so the dashboard list has a single authoritative source, the way
+# the upstream server's session inventory does: an offline device keeps its
+# rows and only flips `connector_status`.
+# ---------------------------------------------------------------------------
+afield_session_index = Table(
+    "afield_session_index",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("device_id", Text, ForeignKey("devices.id", ondelete="CASCADE"), nullable=False),
+    Column("session_id", Text, nullable=False),
+    Column("title", Text, nullable=False, server_default=""),
+    Column("agent", Text, nullable=False, server_default=""),
+    Column("cwd", Text, nullable=False, server_default=""),
+    Column("state", Text, nullable=False, server_default="idle"),
+    Column("unread", Boolean, nullable=False, server_default=text("0")),
+    Column("pinned", Boolean, nullable=False, server_default=text("0")),
+    Column("archived", Boolean, nullable=False, server_default=text("0")),
+    Column("hidden", Boolean, nullable=False, server_default=text("0")),
+    Column("sort_key", Text),
+    Column("source_updated_at", Text, nullable=False, server_default=""),
+    Column("observed_at", Text, nullable=False),
+    Index("idx_afield_session_index_device", "device_id"),
+    Index("uq_afield_session_index_device_session", "device_id", "session_id", unique=True),
 )

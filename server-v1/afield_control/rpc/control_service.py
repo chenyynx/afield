@@ -67,11 +67,17 @@ from afield_control.core.models import (
     PushNotificationRequest,
     RegisterClientPushRequest,
     RevokeTunnelResponse,
+    SessionInventoryReportAck,
+    SessionInventoryReportItem,
+    SessionInventoryReportMode,
+    SessionInventoryResponse,
     WatchDevicesEvent,
+    WatchSessionInventoryEvent,
 )
 from afield_control.services.device_service import DeviceService
 from afield_control.services.fanout_service import FanoutService
 from afield_control.services.push_service import PushService
+from afield_control.services.session_inventory_service import SessionInventoryService
 from afield_control.services.tunnel_service import TunnelService
 
 
@@ -132,11 +138,13 @@ class ControlRpcService:
         tunnel_service: TunnelService,
         fanout_service: FanoutService,
         push_service: PushService,
+        session_inventory_service: SessionInventoryService,
     ) -> None:
         self._devices = device_service
         self._tunnels = tunnel_service
         self._fanout = fanout_service
         self._push = push_service
+        self._inventory = session_inventory_service
         self._app_loop: asyncio.AbstractEventLoop | None = None
         self._shutting_down = False
 
@@ -447,6 +455,49 @@ class ControlRpcService:
                 via="client",
             )
         )
+
+    @query
+    async def session_inventory(self, ctx: RpcContext) -> SessionInventoryResponse:
+        """Return the workspace's session metadata index (the list's single source)."""
+        client = _require_client(ctx)
+        try:
+            return await self._on_app_loop(self._inventory.snapshot_response(client.user_id))
+        except ControlError as exc:
+            raise _translate_error(exc) from exc
+
+    @stream(read_only=True)
+    async def watch_session_inventory(self, ctx: RpcContext) -> AsyncIterator[WatchSessionInventoryEvent]:
+        """Stream an inventory snapshot followed by metadata upsert and delete events."""
+        client = _require_client(ctx)
+        async with contextlib.aclosing(
+            self._stream_on_app_loop(lambda: self._inventory.watch(client.user_id))
+        ) as events:
+            async for event in events:
+                yield event
+
+    @mutates(idempotent=True)
+    async def report_session_inventory(
+        self,
+        device_id: str,
+        sessions: list[SessionInventoryReportItem],
+        ctx: RpcContext,
+        mode: SessionInventoryReportMode = "replace",
+        removed_session_ids: list[str] | None = None,
+    ) -> SessionInventoryReportAck:
+        """Replace or merge the calling device's session metadata rows."""
+        device = _require_device(ctx)
+        try:
+            return await self._on_app_loop(
+                self._inventory.report_from_device(
+                    authenticated_device_id=device.device_id,
+                    device_id=device_id,
+                    mode=mode,
+                    sessions=sessions,
+                    removed_session_ids=removed_session_ids,
+                )
+            )
+        except ControlError as exc:
+            raise _translate_error(exc) from exc
 
     @query
     async def ping_device(self, device_id: str, ctx: RpcContext) -> DeviceAdminPingResponse:

@@ -231,6 +231,82 @@ class ListSessionsOnceResponse(BaseModel):
     results: list[DeviceSessionResult]
 
 
+SessionInventoryReportMode = Literal["replace", "upsert"]
+SessionInventoryConnectorStatus = Literal["online", "offline", "unknown"]
+
+
+class SessionInventoryEntry(BaseModel):
+    """One session metadata row plus the live status of the device that owns it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: str = Field(min_length=1, max_length=128)
+    connector_status: SessionInventoryConnectorStatus = "unknown"
+    session: SessionSummary
+
+
+class SessionInventoryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sessions: list[SessionInventoryEntry] = Field(default_factory=list)
+    served_at: str
+
+
+class WatchSessionInventoryEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["snapshot", "upsert", "delete"]
+    sessions: list[SessionInventoryEntry] | None = None
+    entry: SessionInventoryEntry | None = None
+    device_id: str | None = None
+    session_id: str | None = None
+
+    def to_contract_dict(self) -> dict[str, Any]:
+        if self.type == "snapshot":
+            return {
+                "type": "snapshot",
+                "sessions": [e.model_dump(exclude_none=True) for e in (self.sessions or [])],
+            }
+        if self.type == "upsert":
+            assert self.entry is not None
+            return {"type": "upsert", "entry": self.entry.model_dump(exclude_none=True)}
+        return {"type": "delete", "device_id": self.device_id, "session_id": self.session_id}
+
+
+class SessionInventoryReportItem(BaseModel):
+    """Session metadata a connector reports for itself (never message content)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=256)
+    title: str = Field(default="", max_length=512)
+    agent: str = Field(default="", max_length=128)
+    cwd: str = Field(default="", max_length=4096)
+    status: str = Field(default="idle", max_length=64)
+    unread: bool = False
+    pinned: bool = False
+    archived: bool = False
+    hidden: bool = False
+    sort_key: str | None = Field(default=None, max_length=256)
+    updated_at: str = Field(default="", max_length=64)
+
+
+class SessionInventoryReportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: str = Field(min_length=1, max_length=128)
+    mode: SessionInventoryReportMode = "replace"
+    sessions: list[SessionInventoryReportItem] = Field(default_factory=list)
+    removed_session_ids: list[str] = Field(default_factory=list)
+
+
+class SessionInventoryReportAck(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    stored: int
+    removed: int
+
+
 class DeviceAdminPingResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 

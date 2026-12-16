@@ -60,6 +60,23 @@ class DeviceRow:
 
 
 @dataclass(frozen=True)
+class SessionIndexRow:
+    session_id: str
+    device_id: str
+    title: str
+    agent: str
+    cwd: str
+    state: str
+    unread: bool
+    pinned: bool
+    archived: bool
+    hidden: bool
+    sort_key: str | None
+    source_updated_at: str
+    observed_at: str
+
+
+@dataclass(frozen=True)
 class DeviceShareRow:
     id: str
     device_id: str
@@ -1320,6 +1337,110 @@ class ControlRepository:
             await conn.execute(delete(schema.device_credentials).where(schema.device_credentials.c.device_id == device_id))
             res = await conn.execute(delete(schema.devices).where(schema.devices.c.id == device_id))
             return res.rowcount > 0
+
+    # ------------------------------------------------------------------
+    # Afield session metadata index
+    # ------------------------------------------------------------------
+
+    async def replace_device_session_index(
+        self,
+        *,
+        device_id: str,
+        sessions: list[dict[str, Any]],
+        removed_session_ids: Sequence[str] = (),
+        replace: bool = True,
+    ) -> tuple[int, list[str]]:
+        """Store one device's session metadata rows.
+
+        ``replace`` makes the report the device's whole index (sessions it did
+        not mention are removed); otherwise only ``removed_session_ids`` and
+        the mentioned rows change. Returns ``(stored, removed_session_ids)``.
+        """
+        t = schema.afield_session_index
+        now = utc_now_iso()
+        incoming_ids = {str(item["session_id"]) for item in sessions}
+        async with self._engine.begin() as conn:
+            existing = {
+                str(r["session_id"]): r
+                for r in (
+                    await conn.execute(select(t).where(t.c.device_id == device_id))
+                ).mappings().all()
+            }
+            to_remove = set(str(sid) for sid in removed_session_ids)
+            if replace:
+                to_remove |= set(existing) - incoming_ids
+            stored = 0
+            for item in sessions:
+                values = {
+                    "title": str(item.get("title") or ""),
+                    "agent": str(item.get("agent") or "agent"),
+                    "cwd": str(item.get("cwd") or ""),
+                    "state": str(item.get("state") or "idle"),
+                    "unread": bool(item.get("unread")),
+                    "pinned": bool(item.get("pinned")),
+                    "archived": bool(item.get("archived")),
+                    "hidden": bool(item.get("hidden")),
+                    "sort_key": item.get("sort_key"),
+                    "source_updated_at": str(item.get("source_updated_at") or ""),
+                    "observed_at": now,
+                }
+                row = existing.get(str(item["session_id"]))
+                if row is None:
+                    await conn.execute(
+                        insert(t).values(
+                            id=secrets.token_hex(16),
+                            device_id=device_id,
+                            session_id=str(item["session_id"]),
+                            **values,
+                        )
+                    )
+                else:
+                    await conn.execute(update(t).where(t.c.id == row["id"]).values(**values))
+                stored += 1
+            removed: list[str] = []
+            if to_remove:
+                res = await conn.execute(
+                    delete(t).where(t.c.device_id == device_id, t.c.session_id.in_(sorted(to_remove)))
+                )
+                removed = sorted(to_remove) if (res.rowcount or 0) > 0 else []
+            return stored, removed
+
+    async def list_session_index(self, device_ids: Sequence[str]) -> list[SessionIndexRow]:
+        """Rows for the given devices, in the upstream inventory order."""
+        if not device_ids:
+            return []
+        t = schema.afield_session_index
+        async with self._engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    select(t)
+                    .where(t.c.device_id.in_(list(device_ids)))
+                    .order_by(
+                        t.c.pinned.desc(),
+                        t.c.source_updated_at.desc(),
+                        t.c.observed_at.desc(),
+                        t.c.session_id.desc(),
+                    )
+                )
+            ).mappings().all()
+        return [
+            SessionIndexRow(
+                session_id=str(r["session_id"]),
+                device_id=str(r["device_id"]),
+                title=str(r["title"] or ""),
+                agent=str(r["agent"] or ""),
+                cwd=str(r["cwd"] or ""),
+                state=str(r["state"] or "idle"),
+                unread=bool(r["unread"]),
+                pinned=bool(r["pinned"]),
+                archived=bool(r["archived"]),
+                hidden=bool(r["hidden"]),
+                sort_key=r["sort_key"],
+                source_updated_at=str(r["source_updated_at"] or ""),
+                observed_at=str(r["observed_at"] or ""),
+            )
+            for r in rows
+        ]
 
     # ------------------------------------------------------------------
     # Clients (installations + push tokens)

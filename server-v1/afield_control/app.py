@@ -53,6 +53,7 @@ from afield_control.services.fanout_service import FanoutService
 from afield_control.services.mcp_service import McpService
 from afield_control.services.preview_service import PreviewCleanupWorker, PreviewService
 from afield_control.services.push_service import PushService
+from afield_control.services.session_inventory_service import SessionInventoryService
 from afield_control.services.share_service import ShareService
 from afield_control.services.tunnel_service import TunnelService
 
@@ -165,7 +166,14 @@ def create_app(
         drive_service=drive_service,
     )
     tunnel_service = TunnelService(settings=cfg, repo=repo, redis_store=redis_store, router_pool=pool)
-    fanout_service = FanoutService(settings=cfg, repo=repo, redis_store=redis_store, router_pool=pool)
+    session_inventory_service = SessionInventoryService(repo=repo, redis_store=redis_store)
+    fanout_service = FanoutService(
+        settings=cfg,
+        repo=repo,
+        redis_store=redis_store,
+        router_pool=pool,
+        on_session_digest=session_inventory_service.ingest_digest,
+    )
     vapid_public_key = (
         provider.web_push_public_key if isinstance(provider, PlatformPushProvider) else None
     )
@@ -214,6 +222,7 @@ def create_app(
         tunnel_service=tunnel_service,
         fanout_service=fanout_service,
         push_service=push_service,
+        session_inventory_service=session_inventory_service,
     )
     push_worker = PushRetryWorker(
         redis_store=redis_store,
@@ -373,6 +382,7 @@ def create_app(
     app.state.tunnel_service = tunnel_service
     app.state.fanout_service = fanout_service
     app.state.push_service = push_service
+    app.state.session_inventory_service = session_inventory_service
     app.state.mcp_service = mcp_service
     app.state.preview_service = preview_service
     app.state.admin_service = admin_service
