@@ -11,6 +11,7 @@ from sqlalchemy import (
     PrimaryKeyConstraint,
     Table,
     Text,
+    false,
     text,
 )
 
@@ -482,10 +483,10 @@ afield_session_index = Table(
     Column("agent", Text, nullable=False, server_default=""),
     Column("cwd", Text, nullable=False, server_default=""),
     Column("state", Text, nullable=False, server_default="idle"),
-    Column("unread", Boolean, nullable=False, server_default=text("0")),
-    Column("pinned", Boolean, nullable=False, server_default=text("0")),
-    Column("archived", Boolean, nullable=False, server_default=text("0")),
-    Column("hidden", Boolean, nullable=False, server_default=text("0")),
+    Column("unread", Boolean, nullable=False, server_default=false()),
+    Column("pinned", Boolean, nullable=False, server_default=false()),
+    Column("archived", Boolean, nullable=False, server_default=false()),
+    Column("hidden", Boolean, nullable=False, server_default=false()),
     Column("sort_key", Text),
     Column("source_updated_at", Text, nullable=False, server_default=""),
     Column("observed_at", Text, nullable=False),
