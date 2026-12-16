@@ -140,6 +140,12 @@ struct ChatShellView: View {
                 chatPane.retain(legacyChatSessionIDs(next))
             }
         }
+        // A tap that matches the current selection does not change
+        // `chatSelection`; the explicit counter still brings the target's
+        // page and the Chat tab forward.
+        .onChange(of: appState.notificationNavigationRequest) { _, _ in
+            applyWarmNotificationNavigationRequest()
+        }
         .onChange(of: panes) { _, next in
             recordPanes(next, reason: "change")
             chatPane.retain(liveChatSessionIDs(next))
@@ -567,8 +573,33 @@ struct ChatShellView: View {
         case let .device(id):
             if panes.chatDevice != id || !panes.isListMode {
                 panes.openDevice(id)
+            } else if tabSelection.tab != .chat {
+                panes.requestChat()
             }
         }
+    }
+
+    /// Applies a notification tap while the shell is already mounted. The
+    /// one-shot buffer carries the target; applying it to the panes also
+    /// brings the Chat tab forward when the tap arrived from another tab.
+    private func applyWarmNotificationNavigationRequest() {
+        guard tabShellActive else {
+            appState.discardNotificationLaunchTarget()
+            return
+        }
+        guard panesScope != nil else { return }
+        guard let target = appState.consumeNotificationLaunchTarget() else { return }
+        panes.applyNotificationTarget(target)
+        if tabSelection.tab != .chat { tabSelection.tab = .chat }
+        let targetKind: String
+        switch target {
+        case .session: targetKind = "session"
+        case .device: targetKind = "device"
+        }
+        ClientDiagnosticsLog.shared.record(
+            kind: "notification.launch",
+            detail: ["applied": "1", "target": targetKind, "mode": "warm"],
+            dedupe: false)
     }
 
     /// The local id a server id was just bound from, when that bind is the

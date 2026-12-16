@@ -265,9 +265,18 @@ public actor PushCoordinator {
         // can say so honestly. A real registration id (e.g. injected by a
         // future adapter) still uploads and clears the flag below.
         state.routeUnsupported = route == .jpush && tokenToUpload == nil
-        if state.routeUnsupported {
-            state.registeredToken = nil
-            state.lastError = nil
+        // When the server no longer delivers over APNs (disabled, or JPush
+        // with no client adapter), a previously uploaded token is stale:
+        // delete it before returning so the server does not keep a dead token
+        // (and so a later fallback cannot reuse it by mistake). A failed
+        // DELETE keeps the old token and error in state so the caller can
+        // retry.
+        if state.routeUnsupported || route == .disabled {
+            if state.registeredToken != nil {
+                await unregister(clientID: clientID)
+            } else {
+                state.lastError = nil
+            }
             return state
         }
 

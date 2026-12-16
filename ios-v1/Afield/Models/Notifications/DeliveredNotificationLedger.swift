@@ -2,12 +2,13 @@ import Foundation
 
 /// Reconciliation rules for the delivered-banner ledger (H-04).
 ///
-/// The server derives notification records from the current session
-/// projection, so a record the projection no longer holds has expired (the
-/// 10-minute recent window) or was read on another device (`POST
-/// /sessions/read` advances `lastReadSeq`). A banner this device already
-/// delivered must then leave the Notification Center too; otherwise the
-/// record vanishes while the banner stays forever.
+/// The server derives notification records into a short-lived recent window
+/// (Redis, ~10 min TTL) with no per-session read state: a read on another
+/// device does not remove the record early, so a banner this device delivered
+/// stays in Notification Center until the record ages out of the projection
+/// (or this device consumes it as visible / the user dismisses it). Once the
+/// projection no longer holds a delivered record, the banner must leave too;
+/// otherwise the record vanishes while the banner stays forever.
 ///
 /// `delivered` is the persisted ledger (`afield.notification.deliveredIds`);
 /// `projection` is one authoritative `notifications` list from a dashboard

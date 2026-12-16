@@ -279,22 +279,26 @@ sequenceDiagram
 **当前实现（M1）**：
 1. **服务端通知投影（本地通知的真实来源）**：
    - 设备通过 MeshCall `afield.v1.Control/notify_push` 上报事件，`PushService.notify_from_device` 在去重之后写入 Redis 最近通知投影（`afield:v1:push:recent:<user_id>`）：约 10 分钟 TTL、最多 50 条、最新在前。**即使没有远端推送 token、没有 Live Activity、且 `ios_route == "disabled"` 也会写入**，因此本地兜底不依赖 APNs 凭据。
-   - 新增已鉴权路由 `GET /push/notifications?wait=<0..25>&known=<逗号分隔 id>`，响应 `{ "notifications": [<最新在前>], "server_time": "<iso>" }`，字段为 snake_case（`id` / `type` / `device_id` / `encrypted` / `session_id` / `agent_id` / `title` / `preview` / `summary` / `deep_link` / `created_at`）。
-   - 长轮询语义：投影中存在任何不在 `known` 中的 id 时立即返回完整投影；否则最多挂起 `wait` 秒（钳制 0..25，约每 0.45 s 重读 Redis），出现新记录立即返回；超时仍返回当前完整投影。`known` 忽略空项并最多取 128 个；鉴权走 `current_user`，每用户只能看到自己的记录。
+   - 新增已鉴权路由 `GET /push/notifications?wait=<0..25>&known=<逗号分隔 id>`，响应 `{ "notifications": [<最新在前>], "server_time": "<iso>" }`，字段为 snake_case（`id` / `type` / `device_id` / `encrypted` / `session_id` / `agent_id` / `title` / `preview` / `summary` / `created_at`）。
+   - 长轮询语义：投影中存在任何不在 `known` 中的 id 时立即返回完整投影；否则最多挂起 `wait` 秒（钳制 0..25，约每 0.45 s 重读 Redis；每轮检查客户端断开谓词，断开即提前结束挂起），出现新记录立即返回；超时仍返回当前完整投影。`known` 忽略空项并最多取 128 个；鉴权走 `current_user`，每用户只能看到自己的记录。
    - 隐私不变量：加密设备的投影记录完全无内容——固定标题 `Afield`、固定通用提示文案、无 `session_id` / `agent_id` / 设备文本；记录只在 Redis 短暂存在，不入库。普通设备记录与远端推送使用同一事件字段。
 2. **iOS 远端推送（APNs 直连）**：
    - `ios-v1/Afield/Notifications/PushRegistrationController.swift` 持有 `PushCoordinator(registrar: AuthSessionPushRegistrar(auth:), fallbackRoute: .apns)`；APNs device token 转小写 hex 持久化到 UserDefaults（不落日志），重启或 token 变化后重新同步。
    - 生命周期：登录/恢复会话成功与回到前台时，若通知开关开启则调用 `syncRegistration(clientID:)`；设置页开关切换时同步注册/注销；退出登录在 `AuthSession.signOut()` 之前调用 `DELETE /push/token?client_id=<id>`；账号变化 / `authCleared` 重置本地推送状态。
-   - 动态路由（读 `GET /push/config`）：`ios_route == "apns"` → 上报 APNs hex token；`ios_route == "disabled"` → 不上报；**`ios_route == "jpush"` → 本轮未接入 JPush iOS SDK/adapter，不上报也不伪造 token**，`PushSyncState.routeUnsupported` 置位，设置页显示「JPush not supported in this build」，诊断写入 `push.unsupported`（`push.route` / `push.registered` / `push.error` 同样记录，均不含 token）。服务端 JPush 基础设施保留（Android 等仍可用）。
-   - `AppDelegate` 实现 `didRegisterForRemoteNotificationsWithDeviceToken`、`didFailToRegisterForRemoteNotificationsWithError`、`didReceiveRemoteNotification:fetchCompletionHandler:`（记录诊断并立即完成回调，不记录 token 与内容）；`NotificationService` 在授权通过/回到前台时触发 `registerForRemoteNotifications()`。
-   - `Info.plist` 的 `UIBackgroundModes` 增加 `remote-notification`；新增 `ios-v1/Afield.entitlements`（`aps-environment = development`，分发/App Store 签名 profile 会覆盖为 production）并由 App target 的 iOS 配置引用（macOS 仍用 `MacCatalyst.entitlements`）。
+   - 动态路由（读 `GET /push/config`）：`ios_route == "apns"` → 上报 APNs hex token；`ios_route == "disabled"` 或 `ios_route == "jpush"`（本轮未接入 JPush iOS SDK/adapter，不上报也不伪造 token，`PushSyncState.routeUnsupported` 置位，设置页显示「JPush not supported in this build」）→ 若内存中仍有已上报的旧 token，先 `DELETE /push/token` 清除陈旧 token 再返回；删除失败保留错误并在后续同步重试。诊断写入 `push.unsupported`（`push.route` / `push.registered` / `push.error` 同样记录，均不含 token）。服务端 JPush 基础设施保留（Android 等仍可用）。
+   - 注销/重试：设置关闭、前台复检或退出登录都会把待注销意图持久化到 UserDefaults（仅成功的 `DELETE` 或成功的 `PUT` 重新注册后清除），离线/失败/退出登录未成功的 `DELETE` 会在下一次前台或已登录同步时重试；同步与注销共用一条串行操作链，避免快速 off→on 切换时在途 `DELETE` 落在新 `PUT` 之后；注销完成后若通知仍开启会自动补跑一次同步。
+   - `AppDelegate` 实现 `didRegisterForRemoteNotificationsWithDeviceToken`、`didFailToRegisterForRemoteNotificationsWithError`、`didReceiveRemoteNotification:fetchCompletionHandler:`（记录诊断并立即完成回调，不记录 token 与内容；相同 token 重复回调不重复写日志/触发同步）；`NotificationService` 在授权通过/回到前台时触发 `registerForRemoteNotifications()`。
+   - `Info.plist` 的 `UIBackgroundModes` 增加 `remote-notification`；新增 `ios-v1/Afield.entitlements`（`aps-environment = development`，分发/App Store 签名 profile 会覆盖为 production）并由 App target 的 iOS 配置引用；`MacCatalyst.entitlements` 同样声明 `aps-environment = development`（Catalyst 沿用同一 APNs 注册路径，分发 profile 覆盖为 production）。`preflight-release.sh` 校验 `aps-environment` 与 `remote-notification` 是否存在。
 3. **本地后台兜底与展示**：
    - App 后台长轮询改走 v1 `GET /push/notifications`（`V2NotificationAPI` 基于 `AuthSession.pushNotifications`，401 自动刷新重试；已移除不存在的 `/api/v2/dashboard/notifications`）；前台做 catch-up；失败按指数退避（1 s 起、上限 30 s），正常 hold 行为不变。
+   - **远端优先、本地兜底（防重复通知）**：`PushRegistrationController` 在每次 `apply` / `resetLocalState` / 退出登录 / 路由变化时把注册状态同步给 `NotificationService`；当 APNs 远端推送可用（`route == "apns"` 且已注册 token 且通知授权通过，`remotePushActive`）时，本地投影路径**不再排本地横幅**（前台由远端 `willPresent` 规则处理），但仍记录 known owner、消费可见会话记录、将其余记录标记为已 post，使后续降级兜底不会重复投递同一事件；仅当远端不可用（disabled / JPush 不支持 / 未注册 token / 未授权）时由本地投影发横幅。
    - `NotificationService` 保留按 id 去重、已送达账本与撤回语义，并扩展 `V2DashboardNotification` 解码兼容 snake_case 与旧 camelCase 字段（`deviceId` / `encrypted` / 可选 `sessionId`，加密记录剥离 session）。仅 session 记录参与「当前可见会话消费」；设备/加密记录发布通用可读横幅，`userInfo` 携带 `sessionId` / `deviceId` / `encrypted`，thread id 为 session 或 device。
+   - 后台进入时 `NotificationService` 记录切换时刻与仍在屏幕上的会话；后台处理投影时，该会话在切换时刻（+1 s 时钟偏差）之前创建的记录直接消费而不补横幅，切换之后的新动态仍正常提醒。
    - 前台 `willPresent`：当前可见会话永不横幅；其他会话、加密设备与设备记录仅在「前台通知」开启时展示。后台展示由系统决定。
+   - **已知限制**：v1 投影没有服务端已读状态（只是约 10 分钟的最近窗口），跨设备已读不会提前撤回本机已展示的横幅；横幅会在记录老化出投影（约 10 分钟 TTL）、本机消费该会话或用户手动清除时移除。
 4. **点击通知深链路由**：
    - `PushNotificationDestination.parse` 同时解析 APNs `afield.*` 与 JPush `afield_*` 结构，加密设备强制剥离 `session_id`；`route` 决策：普通设备且有非空 session → 会话；加密设备或缺 session → 设备页。
-   - `NotificationService.didReceive` 同时处理远端 payload 与本地 `userInfo`：会话 → `openSessionNotification`，设备/加密 → `openDeviceNotification`；`AppState` 对两者做冷启动缓冲（`notificationTarget` + `NotificationLaunchBuffer`），`ChatShellView.loadPanes` 与 `syncPanesFromSelection` 分别应用会话与设备目标（设备目标调用 `panes.openDevice`）。
+   - `NotificationService.didReceive` 同时处理远端 payload 与本地 `userInfo`：会话 → `openSessionNotification`，设备/加密 → `openDeviceNotification`；`AppState` 对两者做冷启动缓冲（`notificationTarget` + `NotificationLaunchBuffer`），`ChatShellView.loadPanes` 与 `syncPanesFromSelection` 分别应用会话与设备目标（设备目标调用 `panes.openDevice`）。热启动时 `AppState` 额外递增 `notificationNavigationRequest`，`ChatShellView` 据此应用一次 tap 缓冲并切回 Chat tab，因此即使 `chatSelection` 已是同一设备（或当前在别的 tab）也能可靠打开设备/加密通知目标；设备分支同样在目标已选中但不在 Chat tab 时调用 `requestChat()`。
    - 加密设备通知严格无正文，点击进入设备页后由本地加密隧道拉取真实快照与待审批交互。
 
 **明确未做（本轮范围外）**：
@@ -313,7 +317,7 @@ sequenceDiagram
 
 ### 5.6 生命周期、离线缓存与 `WKWebView` 韧性
 
-1. **前后台切换**：退后台给予 10 秒短缓冲后主动取消活跃的 `watch` / `attach` 流以省电（**绝不发送 `interrupt`**，远端 Agent 继续执行）；进入后台时开启通知长轮询/保活，回到前台监听 `scenePhase` 与 `NWPathMonitor`，自动重连控制面与隧道并重订当前视图（AAP 首帧即完整快照，天然无丢帧对齐），同时刷新通知授权并在通知开启时重新同步远端推送注册。
+1. **前后台切换**：退后台给予 10 秒短缓冲后主动取消活跃的 `watch` / `attach` 流以省电（**绝不发送 `interrupt`**，远端 Agent 继续执行）；进入后台时记录切换时刻与屏幕上会话并开启通知长轮询/保活，回到前台监听 `scenePhase` 与 `NWPathMonitor`，自动重连控制面与隧道并重订当前视图（AAP 首帧即完整快照，天然无丢帧对齐），同时刷新通知授权并在通知开启时重新同步远端推送注册（通知关闭时按需补注销）。注意通知投影没有服务端已读状态：跨设备已读不会提前撤回本机已展示横幅，详见 §5.4 已知限制。
 2. **离线只读缓存（`LocalCache`）**：
    - 磁盘原子写入 + `NSFileProtectionCompleteUntilFirstUserAuthentication` + `isExcludedFromBackup = true`；
    - 缓存设备列表、每台设备的项目与会话摘要列表、以及最近打开的 N 个会话的原始 AAP 快照（带容量上限与设置页一键清空）；

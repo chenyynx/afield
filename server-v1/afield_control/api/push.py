@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
 from afield_control.api.deps import current_user, get_push_service
 from afield_control.core.models import (
@@ -41,6 +41,7 @@ async def get_push_config(
 
 @router.get("/notifications", response_model=PushNotificationsResponse, response_model_exclude_none=True)
 async def get_push_notifications(
+    request: Request,
     user: Annotated[UserView, Depends(current_user)],
     push: Annotated[PushService, Depends(get_push_service)],
     wait: int = Query(default=0, description="Long-poll hold in seconds, clamped to 0..25."),
@@ -58,7 +59,12 @@ async def get_push_notifications(
     Encrypted-device records are content-free and never carry session/agent
     identifiers or device text.
     """
-    return await push.recent_notifications(user_id=user.id, wait_seconds=wait, known_raw=known)
+    return await push.recent_notifications(
+        user_id=user.id,
+        wait_seconds=wait,
+        known_raw=known,
+        is_disconnected=request.is_disconnected,
+    )
 
 
 @router.get("/vapid-public-key", response_model=WebPushVapidKeyResponse)

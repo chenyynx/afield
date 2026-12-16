@@ -263,3 +263,43 @@ async def test_projection_is_bounded_newest_first(app, http_client) -> None:
     assert len(notifications) == 50
     assert [item["title"] for item in notifications[:3]] == ["event-54", "event-53", "event-52"]
     assert notifications[-1]["title"] == "event-5"
+
+
+async def test_long_poll_stops_early_when_client_disconnects(app, monkeypatch) -> None:
+    import afield_control.services.push_service as push_service_module
+
+    monkeypatch.setattr(push_service_module, "PUSH_NOTIFICATIONS_MAX_WAIT_SECONDS", 5)
+    monkeypatch.setattr(push_service_module, "PUSH_NOTIFICATIONS_POLL_INTERVAL_SECONDS", 0.02)
+    calls = 0
+
+    async def disconnected() -> bool:
+        nonlocal calls
+        calls += 1
+        return calls >= 2
+
+    started = time.monotonic()
+    response = await app.state.push_service.recent_notifications(
+        user_id="disconnect-user",
+        wait_seconds=5,
+        known_raw="",
+        is_disconnected=disconnected,
+    )
+    elapsed = time.monotonic() - started
+    assert response.notifications == []
+    assert calls == 2
+    assert elapsed < 1.0
+
+
+async def test_http_notifications_route_passes_disconnect_predicate(app, http_client, monkeypatch) -> None:
+    _, hdr = await _register_user(http_client, "push-disconnect-http@example.test")
+    captured: dict[str, object] = {}
+    original = app.state.push_service.recent_notifications
+
+    async def spy(*args, **kwargs):
+        captured["is_disconnected"] = kwargs.get("is_disconnected")
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(app.state.push_service, "recent_notifications", spy)
+    response = await http_client.get("/push/notifications", params={"wait": 0}, headers=hdr)
+    assert response.status_code == 200
+    assert callable(captured.get("is_disconnected"))

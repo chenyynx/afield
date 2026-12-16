@@ -57,6 +57,16 @@ for f in "${plist_files[@]}"; do
 done
 pass "All ${#plist_files[@]} plist / entitlements / PrivacyInfo.xcprivacy files valid"
 
+# 3b. Required push entitlement and background mode (APNs direct + background handling)
+aps_env="$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$here/Afield.entitlements" 2>/dev/null || true)"
+if [[ -z "$aps_env" ]]; then
+  fail "Afield.entitlements is missing aps-environment (expected development; distribution profiles set production)"
+fi
+if ! /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$here/Info.plist" 2>/dev/null | grep -q "remote-notification"; then
+  fail "Info.plist UIBackgroundModes is missing remote-notification"
+fi
+pass "Push configuration present: aps-environment=$aps_env, UIBackgroundModes includes remote-notification"
+
 # 4. Version alignment across the single Afield app target
 marketing_versions="$(grep -E 'MARKETING_VERSION = ' "$pbxproj" | sed -E 's/.*= ([^;]+);/\1/' | sort -u)"
 build_numbers="$(grep -E 'CURRENT_PROJECT_VERSION = ' "$pbxproj" | sed -E 's/.*= ([^;]+);/\1/' | sort -u)"

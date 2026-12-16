@@ -140,6 +140,11 @@ final class AppState {
     /// to keep `chatSelection`, but the shell's pane snapshot (the tab shell's
     /// truth) must still see the tap when its first load runs (H-01).
     @ObservationIgnored private var notificationLaunch = NotificationLaunchBuffer()
+    /// Bumped on every notification tap so the shell can apply a warm tap even
+    /// when `chatSelection` already equals the target (tapping the selected
+    /// device/session while another tab is on screen leaves the selection
+    /// unchanged, so its `.onChange` never fires).
+    private(set) var notificationNavigationRequest = 0
     @ObservationIgnored private var visibleSessionID: V2SessionID?
     /// The session the reader is on, independent of scene phase. The background
     /// keep-alive uses it so a session open in the Devices tab stays on the
@@ -284,6 +289,7 @@ final class AppState {
     }
 
     private func openNotificationTarget(_ target: NotificationLaunchTarget) {
+        notificationNavigationRequest &+= 1
         let beforeRestore = route != .signedIn
         if beforeRestore {
             notificationTarget = (target, Date())
@@ -1242,6 +1248,9 @@ final class AppState {
     /// and closes its router/tunnel connections.
     func signOutAndDeleteCredentials(showSignedOutRoute: Bool = true) throws {
         try? legacyKeychain.delete(account: legacyTokenAccount)
+        // Persist the unregister intent before clearing state so a failed or
+        // interrupted DELETE still retries on the next signed-in sync.
+        pushRegistration.noteSignOutUnregisterIntent()
         clearAuthenticatedState(showSignedOutRoute: showSignedOutRoute)
         let runtime = v1Runtime
         let registration = pushRegistration
@@ -1487,6 +1496,13 @@ final class AppState {
     func sessionModel(id: V2SessionID) -> V2SessionModel? { sessionRepository?.session(id: id) }
 
     func setAppInBackground(_ background: Bool) {
+        if background {
+            // Capture the session still on screen before any scene-visibility
+            // callback clears it; records created while it was visible must
+            // not be re-bannered when the app backgrounds.
+            NotificationService.shared.appDidEnterBackground(
+                visibleSessionId: visibleSessionID ?? watchedSessionID)
+        }
         isInBackground = background
         NotificationService.shared.appInForeground = !background
         if !background {

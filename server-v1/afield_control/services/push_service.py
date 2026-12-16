@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import secrets
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from afield_control.core.errors import ForbiddenError, NotFoundError, ValidationError
@@ -415,6 +416,7 @@ class PushService:
         user_id: str,
         wait_seconds: int = 0,
         known_raw: str | None = None,
+        is_disconnected: Callable[[], Awaitable[bool]] | None = None,
     ) -> PushNotificationsResponse:
         """Return the newest-first recent notification projection, optionally long-polling.
 
@@ -422,6 +424,9 @@ class PushService:
         immediate. Otherwise the call holds up to ``wait_seconds`` (clamped to
         0..25), re-reading Redis every ~0.45 s and returning early as soon as a
         new record appears; on timeout it returns the full current projection.
+        ``is_disconnected`` is an optional async predicate (the HTTP route
+        passes FastAPI's ``Request.is_disconnected``) checked around each poll
+        so an abandoned client does not keep the hold alive.
         """
         hold = max(0, min(int(wait_seconds), PUSH_NOTIFICATIONS_MAX_WAIT_SECONDS))
         known = parse_known_notification_ids(known_raw)
@@ -429,10 +434,14 @@ class PushService:
         if hold > 0 and not _has_unseen_notification(notifications, known):
             deadline = time.monotonic() + hold
             while True:
+                if is_disconnected is not None and await is_disconnected():
+                    break
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     break
                 await asyncio.sleep(min(PUSH_NOTIFICATIONS_POLL_INTERVAL_SECONDS, remaining))
+                if is_disconnected is not None and await is_disconnected():
+                    break
                 notifications = await self._redis.list_recent_push_notifications(user_id=user_id)
                 if _has_unseen_notification(notifications, known):
                     break

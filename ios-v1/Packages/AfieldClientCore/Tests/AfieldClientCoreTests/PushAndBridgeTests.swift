@@ -55,12 +55,14 @@ private actor FakePushRegistrar: PushTokenRegistrar {
     #expect(state2.registeredToken == "jpush_reg_ios_999")
     #expect(await registrar.uploadedTokens.count == 2)
 
-    // Server with push disabled -> clears registered token and marks both push and Live Activity push disabled.
+    // Server with push disabled -> clears registered token (deleting the stale JPush token)
+    // and marks both push and Live Activity push disabled.
     await registrar.setConfig(.success(PushConfigResponse(iosRoute: .disabled, apnsLiveActivityEnabled: false)))
     let stateDisabled = await coordinator.syncRegistration(clientID: "cli_ios_1")
     #expect(stateDisabled.activeRoute == .disabled)
     #expect(stateDisabled.liveActivityPushEnabled == false)
     #expect(stateDisabled.registeredToken == nil)
+    #expect(await registrar.deletedClientIDs == ["cli_ios_1"])
 
     // Older server returning 404 falls back to injected fallbackRoute (.apns here).
     await registrar.setConfig(.failure(ControlHTTPError.notFound("")))
@@ -68,11 +70,39 @@ private actor FakePushRegistrar: PushTokenRegistrar {
     #expect(state3.activeRoute == .apns)
     #expect(state3.liveActivityPushEnabled == true)
     #expect(state3.registeredToken == "deadbeef")
+    #expect(await registrar.uploadedTokens.count == 3)
 
     // Disabling push deletes token on server.
     let state4 = await coordinator.syncRegistration(clientID: "cli_ios_1", enabledByUser: false)
     #expect(state4.registeredToken == nil)
-    #expect(await registrar.deletedClientIDs == ["cli_ios_1"])
+    #expect(await registrar.deletedClientIDs == ["cli_ios_1", "cli_ios_1"])
+}
+
+@Test func pushCoordinatorDeletesStaleTokenWhenRouteLeavesAPNs() async {
+    let registrar = FakePushRegistrar(config: .success(PushConfigResponse(iosRoute: .apns)))
+    let coordinator = PushCoordinator(registrar: registrar, fallbackRoute: .apns, deviceLabel: "iOS")
+    await coordinator.setAPNsDeviceToken(Data([0xDE, 0xAD, 0xBE, 0xEF]))
+    let registered = await coordinator.syncRegistration(clientID: "cli_switch")
+    #expect(registered.registeredToken == "deadbeef")
+    #expect(await registrar.deletedClientIDs.isEmpty)
+
+    // APNs -> JPush unsupported deletes the previously uploaded APNs token.
+    await registrar.setConfig(.success(PushConfigResponse(iosRoute: .jpush)))
+    let unsupported = await coordinator.syncRegistration(clientID: "cli_switch")
+    #expect(unsupported.activeRoute == .jpush)
+    #expect(unsupported.routeUnsupported == true)
+    #expect(unsupported.registeredToken == nil)
+    #expect(await registrar.deletedClientIDs == ["cli_switch"])
+
+    // Re-register APNs, then APNs -> disabled deletes the token too.
+    await registrar.setConfig(.success(PushConfigResponse(iosRoute: .apns)))
+    let reRegistered = await coordinator.syncRegistration(clientID: "cli_switch")
+    #expect(reRegistered.registeredToken == "deadbeef")
+    await registrar.setConfig(.success(PushConfigResponse(iosRoute: .disabled)))
+    let disabled = await coordinator.syncRegistration(clientID: "cli_switch")
+    #expect(disabled.activeRoute == .disabled)
+    #expect(disabled.registeredToken == nil)
+    #expect(await registrar.deletedClientIDs == ["cli_switch", "cli_switch"])
 }
 
 @Test func pushCoordinatorReportsUnsupportedJPushRouteWithoutFakingToken() async {
