@@ -113,11 +113,12 @@ final class V2ClientServices {
             dashboardRepo.aapMappingContext(sessionID: sessionID)
         }
         aapSession = aapSessionService
-        var dashboardService = baseDashboard
-        dashboardService.aap = aapSessionService
-        dashboardService.v1 = dashboardV1
-        dashboardService.sessionLookup = { [dashboardRepo] id in dashboardRepo.sessionMeta(id: id) }
-        dashboard = dashboardService
+        // `baseDashboard` is the instance the repository already holds: wire it
+        // in place so `V2DashboardRepository.refresh()` reaches the v1 store.
+        baseDashboard.aap = aapSessionService
+        baseDashboard.v1 = dashboardV1
+        baseDashboard.sessionLookup = { [dashboardRepo] id in dashboardRepo.sessionMeta(id: id) }
+        dashboard = baseDashboard
         sessionReads = V2SessionReadCoordinator { [dashboardRepo, dashboardV1] id in
             guard let meta = dashboardRepo.sessionMeta(id: id) else {
                 throw V2ClientFailure(kind: .unavailable, message: String(localized: "无法确定会话所在设备。"))

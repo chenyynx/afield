@@ -435,7 +435,14 @@ final class V2DashboardRepository {
     func applyConnectors(_ values: [V2Connector]) {
         guard isValid else { return }
         let connectorsChanged = connectors != values
-        if connectorsChanged { generation += 1; connectors = values }
+        if connectorsChanged {
+            generation += 1; connectors = values
+            // The device status the views and the session context read.
+            ClientDiagnosticsLog.shared.record(
+                kind: "dashboard.v1.connectors",
+                detail: ["devices": values.map { "\($0.id.prefix(8)):\($0.status.rawValue)" }.joined(separator: ",")],
+                dedupe: false)
+        }
         var statusUpdated: [V2SessionMeta] = []
         let statusByID = Dictionary(uniqueKeysWithValues: values.map { ($0.id, $0.status) })
         for index in sessions.indices {

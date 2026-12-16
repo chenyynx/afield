@@ -10,7 +10,15 @@ struct V2DashboardData: Hashable {
     let authoritativeProjectDeviceIDs: Set<String>
 }
 
-struct V2DashboardService {
+/// A reference type on purpose: the repository and the app hold the same
+/// service, and the v1 store, AAP bridge and session lookup are wired onto it
+/// after construction. As a struct those three assignments landed on a copy
+/// the repository never saw, so every `V2DashboardRepository.refresh()` took
+/// the "no v1 store" branch — an empty session list that claimed authority
+/// for every connector — and cleared the dashboard on launch and on every
+/// pull-to-refresh (b15 log: `dashboard.sessions.cleared {held:218,
+/// incoming:0}` with no v1 read in the log at all).
+final class V2DashboardService {
     let deviceDirectory: ControlDeviceDirectory
     let accountID: String
     let projectAPI: V2ProjectAPI
@@ -23,6 +31,20 @@ struct V2DashboardService {
     /// Resolves the current dashboard row for a session so v1 mutation
     /// responses can be patched onto the full v2 metadata shape.
     var sessionLookup: ((V2SessionID) -> V2SessionMeta?)? = nil
+
+    init(
+        deviceDirectory: ControlDeviceDirectory,
+        accountID: String,
+        projectAPI: V2ProjectAPI,
+        sessionAPI: any V2SessionAPIProtocol,
+        realtimeAPI: any V2RealtimeAPIProtocol
+    ) {
+        self.deviceDirectory = deviceDirectory
+        self.accountID = accountID
+        self.projectAPI = projectAPI
+        self.sessionAPI = sessionAPI
+        self.realtimeAPI = realtimeAPI
+    }
 
     /// Reads the durable dashboard resources. v1 Control devices come from the
     /// shared `ControlDeviceDirectory`; sessions and projects come from each

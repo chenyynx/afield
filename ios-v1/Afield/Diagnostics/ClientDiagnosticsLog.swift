@@ -138,7 +138,7 @@ nonisolated final class ClientDiagnosticsLog: @unchecked Sendable {
         "push.route", "push.registered", "push.unsupported", "push.token", "push.jpush",
         "dashboard.v1.fetch", "dashboard.v1.fetch_error", "dashboard.v1.empty_read",
         "dashboard.v1.revalidate", "dashboard.v1.watch", "dashboard.v1.devices_empty",
-        "dashboard.v1.empty_publish",
+        "dashboard.v1.empty_publish", "dashboard.v1.connectors",
         "dashboard.sessions.held_dropped",
         "notification.remote", "notification.remote_active",
         "keepalive.level", "keepalive.audio.start", "keepalive.audio.stop",
