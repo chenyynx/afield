@@ -365,12 +365,30 @@ public struct SessionMerger: Sendable {
         slices[deviceID] = slice
     }
 
+    /// Seeds one device's slice from the client's offline cache, mirroring
+    /// web-v3 `createSessionMergeState`: cached rows start as offline + stale
+    /// until a live read replaces the slice (Rule 1) or keeps it as stale
+    /// (Rule 3). A device that already has a slice is left untouched.
+    public mutating func seed(deviceID: String, sessions: [MergedSessionItem]) {
+        if slices[deviceID] == nil {
+            slices[deviceID] = DeviceSessionSlice(sessions: sessions)
+        }
+        if deviceStates[deviceID] == nil {
+            deviceStates[deviceID] = DeviceSliceStatus(status: "offline", stale: true)
+        }
+    }
+
     /// Drops all cached state for a removed device.
     public mutating func removeDevice(_ deviceID: String) {
         slices.removeValue(forKey: deviceID)
         deviceStates.removeValue(forKey: deviceID)
         liveTunnelDevices.remove(deviceID)
         titlePreviews.removeValue(forKey: deviceID)
+    }
+
+    /// Drops all cached state for the given removed devices.
+    public mutating func removeDevices(_ deviceIDs: Set<String>) {
+        for id in deviceIDs { removeDevice(id) }
     }
 
     /// Drops cached state for any device no longer present in `validIDs` (1:1 with Web `retainDeviceSessions`).

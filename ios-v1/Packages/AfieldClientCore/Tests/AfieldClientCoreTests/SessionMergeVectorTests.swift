@@ -355,3 +355,62 @@ private func repoRootURL() -> URL {
     #expect(raceMerger.mergedSessions().first?.title == "正式标题")
     #expect(raceMerger.slices["dev-1"]?.sessions.first?.title == "正式标题")
 }
+
+@Test func seedStartsOfflineAndStaleAndALiveReadReplacesOrKeepsIt() {
+    var merger = SessionMerger()
+    let cached = MergedSessionItem(
+        id: "claude:cached",
+        title: "Cached row",
+        agent: "claude",
+        deviceID: "dev-1",
+        cwd: "/work",
+        state: "idle",
+        updatedAt: "2026-12-16T09:00:00Z"
+    )
+    merger.seed(deviceID: "dev-1", sessions: [cached])
+    #expect(merger.slices["dev-1"]?.sessions.map(\.id) == ["claude:cached"])
+    #expect(merger.deviceStates["dev-1"]?.status == "offline")
+    #expect(merger.deviceStates["dev-1"]?.stale == true)
+
+    // A non-ok result keeps the seeded slice as stale (Rule 3).
+    merger.apply(SessionMergeEvent(source: .controlPlane, deviceID: "dev-1", status: "timeout"))
+    #expect(merger.slices["dev-1"]?.sessions.map(\.id) == ["claude:cached"])
+    #expect(merger.deviceStates["dev-1"]?.status == "timeout")
+    #expect(merger.deviceStates["dev-1"]?.stale == true)
+
+    // An ok result replaces the whole slice (Rule 1).
+    let live = MergedSessionItem(
+        id: "claude:live",
+        title: "Live row",
+        agent: "claude",
+        deviceID: "dev-1",
+        cwd: "/work",
+        state: "running",
+        updatedAt: "2026-12-16T10:00:00Z"
+    )
+    merger.apply(SessionMergeEvent(
+        source: .controlPlane,
+        deviceID: "dev-1",
+        status: "ok",
+        value: DeviceSessionSlice(projects: ["/work"], sessions: [live])
+    ))
+    #expect(merger.slices["dev-1"]?.sessions.map(\.id) == ["claude:live"])
+    #expect(merger.deviceStates["dev-1"]?.status == "ok")
+    #expect(merger.deviceStates["dev-1"]?.stale == false)
+
+    // Seeding again never overrides an existing slice.
+    merger.seed(deviceID: "dev-1", sessions: [cached])
+    #expect(merger.slices["dev-1"]?.sessions.map(\.id) == ["claude:live"])
+}
+
+@Test func removeDevicesDropsOnlyTheNamedSlices() {
+    var merger = SessionMerger()
+    let a = MergedSessionItem(id: "claude:a", title: "A", agent: "claude", deviceID: "dev-1", cwd: "/a", state: "idle", updatedAt: "2026-12-16T09:00:00Z")
+    let b = MergedSessionItem(id: "claude:b", title: "B", agent: "claude", deviceID: "dev-2", cwd: "/b", state: "idle", updatedAt: "2026-12-16T09:00:00Z")
+    merger.seed(deviceID: "dev-1", sessions: [a])
+    merger.seed(deviceID: "dev-2", sessions: [b])
+    merger.removeDevices(["dev-1"])
+    #expect(merger.slices["dev-1"] == nil)
+    #expect(merger.deviceStates["dev-1"] == nil)
+    #expect(merger.slices["dev-2"]?.sessions.map(\.id) == ["claude:b"])
+}

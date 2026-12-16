@@ -835,10 +835,9 @@ final class AppState {
             for await snapshot in stream {
                 guard !Task.isCancelled, self.dashboardV1UpdatesToken == v1Token else { return }
                 services.dashboardRepository.applyLive(
+                    connectors: snapshot.connectors,
                     projects: snapshot.projects,
-                    sessions: snapshot.sessions,
-                    authoritativeSessionDeviceIDs: snapshot.authoritativeSessionDeviceIDs,
-                    authoritativeProjectDeviceIDs: snapshot.authoritativeProjectDeviceIDs
+                    sessions: snapshot.sessions
                 )
             }
             if self.dashboardV1UpdatesToken == v1Token {

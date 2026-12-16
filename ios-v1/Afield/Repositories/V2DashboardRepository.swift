@@ -106,20 +106,9 @@ final class V2DashboardRepository {
         do {
             let data = try await service.load(cachedProjects: projects, cachedSessions: sessions)
             guard isValid, revision == generation, !Task.isCancelled else { return }
-            let validConnectorIDs = Set(data.connectors.map(\.id))
-            apply(
-                connectors: data.connectors,
-                projects: keepingHeldProjects(
-                    data.projects,
-                    authoritative: data.authoritativeProjectDeviceIDs,
-                    validConnectorIDs: validConnectorIDs
-                ),
-                sessions: keepingHeldSessions(
-                    data.sessions,
-                    authoritative: data.authoritativeSessionDeviceIDs,
-                    validConnectorIDs: validConnectorIDs
-                )
-            )
+            // The v1 store's projection is the complete dashboard state (v3
+            // per-device merge state); apply it as-is.
+            apply(connectors: data.connectors, projects: data.projects, sessions: data.sessions)
         } catch {
             if isValid, revision == generation, !Task.isCancelled { self.error = error.localizedDescription }
         }
@@ -149,84 +138,20 @@ final class V2DashboardRepository {
         if error != nil { error = nil }
     }
 
-    /// Applies a live v1 dashboard snapshot without re-reading the device
-    /// directory. Keeps the same merge/read-coordinator/library ingest path as
-    /// a pull-to-refresh. Rows for devices the v1 store has no loaded data
-    /// for yet are preserved: an early empty snapshot must not clear the
-    /// restored/held list.
+    /// Applies a live v1 dashboard projection without re-reading the device
+    /// directory. The projection is the v1 store's per-device merge state
+    /// (v3 model), so it is applied as-is.
     func applyLive(
+        connectors incomingConnectors: [V2Connector],
         projects incomingProjects: [V2Project],
-        sessions incomingSessions: [V2SessionMeta],
-        authoritativeSessionDeviceIDs: Set<String>,
-        authoritativeProjectDeviceIDs: Set<String>
+        sessions incomingSessions: [V2SessionMeta]
     ) {
         guard isValid else { return }
-        let validConnectorIDs = Set(connectors.map(\.id))
         apply(
-            connectors: connectors,
-            projects: keepingHeldProjects(
-                incomingProjects,
-                authoritative: authoritativeProjectDeviceIDs,
-                validConnectorIDs: validConnectorIDs
-            ),
-            sessions: keepingHeldSessions(
-                incomingSessions,
-                authoritative: authoritativeSessionDeviceIDs,
-                validConnectorIDs: validConnectorIDs
-            )
+            connectors: incomingConnectors,
+            projects: incomingProjects,
+            sessions: incomingSessions
         )
-    }
-
-    private func keepingHeldSessions(
-        _ incoming: [V2SessionMeta],
-        authoritative: Set<String>,
-        validConnectorIDs: Set<String>
-    ) -> [V2SessionMeta] {
-        let incomingIDs = Set(incoming.map(\.id))
-        // An empty connector list is a directory state, not proof that every
-        // device is gone (removals arrive through `removeConnector`): with
-        // nothing valid every held row would be dropped at once.
-        let valid = validConnectorIDs.isEmpty ? Set(sessions.map(\.connectorId)) : validConnectorIDs
-        // Rows whose connector is not in the current list are cleanup for a
-        // device that left while the app was closed — but only a snapshot that
-        // carries rows proves the directory and the read are live. An empty
-        // snapshot proves nothing, so it must not drop them (b11: 218 rows
-        // cleared by an empty snapshot with one connector in the list).
-        let dropUnknownConnectors = !incoming.isEmpty
-        let kept = sessions.filter {
-            (valid.contains($0.connectorId) || !dropUnknownConnectors)
-                && !authoritative.contains($0.connectorId)
-                && !incomingIDs.contains($0.id)
-        }
-        if kept.isEmpty, !sessions.isEmpty, incoming.isEmpty {
-            // The list is about to be emptied: say on what grounds, so the next
-            // log names the path instead of only the symptom (b11: 218 rows
-            // cleared with no read of the v1 service in the log at all).
-            ClientDiagnosticsLog.shared.record(
-                kind: "dashboard.sessions.held_dropped",
-                detail: [
-                    "held": String(sessions.count),
-                    "authoritative": authoritative.sorted().joined(separator: ","),
-                    "valid": validConnectorIDs.sorted().joined(separator: ","),
-                    "heldConnectors": Set(sessions.map(\.connectorId)).sorted().joined(separator: ","),
-                ],
-                dedupe: false)
-        }
-        return kept.isEmpty ? incoming : incoming + kept
-    }
-
-    private func keepingHeldProjects(
-        _ incoming: [V2Project],
-        authoritative: Set<String>,
-        validConnectorIDs: Set<String>
-    ) -> [V2Project] {
-        let incomingIDs = Set(incoming.map(\.id))
-        let kept = projects.filter {
-            validConnectorIDs.contains($0.connectorId)
-                && !authoritative.contains($0.connectorId)
-                && !incomingIDs.contains($0.id)
-        }
-        return kept.isEmpty ? incoming : incoming + kept
     }
 
     func sessionMeta(id: V2SessionID) -> V2SessionMeta? {
@@ -270,11 +195,6 @@ final class V2DashboardRepository {
         let probeMerge = CFAbsoluteTimeGetCurrent()
 #endif
         if sessions != merged { sessions = merged; mutated = true }
-        // The v1 service's empty-read guard has to know what the list on screen
-        // holds: its own copy of the rows can be gone while these are not.
-        let heldNow = sessions
-        let v1 = service.v1
-        Task { await v1?.noteHeldRows(heldNow) }
         if !hasLoaded { hasLoaded = true }
         if !isFresh { isFresh = true }
         if error != nil { error = nil }

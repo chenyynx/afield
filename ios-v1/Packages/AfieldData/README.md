@@ -47,9 +47,13 @@ macOS CI without compiling the app target.
   repository consumes, plus `AapSelectionIDCodec` and
   `mapSelectionCatalogs` (`model + effort` composite selection ids).
 - `Sources/AfieldData/Dashboard/DashboardV1SessionCache.swift` — pure
-  cross-device state behind the v1 dashboard: `SessionMerger` slices, raw AAP
-  sessions/project records, direct/Control-plane/watch updates and mapped
-  `V2SessionMeta`/`V2Project` output.
+  cross-device state behind the v1 dashboard: `SessionMerger` per-device merge
+  state (v3 rules: `ok` replaces that device's slice, `offline`/`timeout`/
+  `error` keep it as stale, `encrypted` never wipes a tunnel slice), raw AAP
+  sessions/project records, direct/Control-plane/watch updates, offline-cache
+  seeding (rows start offline + stale) and mapped `V2SessionMeta`/`V2Project`
+  output — per device and merged across devices in the v3 global order
+  (pinned → `updated_at` DESC → `device_id` → `id`).
 - `Tests/AfieldDataTests/` — golden tests over the real captured fixtures in
   `ios-v1/Fixtures/AAP/` (loaded relative to the test source via `#filePath`;
   no fixture copy is kept in the package), device-log paging/live tests,
@@ -59,6 +63,10 @@ macOS CI without compiling the app target.
 
 ## Mapping decisions
 
+- Dashboard sessions are a projection of the per-device merge state, never an
+  "authoritative empty list": one device's read only replaces that device's
+  slice (rule vectors in `contracts/afield-v1/session-merge-vectors.json`), so
+  an offline or failed device keeps its cached rows as stale.
 - `orderSeq = turn.seq * 1_000_000 + item.seq`, so row order is deterministic
   and incremental item upserts keep stable positions.
 - AAP snapshots are whole-item idempotent overwrites: mapped rows carry
