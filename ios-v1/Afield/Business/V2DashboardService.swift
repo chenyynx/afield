@@ -6,8 +6,6 @@ struct V2DashboardData: Hashable {
     let connectors: [V2Connector]
     let projects: [V2Project]
     let sessions: [V2SessionMeta]
-    let authoritativeSessionDeviceIDs: Set<String>
-    let authoritativeProjectDeviceIDs: Set<String>
 }
 
 /// A reference type on purpose: the repository and the app hold the same
@@ -47,9 +45,9 @@ final class V2DashboardService {
     }
 
     /// Reads the durable dashboard resources. v1 Control devices come from the
-    /// shared `ControlDeviceDirectory`; sessions and projects come from each
-    /// device's v1 AAP/Device tunnel (Control digest fallback for offline or
-    /// encrypted devices). Cached rows keep unreachable devices visible.
+    /// shared `ControlDeviceDirectory`; the v1 store returns the projection of
+    /// its per-device merge state (v3 model), including the connectors with
+    /// their projected presence.
     func load(
         cachedProjects: [V2Project] = [],
         cachedSessions: [V2SessionMeta] = []
@@ -65,20 +63,12 @@ final class V2DashboardService {
                 cachedSessions: cachedSessions
             )
             return V2DashboardData(
-                connectors: connectors,
+                connectors: snapshot.connectors,
                 projects: snapshot.projects,
-                sessions: snapshot.sessions,
-                authoritativeSessionDeviceIDs: snapshot.authoritativeSessionDeviceIDs,
-                authoritativeProjectDeviceIDs: snapshot.authoritativeProjectDeviceIDs
+                sessions: snapshot.sessions
             )
         }
-        return V2DashboardData(
-            connectors: connectors,
-            projects: [],
-            sessions: [],
-            authoritativeSessionDeviceIDs: Set(connectors.map(\.id)),
-            authoritativeProjectDeviceIDs: Set(connectors.map(\.id))
-        )
+        return V2DashboardData(connectors: connectors, projects: [], sessions: [])
     }
 
     func markRead(sessionIds: [V2SessionID]) async throws -> [V2SessionMeta] {

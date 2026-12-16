@@ -59,6 +59,71 @@ import Testing
         )
     }
 
+    private func summary(
+        id: String,
+        device: String = "dev1",
+        title: String = "Summary",
+        state: String = "idle",
+        unread: Bool = false,
+        pinned: Bool = false,
+        updatedAt: String = "2026-12-15T10:00:00.000Z"
+    ) -> SessionSummary {
+        SessionSummary(
+            id: id,
+            title: title,
+            agent: "claude",
+            deviceID: device,
+            cwd: "/repo",
+            state: state,
+            unread: unread,
+            pinned: pinned,
+            archived: false,
+            hidden: false,
+            updatedAt: updatedAt
+        )
+    }
+
+    private func v2Meta(
+        id: String,
+        device: String = "dev1",
+        title: String = "Cached",
+        status: V2RuntimeStatus = .idle,
+        pinned: Bool = false,
+        updatedAt: String = "2026-12-15T09:00:00.000Z"
+    ) -> V2SessionMeta {
+        V2SessionMeta(
+            id: id,
+            connectorId: device,
+            runtime: "claude",
+            externalSessionId: nil,
+            title: title,
+            cwd: "/repo",
+            status: status,
+            takeover: true,
+            connectorStatus: .offline,
+            pinned: pinned,
+            pinnedAt: nil,
+            archived: false,
+            archivedAt: nil,
+            userArchived: false,
+            sourceAvailability: "available",
+            sourceAvailabilityReason: nil,
+            sourceAvailabilityUpdatedAt: nil,
+            sourceObservationOrigin: nil,
+            archiveSource: nil,
+            unread: false,
+            lastReadSeq: 0,
+            latestTurnEndSeq: 0,
+            lastSyncedAt: updatedAt,
+            sourceObservedAt: nil,
+            lastActivityAt: updatedAt,
+            lastItemAt: nil,
+            lastItemOrderSeq: nil,
+            sortAt: updatedAt,
+            updatedSeq: 0
+        )
+    }
+
     @Test func mapsSessionsAndProjectsWithCanonicalCwdResolution() {
         let projects = [
             projectRecord(id: "p1", cwd: "/repo", name: "Repo"),
@@ -211,7 +276,7 @@ import Testing
             projects: []
         )
         // A late plaintext "encrypted" marker must not downgrade a live
-        // client-tunnel slice; the slice and its ok status stay authoritative.
+        // client-tunnel slice; the slice and its ok status stay (Rule 2).
         let encryptedChanged = cache.applyControl(deviceID: "dev1", status: "encrypted", value: nil)
         #expect(!encryptedChanged)
         #expect(cache.deviceStatus(deviceID: "dev1") == "ok")
@@ -275,5 +340,126 @@ import Testing
         #expect(mapped.sessions.first?.status == .error)
         #expect(mapped.sessions.first?.pinned == true)
         #expect(mapper.mapSummary(summary, deviceID: "dev1", connectorStatus: .online, projectID: "p1").projectId == "p1")
+    }
+
+    @Test func controlOkReplacesTheDeviceSliceAndNonOkKeepsItStale() {
+        var cache = DashboardV1SessionCache()
+        let first = SessionListPayload(sessions: [summary(id: "claude:s1")], projects: ["/repo"])
+        #expect(cache.applyControl(deviceID: "dev1", status: "ok", value: first))
+        #expect(cache.deviceStatus(deviceID: "dev1") == "ok")
+        var mapped = cache.mapped(deviceID: "dev1", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
+        #expect(mapped.sessions.map(\.id) == ["claude:s1"])
+
+        // Rule 1: the next ok replaces that device's whole slice.
+        let second = SessionListPayload(sessions: [summary(id: "claude:s2", state: "running")], projects: [])
+        #expect(cache.applyControl(deviceID: "dev1", status: "ok", value: second))
+        mapped = cache.mapped(deviceID: "dev1", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
+        #expect(mapped.sessions.map(\.id) == ["claude:s2"])
+        #expect(mapped.sessions.first?.status == .running)
+
+        // Rule 3: offline / timeout / error keep the cached slice as stale.
+        for status in ["offline", "timeout", "error"] {
+            #expect(cache.applyControl(deviceID: "dev1", status: status, value: nil))
+            #expect(cache.deviceStatus(deviceID: "dev1") == status)
+            mapped = cache.mapped(deviceID: "dev1", connectorStatus: .offline, accountID: "acct", deviceOS: "darwin")
+            #expect(mapped.sessions.map(\.id) == ["claude:s2"])
+        }
+
+        // Another device's result never touches dev1's slice.
+        #expect(cache.applyControl(deviceID: "dev2", status: "ok", value: SessionListPayload(sessions: [], projects: [])))
+        mapped = cache.mapped(deviceID: "dev1", connectorStatus: .offline, accountID: "acct", deviceOS: "darwin")
+        #expect(mapped.sessions.map(\.id) == ["claude:s2"])
+    }
+
+    @Test func seededRowsStartOfflineAndStaleUntilAReadReplacesOrKeepsThem() {
+        var cache = DashboardV1SessionCache()
+        cache.seed(
+            deviceID: "dev1",
+            sessions: [
+                MergedSessionItem(meta: v2Meta(id: "claude:cached", title: "Cached", pinned: true)),
+                MergedSessionItem(meta: v2Meta(id: "claude:cached2", status: .running, updatedAt: "2026-12-15T08:00:00.000Z")),
+            ]
+        )
+        #expect(cache.deviceStatus(deviceID: "dev1") == "offline")
+        var mapped = cache.mapped(deviceID: "dev1", connectorStatus: .offline, accountID: "acct", deviceOS: "darwin")
+        #expect(mapped.sessions.map(\.id) == ["claude:cached", "claude:cached2"])
+        #expect(mapped.sessions.first?.pinned == true)
+        #expect(mapped.sessions.last?.status == .running)
+
+        // A failed refresh keeps the seeded rows (Rule 3).
+        cache.applyControl(deviceID: "dev1", status: "offline", value: nil)
+        #expect(cache.deviceStatus(deviceID: "dev1") == "offline")
+        mapped = cache.mapped(deviceID: "dev1", connectorStatus: .offline, accountID: "acct", deviceOS: "darwin")
+        #expect(mapped.sessions.map(\.id) == ["claude:cached", "claude:cached2"])
+
+        // An ok read replaces them (Rule 1).
+        #expect(cache.applyControl(
+            deviceID: "dev1",
+            status: "ok",
+            value: SessionListPayload(sessions: [summary(id: "claude:live")], projects: ["/repo"])
+        ))
+        mapped = cache.mapped(deviceID: "dev1", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
+        #expect(mapped.sessions.map(\.id) == ["claude:live"])
+
+        // Seeding again never overrides the live slice.
+        cache.seed(deviceID: "dev1", sessions: [MergedSessionItem(meta: v2Meta(id: "claude:cached"))])
+        mapped = cache.mapped(deviceID: "dev1", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
+        #expect(mapped.sessions.map(\.id) == ["claude:live"])
+    }
+
+    @Test func mergedSessionsFollowTheV3GlobalOrderAcrossDevices() {
+        var cache = DashboardV1SessionCache()
+        let pinned = aapSession(id: "claude:pinned", updatedAt: "2026-12-15T08:00:00.000Z", ext: ["afield/pinned": .bool(true)])
+        let lateA = aapSession(id: "claude:late-a", updatedAt: "2026-12-15T10:00:00.000Z")
+        let lateB = aapSession(id: "claude:late-b", updatedAt: "2026-12-15T10:00:00.000Z")
+        let early = aapSession(id: "claude:early", updatedAt: "2026-12-15T09:00:00.000Z")
+        cache.applyDirect(deviceID: "dev2", sessions: [lateB], projects: [])
+        cache.applyDirect(deviceID: "dev1", sessions: [early, lateA, pinned], projects: [])
+        let merged = cache.mergedMappedSessions(
+            deviceIDs: ["dev1", "dev2"],
+            connectorStatusByDevice: ["dev1": .online, "dev2": .offline],
+            deviceOSByDevice: ["dev1": "darwin"]
+        )
+        // Rule 5: pinned first; then updated_at DESC; device_id ASC; id ASC.
+        #expect(merged.map(\.id) == ["claude:pinned", "claude:late-a", "claude:late-b", "claude:early"])
+        #expect(merged.map(\.connectorStatus) == [.online, .online, .offline, .online])
+
+        // Same device and timestamp breaks ties by id; devices outside
+        // `deviceIDs` are left out; hidden rows never show.
+        let hidden = aapSession(id: "claude:hidden", updatedAt: "2026-12-15T10:00:00.000Z", ext: ["afield/hidden": .bool(true)])
+        let tieB = aapSession(id: "claude:b", updatedAt: "2026-12-15T10:00:00.000Z")
+        let tieA = aapSession(id: "claude:a", updatedAt: "2026-12-15T10:00:00.000Z")
+        cache.applyDirect(deviceID: "dev3", sessions: [tieB, hidden, tieA], projects: [])
+        var single = cache.mergedMappedSessions(
+            deviceIDs: ["dev3"],
+            connectorStatusByDevice: ["dev3": .online],
+            deviceOSByDevice: [:]
+        )
+        #expect(single.map(\.id) == ["claude:a", "claude:b"])
+        single = cache.mergedMappedSessions(
+            deviceIDs: ["dev1"],
+            connectorStatusByDevice: [:],
+            deviceOSByDevice: [:]
+        )
+        #expect(single.map(\.id) == ["claude:pinned", "claude:late-a", "claude:early"])
+        #expect(single.map(\.connectorStatus) == [.unknown, .unknown, .unknown])
+    }
+
+    @Test func forgettingADeviceDropsItsSliceAndProjectsOnly() {
+        var cache = DashboardV1SessionCache()
+        cache.applyDirect(
+            deviceID: "dev1",
+            sessions: [aapSession(id: "claude:s1")],
+            projects: [projectRecord(id: "p1", cwd: "/repo", name: "Repo")]
+        )
+        cache.applyDirect(deviceID: "dev2", sessions: [aapSession(id: "claude:s2")], projects: [])
+        cache.forgetDevices(["dev1"])
+        #expect(!cache.hasSlice(deviceID: "dev1"))
+        #expect(!cache.hasProjectRecords(deviceID: "dev1"))
+        #expect(cache.deviceStatus(deviceID: "dev1") == nil)
+        #expect(cache.hasSlice(deviceID: "dev2"))
+        let mapped = cache.mapped(deviceID: "dev1", connectorStatus: .online, accountID: "acct", deviceOS: "darwin")
+        #expect(mapped.sessions.isEmpty)
+        #expect(mapped.projects.isEmpty)
     }
 }
