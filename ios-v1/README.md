@@ -93,7 +93,7 @@ xcodebuild -project ios-v1/Afield.xcodeproj \
 ## 推送配置（APNs 直连 / JPush 双通道）
 
 - 默认构建即支持直连 APNs；客户端登录后自动调用 `GET /push/config`，按服务端 `ios_route` 决定上报 `apns` 还是 `jpush` 令牌。
-- 若需构建带极光推送（JPush）的国内渠道包，将 JPush iOS SDK 链接至主目标并在 `Info.plist` 中配置 `AAJPushAppKey`（及可选 `AAJPushChannel`），`JPushAdapter.swift` 会自动启用并转发设备令牌与 `registrationID`。
+- 极光推送（JPush）通过官方 SPM 包链接（`jpush-sdk` 6.3.0 + `jcore-sdk` 5.6.0），并在 `Info.plist` 配置 `AFIELDJPushAppKey`（及可选 `AFIELDJPushChannel`，默认 `AppStore`）；`Notifications/JPushAdapter.swift` 会在通知开启时初始化 SDK、转发 APNs 设备令牌并上报 `registrationID`。AppKey 留空时 adapter 为 no-op，仅使用 APNs 直连 + 本地兜底。
 
 ## Debug 启动自动化（仅 `DEBUG` 构建生效）
 

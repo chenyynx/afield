@@ -20,7 +20,7 @@
 4. **单连接复用、零重复胶水**：
    - 原生 `AfieldClientCore` 持有唯一一份控制面连接与设备隧道池；原生控件与内嵌 WebView 共享同一条隧道与认证态，通过「高频推流 + 通用 RPC/HTTP 代理」双通道桥接，新增 Connector / Web 功能时 iOS 侧几乎零胶水改动即可直接复用。
 5. **本期范围边界**：
-   - **包含**：完整远程操控闭环（Local/OIDC 登录、侧滑菜单/设备/项目/会话、Commit-Reveal SAS 配对、对话+审批+附件、终端）、原生推送（M1 直连 APNs + 本地后台兜底；JPush iOS 适配尚未实现）、设备页（Agent 开关/设置/日志/端口预览）、对话侧栏 Sheet（文件浏览/代码与 PDF 预览/Git Diff/终端/Slot）、云盘（WebView 复用）。
+   - **包含**：完整远程操控闭环（Local/OIDC 登录、侧滑菜单/设备/项目/会话、Commit-Reveal SAS 配对、对话+审批+附件、终端）、原生推送（M1 直连 APNs + JPush iOS + 本地后台兜底）、设备页（Agent 开关/设置/日志/端口预览）、对话侧栏 Sheet（文件浏览/代码与 PDF 预览/Git Diff/终端/Slot）、云盘（WebView 复用）。
    - **本期不包含**：Orches 编排工作区（保持路由和侧栏入口隐藏，架构上天然预留）。
 
 ---
@@ -56,7 +56,7 @@ flowchart TB
     AAPMeta["轻量 AAP v0.1 元数据模型<br/>Session / Interaction / Selection / Queued / Load"]
     Sec["Security<br/>Keychain SecretStore / TrustStore / Commit-Reveal SAS"]
     Cache["LocalCache<br/>设备/会话列表 + 最近对话原始 AAP 快照 (离线只读)"]
-    Push["PushCoordinator<br/>APNs 直连（M1）+ 本地通知投影兜底；JPush iOS adapter 未实现"]
+    Push["PushCoordinator<br/>APNs 直连 / JPush（SDK adapter）+ 本地通知投影兜底"]
   end
 
   subgraph Cloud["Afield 后端与工作设备"]
@@ -272,7 +272,7 @@ sequenceDiagram
 - **防降级铁律**：本地 `TrustStore` 钉扎为加密或服务端 `mode_hint == "encrypted"` 的设备，未配对报 `e2e_not_paired`、服务端下发明文隧道报 `e2e_required_locally`、公钥变更报 `device_pub_mismatch`、握手失败报 `e2e_handshake_failed`，绝不静默降级明文。
 - **跨语言测试向量**：用 `contracts/` 中的 SAS 承诺、长度前缀编码和 Crockford Base32 测试向量在 `AfieldClientCoreTests` 做 100% 字节级断言校验。
 
-### 5.4 原生推送（M1：APNs 直连 + 本地后台兜底；JPush iOS 适配未实现）
+### 5.4 原生推送（M1：APNs 直连 + JPush iOS 双通道 + 本地后台兜底）
 
 > 本轮目标：打通「设备事件 → 服务端通知投影 / 远端推送队列 → iOS 远端通知 + 本地通知」的完整链路。不阉割能力，但对未实现的部分明确标注。
 
@@ -282,16 +282,17 @@ sequenceDiagram
    - 新增已鉴权路由 `GET /push/notifications?wait=<0..25>&known=<逗号分隔 id>`，响应 `{ "notifications": [<最新在前>], "server_time": "<iso>" }`，字段为 snake_case（`id` / `type` / `device_id` / `encrypted` / `session_id` / `agent_id` / `title` / `preview` / `summary` / `created_at`）。
    - 长轮询语义：投影中存在任何不在 `known` 中的 id 时立即返回完整投影；否则最多挂起 `wait` 秒（钳制 0..25，约每 0.45 s 重读 Redis；每轮检查客户端断开谓词，断开即提前结束挂起），出现新记录立即返回；超时仍返回当前完整投影。`known` 忽略空项并最多取 128 个；鉴权走 `current_user`，每用户只能看到自己的记录。
    - 隐私不变量：加密设备的投影记录完全无内容——固定标题 `Afield`、固定通用提示文案、无 `session_id` / `agent_id` / 设备文本；记录只在 Redis 短暂存在，不入库。普通设备记录与远端推送使用同一事件字段。
-2. **iOS 远端推送（APNs 直连）**：
+2. **iOS 远端推送（APNs 直连 / JPush）**：
    - `ios-v1/Afield/Notifications/PushRegistrationController.swift` 持有 `PushCoordinator(registrar: AuthSessionPushRegistrar(auth:), fallbackRoute: .apns)`；APNs device token 转小写 hex 持久化到 UserDefaults（不落日志），重启或 token 变化后重新同步。
+   - **JPush iOS（可选通道）**：通过 SPM 链接官方 `jpush/jpush-sdk` 6.3.0（product `JPush`）与 `jpush/jcore-sdk` 5.6.0（product `JCore`；两包均含 device 与 x86_64 模拟器 slice），App target 加 `-ObjC` 链接标志。`Notifications/JPushAdapter.swift` 读取 `Info.plist` 的 `AFIELDJPushAppKey` / `AFIELDJPushChannel`（默认 `AppStore`）；通知开启时在 `AppDelegate` 启动一次 `JPUSHService.setup`，`didRegisterForRemoteNotificationsWithDeviceToken` 把 APNs token 转发给 `JPUSHService.registerDeviceToken`，`registrationIDCompletionHandler` 回调经 `NotificationService.handleJPushRegistrationID` 持久化（UserDefaults，不落日志）并通知 `PushRegistrationController` 重新同步。`AFIELDJPushAppKey` 为空或 SDK 未链接时 adapter 为 no-op，仍走 APNs 直连 + 本地兜底。服务端需配置 `AFIELD_CONTROL_JPUSH_APP_KEY`/`AFIELD_CONTROL_JPUSH_MASTER_SECRET` 并把 `ios_route` 设为 `jpush`；极光控制台需绑定 Bundle ID `com.afield.app` 并上传 APNs Auth Key（.p8）。
    - 生命周期：登录/恢复会话成功与回到前台时，若通知开关开启则调用 `syncRegistration(clientID:)`；设置页开关切换时同步注册/注销；退出登录在 `AuthSession.signOut()` 之前调用 `DELETE /push/token?client_id=<id>`；账号变化 / `authCleared` 重置本地推送状态。
-   - 动态路由（读 `GET /push/config`）：`ios_route == "apns"` → 上报 APNs hex token；`ios_route == "disabled"` 或 `ios_route == "jpush"`（本轮未接入 JPush iOS SDK/adapter，不上报也不伪造 token，`PushSyncState.routeUnsupported` 置位，设置页显示「JPush not supported in this build」）→ 若内存中仍有已上报的旧 token，先 `DELETE /push/token` 清除陈旧 token 再返回；删除失败保留错误并在后续同步重试。诊断写入 `push.unsupported`（`push.route` / `push.registered` / `push.error` 同样记录，均不含 token）。服务端 JPush 基础设施保留（Android 等仍可用）。
+   - 动态路由（读 `GET /push/config`）：`ios_route == "apns"` → 上报 APNs hex token；`ios_route == "jpush"` → 有 `registrationID` 时上报该 id；SDK 已链接且配置了 AppKey 但尚未拿到 id 时为等待态（`routeUnsupported == false`，不上报占位 token；若此前上报的是 APNs hex token 先 `DELETE /push/token` 清除）；SDK 未链接/未配置 AppKey 且无 id 时 `PushSyncState.routeUnsupported` 置位，设置页显示「JPush not supported in this build」；`ios_route == "disabled"` 或 unsupported 时若内存中仍有已上报的旧 token，先 `DELETE /push/token` 清除陈旧 token 再返回；删除失败保留错误并在后续同步重试。诊断写入 `push.route` / `push.registered` / `push.unsupported` / `push.error` / `push.jpush`（均不含 token 或完整 registrationID）。
    - 注销/重试：设置关闭、前台复检或退出登录都会把待注销意图持久化到 UserDefaults（仅成功的 `DELETE` 或成功的 `PUT` 重新注册后清除），离线/失败/退出登录未成功的 `DELETE` 会在下一次前台或已登录同步时重试；同步与注销共用一条串行操作链，避免快速 off→on 切换时在途 `DELETE` 落在新 `PUT` 之后；注销完成后若通知仍开启会自动补跑一次同步。
    - `AppDelegate` 实现 `didRegisterForRemoteNotificationsWithDeviceToken`、`didFailToRegisterForRemoteNotificationsWithError`、`didReceiveRemoteNotification:fetchCompletionHandler:`（记录诊断并立即完成回调，不记录 token 与内容；相同 token 重复回调不重复写日志/触发同步）；`NotificationService` 在授权通过/回到前台时触发 `registerForRemoteNotifications()`。
    - `Info.plist` 的 `UIBackgroundModes` 增加 `remote-notification`；新增 `ios-v1/Afield.entitlements`（`aps-environment = development`，分发/App Store 签名 profile 会覆盖为 production）并由 App target 的 iOS 配置引用；`MacCatalyst.entitlements` 同样声明 `aps-environment = development`（Catalyst 沿用同一 APNs 注册路径，分发 profile 覆盖为 production）。`preflight-release.sh` 校验 `aps-environment` 与 `remote-notification` 是否存在。
 3. **本地后台兜底与展示**：
    - App 后台长轮询改走 v1 `GET /push/notifications`（`V2NotificationAPI` 基于 `AuthSession.pushNotifications`，401 自动刷新重试；已移除不存在的 `/api/v2/dashboard/notifications`）；前台做 catch-up；失败按指数退避（1 s 起、上限 30 s），正常 hold 行为不变。
-   - **远端优先、本地兜底（防重复通知）**：`PushRegistrationController` 在每次 `apply` / `resetLocalState` / 退出登录 / 路由变化时把注册状态同步给 `NotificationService`；当 APNs 远端推送可用（`route == "apns"` 且已注册 token 且通知授权通过，`remotePushActive`）时，本地投影路径**不再排本地横幅**（前台由远端 `willPresent` 规则处理），但仍记录 known owner、消费可见会话记录、将其余记录标记为已 post，使后续降级兜底不会重复投递同一事件；仅当远端不可用（disabled / JPush 不支持 / 未注册 token / 未授权）时由本地投影发横幅。
+   - **远端优先、本地兜底（防重复通知）**：`PushRegistrationController` 在每次 `apply` / `resetLocalState` / 退出登录 / 路由变化时把注册状态同步给 `NotificationService`；当远端推送可用（`route == "apns"` 或 `"jpush"` 且已注册 token 且通知授权通过，`remotePushActive`）时，本地投影路径**不再排本地横幅**（前台由远端 `willPresent` 规则处理），但仍记录 known owner、消费可见会话记录、将其余记录标记为已 post，使后续降级兜底不会重复投递同一事件；仅当远端不可用（disabled / JPush 未配置或等待注册 / 未注册 token / 未授权）时由本地投影发横幅。
    - `NotificationService` 保留按 id 去重、已送达账本与撤回语义，并扩展 `V2DashboardNotification` 解码兼容 snake_case 与旧 camelCase 字段（`deviceId` / `encrypted` / 可选 `sessionId`，加密记录剥离 session）。仅 session 记录参与「当前可见会话消费」；设备/加密记录发布通用可读横幅，`userInfo` 携带 `sessionId` / `deviceId` / `encrypted`，thread id 为 session 或 device。
    - 后台进入时 `NotificationService` 记录切换时刻与仍在屏幕上的会话；后台处理投影时，该会话在切换时刻（+1 s 时钟偏差）之前创建的记录直接消费而不补横幅，切换之后的新动态仍正常提醒。
    - 前台 `willPresent`：当前可见会话永不横幅；其他会话、加密设备与设备记录仅在「前台通知」开启时展示。后台展示由系统决定。
@@ -302,9 +303,8 @@ sequenceDiagram
    - 加密设备通知严格无正文，点击进入设备页后由本地加密隧道拉取真实快照与待审批交互。
 
 **明确未做（本轮范围外）**：
-- **JPush iOS adapter 未实现**：仓库内没有 iOS JPush SDK/XCFramework；待 pp 决定是否引入。当前服务端返回 `ios_route == "jpush"` 时客户端如实显示不支持状态并依赖本地通知兜底。
 - **`NotificationServiceExtension/` 与 `LiveActivityExtension/` 目录仅保留源码/plist 资产，不是 Xcode target**（当前工程只有单一 `Afield` App target）；本轮不新增扩展 target，也不删除这些资产。`scripts/preflight-release.sh` 已改为按真实工程校验（App `Info.plist`、`Afield.entitlements`、`Afield/Resources/PrivacyInfo.xcprivacy`、单 target 版本一致性），不再要求休眠扩展目录。
-- 真机 APNs 送达与云端 APNs 凭据配置（由部署侧提供）尚未端到端验证。
+- 真机 APNs / JPush 送达与云端推送凭据配置（APNs .p8、JPush AppKey/MasterSecret、极光控制台上传 APNs 密钥）尚未端到端验证；JPush SDK 链接/编译由 CI/出包构建验证。
 
 ### 5.5 附件、文件预览与云盘联动
 
@@ -342,7 +342,7 @@ ios-v1/
 │       │   ├── AAP/                   # [新] AAP v0.1 客户端与轻量元数据模型
 │       │   ├── Mesh/                  # [重写] ControlPlaneClient / DeviceTunnelPool / SessionMerge
 │       │   ├── Security/              # [复用+重写] SecretStore(复用) / TrustStore / SAS Pairing(重写)
-│       │   ├── Push/                  # [新] PushCoordinator + PushNotifications 模型（APNs 直连；JPush iOS adapter 未实现）
+│       │   ├── Push/                  # [新] PushCoordinator + PushNotifications 模型（APNs 直连 / JPush 路由）
 │       │   ├── Cache/                 # [复用+升级] LocalCache（存原始 AAP 快照）
 │       │   └── Bridge/                # [新] afield.native/3 协议编解码、合批与安全白名单路由
 │       └── Tests/AfieldClientCoreTests/   # 单测 + SAS 跨语言向量 + Live 联调测试
@@ -355,7 +355,7 @@ ios-v1/
 │   ├── Web/                           # WebViewPool / StaticBundleSchemeHandler / NativeWebBridgeHost
 │   ├── Design/                        # AppTheme / AfieldTokens / AppGlassButton / AppSymbol(迁移自 v1poc/ios)
 │   ├── Resources/                     # Assets.xcassets(复用 Agent SVG & 图标) / Localizable.xcstrings / WebBundle(构建产物,不提交)
-│   └── Notifications/                 # AppDelegate 推送回调桥接 + PushRegistrationController + NotificationService
+│   └── Notifications/                 # AppDelegate 推送回调桥接 + PushRegistrationController + NotificationService + JPushAdapter
 ├── UITests/                           # 继承 v1poc/ios 的手势压测与关键路径 UI 测试
 └── scripts/
     ├── bootstrap.sh                   # [复用] 链接 ../meshcall/meshcall-swift → Vendor/meshcall-swift
@@ -372,5 +372,5 @@ ios-v1/
 | **M0：底座与契约打通** | `ios-v1/` 工程骨架、`meshcall-swift v0.5.1` 接入、`sync-contracts.sh`、`server-v1` 补 `GET /push/config`、`AfieldClientCore`（Auth/OIDC + Control + Tunnel + AAP + Commit-Reveal SAS + LocalCache） | `swift test` 全绿（含 SAS 跨语言向量）；针对本地真实 `server-v1` + `connector-v1` 跑通 Live 集成测试（登录 → 列表 → SAS 配对 → `Noise_IK` 发消息收流） |
 | **M1：核心对话与原生壳闭环** | `web-v1` 新增 `AFIELD_MOBILE_EMBED=1` 嵌入模式与 `NativeBridgeTransport`；`afield.native/3` 双向桥接；原生 `ShellViewController` 左滑抽屉 + 顶栏 + Composer + ApprovalDock + SAS 配对页 + 新建对话 Sheet | iOS 模拟器连真实本地 v1 栈：登录 → 侧栏选设备/项目/对话 → 真实流式对话 → 原生审批通过 → 加密设备 SAS 核对码配对拿绿锁 |
 | **M2：右侧栏、设备页、终端与附件** | 双常驻 `WKWebView` 池（主视图 + 辅助 Sheet）；设备详情页（Agent 开关/设置/日志/预览）与右侧栏（文件树/预览/Git Diff/xterm 终端 + 原生扩展键栏）；≤8 MiB & >8 MiB 云盘附件 + QuickLook + `SFSafariViewController` 端口预览 | 实测打开设备页启停 Agent、看日志、开预览、在对话里弹右侧栏看 Diff 与敲终端命令、从相册/文件上传大小附件并被 Agent 真实读取 |
-| **M3：云盘集成、推送收口与离线韧性** | 云盘页（WebView + 原生上传下载）；APNs 直连 + 本地通知投影兜底与深链跳转已在 M1 完成，M3 待定是否接入 JPush iOS adapter（当前未实现）；离线只读缓存、前后台重连、Jetsam 自动恢复 | 实测真机收到审批推送（普通与加密设备各测）点击直达会话；断网切离线读缓存再恢复在线无缝同步；模拟内存警告自动恢复 |
+| **M3：云盘集成、推送收口与离线韧性** | 云盘页（WebView + 原生上传下载）；APNs 直连 + JPush iOS + 本地通知投影兜底与深链跳转已在 M1 完成（JPush 真机送达待凭据验证）；离线只读缓存、前后台重连、Jetsam 自动恢复 | 实测真机收到审批推送（普通与加密设备各测）点击直达会话；断网切离线读缓存再恢复在线无缝同步；模拟内存警告自动恢复 |
 | **M4：视觉精修、双语与 TestFlight** | 逐屏对照 `web-v1` 校准亮暗色板、Liquid Glass 层次、iPad 分栏布局；中英 `Localizable.xcstrings` 100% 补齐；继承 `v1poc/ios` 手势压测；App 图标与 TestFlight 签名打包 | 亮/暗/大字号/减弱透明度多态截图核验、iPhone + iPad 双端真机手势压测、TestFlight 安装首开完整走通 |

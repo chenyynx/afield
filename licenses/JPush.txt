@@ -1,0 +1,15 @@
+JPush iOS SDK 6.3.0
+JCore SDK 5.6.0
+
+Copyright (c) jiguang.cn (Shenzhen HXHG Information Technology Co., Ltd.)
+All rights reserved.
+
+License: Copyright jiguang.cn (see https://www.jiguang.cn/).
+
+Source:
+  https://github.com/jpush/jpush-sdk (tag 6.3.0)
+  https://github.com/jpush/jcore-sdk (tag 5.6.0)
+
+The JPush and JCore binaries are used only when AFIELDJPushAppKey is configured;
+without it the app builds and runs with direct APNs and the local notification
+fallback only.
