@@ -44,6 +44,11 @@ Afield 是面向 iOS 的多 Agent 远程工作台。工作设备上的 **Connect
 - **冻结线界定**：冻结的是 Views（视觉与手感），不是数据语义。冻结线以下——`Repositories/`、`Stores/`、`Business/`、`Data/`、`Domain/` 模型，以及合并 / 投影 / 权威快照 / unread / 队列等语义——是我们自己的代码，按 v1 数据层语义自由改写或重写，不为保留 v2 遗留语义而留。
 - **验收门槛**：CI 绿 + 云端 E2E 不等于完成。App 层逻辑（dashboard 合并、通知、队列、投影等）要么抽进 Swift 包做单测 / 加 App 测试 target，要么给出可复现的真机或模拟器验证步骤；每个 PR 后跑关键路径再报完成，未验证就写「未验证」。
 
+### 数据层（iOS v1）
+
+- **Afield v1 改名自上游 v3，不是 v2**：`server-v1`←`server-v3`、`connector-v1`←`connector-v3`、`web-v1`←`web-v3`、`ios-v1`←`ios-v3`+v2 Views；`AfieldClientCore` 与 `ios-v3/Packages/AAClientCore` 同源。上游 v3 在 `Agents-Anywhere` 仓库分支 `upstream/feat/ios+be/ios-v3-foundation` / `upstream/feat/v3/next`；`upstream/main` 的 `server/`、`ios/` 是 v2（服务端存内容 + 服务端驱动），**不是参照**。
+- **语义以 v3 客户端为规格**：改 `Data/`、`AfieldData`、`Repositories` 改造前先读 v3 对应实现——`web-v3/lib/aap/*`、`lib/mesh/session-merge.ts`、`workbench-provider.tsx`（`refreshSessionsOnce`）、`ios-v3/.../AppModel.swift`、`AAClientCore`。v3 控制面只存 Redis 摘要（never PG, never encrypted）；列表是客户端 per-device merge state（`ok` 替换该设备 slice；`offline`/`timeout`/`error` 保留 stale；`encrypted` 不清；watch snapshot/upsert/delete；全局排序 pinned→updated_at desc→device_id→id）。不要自造「权威集合 / 空读守卫」类语义。
+
 ### 命名标准化
 
 全仓库统一使用 Afield 命名（grep 白名单仅 `aap` / `AAP`，含义为 **Afield Agent Protocol**）：
