@@ -690,7 +690,7 @@ actor DashboardV1Service {
             // service still holds may replace what the repository shows.
             let hasSessionAuthority = freshSessions.contains(id)
                 || staleSessions[id] != nil
-                || !(cache.slice(for: deviceID)?.sessions.isEmpty ?? true)
+                || !(cache.slice(for: id)?.sessions.isEmpty ?? true)
             if hasSessionAuthority { authoritativeSessions.insert(id) }
             if freshSessions.contains(id) {
                 sessions.append(contentsOf: mapped.sessions)
