@@ -21,7 +21,9 @@ import Testing
         let held = [
             try item(id: "older-1", orderSeq: 900_000),
             try item(id: "older-2", orderSeq: 1_000_000),
-            try item(id: "ghost", orderSeq: 1_000_001),
+            // Inside the snapshot's range (>= its first row) but absent from
+            // the frame: a row the snapshot no longer carries.
+            try item(id: "ghost", orderSeq: 1_500_002),
         ]
         let incoming = [
             try item(id: "new-a", orderSeq: 1_500_000),
