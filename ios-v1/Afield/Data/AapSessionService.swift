@@ -331,7 +331,13 @@ actor AapSessionService {
             // Older connectors do not implement get_context_usage; keep the
             // stored summary so the ring/sheet still show what they did before.
             if let fallback = mapper.mapUsage(state.session) { return fallback }
-            throw error
+            return V2ContextUsage(
+                runtime: state.session.agent.id,
+                totalTokens: 0,
+                detail: detail.rawValue,
+                source: "runtime",
+                measuredAt: state.session.updatedAt
+            )
         }
     }
 
