@@ -8,6 +8,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from loguru import logger
@@ -46,6 +47,9 @@ PUSH_DEDUP_PREFIX = "afield:v1:push:dedup:"
 LIVE_ACTIVITY_ITEM_PREFIX = "afield:v1:push:la:item:"
 LIVE_ACTIVITY_INDEX_PREFIX = "afield:v1:push:la:idx:"
 LIVE_ACTIVITY_DEFAULT_TTL_SECONDS = 8 * 3600
+PUSH_NOTIFICATION_RECENT_PREFIX = "afield:v1:push:recent:"
+PUSH_NOTIFICATION_RECENT_TTL_SECONDS = 10 * 60
+PUSH_NOTIFICATION_RECENT_MAX_ITEMS = 50
 ANALYTICS_CACHE_PREFIX = "afield:v1:analytics:cache:"
 ANALYTICS_RECENT_TZ_KEY = "afield:v1:analytics:recent_tzs"
 ANALYTICS_LAST_PREWARM_KEY = "afield:v1:analytics:last_prewarm"
@@ -1419,6 +1423,71 @@ class RedisControlStore:
             ex=ttl_seconds,
         )
         return bool(claimed)
+
+    # ------------------------------------------------------------------
+    # Recent push-notification projection (short-lived local-notification source)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _recent_push_notifications_key(user_id: str) -> str:
+        return f"{PUSH_NOTIFICATION_RECENT_PREFIX}{user_id}"
+
+    @staticmethod
+    def _parse_iso_epoch(value: Any) -> float | None:
+        if not isinstance(value, str) or not value.strip():
+            return None
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+
+    async def record_recent_push_notification(
+        self,
+        *,
+        user_id: str,
+        record: dict[str, Any],
+        ttl_seconds: int = PUSH_NOTIFICATION_RECENT_TTL_SECONDS,
+        max_items: int = PUSH_NOTIFICATION_RECENT_MAX_ITEMS,
+    ) -> None:
+        """Store one newest-first recent notification record (bounded, Redis-only, ~10 min)."""
+        key = self._recent_push_notifications_key(user_id)
+        ttl = max(1, int(ttl_seconds))
+        limit = max(1, int(max_items))
+        pipe = self._redis.pipeline()
+        pipe.lpush(key, json.dumps(record, ensure_ascii=False))
+        pipe.ltrim(key, 0, limit - 1)
+        pipe.expire(key, ttl)
+        await pipe.execute()
+
+    async def list_recent_push_notifications(
+        self,
+        *,
+        user_id: str,
+        ttl_seconds: int = PUSH_NOTIFICATION_RECENT_TTL_SECONDS,
+        max_items: int = PUSH_NOTIFICATION_RECENT_MAX_ITEMS,
+    ) -> list[dict[str, Any]]:
+        """Return the user's recent notification projection, newest first, dropping expired records."""
+        key = self._recent_push_notifications_key(user_id)
+        limit = max(1, int(max_items))
+        raw_items = await self._redis.lrange(key, 0, limit - 1)
+        if not raw_items:
+            return []
+        cutoff = time.time() - max(1, int(ttl_seconds))
+        records: list[dict[str, Any]] = []
+        for raw in raw_items:
+            if isinstance(raw, bytes):
+                raw = raw.decode("utf-8", errors="replace")
+            try:
+                parsed = json.loads(raw)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(parsed, dict):
+                continue
+            created_at_epoch = self._parse_iso_epoch(parsed.get("created_at"))
+            if created_at_epoch is not None and created_at_epoch < cutoff:
+                continue
+            records.append(parsed)
+        return records
 
     # ------------------------------------------------------------------
     # Ephemeral iOS Live Activity APNs update tokens (Redis 8h TTL, zero DB schema)

@@ -5746,6 +5746,126 @@
         "title": "PushConfigResponse",
         "type": "object"
       },
+      "PushNotificationRecord": {
+        "description": "One short-lived recent notification projection record for a user's devices.\n\nPrivacy: records about encrypted devices are content-free (fixed title and\ngeneric alert text), never carry `session_id` / `agent_id` / device text,\nand live in Redis for ~10 minutes only (never in the database).",
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "deep_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deep Link"
+          },
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "encrypted": {
+            "default": false,
+            "title": "Encrypted",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "approval",
+              "activity",
+              "error"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "device_id",
+          "title",
+          "created_at"
+        ],
+        "title": "PushNotificationRecord",
+        "type": "object"
+      },
+      "PushNotificationsResponse": {
+        "properties": {
+          "notifications": {
+            "items": {
+              "$ref": "#/components/schemas/PushNotificationRecord"
+            },
+            "title": "Notifications",
+            "type": "array"
+          },
+          "server_time": {
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notifications",
+          "server_time"
+        ],
+        "title": "PushNotificationsResponse",
+        "type": "object"
+      },
       "PutAssistantConversationRequest": {
         "additionalProperties": false,
         "properties": {
@@ -15382,6 +15502,87 @@
           }
         },
         "summary": "Put Live Activity Token",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/push/notifications": {
+      "get": {
+        "description": "Return this user's short-lived recent notification projection (newest first).\n\nThe projection is transient (Redis, ~10 minutes, newest 50) and is written\neven when no remote push route is configured, so clients can surface local\nnotifications and long-poll (``wait`` > 0) until a new record appears.\nEncrypted-device records are content-free and never carry session/agent\nidentifiers or device text.",
+        "operationId": "get_push_notifications_push_notifications_get",
+        "parameters": [
+          {
+            "description": "Long-poll hold in seconds, clamped to 0..25.",
+            "in": "query",
+            "name": "wait",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Long-poll hold in seconds, clamped to 0..25.",
+              "title": "Wait",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated notification ids already seen (empty entries ignored, capped at 128).",
+            "in": "query",
+            "name": "known",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16384,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated notification ids already seen (empty entries ignored, capped at 128).",
+              "title": "Known"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushNotificationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Push Notifications",
         "tags": [
           "push"
         ]

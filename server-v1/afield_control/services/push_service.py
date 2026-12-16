@@ -1,20 +1,27 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import secrets
+import time
+from typing import Any
 
 from afield_control.core.errors import ForbiddenError, NotFoundError, ValidationError
 from afield_control.core.models import (
     AndroidPushRoute,
     IosPushRoute,
     MobilePushPlatform,
+    PushEventType,
     PushNotificationAck,
+    PushNotificationRecord,
     PushNotificationRequest,
+    PushNotificationsResponse,
     PutLiveActivityTokenRequest,
     PutMobilePushTokenRequest,
     PutWebPushSubscriptionRequest,
 )
 from afield_control.core.push import (
+    DEFAULT_NORMAL_SUMMARIES,
     DEFAULT_NORMAL_TITLES,
     ENCRYPTED_PUSH_TITLE,
     GENERIC_ENCRYPTED_ALERTS,
@@ -25,6 +32,29 @@ from afield_control.core.push import (
 from afield_control.core.utc import utc_now_iso
 from afield_control.infra.db.repositories import ControlRepository
 from afield_control.infra.redis_store import RedisControlStore
+
+PUSH_NOTIFICATIONS_MAX_WAIT_SECONDS = 25
+PUSH_NOTIFICATIONS_POLL_INTERVAL_SECONDS = 0.45
+PUSH_NOTIFICATIONS_KNOWN_LIMIT = 128
+
+
+def parse_known_notification_ids(raw: str | None) -> set[str]:
+    """Parse the comma-separated ``known`` query value (empty entries ignored, capped like legacy)."""
+    if not raw:
+        return set()
+    known: set[str] = set()
+    for part in raw.split(","):
+        cleaned = part.strip()
+        if not cleaned:
+            continue
+        known.add(cleaned)
+        if len(known) >= PUSH_NOTIFICATIONS_KNOWN_LIMIT:
+            break
+    return known
+
+
+def _has_unseen_notification(records: list[dict[str, Any]], known: set[str]) -> bool:
+    return any(str(record.get("id") or "") not in known for record in records)
 
 
 class PushService:
@@ -269,6 +299,21 @@ class PushService:
             if not claimed:
                 return PushNotificationAck(queued=0, content_stripped=content_stripped)
 
+        # Recent local-notification projection: written even with no push
+        # tokens, Live Activities or configured iOS route, so foreground /
+        # background long-poll clients always have a source. One record per
+        # deduplicated event; encrypted devices stay content-free.
+        await self._record_recent_notification(
+            user_id=device.user_id,
+            device_id=device.id,
+            event_type=req.event_type,
+            title=title,
+            body=body,
+            session_id=session_id,
+            agent_id=agent_id,
+            encrypted=is_encrypted,
+        )
+
         clients = await self._repo.list_push_clients_for_user(device.user_id)
         queued = 0
         for client in clients:
@@ -332,3 +377,66 @@ class PushService:
             queued += 1
 
         return PushNotificationAck(queued=queued, content_stripped=content_stripped)
+
+    async def _record_recent_notification(
+        self,
+        *,
+        user_id: str,
+        device_id: str,
+        event_type: PushEventType,
+        title: str,
+        body: str | None,
+        session_id: str | None,
+        agent_id: str | None,
+        encrypted: bool,
+    ) -> None:
+        record: dict[str, Any] = {
+            "id": f"push:{event_type}:{secrets.token_hex(8)}",
+            "type": event_type,
+            "device_id": device_id,
+            "encrypted": encrypted,
+            "title": title,
+            "preview": body,
+            "summary": (
+                GENERIC_ENCRYPTED_ALERTS[event_type] if encrypted else DEFAULT_NORMAL_SUMMARIES[event_type]
+            ),
+            "created_at": utc_now_iso(),
+        }
+        if not encrypted:
+            if session_id:
+                record["session_id"] = session_id
+            if agent_id:
+                record["agent_id"] = agent_id
+        await self._redis.record_recent_push_notification(user_id=user_id, record=record)
+
+    async def recent_notifications(
+        self,
+        *,
+        user_id: str,
+        wait_seconds: int = 0,
+        known_raw: str | None = None,
+    ) -> PushNotificationsResponse:
+        """Return the newest-first recent notification projection, optionally long-polling.
+
+        If the projection holds any id outside ``known_raw`` the response is
+        immediate. Otherwise the call holds up to ``wait_seconds`` (clamped to
+        0..25), re-reading Redis every ~0.45 s and returning early as soon as a
+        new record appears; on timeout it returns the full current projection.
+        """
+        hold = max(0, min(int(wait_seconds), PUSH_NOTIFICATIONS_MAX_WAIT_SECONDS))
+        known = parse_known_notification_ids(known_raw)
+        notifications = await self._redis.list_recent_push_notifications(user_id=user_id)
+        if hold > 0 and not _has_unseen_notification(notifications, known):
+            deadline = time.monotonic() + hold
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                await asyncio.sleep(min(PUSH_NOTIFICATIONS_POLL_INTERVAL_SECONDS, remaining))
+                notifications = await self._redis.list_recent_push_notifications(user_id=user_id)
+                if _has_unseen_notification(notifications, known):
+                    break
+        return PushNotificationsResponse(
+            notifications=[PushNotificationRecord.model_validate(item) for item in notifications],
+            server_time=utc_now_iso(),
+        )
