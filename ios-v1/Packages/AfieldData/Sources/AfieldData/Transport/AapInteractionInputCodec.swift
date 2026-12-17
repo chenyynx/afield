@@ -59,10 +59,17 @@ public enum AapInteractionInputCodec {
         guard let object = value.objectValue, isAnswerObject(object) else { return value }
         let optionIds = (object["optionIds"]?.arrayValue ?? []).compactMap { $0.stringValue }
         let customText = normalizedCustomText(object["customText"])
+        // Several selections can only be a multi-select, whose schema path is
+        // optionIds followed by the custom text; one or no selection keeps the
+        // single-select/text rule (custom text wins, then the first option).
+        if optionIds.count > 1 {
+            var values: [JSONValue] = optionIds.map { .string($0) }
+            if let customText { values.append(.string(customText)) }
+            return .array(values)
+        }
         if let customText { return .string(customText) }
-        if optionIds.count == 1 { return .string(optionIds[0]) }
-        if optionIds.isEmpty { return nil }
-        return .array(optionIds.map { .string($0) })
+        if let first = optionIds.first { return .string(first) }
+        return nil
     }
 
     public static func encode(
