@@ -135,6 +135,10 @@ enum TestFixtures {
             "id": id,
             "sessionId": sessionID,
             "orderSeq": order,
+            // The AAP mapper stamps updatedSeq = orderSeq on every row; mirror
+            // it so footer coverage facts see realistic sequences.
+            "updatedSeq": order,
+            "revision": 1,
             "type": type,
             "status": status,
             "content": content,
