@@ -173,6 +173,66 @@ import Testing
         #expect(active.payload["items"]?.arrayValue?.isEmpty == true)
     }
 
+    @Test func slotSummaryUpsertUpdatesTheDispatchCallCardInPlace() throws {
+        var snapshot = try AapFixtures.snapshot("snapshot_idle.json")
+        let turnID = try #require(snapshot.turns.first?.id)
+        // The turn's last row is an Agent dispatch call (`call-1`): the slot's
+        // card replaces it, so the row id stays `call-1` through the run.
+        let item = try AapFixtures.decodeJSON(
+            AapTimelineItem.self,
+            from: """
+            {"id":"call-1","seq":3,"type":"tool","title":"Explore: Audit push notification chain","kind":"other","status":"in_progress","input":{"description":"Audit push notification chain","prompt":"check push","subagent_type":"Explore"},"ext":{"claude/tool":"Agent"}}
+            """
+        )
+        snapshot.turns[0].items.append(item)
+        let ext: [String: JSONValue] = [
+            "claude/dispatch_item_id": .string("call-1"),
+            "claude/subagent_type": .string("Explore"),
+        ]
+        let running = AapSlotSummary(
+            id: "sub_call-1", kind: "timeline", role: "subagent",
+            title: "Audit push notification chain", status: "running", summary: nil,
+            parentTurnID: turnID, parentItemID: nil, capabilities: nil,
+            updatedAt: snapshot.session.updatedAt, ext: ext
+        )
+        snapshot.slots = [running]
+        var adapter = AapSessionLiveAdapter()
+        let mapped = adapter.loadSnapshot(snapshot, context: AapFixtures.context)
+        let row = try #require(mapped.timeline.items.first { $0.id == "call-1" })
+        #expect(row.status == .running)
+        #expect(row.raw["content"]?["kind"] == .string("agent_call"))
+        #expect(row.raw["content"]?["slotId"]?.stringValue == "sub_call-1")
+        #expect(row.raw["content"]?["prompt"]?.stringValue == "check push")
+        #expect(mapped.activeAgents.map(\.id) == ["call-1"])
+
+        let completed = AapSlotSummary(
+            id: "sub_call-1", kind: "timeline", role: "subagent",
+            title: "Audit push notification chain", status: "completed", summary: "found gaps",
+            parentTurnID: turnID, parentItemID: nil, capabilities: nil,
+            updatedAt: snapshot.session.updatedAt, ext: ext
+        )
+        let completedJSON = String(data: try JSONEncoder().encode(completed), encoding: .utf8)!
+        let event = try AapFixtures.decodeJSON(
+            AapWatchEvent.self,
+            from: "{\"type\":\"slot_summary_upsert\",\"slot\":\(completedJSON)}"
+        )
+        let events = adapter.ingest(event, context: AapFixtures.context)
+        let updated = try #require(events.first { $0.type == "timeline.item_updated" })
+        let raw = try #require(updated.payload["item"])
+        let card = try raw.decode(as: V2TimelineItem.self)
+        #expect(card.id == "call-1")
+        #expect(card.orderSeq == row.orderSeq)
+        #expect(card.status == .done)
+        #expect(card.raw["content"]?["summary"]?.stringValue == "found gaps")
+        // No separate fallback row for a slot already rendered at its call.
+        #expect(!events.contains { event in
+            guard event.type == "timeline.item_created" || event.type == "timeline.item_updated",
+                  let raw = event.payload["item"],
+                  let item = try? raw.decode(as: V2TimelineItem.self) else { return false }
+            return item.id == "sub_call-1"
+        })
+    }
+
     @Test func epochChangeSnapshotReplacesTheWholeView() throws {
         let snapshot = try AapFixtures.snapshot("snapshot_idle.json")
         var adapter = AapSessionLiveAdapter()

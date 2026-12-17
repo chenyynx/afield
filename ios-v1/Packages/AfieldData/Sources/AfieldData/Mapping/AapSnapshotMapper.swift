@@ -54,7 +54,12 @@ public struct AapSnapshotMapper: Sendable {
     ) -> V2SessionSnapshot {
         let session = snapshot.session
         let ordered = orderedItems(snapshot.turns)
-        var items = mapTimelineItems(sessionID: session.id, turns: snapshot.turns, sessionUpdatedAt: session.updatedAt)
+        var items = mapTimelineItems(
+            sessionID: session.id,
+            turns: snapshot.turns,
+            slots: snapshot.slots,
+            sessionUpdatedAt: session.updatedAt
+        )
         let settledSlots = mapSettledSlotItems(
             sessionID: session.id,
             slots: snapshot.slots,
@@ -362,13 +367,16 @@ public struct AapSnapshotMapper: Sendable {
     public func mapTimelineItems(
         sessionID: String,
         turns: [AapTurn],
+        slots: [AapSlotSummary] = [],
         sessionUpdatedAt: String
     ) -> [V2TimelineItem] {
-        orderedItems(turns).compactMap { entry in
+        let byDispatch = dispatchSlotByItemID(slots)
+        return orderedItems(turns).compactMap { entry in
             mapTimelineItem(
                 entry.item,
                 turn: entry.turn,
                 sessionID: sessionID,
+                dispatchSlot: dispatchSlot(for: entry.item, in: byDispatch),
                 sessionUpdatedAt: sessionUpdatedAt,
                 orderSeq: entry.orderSeq
             )
@@ -377,19 +385,49 @@ public struct AapSnapshotMapper: Sendable {
 
     /// Maps one AAP item in the context of its turn. Live `item_upsert`
     /// frames use this O(1) path instead of re-mapping the whole turn.
+    ///
+    /// Pass `slots` so a dispatch tool call renders as its subagent slot's
+    /// card, exactly as the full-snapshot path does.
     public func mapTimelineItem(
         _ item: AapTimelineItem,
         turn: AapTurn,
         sessionID: String,
+        slots: [AapSlotSummary] = [],
         sessionUpdatedAt: String
     ) -> V2TimelineItem? {
         mapTimelineItem(
             item,
             turn: turn,
             sessionID: sessionID,
+            dispatchSlot: dispatchSlot(for: item, in: dispatchSlotByItemID(slots)),
             sessionUpdatedAt: sessionUpdatedAt,
             orderSeq: AapSnapshotMapper.orderSeq(turnSeq: turn.seq, itemSeq: item.seq)
         )
+    }
+
+    /// The subagent/task slots a dispatch tool call stands for, keyed by the
+    /// id of that call. Upstream v3 turns a tool item whose child slot names
+    /// it into the slot's subagent card at the call's own position
+    /// (`web-v3/lib/aap/timeline-adapter.ts` `mapAapItemToMessage`), so the
+    /// card sits where the agent was dispatched instead of at the turn's end.
+    /// First slot per anchor wins, matching the upstream `.find`.
+    private func dispatchSlotByItemID(_ slots: [AapSlotSummary]) -> [String: AapSlotSummary] {
+        var byAnchor: [String: AapSlotSummary] = [:]
+        for slot in slots where slot.role == "subagent" || slot.role == "task" {
+            guard let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID else { continue }
+            if byAnchor[anchor] == nil { byAnchor[anchor] = slot }
+        }
+        return byAnchor
+    }
+
+    private func dispatchSlot(
+        for item: AapTimelineItem,
+        in byAnchor: [String: AapSlotSummary]
+    ) -> AapSlotSummary? {
+        guard item.type == "tool" else { return nil }
+        if let slot = byAnchor[item.id] { return slot }
+        if let stableID = item.stableID, !stableID.isEmpty { return byAnchor[stableID] }
+        return nil
     }
 
     // MARK: - Capabilities
@@ -656,12 +694,20 @@ public struct AapSnapshotMapper: Sendable {
     ) -> [V2ActiveAgentCard] {
         let ordered = orderedItems(turns)
         var parentOrder: [String: Int] = [:]
+        var dispatchEntry: [String: OrderedItemEntry] = [:]
         for entry in ordered {
             parentOrder[entry.item.id] = entry.orderSeq
             if let stableID = entry.item.stableID, !stableID.isEmpty {
                 parentOrder[stableID] = entry.orderSeq
             }
+            if entry.item.type == "tool" {
+                dispatchEntry[entry.item.id] = entry
+                if let stableID = entry.item.stableID, !stableID.isEmpty {
+                    dispatchEntry[stableID] = entry
+                }
+            }
         }
+        let placedSlots = dispatchSlotByItemID(slots)
         let maxOrderSeq = ordered.last?.orderSeq ?? 0
         var fallbackOffset = 1
         var cards: [V2ActiveAgentCard] = []
@@ -672,34 +718,50 @@ public struct AapSnapshotMapper: Sendable {
             // tool call (`claude/dispatch_item_id`, or the wire
             // `parent_item_id` ACP/Antigravity send) is where the card belongs.
             let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID
-            let orderSeq = anchor.flatMap { parentOrder[$0] } ?? (maxOrderSeq + fallbackOffset)
-            fallbackOffset += 1
-            let updatedAt = slot.updatedAt.isEmpty ? sessionUpdatedAt : slot.updatedAt
-            guard let item = makeSlotItem(
-                sessionID: sessionID,
-                slot: slot,
-                status: status,
-                orderSeq: orderSeq,
-                updatedAt: updatedAt,
-                isActive: true
-            ) else { continue }
+            let item: V2TimelineItem?
+            if let anchor, placedSlots[anchor]?.id == slot.id,
+               let entry = dispatchEntry[anchor], case let .tool(tool) = entry.item.payload {
+                // The same row the timeline renders in place of the dispatch
+                // call (identity, content and timestamps all shared), so the
+                // sidecar and the window never disagree about one card.
+                item = mapDispatchSlotItem(
+                    entry.item, tool: tool, turn: entry.turn, slot: slot,
+                    sessionID: sessionID, sessionUpdatedAt: sessionUpdatedAt,
+                    orderSeq: entry.orderSeq
+                )
+            } else {
+                let orderSeq = anchor.flatMap { parentOrder[$0] } ?? (maxOrderSeq + fallbackOffset)
+                fallbackOffset += 1
+                let updatedAt = slot.updatedAt.isEmpty ? sessionUpdatedAt : slot.updatedAt
+                item = makeSlotItem(
+                    sessionID: sessionID,
+                    slot: slot,
+                    status: status,
+                    orderSeq: orderSeq,
+                    updatedAt: updatedAt,
+                    isActive: true
+                )
+            }
+            guard let item else { continue }
             cards.append(V2ActiveAgentCard(item: item, confirmedAt: confirmedAt))
         }
         return cards
     }
 
-    /// Subagent/task slots that reached a terminal state, as settled card rows
-    /// in the timeline. Active slots stay in the `activeAgents` sidecar; a
-    /// finished slot must not vanish when it stops being active, so its real
-    /// outcome (completed / failed / cancelled, with the adapter's summary)
-    /// becomes an ordinary `agent_call` row.
+    /// Subagent/task slots that reached a terminal state but have no dispatch
+    /// call row in the window to become, as settled card rows in their turn's
+    /// band. A slot whose dispatch call is loaded is already that call's card
+    /// row (`mapTimelineItems` renders the call as its slot card, upstream v3's
+    /// subagent part), so it is skipped here. What remains is nested
+    /// subagents (the dispatch call lives in the parent slot's timeline, not
+    /// this window) and slots whose turn is loaded while their call is not.
     ///
     /// A slot whose dispatch call and parent turn are both outside the loaded
     /// window produces no row: its place in the timeline is in a turn the
-    /// reader has not loaded, and the only alternative — parking it after the
-    /// window — put finished subagents below the newest messages (b11: a
-    /// "ran 11 agents" row at the bottom of a turn that never dispatched
-    /// them). The row appears in its turn once that page is loaded.
+    /// reader has not loaded, and parking it after the window put finished
+    /// subagents below the newest messages (b11: a "ran 11 agents" row at the
+    /// bottom of a turn that never dispatched them). The row appears in its
+    /// turn once that page is loaded.
     public func mapSettledSlotItems(
         sessionID: String,
         slots: [AapSlotSummary],
@@ -707,6 +769,17 @@ public struct AapSnapshotMapper: Sendable {
         sessionUpdatedAt: String
     ) -> [V2TimelineItem] {
         let ordered = orderedItems(turns)
+        // The calls that become slot cards in `mapTimelineItems`: keyed exactly
+        // the way that pass matches them (tool items, first slot per anchor),
+        // so the two never disagree about which slot is already placed.
+        var callIDs: Set<String> = []
+        for entry in ordered where entry.item.type == "tool" {
+            callIDs.insert(entry.item.id)
+            if let stableID = entry.item.stableID, !stableID.isEmpty { callIDs.insert(stableID) }
+        }
+        let placedSlotIDs = Set(
+            dispatchSlotByItemID(slots).filter { callIDs.contains($0.key) }.map(\.value.id)
+        )
         // Every settled row of one turn shares that turn's band as its counter
         // key, whether it was placed through its dispatch call or through
         // `parent_turn_id`: keying the call's own sequence and the turn's band
@@ -724,6 +797,7 @@ public struct AapSnapshotMapper: Sendable {
         var usedInBand: [Int: Int] = [:]
         var rows: [V2TimelineItem] = []
         for slot in slots where slot.role == "subagent" || slot.role == "task" {
+            guard !placedSlotIDs.contains(slot.id) else { continue }
             let status = mapSlotStatus(slot.status)
             guard status == .done || status == .failed || status == .interrupted else { continue }
             let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID
@@ -737,9 +811,9 @@ public struct AapSnapshotMapper: Sendable {
             }
             // Not loaded yet: no row, rather than one in the wrong place.
             guard let band else { continue }
-            // Stay in the dispatch call's turn band, after its rows: no turn
-            // comes close to `settledSlotBand` item seqs, so the card sits
-            // under the call that started it without colliding.
+            // Fallback rows stay in their turn's band, after its rows: no turn
+            // comes close to `settledSlotBand` item seqs, so the card sits in
+            // the right turn without colliding.
             let index = usedInBand[band, default: 0]
             usedInBand[band] = index + 1
             let updatedAt = slot.updatedAt.isEmpty ? sessionUpdatedAt : slot.updatedAt
@@ -819,9 +893,21 @@ public struct AapSnapshotMapper: Sendable {
         _ item: AapTimelineItem,
         turn: AapTurn,
         sessionID: String,
+        dispatchSlot slot: AapSlotSummary?,
         sessionUpdatedAt: String,
         orderSeq: Int
     ) -> V2TimelineItem? {
+        if let slot, case let .tool(tool) = item.payload {
+            return mapDispatchSlotItem(
+                item,
+                tool: tool,
+                turn: turn,
+                slot: slot,
+                sessionID: sessionID,
+                sessionUpdatedAt: sessionUpdatedAt,
+                orderSeq: orderSeq
+            )
+        }
         let payload = item.payload
         let mapped = mapPayload(item, payload: payload, turn: turn)
         var source: [String: JSONValue] = [
@@ -868,6 +954,77 @@ public struct AapSnapshotMapper: Sendable {
         if let role = mapped.role { object["role"] = .string(role) }
         if let completedAt { object["completedAt"] = .string(completedAt) }
         return try? V2TimelineItem(json: .object(object))
+    }
+
+    /// A dispatch tool call whose slot is known renders as the slot's subagent
+    /// card at the call's own position — upstream v3 replaces the tool item
+    /// with a `subagent` part (`web-v3/lib/aap/timeline-adapter.ts`
+    /// `mapAapItemToMessage`). Keeping the call as a generic tool row and
+    /// adding the settled card at the end of the turn showed the subagents
+    /// after the final reply ("运行了 3 个智能体" at the bottom of a turn that
+    /// dispatched them mid-turn). The status comes from the slot, which is
+    /// the truth for the run: the dispatch call itself succeeds as soon as the
+    /// agent starts.
+    private func mapDispatchSlotItem(
+        _ item: AapTimelineItem,
+        tool: AapToolItem,
+        turn: AapTurn,
+        slot: AapSlotSummary,
+        sessionID: String,
+        sessionUpdatedAt: String,
+        orderSeq: Int
+    ) -> V2TimelineItem? {
+        let status = mapSlotStatus(slot.status)
+        let isActive = status != .done && status != .failed && status != .interrupted
+        let createdAt = turn.startedAt.isEmpty ? sessionUpdatedAt : turn.startedAt
+        let updatedAt = slot.updatedAt.isEmpty
+            ? itemUpdatedAt(turn: turn, sessionUpdatedAt: sessionUpdatedAt)
+            : slot.updatedAt
+        return makeSlotItem(
+            sessionID: sessionID,
+            slot: slot,
+            status: status,
+            orderSeq: orderSeq,
+            itemID: Self.mappedItemID(item),
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            isActive: isActive,
+            dispatch: SlotDispatch(item: item, tool: tool, turn: turn)
+        )
+    }
+
+    /// The row id a timeline item maps to: its stable id when it has one, else
+    /// the wire item id. Shared by every path that must agree on row identity
+    /// (a slot card replaces its dispatch call under the call's id).
+    static func mappedItemID(_ item: AapTimelineItem) -> String {
+        item.stableID.flatMap { $0.isEmpty ? nil : $0 } ?? item.id
+    }
+
+    /// Resolves a SubAgent card row id to the slot id `get_slot` takes.
+    ///
+    /// A card row that replaced its dispatch tool call carries the call's item
+    /// id (upstream v3 keeps the tool item as the message and names the slot
+    /// inside the part); a fallback row without a loaded call carries the slot
+    /// id itself, which passes through unchanged.
+    public static func slotID(
+        forCardRowID cardID: String,
+        slots: [AapSlotSummary],
+        turns: [AapTurn]
+    ) -> String {
+        if slots.contains(where: { $0.id == cardID }) { return cardID }
+        var rawItemID = cardID
+        for turn in turns {
+            if let item = turn.items.first(where: { mappedItemID($0) == cardID }) {
+                rawItemID = item.id
+                break
+            }
+        }
+        if let slot = slots.first(where: {
+            (AapExtKeys.dispatchItemID(in: $0.ext) ?? $0.parentItemID) == rawItemID
+        }) {
+            return slot.id
+        }
+        return cardID
     }
 
     private func mapPayload(
@@ -1525,19 +1682,40 @@ public struct AapSnapshotMapper: Sendable {
         }
     }
 
+    /// The dispatch tool item a slot's card row replaces. Nil for cards that
+    /// are not anchored to a loaded call (the active sidecar copy and the
+    /// settled fallback rows).
+    private struct SlotDispatch {
+        let item: AapTimelineItem
+        let tool: AapToolItem
+        let turn: AapTurn
+    }
+
     private func makeSlotItem(
         sessionID: String,
         slot: AapSlotSummary,
         status: V2TimelineItemStatus,
         orderSeq: Int,
+        itemID: String? = nil,
+        createdAt: String? = nil,
         updatedAt: String,
-        isActive: Bool
+        isActive: Bool,
+        dispatch: SlotDispatch? = nil
     ) -> V2TimelineItem? {
+        let title = !slot.title.isEmpty ? slot.title : (dispatch?.tool.title ?? "")
+        let toolInput = dispatch?.tool.input?.objectValue
+        let subagentType = AapExtKeys.subagentType(in: slot.ext)
+            ?? toolInput?["subagent_type"]?.stringValue
         var content: [String: JSONValue] = [
             "kind": .string("agent_call"),
-            "name": .string(slot.title),
-            "title": .string(slot.title),
-            "description": .string(slot.title),
+            // The frozen step summary reads `action` to tell a dispatch from a
+            // control call (`TimelineTurnActions.isDispatchAgentCall`), so a
+            // running slot reads 「正在运行 N 个智能体」 rather than a finished
+            // count.
+            "action": .string("invoke"),
+            "name": .string(title),
+            "title": .string(title),
+            "description": .string(title),
             "slotId": .string(slot.id),
             "slotKind": .string(slot.kind),
             "slotRole": .string(slot.role),
@@ -1573,18 +1751,28 @@ public struct AapSnapshotMapper: Sendable {
                 "taskId": .string(slot.id),
                 "status": .string("running"),
             ]
-            if let agentType = AapExtKeys.subagentType(in: slot.ext) {
-                entry["subagentType"] = .string(agentType)
-            }
+            if let subagentType { entry["subagentType"] = .string(subagentType) }
             content["agents"] = .object([slot.id: .object(entry)])
         }
         // The dispatch tool call the card links to: `claude/dispatch_item_id`
         // or, for the adapters that send it (ACP/Antigravity), the wire
         // `parent_item_id` (their dispatch tool call's item id).
-        if let dispatch = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID {
-            content["dispatchItemId"] = .string(dispatch)
+        if let dispatchID = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID ?? dispatch?.item.id {
+            content["dispatchItemId"] = .string(dispatchID)
         }
-        if let agentType = AapExtKeys.subagentType(in: slot.ext) { content["agentType"] = .string(agentType) }
+        if let dispatch {
+            // The replaced call's payload, in the frozen Agent-call card shape
+            // (`SubAgentProgress` reads `prompt`, the step detail reads `input`).
+            if let prompt = toolInput?["prompt"]?.stringValue, !prompt.isEmpty {
+                content["prompt"] = .string(prompt)
+            }
+            if let background = toolInput?["run_in_background"]?.boolValue {
+                content["runInBackground"] = .bool(background)
+            }
+            if let input = dispatch.tool.input, input != .null { content["input"] = input }
+            if let output = dispatch.tool.output, output != .null { content["output"] = output }
+        }
+        if let subagentType { content["agentType"] = .string(subagentType) }
         if let agentID = AapExtKeys.agentID(in: slot.ext) { content["agentId"] = .string(agentID) }
         if let capabilities = slot.capabilities { content["capabilities"] = encodeJSON(capabilities) }
         if let ext = slot.ext { content["ext"] = .object(ext) }
@@ -1594,10 +1782,19 @@ public struct AapSnapshotMapper: Sendable {
             "slotKind": .string(slot.kind),
             "slotRole": .string(slot.role),
         ]
-        if let turnID = slot.parentTurnID { source["turnId"] = .string(turnID) }
+        if let dispatch {
+            source["turnId"] = .string(dispatch.turn.id)
+            source["turnSeq"] = .number(Double(dispatch.turn.seq))
+            source["itemSeq"] = .number(Double(dispatch.item.seq))
+            source["rawType"] = .string("tool")
+            if let stableID = dispatch.item.stableID, !stableID.isEmpty { source["stableId"] = .string(stableID) }
+            if let ext = dispatch.item.ext { source["ext"] = .object(ext) }
+        } else if let turnID = slot.parentTurnID {
+            source["turnId"] = .string(turnID)
+        }
         let contentValue = JSONValue.object(content)
         var object: [String: JSONValue] = [
-            "id": .string(slot.id),
+            "id": .string(itemID ?? slot.id),
             "sessionId": .string(sessionID),
             "type": .string("tool"),
             "status": .string(status.rawValue),
@@ -1608,10 +1805,11 @@ public struct AapSnapshotMapper: Sendable {
             "revision": .number(1),
             "contentHash": .string(StableContentHash.hash(contentValue)),
             "updatedSeq": .number(Double(orderSeq)),
-            "createdAt": .string(updatedAt),
+            "createdAt": .string(createdAt ?? updatedAt),
             "updatedAt": .string(updatedAt),
         ]
-        if let turnID = slot.parentTurnID { object["turnId"] = .string(turnID) }
+        if let dispatch { object["turnId"] = .string(dispatch.turn.id) }
+        else if let turnID = slot.parentTurnID { object["turnId"] = .string(turnID) }
         return try? V2TimelineItem(json: .object(object))
     }
 

@@ -346,6 +346,7 @@ public struct AapSessionLiveAdapter: Sendable {
         let items = mapper.mapTimelineItems(
             sessionID: merged.session.id,
             turns: slice.turns,
+            slots: merged.slots,
             sessionUpdatedAt: sessionUpdatedAt
         )
         for item in items {
@@ -388,6 +389,7 @@ public struct AapSessionLiveAdapter: Sendable {
                     placed,
                     turn: turn,
                     sessionID: updated.session.id,
+                    slots: updated.slots,
                     sessionUpdatedAt: updated.session.updatedAt
                   ) else {
                 return []
@@ -410,6 +412,7 @@ public struct AapSessionLiveAdapter: Sendable {
             let items = mapper.mapTimelineItems(
                 sessionID: updated.session.id,
                 turns: [newTurn],
+                slots: updated.slots,
                 sessionUpdatedAt: updated.session.updatedAt
             )
             for item in items { events.append(contentsOf: itemEvents(item)) }
@@ -451,6 +454,21 @@ public struct AapSessionLiveAdapter: Sendable {
                 includeMeta: false, includeState: false, includeCapabilities: false,
                 includeNotices: true, includeActiveAgents: true
             )
+            // A slot with a dispatch call in the window is that call's card row
+            // (`mapTimelineItems`); re-map the call so its status / outcome
+            // updates in the same frame. A slot whose dispatch call is not
+            // loaded falls through to the settled fallback rows below.
+            if let slot = event.slot,
+               let located = dispatchItem(for: slot, in: updated.turns),
+               let mapped = mapper.mapTimelineItem(
+                   located.item,
+                   turn: located.turn,
+                   sessionID: updated.session.id,
+                   slots: updated.slots,
+                   sessionUpdatedAt: updated.session.updatedAt
+               ) {
+                events.append(contentsOf: itemEvents(mapped))
+            }
             // A slot that just finished leaves the active sidecar; its settled
             // card row has to arrive in the same frame or the outcome is lost
             // until the next snapshot.
@@ -486,6 +504,24 @@ public struct AapSessionLiveAdapter: Sendable {
     }
 
     // MARK: - Internals
+
+    /// The loaded dispatch tool call a slot's card stands for, when one is in
+    /// the window (the mapper's `dispatchSlotByItemID` rule: Claude names it
+    /// `claude/dispatch_item_id`, ACP/Antigravity the wire `parent_item_id`).
+    private func dispatchItem(
+        for slot: AapSlotSummary,
+        in turns: [AapTurn]
+    ) -> (turn: AapTurn, item: AapTimelineItem)? {
+        guard let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID else { return nil }
+        for turn in turns {
+            if let item = turn.items.first(where: {
+                $0.type == "tool" && ($0.id == anchor || $0.stableID == anchor)
+            }) {
+                return (turn, item)
+            }
+        }
+        return nil
+    }
 
     private mutating func ingestSnapshot(
         _ snapshot: AapSnapshot,
