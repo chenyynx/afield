@@ -321,6 +321,9 @@ jobs:
       - name: Run AfieldData Swift 6 tests
         working-directory: ios-v1/Packages/AfieldData
         run: swift test
+      - name: Run AfieldAppCore Swift 6 tests
+        working-directory: ios-v1
+        run: swift test
       - name: Build Afield app for iOS Simulator
         run: |
           set -o pipefail
