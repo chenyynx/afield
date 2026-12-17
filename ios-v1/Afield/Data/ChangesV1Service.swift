@@ -78,7 +78,10 @@ nonisolated final class ChangesV1Service: Sendable {
             removed: file.removed,
             binary: file.binary,
             patch: file.patch,
-            truncated: file.truncated
+            truncated: file.truncated,
+            source: file.source,
+            outsideRepo: file.outsideRepo,
+            ignored: file.ignored
         )
     }
 
@@ -102,6 +105,17 @@ nonisolated final class ChangesV1Service: Sendable {
             )
         }
         scopes.commitsTruncated = response.commitsTruncated
+        scopes.turnScope = response.turnScope ?? false
+        scopes.turns = (response.turns ?? []).map {
+            V2SessionChangeScopes.Turn(
+                id: $0.id,
+                fileCount: $0.fileCount,
+                startedAt: $0.startedAt,
+                endedAt: $0.endedAt,
+                partial: $0.partial
+            )
+        }
+        scopes.turnsTruncated = response.turnsTruncated ?? false
         return scopes
     }
 }

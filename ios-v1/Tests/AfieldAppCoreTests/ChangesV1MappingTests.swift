@@ -144,4 +144,135 @@ import MeshCall
         #expect(runtime?.code == "failed_precondition")
         #expect(runtime?.message == "git scopes ran out of time")
     }
+
+    @Test func goneTurnNotFoundReadsAsTurnChangesGone() {
+        let gone = MeshCallError("not_found", "not_found: turn not found")
+        #expect(
+            V2SessionDetailService.changesV1Error(gone, query: V2SessionChangesQuery.turn("t1")) is SessionTurnChangesGone
+        )
+        // Another scope's not_found keeps its message; a different turn-scope
+        // failure is not "that turn is gone".
+        let otherScope = V2SessionDetailService.changesV1Error(gone, query: V2SessionChangesQuery.branchDefault)
+        let otherScopeRuntime = otherScope as? V2RuntimeError
+        #expect(otherScopeRuntime != nil)
+        let otherMessage = MeshCallError("not_found", "not_found: session not found")
+        let otherMessageRuntime = V2SessionDetailService.changesV1Error(
+            otherMessage, query: V2SessionChangesQuery.turn("t1")
+        ) as? V2RuntimeError
+        #expect(otherMessageRuntime != nil)
+    }
+
+    @Test func mapsATurnScopePageAndOutsideRepoFiles() {
+        let turnResponse = ChangesResponse(
+            isGit: true,
+            root: "/work/plain",
+            base: "turn",
+            head: nil,
+            files: [
+                ChangesFile(
+                    path: "notes/todo.md",
+                    oldPath: nil,
+                    status: "modified",
+                    added: 2,
+                    removed: 0,
+                    binary: false,
+                    patch: "diff --git a/notes/todo.md b/notes/todo.md",
+                    truncated: false,
+                    source: "turn",
+                    outsideRepo: nil,
+                    ignored: nil
+                ),
+            ],
+            fileCount: 1,
+            truncated: false,
+            scope: "turn",
+            turn: "turn-1"
+        )
+        let turnPage = ChangesV1Service.mapChanges(turnResponse)
+        #expect(turnPage.scope == "turn")
+        #expect(turnPage.turn == "turn-1")
+        #expect(turnPage.source == nil)
+        #expect(turnPage.files[0].source == "turn")
+        #expect(turnPage.files[0].outsideRepo == nil)
+
+        let mergedResponse = ChangesResponse(
+            isGit: true,
+            root: "/work/repo",
+            base: "abc123",
+            head: nil,
+            files: [
+                ChangesFile(
+                    path: "/home/u/.env",
+                    oldPath: nil,
+                    status: "modified",
+                    added: 1,
+                    removed: 0,
+                    binary: false,
+                    patch: "diff --git a//home/u/.env b//home/u/.env",
+                    truncated: false,
+                    source: "cumulative",
+                    outsideRepo: true,
+                    ignored: true
+                ),
+            ],
+            fileCount: 1,
+            truncated: false,
+            source: nil,
+            outsideIncomplete: true,
+            outsideWindowed: true
+        )
+        let merged = ChangesV1Service.mapChanges(mergedResponse)
+        #expect(merged.source == nil)
+        #expect(merged.outsideIncomplete == true)
+        #expect(merged.outsideWindowed == true)
+        let outside = merged.files[0]
+        #expect(outside.source == "cumulative")
+        #expect(outside.outsideRepo == true)
+        #expect(outside.ignored == true)
+    }
+
+    @Test func mapsTurnScopeTurnsIntoTheMenuModel() {
+        let response = ChangeScopesResponse(
+            supported: true,
+            isGit: true,
+            root: "/work/repo",
+            branch: "feat/chat",
+            upstream: nil,
+            baseRef: "origin/main",
+            options: [
+                ChangeScopesOption(id: "all", source: "pushedCommitsAndOwnEdits", base: "aaa", head: nil),
+            ],
+            commits: [],
+            commitsTruncated: false,
+            turnScope: true,
+            turns: [
+                ChangeScopesTurn(
+                    id: "turn-2",
+                    fileCount: 3,
+                    startedAt: "2026-12-17T10:00:00+08:00",
+                    endedAt: "2026-12-17T10:01:00+08:00",
+                    partial: true
+                ),
+                ChangeScopesTurn(
+                    id: "turn-1",
+                    fileCount: 1,
+                    startedAt: nil,
+                    endedAt: nil,
+                    partial: false
+                ),
+            ],
+            turnsTruncated: true
+        )
+        let scopes = ChangesV1Service.mapScopes(response)
+        #expect(scopes.turnScope)
+        #expect(scopes.offersTurns)
+        #expect(scopes.turnsTruncated)
+        #expect(scopes.turns.map(\.id) == ["turn-2", "turn-1"])
+        #expect(scopes.turns[0].fileCount == 3)
+        #expect(scopes.turns[0].startedAt == "2026-12-17T10:00:00+08:00")
+        #expect(scopes.turns[0].endedAt == "2026-12-17T10:01:00+08:00")
+        #expect(scopes.turns[0].partial == true)
+        #expect(scopes.turns[1].partial == false)
+        #expect(scopes.turns[1].startedAt == nil)
+    }
 }

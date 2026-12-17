@@ -73,7 +73,7 @@ struct V2SessionDetailService {
             do {
                 return try await changesV1.changes(connectorId: connectorID, sessionId: sessionId, query: query)
             } catch {
-                throw Self.changesV1Error(error)
+                throw Self.changesV1Error(error, query: query)
             }
         }
         let response: V2SessionChangesResponse
@@ -93,11 +93,16 @@ struct V2SessionDetailService {
     }
 
     /// A failed v1 changes read: an old connector without the RPC says the
-    /// page is unavailable; any other error keeps its message.
-    static func changesV1Error(_ error: Error) -> any Error {
+    /// page is unavailable; a `scope=turn` read of a turn the connector no
+    /// longer holds says that turn is gone; any other error keeps its message.
+    static func changesV1Error(_ error: Error, query: V2SessionChangesQuery? = nil) -> any Error {
         if let mesh = error as? MeshCallError {
             if mesh.code == .methodNotFound {
                 return SessionChangesUnavailable()
+            }
+            if mesh.code == ErrorCode("not_found"), query?.scope == "turn",
+               mesh.message.localizedCaseInsensitiveContains("turn not found") {
+                return SessionTurnChangesGone()
             }
             return V2RuntimeError(code: mesh.code.rawValue, message: mesh.message)
         }
