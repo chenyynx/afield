@@ -239,6 +239,7 @@ actor AapSessionService {
             for item in turn.items where item.id == itemID || item.stableID == itemID {
                 if let mapped = mapper.mapTimelineItem(
                     item, turn: turn, sessionID: state.session.id,
+                    slots: state.slots,
                     sessionUpdatedAt: state.session.updatedAt
                 ) { return mapped }
             }
@@ -248,10 +249,11 @@ actor AapSessionService {
 
     /// One subagent card's child rows.
     ///
-    /// `parentItemID` is the card row's id, which for AAP slots is the slot id
-    /// (`makeSlotItem` sets `id = slot.id`); upstream v3 reads a slot's rows
-    /// the same way (`web-v3/lib/aap/use-slot-watch.ts` → `get_slot(slot_id)`),
-    /// never by the dispatch tool call's item id.
+    /// `parentItemID` is the card row's id. A card that replaced its dispatch
+    /// tool call carries the call's item id (upstream v3 keeps the tool item
+    /// as the message and names the slot inside the subagent part); `get_slot`
+    /// takes the slot id, so the card id is resolved through the slot's
+    /// dispatch link first. A fallback card carries the slot id already.
     func childrenPage(
         sessionID: String,
         parentItemID: String,
@@ -261,9 +263,18 @@ actor AapSessionService {
         _ = limit
         let context = try await resolvedContext(for: sessionID)
         let transport = try await sessionTransport(for: context)
+        // Best effort: a cold bridge has no slots to resolve the card id
+        // against; failing the snapshot read must not block the direct slot
+        // read below, which still works when the id is already a slot id.
+        _ = try? await ensureSnapshot(sessionID: sessionID)
+        let slotID: String = {
+            guard let state = bridges[sessionID]?.adapter.state else { return parentItemID }
+            return AapSnapshotMapper.slotID(
+                forCardRowID: parentItemID, slots: state.slots, turns: state.turns)
+        }()
         let slot = try await transport.slotSnapshot(
             sessionID: sessionID,
-            slotID: parentItemID,
+            slotID: slotID,
             maxTurns: Self.slotWatchMaxTurns
         )
         let turns = slot.kind == "timeline" ? (slot.turns ?? []) : []
@@ -460,6 +471,7 @@ actor AapSessionService {
             let items = mapper.mapTimelineItems(
                 sessionID: sessionID,
                 turns: slice.turns,
+                slots: state.slots,
                 sessionUpdatedAt: state.session.updatedAt
             )
             guard !items.isEmpty else { hasMore = slice.hasMore; break }

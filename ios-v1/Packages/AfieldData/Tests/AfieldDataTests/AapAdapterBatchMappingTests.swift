@@ -157,13 +157,25 @@ import Testing
         }]
         """
         let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
+        // The dispatch call row is the slot's card: same row id, same
+        // position, status and slot identity from the slot (upstream v3's
+        // subagent part replaces the generic tool row).
         #expect(snapshot.timeline.items.count == 1)
+        let row = try #require(snapshot.timeline.items.first)
+        #expect(row.id == "call-1")
+        #expect(row.orderSeq == 1_000_000)
+        #expect(row.status == .running)
+        #expect(row.raw["content"]?["kind"] == .string("agent_call"))
+        #expect(row.raw["content"]?["slotId"]?.stringValue == "sub_call-1")
+        #expect(row.raw["content"]?["action"]?.stringValue == "invoke")
+        #expect(row.raw["content"]?["prompt"]?.stringValue == "find x")
+        #expect(row.raw["content"]?["parentItemId"] == nil)
+        #expect(row.raw["content"]?["dispatchItemId"]?.stringValue == "call-1")
         let card = try #require(snapshot.activeAgents.first)
-        #expect(card.id == "sub_call-1")
-        #expect(card.raw["content"]?["parentItemId"] == nil)
-        #expect(card.raw["content"]?["dispatchItemId"]?.stringValue == "call-1")
-        // The card sits at its dispatch call's position, not after the window.
+        // The sidecar copy shares the row identity, so the capsule counts one.
+        #expect(card.id == "call-1")
         #expect(card.orderSeq == 1_000_000)
+        #expect(card.raw == row.raw)
     }
 
     @Test func wireParentItemIDLinksTheDispatchCallAndIsNotAParent() throws {
@@ -198,7 +210,8 @@ import Testing
         ]
         """
         let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
-        let card = try #require(snapshot.activeAgents.first { $0.id == "sub_running" })
+        let card = try #require(snapshot.activeAgents.first { $0.id == "call-1" })
+        #expect(card.raw["content"]?["slotId"]?.stringValue == "sub_running")
         #expect(card.raw["content"]?["parentItemId"] == nil)
         #expect(card.raw["content"]?["parentSlotId"] == nil)
         #expect(card.raw["content"]?["dispatchItemId"]?.stringValue == "call-1")
@@ -208,7 +221,8 @@ import Testing
         #expect(settled.raw["content"]?["parentSlotId"] == nil)
         #expect(settled.raw["content"]?["dispatchItemId"]?.stringValue == "call-1")
         #expect(settled.raw["content"]?["summary"]?.stringValue == "finished")
-        // Anchored in the dispatch call's turn band, next to the call.
+        // Only the first slot on one call takes the call's row; the other
+        // keeps the turn-band fallback next to the call.
         #expect(settled.orderSeq == 1_900_000)
     }
 
@@ -241,7 +255,8 @@ import Testing
         """
         let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
         #expect(snapshot.activeAgents.count == 2)
-        let parent = try #require(snapshot.activeAgents.first { $0.id == "sub_parent" })
+        let parent = try #require(snapshot.activeAgents.first { $0.id == "call-1" })
+        #expect(parent.raw["content"]?["slotId"]?.stringValue == "sub_parent")
         let child = try #require(snapshot.activeAgents.first { $0.id == "sub_child" })
         #expect(parent.raw["content"]?["parentItemId"] == nil)
         // A running card that named a parent would be dropped by the client's
@@ -281,7 +296,7 @@ import Testing
         ]
         """
         let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
-        #expect(snapshot.activeAgents.map(\.id) == ["sub_parent"])
+        #expect(snapshot.activeAgents.map(\.id) == ["call-1"])
         let child = try #require(snapshot.timeline.items.first { $0.id == "sub_child" })
         #expect(child.status == .done)
         #expect(child.raw["content"]?["parentItemId"]?.stringValue == "sub_parent")
@@ -309,10 +324,14 @@ import Testing
         // window, and parking it after the newest messages would put a finished
         // subagent below the latest reply.
         #expect(try map(turns: "[]", slots: "[\(slot)]").timeline.items.isEmpty)
-        // Once the turn is in the window the row sits in that turn's band.
+        // Once the turn is in the window the card replaces its dispatch call
+        // at the call's position.
         let loaded = try map(turns: Self.dispatchTurn, slots: "[\(slot)]")
-        let placed = try #require(loaded.timeline.items.first { $0.id == "sub_done" })
-        #expect(placed.orderSeq == 1_900_000)
+        let placed = try #require(loaded.timeline.items.first { $0.id == "call-1" })
+        #expect(placed.status == .done)
+        #expect(placed.raw["content"]?["kind"] == .string("agent_call"))
+        #expect(placed.raw["content"]?["slotId"]?.stringValue == "sub_done")
+        #expect(placed.orderSeq == 1_000_000)
         #expect(loaded.timeline.nextSeq == 1_000_001)
     }
 
@@ -379,25 +398,99 @@ import Testing
         """
         let snapshot = try map(turns: Self.dispatchTurn, slots: slots)
         #expect(snapshot.activeAgents.isEmpty)
-        #expect(snapshot.timeline.items.count == 4)
-        let done = try #require(snapshot.timeline.items.first { $0.id == "sub_done" })
+        // The slot linked to the dispatch call replaces that row; the two
+        // anchorless finished slots settle in the turn's band.
+        #expect(snapshot.timeline.items.count == 3)
+        let done = try #require(snapshot.timeline.items.first { $0.id == "call-1" })
         let failed = try #require(snapshot.timeline.items.first { $0.id == "sub_failed" })
         let cancelled = try #require(snapshot.timeline.items.first { $0.id == "sub_cancelled" })
         #expect(done.status == .done)
         #expect(failed.status == .failed)
         #expect(cancelled.status == .interrupted)
         #expect(done.raw["content"]?["kind"] == .string("agent_call"))
+        #expect(done.raw["content"]?["slotId"]?.stringValue == "sub_done")
         #expect(done.raw["content"]?["summary"]?.stringValue == "All done")
         #expect(failed.raw["content"]?["summary"]?.stringValue == "boom")
-        // Settled cards stay in the dispatch turn's band, after its rows.
-        #expect(done.orderSeq == 1_900_000)
-        #expect(failed.orderSeq == 1_900_001)
-        #expect(cancelled.orderSeq == 1_900_002)
-        #expect(snapshot.timeline.items.map(\.orderSeq) == [1_000_000, 1_900_000, 1_900_001, 1_900_002])
+        // The linked card sits where the call was dispatched; the fallback
+        // rows stay in the dispatch turn's band, after its rows.
+        #expect(done.orderSeq == 1_000_000)
+        #expect(failed.orderSeq == 1_900_000)
+        #expect(cancelled.orderSeq == 1_900_001)
+        #expect(snapshot.timeline.items.map(\.orderSeq) == [1_000_000, 1_900_000, 1_900_001])
         #expect([done, failed, cancelled].allSatisfy { $0.revision == 1 })
-        // The watermark stays the real items' high sequence: settled rows carry
-        // mapper-invented sequences above the last turn's band.
+        // The watermark stays the real items' high sequence: fallback rows
+        // carry mapper-invented sequences above the last turn's band.
         #expect(snapshot.timeline.nextSeq == 1_000_001)
+    }
+
+    /// Device report 2026-12-17: a turn dispatched subagents mid-turn and
+    /// wrote its final reply afterwards, yet the settled cards collected at
+    /// the bottom of the turn ("运行了 3 个智能体" below the reply). Upstream
+    /// v3 turns the dispatch tool item into the slot's card at its own
+    /// position; the row must sit there, take its status from the slot (the
+    /// dispatch call succeeds as soon as the agent starts, even when the tool
+    /// item itself reads failed), and leave no second row at the turn's end.
+    @Test func settledSubagentCardReplacesItsDispatchCallInPlace() throws {
+        let turns = """
+        [{
+          "id": "turn-1",
+          "seq": 1,
+          "status": "completed",
+          "started_at": "2026-12-15T00:00:00.000Z",
+          "ended_at": "2026-12-15T00:00:09.000Z",
+          "items": [
+            {"id": "th-1", "seq": 0, "type": "thinking", "text": "dispatch"},
+            {
+              "id": "call-1",
+              "seq": 1,
+              "type": "tool",
+              "title": "Explore: Audit push notification chain",
+              "kind": "other",
+              "status": "failed",
+              "input": {"description": "Audit push notification chain", "prompt": "check push", "subagent_type": "Explore"},
+              "ext": {"claude/tool": "Agent"}
+            },
+            {"id": "m-1", "seq": 2, "type": "message", "parts": [{"type": "text", "text": "final reply"}]}
+          ]
+        }]
+        """
+        let slots = """
+        [{
+          "id": "sub_call-1",
+          "kind": "timeline",
+          "role": "subagent",
+          "title": "Audit push notification chain",
+          "status": "completed",
+          "summary": "found gaps",
+          "parent_turn_id": "turn-1",
+          "updated_at": "2026-12-15T00:00:08.000Z",
+          "ext": {
+            "claude/dispatch_item_id": "call-1",
+            "claude/subagent_type": "Explore",
+            "claude/agent_id": "agent-9"
+          }
+        }]
+        """
+        let snapshot = try map(turns: turns, slots: slots)
+        #expect(snapshot.timeline.items.map(\.id) == ["th-1", "call-1", "m-1"])
+        #expect(snapshot.timeline.items.map(\.orderSeq) == [1_000_000, 1_000_001, 1_000_002])
+        let card = try #require(snapshot.timeline.items.first { $0.id == "call-1" })
+        // Slot status wins over the dispatch tool item's own status.
+        #expect(card.status == .done)
+        #expect(card.raw["content"]?["kind"] == .string("agent_call"))
+        #expect(card.raw["content"]?["slotId"]?.stringValue == "sub_call-1")
+        #expect(card.raw["content"]?["description"]?.stringValue == "Audit push notification chain")
+        #expect(card.raw["content"]?["summary"]?.stringValue == "found gaps")
+        #expect(card.raw["content"]?["agentType"]?.stringValue == "Explore")
+        #expect(card.raw["content"]?["prompt"]?.stringValue == "check push")
+        // No settled fallback row at the end of the turn.
+        #expect(!snapshot.timeline.items.contains { $0.id == "sub_call-1" })
+        #expect(!snapshot.timeline.items.contains { $0.orderSeq >= 1_900_000 })
+        // The panel resolves the card row id back to the slot id get_slot takes.
+        let slotsValue = try AapFixtures.decodeJSON([AapSlotSummary].self, from: slots)
+        let turnsValue = try AapFixtures.decodeJSON([AapTurn].self, from: turns)
+        #expect(AapSnapshotMapper.slotID(forCardRowID: "call-1", slots: slotsValue, turns: turnsValue) == "sub_call-1")
+        #expect(AapSnapshotMapper.slotID(forCardRowID: "sub_call-1", slots: slotsValue, turns: turnsValue) == "sub_call-1")
     }
 
     @Test func lineStatisticsCarryTheTriStateVerdict() throws {
@@ -595,13 +688,17 @@ import Testing
         let events = adapter.ingest(event, context: AapFixtures.context)
         let active = try #require(events.first { $0.type == "timeline.active_agents" })
         #expect(active.payload["items"]?.arrayValue?.isEmpty == true)
-        let created = try #require(events.first { $0.type == "timeline.item_created" })
-        let item = try created.payload["item"]?.decode(as: V2TimelineItem.self)
-        #expect(item?.id == "sub_1")
+        // The settled state arrives on the dispatch call row itself, which
+        // became the slot's card when the slot first appeared.
+        let updated = try #require(events.first { $0.type == "timeline.item_updated" })
+        let item = try updated.payload["item"]?.decode(as: V2TimelineItem.self)
+        #expect(item?.id == "call-1")
         #expect(item?.status == .done)
+        #expect(item?.raw["content"]?["slotId"]?.stringValue == "sub_1")
         #expect(item?.raw["content"]?["summary"]?.stringValue == "done")
-        // The same row again is an update, not a second creation.
+        // The same row again is not a second creation or another update.
         let again = adapter.ingest(event, context: AapFixtures.context)
         #expect(!again.contains { $0.type == "timeline.item_created" })
+        #expect(!again.contains { $0.type == "timeline.item_updated" })
     }
 }

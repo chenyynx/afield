@@ -335,13 +335,16 @@ import Testing
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let snapshot = mapper.map(snapshot: source, context: AapFixtures.context, now: now)
 
-        // Completed slots stay readable as settled card rows; only the running
-        // one is an active card. A slot that names its turn sits in that
-        // turn's settled band; one that names nothing has no place in this
-        // window yet and must not be parked after the newest messages.
+        // The running slot linked to `call-1` replaces that dispatch call as
+        // its card; a completed slot that names its turn but not its call
+        // settles in that turn's band; one that names nothing has no place in
+        // this window yet and must not be parked after the newest messages.
         #expect(snapshot.timeline.items.count == 2)
         #expect(snapshot.timeline.items[0].id == "call-1")
         #expect(snapshot.timeline.items[0].orderSeq == 1_000_000)
+        #expect(snapshot.timeline.items[0].status == .running)
+        #expect(snapshot.timeline.items[0].raw["content"]?["kind"] == .string("agent_call"))
+        #expect(snapshot.timeline.items[0].raw["content"]?["slotId"]?.stringValue == "sub_1")
         #expect(snapshot.timeline.items[1].id == "sub_3")
         #expect(snapshot.timeline.items[1].status == .done)
         #expect(snapshot.timeline.items[1].orderSeq == 1_900_000)
@@ -349,13 +352,16 @@ import Testing
 
         #expect(snapshot.activeAgents.count == 1)
         let item = snapshot.activeAgents[0]
-        #expect(item.id == "sub_1")
+        // The card row keeps the dispatch call's identity so the timeline row
+        // and the sidecar copy are one card, not two.
+        #expect(item.id == "call-1")
         #expect(item.sessionId == "test:session")
         #expect(item.type == .tool)
         #expect(item.status == .running)
         #expect(item.role == .assistant)
         #expect(item.orderSeq == 1_000_000)
         #expect(item.turnId == "turn-1")
+        #expect(item.raw == snapshot.timeline.items[0].raw)
         #expect(item.raw["content"]?["kind"] == .string("agent_call"))
         #expect(item.raw["content"]?["name"]?.stringValue == "Explore code")
         #expect(item.raw["content"]?["description"]?.stringValue == "Explore code")
@@ -387,7 +393,8 @@ import Testing
         )
         #expect(cards.count == 1)
         #expect(cards[0].confirmedAt == now)
-        #expect(cards[0].item.id == "sub_1")
+        #expect(cards[0].item.id == "call-1")
+        #expect(cards[0].item.raw == item.raw)
     }
 
     @Test func sortsTurnsAndItemsAndMapsNonMessageItems() throws {
