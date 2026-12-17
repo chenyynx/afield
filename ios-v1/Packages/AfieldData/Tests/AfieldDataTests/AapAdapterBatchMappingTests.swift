@@ -644,9 +644,13 @@ import Testing
         let snapshot = try map(turns: turns)
         #expect(snapshot.session.status == .idle)
         #expect(snapshot.session.latestTurnId == "turn-1")
+        #expect(snapshot.session.latestTurnStatus == .interrupted)
         #expect(snapshot.session.latestTurnEndSeq == 1_000_000)
         let item = try #require(snapshot.timeline.items.first)
         #expect(item.completedAt == "2026-12-15T00:00:07.000Z")
+        // The durable stop marker the interrupted notice anchors to rides the
+        // turn's last main row (the shape the v2 connector used).
+        #expect(item.raw["content"]?["turnInterrupted"]?.boolValue == true)
         #expect(snapshot.state?.error == nil)
     }
 

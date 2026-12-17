@@ -436,7 +436,9 @@ import Testing
         ])
         #expect(items.map(\.orderSeq) == [1_000_000, 1_000_001, 1_000_002, 2_000_000, 2_000_001])
 
-        #expect(snapshot.session.latestTurnId == "turn-2")
+        // turn-2 is still running: the ended turn is turn-1 (the last terminal one).
+        #expect(snapshot.session.latestTurnId == "turn-1")
+        #expect(snapshot.session.latestTurnStatus == .completed)
         #expect(snapshot.session.latestTurnEndSeq == 1_000_002)
         #expect(snapshot.session.updatedSeq == 2_000_001)
         #expect(snapshot.session.lastItemOrderSeq == 2_000_001)
@@ -582,7 +584,8 @@ import Testing
         let snapshot = mapper.map(snapshot: source, context: AapFixtures.context)
         #expect(snapshot.session.status == .running)
         #expect(snapshot.state?.status == .running)
-        #expect(snapshot.session.latestTurnId == "turn-1")
+        #expect(snapshot.session.latestTurnId == nil)
+        #expect(snapshot.session.latestTurnStatus == nil)
         #expect(snapshot.session.latestTurnEndSeq == 0)
         #expect(snapshot.session.updatedSeq == 0)
         #expect(snapshot.timeline.items.isEmpty)

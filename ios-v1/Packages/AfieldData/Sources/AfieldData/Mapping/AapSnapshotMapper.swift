@@ -185,8 +185,14 @@ public struct AapSnapshotMapper: Sendable {
         let ordered = orderedItems(turns)
         let maxOrderSeq = ordered.last?.orderSeq ?? 0
         let status = mapStatus(session: session, turns: orderedTurns, interactions: interactions)
-        let latestTurnId = orderedTurns.last?.id
+        // The last ENDED turn. A running turn has not ended, so a session whose
+        // newest turn is still running keeps the previous terminal turn's id
+        // and status here (nil when no turn has ended yet). The footer seal
+        // (`latestTurnSeal`) and the turn-end cue both read this as the durable
+        // "which turn ended, and how" fact.
         let latestTerminalTurn = orderedTurns.last { $0.status != "running" }
+        let latestTurnId = latestTerminalTurn?.id
+        let latestTurnStatus = latestTerminalTurn.flatMap { V2TurnStatus(rawValue: $0.status) }
         let latestTurnEndSeq: Int = {
             guard let latestTerminalTurn else { return 0 }
             return latestTerminalTurn.items
@@ -226,6 +232,7 @@ public struct AapSnapshotMapper: Sendable {
             lastReadSeq: 0,
             latestTurnEndSeq: latestTurnEndSeq,
             latestTurnId: latestTurnId,
+            latestTurnStatus: latestTurnStatus,
             lastSyncedAt: session.updatedAt,
             sourceObservedAt: nil,
             lastActivityAt: session.updatedAt,
@@ -371,16 +378,42 @@ public struct AapSnapshotMapper: Sendable {
         sessionUpdatedAt: String
     ) -> [V2TimelineItem] {
         let byDispatch = dispatchSlotByItemID(slots)
-        return orderedItems(turns).compactMap { entry in
-            mapTimelineItem(
+        var items: [V2TimelineItem] = []
+        var lastIndexByTurn: [String: Int] = [:]
+        for entry in orderedItems(turns) {
+            guard let mapped = mapTimelineItem(
                 entry.item,
                 turn: entry.turn,
                 sessionID: sessionID,
                 dispatchSlot: dispatchSlot(for: entry.item, in: byDispatch),
                 sessionUpdatedAt: sessionUpdatedAt,
                 orderSeq: entry.orderSeq
-            )
+            ) else { continue }
+            items.append(mapped)
+            lastIndexByTurn[entry.turn.id] = items.count - 1
         }
+        // An interrupted turn carries its durable stop marker on its last main
+        // row (`content.turnInterrupted`), the shape the client's interrupted
+        // notice anchors to. The adapter keeps `turn.status = "interrupted"` on
+        // both the live end and the rebuilt history, so the marker survives a
+        // reload and reaches every device that reads the snapshot.
+        for turn in turns where turn.status == "interrupted" {
+            guard let index = lastIndexByTurn[turn.id] else { continue }
+            items[index] = markingTurnInterrupted(items[index])
+        }
+        return items
+    }
+
+    /// Rebuilds an item with `content.turnInterrupted = true` (and its content
+    /// hash refreshed) — the anchor the client's interrupted notice reads.
+    private func markingTurnInterrupted(_ item: V2TimelineItem) -> V2TimelineItem {
+        guard case .object(var raw) = item.raw else { return item }
+        var content = raw["content"]?.objectValue ?? [:]
+        if content["turnInterrupted"]?.boolValue == true { return item }
+        content["turnInterrupted"] = .bool(true)
+        raw["content"] = .object(content)
+        raw["contentHash"] = .string(StableContentHash.hash(.object(content)))
+        return (try? V2TimelineItem(json: .object(raw))) ?? item
     }
 
     /// Maps one AAP item in the context of its turn. Live `item_upsert`

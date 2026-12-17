@@ -15,6 +15,7 @@ enum TestFixtures {
         id: String = sessionID,
         status: V2RuntimeStatus = .idle,
         latestTurnId: String? = nil,
+        latestTurnStatus: V2TurnStatus? = nil,
         latestTurnEndSeq: Int = 0,
         updatedSeq: Int = 0,
         connectorStatus: V2ConnectorPresence = .online
@@ -49,6 +50,7 @@ enum TestFixtures {
             lastReadSeq: 0,
             latestTurnEndSeq: latestTurnEndSeq,
             latestTurnId: latestTurnId,
+            latestTurnStatus: latestTurnStatus,
             lastSyncedAt: nil,
             sourceObservedAt: nil,
             lastActivityAt: nil,
@@ -91,6 +93,7 @@ enum TestFixtures {
         status: V2RuntimeStatus,
         fresh: Bool,
         latestTurnId: String? = nil,
+        latestTurnStatus: V2TurnStatus? = nil,
         latestTurnEndSeq: Int = 0,
         stateUpdatedSeq: Int = 0,
         items: [V2TimelineItem] = []
@@ -99,6 +102,7 @@ enum TestFixtures {
             session: meta(
                 status: status,
                 latestTurnId: latestTurnId,
+                latestTurnStatus: latestTurnStatus,
                 latestTurnEndSeq: latestTurnEndSeq,
                 updatedSeq: stateUpdatedSeq
             ),

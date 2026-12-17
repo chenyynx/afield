@@ -46,6 +46,11 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
     /// older servers omit it and the footer falls back to the runtime-state
     /// rule; a matching row `source.turnId` is the durable turn boundary.
     public var latestTurnId: V2TurnID? = nil
+    /// The status of that last ended turn (`completed` / `interrupted` /
+    /// `error`). Additive and optional: absent when the session has no ended
+    /// turn (or the producer is older). The turn-end cue uses it so a stopped
+    /// or failed turn settles the page without announcing a normal completion.
+    public var latestTurnStatus: V2TurnStatus? = nil
     public let lastSyncedAt: String?
     public let sourceObservedAt: String?
     public let lastActivityAt: String?
@@ -101,6 +106,7 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
         lastReadSeq: Int,
         latestTurnEndSeq: Int,
         latestTurnId: V2TurnID? = nil,
+        latestTurnStatus: V2TurnStatus? = nil,
         lastSyncedAt: String?,
         sourceObservedAt: String?,
         lastActivityAt: String?,
@@ -143,6 +149,7 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
         self.lastReadSeq = lastReadSeq
         self.latestTurnEndSeq = latestTurnEndSeq
         self.latestTurnId = latestTurnId
+        self.latestTurnStatus = latestTurnStatus
         self.lastSyncedAt = lastSyncedAt
         self.sourceObservedAt = sourceObservedAt
         self.lastActivityAt = lastActivityAt
