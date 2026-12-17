@@ -153,11 +153,13 @@ import MeshCall
         // Another scope's not_found keeps its message; a different turn-scope
         // failure is not "that turn is gone".
         let otherScope = V2SessionDetailService.changesV1Error(gone, query: V2SessionChangesQuery.branchDefault)
-        #expect(otherScope is V2RuntimeError)
+        let otherScopeRuntime = otherScope as? V2RuntimeError
+        #expect(otherScopeRuntime != nil)
         let otherMessage = MeshCallError("not_found", "not_found: session not found")
-        #expect(
-            V2SessionDetailService.changesV1Error(otherMessage, query: V2SessionChangesQuery.turn("t1")) is V2RuntimeError
-        )
+        let otherMessageRuntime = V2SessionDetailService.changesV1Error(
+            otherMessage, query: V2SessionChangesQuery.turn("t1")
+        ) as? V2RuntimeError
+        #expect(otherMessageRuntime != nil)
     }
 
     @Test func mapsATurnScopePageAndOutsideRepoFiles() {
