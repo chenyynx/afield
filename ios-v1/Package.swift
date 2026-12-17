@@ -70,6 +70,7 @@ let package = Package(
                 "AfieldAppCore",
                 .product(name: "AfieldData", package: "AfieldData"),
                 .product(name: "AfieldClientCore", package: "AfieldClientCore"),
+                .product(name: "MeshCall", package: "MeshCall"),
             ],
             swiftSettings: [
                 .defaultIsolation(MainActor.self),

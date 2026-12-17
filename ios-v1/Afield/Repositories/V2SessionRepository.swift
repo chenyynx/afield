@@ -314,14 +314,22 @@ final class V2SessionRepository {
     ) async throws -> V2SessionChanges {
         try requireNetwork()
         let id = resolvedID(sessionId)
-        return try await detail.changes(sessionId: id, query: query)
+        return try await detail.changes(sessionId: id, query: query, connectorID: sessionConnectorID(id))
     }
 
     /// The Changes scope menu's data; `.unsupported` offline or on an older
     /// server, so the sheet simply keeps its fixed branch view.
     func changeScopes(sessionId: V2SessionID) async -> V2SessionChangeScopes {
         guard (try? requireNetwork()) != nil else { return .unsupported }
-        return await detail.changeScopes(sessionId: resolvedID(sessionId))
+        let id = resolvedID(sessionId)
+        return await detail.changeScopes(sessionId: id, connectorID: sessionConnectorID(id))
+    }
+
+    /// The device a session lives on, as far as the open entry knows. A v1
+    /// changes read resolves the workspace on that device's connector.
+    private func sessionConnectorID(_ id: V2SessionID) -> V2ConnectorID? {
+        guard let entry = existingEntry(id) else { return nil }
+        return entry.projection?.data.session.connectorId ?? entry.model.metadata?.connectorId
     }
 
     /// Returns cached durable content immediately. Observe to keep live facts fresh.

@@ -1,6 +1,7 @@
 import AfieldClientCore
 import Foundation
 import AfieldData
+import MeshCall
 
 struct V2SessionDetailService {
     let sessionAPI: any V2SessionAPIProtocol
@@ -9,17 +10,22 @@ struct V2SessionDetailService {
     /// AAP-backed session bridge. Nil keeps the legacy `/api/v2` path intact
     /// (tests/fallback); the signed-in v1 client supplies it.
     let aap: AapSessionService?
+    /// Changes data over the v1 `afield.v1.Device` tunnel (M2 #10). Nil keeps
+    /// the legacy `/api/v2` changes path (tests/fallback).
+    let changesV1: ChangesV1Service?
 
     init(
         sessionAPI: any V2SessionAPIProtocol,
         runtimeAPI: any V2RuntimeAPIProtocol,
         realtimeAPI: any V2RealtimeAPIProtocol,
-        aap: AapSessionService? = nil
+        aap: AapSessionService? = nil,
+        changesV1: ChangesV1Service? = nil
     ) {
         self.sessionAPI = sessionAPI
         self.runtimeAPI = runtimeAPI
         self.realtimeAPI = realtimeAPI
         self.aap = aap
+        self.changesV1 = changesV1
     }
 
     /// The visible timeline is opt-in to main-agent rows only: a latest window
@@ -52,13 +58,24 @@ struct V2SessionDetailService {
 
     /// The workspace's branch diff for the Changes sheet. Unwraps the RPC
     /// envelope once, so every caller sees either a payload or an error.
+    ///
+    /// AAP sessions read changes from the connector over the v1 device tunnel
+    /// (`get_changes`); the legacy `/api/v2` route is never used for them.
     func changes(
         sessionId: V2SessionID,
-        query: V2SessionChangesQuery = .branchDefault
+        query: V2SessionChangesQuery = .branchDefault,
+        connectorID: V2ConnectorID? = nil
     ) async throws -> V2SessionChanges {
-        // AAP sessions have no v1 changes feed in M1 (M2 #10); never fall back
-        // to the legacy `/api/v2` route.
-        if aap != nil { throw SessionChangesUnavailable() }
+        if aap != nil {
+            guard let changesV1, let connectorID, !connectorID.isEmpty else {
+                throw SessionChangesUnavailable()
+            }
+            do {
+                return try await changesV1.changes(connectorId: connectorID, sessionId: sessionId, query: query)
+            } catch {
+                throw Self.changesV1Error(error)
+            }
+        }
         let response: V2SessionChangesResponse
         do {
             response = try await sessionAPI.sessionChanges(
@@ -73,6 +90,18 @@ struct V2SessionDetailService {
             throw SessionChangesUnavailable()
         }
         return result
+    }
+
+    /// A failed v1 changes read: an old connector without the RPC says the
+    /// page is unavailable; any other error keeps its message.
+    static func changesV1Error(_ error: Error) -> any Error {
+        if let mesh = error as? MeshCallError {
+            if mesh.code == .methodNotFound {
+                return SessionChangesUnavailable()
+            }
+            return V2RuntimeError(code: mesh.code.rawValue, message: mesh.message)
+        }
+        return error
     }
 
     /// What a 404 from the changes endpoint means to the sheet.
@@ -100,8 +129,11 @@ struct V2SessionDetailService {
     /// The scope menu's data. Every way of not having it — a server or
     /// connector that predates it, a failed read — is `.unsupported`: the
     /// menu is an enhancement, never a reason to fail the sheet.
-    func changeScopes(sessionId: V2SessionID) async -> V2SessionChangeScopes {
-        if aap != nil { return .unsupported }
+    func changeScopes(sessionId: V2SessionID, connectorID: V2ConnectorID? = nil) async -> V2SessionChangeScopes {
+        if aap != nil {
+            guard let changesV1, let connectorID, !connectorID.isEmpty else { return .unsupported }
+            return await changesV1.scopes(connectorId: connectorID, sessionId: sessionId)
+        }
         do {
             let response = try await sessionAPI.sessionChangeScopes(sessionId: sessionId)
             guard response.ok, let result = response.result else { return .unsupported }
