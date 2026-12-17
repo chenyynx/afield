@@ -1581,6 +1581,9 @@ export interface ChangesFile {
   binary: boolean;
   patch: string;
   truncated: boolean;
+  source?: string;
+  outside_repo?: boolean;
+  ignored?: boolean;
 }
 
 export interface ChangesResponse {
@@ -1593,7 +1596,7 @@ export interface ChangesResponse {
   truncated: boolean;
   scope?: string;
   commit?: string;
-  turn?: string;
+  turn?: string | null;
   source?: string;
   outside_incomplete?: boolean;
   outside_windowed?: boolean;
@@ -1640,7 +1643,10 @@ export const ChangesResponseSchema: JsonSchema = {
       "type": "string"
     },
     "turn": {
-      "type": "string"
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "source": {
       "type": "string"
@@ -1693,6 +1699,15 @@ export const ChangesResponseSchema: JsonSchema = {
         },
         "truncated": {
           "type": "boolean"
+        },
+        "source": {
+          "type": "string"
+        },
+        "outside_repo": {
+          "type": "boolean"
+        },
+        "ignored": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -1729,6 +1744,14 @@ export interface ChangeScopesCommit {
   parents: Array<string>;
 }
 
+export interface ChangeScopesTurn {
+  id: string;
+  file_count: number;
+  started_at: string | null;
+  ended_at: string | null;
+  partial: boolean;
+}
+
 export interface ChangeScopesResponse {
   supported: boolean;
   is_git: boolean;
@@ -1739,6 +1762,9 @@ export interface ChangeScopesResponse {
   options: Array<ChangeScopesOption>;
   commits: Array<ChangeScopesCommit>;
   commits_truncated: boolean;
+  turn_scope?: boolean;
+  turns?: Array<ChangeScopesTurn>;
+  turns_truncated?: boolean;
 }
 
 export const ChangeScopesResponseSchema: JsonSchema = {
@@ -1784,6 +1810,18 @@ export const ChangeScopesResponseSchema: JsonSchema = {
       }
     },
     "commits_truncated": {
+      "type": "boolean"
+    },
+    "turn_scope": {
+      "type": "boolean"
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ChangeScopesTurn"
+      }
+    },
+    "turns_truncated": {
       "type": "boolean"
     }
   },
@@ -1856,6 +1894,40 @@ export const ChangeScopesResponseSchema: JsonSchema = {
         "subject",
         "author_time",
         "parents"
+      ]
+    },
+    "ChangeScopesTurn": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ended_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "partial": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "file_count",
+        "started_at",
+        "ended_at",
+        "partial"
       ]
     }
   }
@@ -3477,7 +3549,7 @@ export class DeviceClient {
   }
 
   /**
-   * Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files) or one commit's own diff (scope=commit). The repository is resolved from the session cwd (session_id) or root.
+   * Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files, plus the session's edits outside the repository and a timeline reconstruction for non-git workspaces), one commit's own diff (scope=commit) or one turn's own edits (scope=turn). The repository is resolved from the session cwd (session_id) or root.
    */
   public get_changes(
     session_id?: string,
@@ -3510,7 +3582,7 @@ export class DeviceClient {
   }
 
   /**
-   * What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits) and the branch's commits for scope=commit.
+   * What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits), the branch's commits for scope=commit, and the session's turns with file changes for scope=turn.
    */
   public get_change_scopes(
     session_id?: string,

@@ -741,6 +741,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
         this.#presence?.reportNow();
       },
       resolveSessionCwd: (sessionId) => this.#hub.resolveSessionCwd(sessionId),
+      readSessionChangeRows: (sessionId, options) => this.#hub.readSessionChangeRows(sessionId, options),
       getRemoteUpdateState: () => this.getHostUpdateState(),
       onRemoteUpdateCommand: (action) => this.#dispatchHostUpdateCommand(action),
       onDriveUploadProgress: (ev) => {

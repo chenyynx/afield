@@ -74,6 +74,7 @@ import {
 } from "../../common/paths.js";
 import type { SortMode } from "../../contracts/timeline-types.js";
 import { compactToolDiffs } from "./compact-diff.js";
+import { collectSessionChangeRows, type ChangeRow } from "../changes/session-rows.js";
 import {
   HISTORY_PAGE_TAIL_BUDGET,
   INITIAL_SNAPSHOT_DEFAULT_TURNS,
@@ -1135,6 +1136,33 @@ export class MultiAgentAapHub implements AapHandler {
     const live = rt?.childSessions.get(parsed.childId);
     if (live?.cwd) return live.cwd;
     return this.stateDb.getSessionMeta(sessionId)?.cwd ?? null;
+  }
+
+  /**
+   * The session's file-change rows for the read-only Changes RPCs (`scope=turn`,
+   * the outside-repository merge, the non-git reconstruction). Like
+   * `getSnapshot`, reaching a cold session starts its adapter process, which
+   * hydrates the transcript from disk. Each page goes through the hub's own
+   * mapped/trimmed snapshot and timeline paths (compact diffs + byte budget)
+   * with an abort signal bounded by `deadlineAt`.
+   */
+  async readSessionChangeRows(
+    sessionId: string,
+    opts: { maxRows: number; deadlineAt: number; signal?: AbortSignal },
+  ): Promise<{ rows: ChangeRow[]; truncated: boolean }> {
+    const remaining = Math.max(1, opts.deadlineAt - Date.now());
+    const timeout = AbortSignal.timeout(remaining);
+    const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
+    const ctx: CallOptions = { signal };
+    return collectSessionChangeRows(
+      {
+        getSnapshot: (params, callCtx) => this.getSnapshot(params, callCtx ?? ctx),
+        getTimeline: (params, callCtx) => this.getTimeline(params, callCtx ?? ctx),
+        getSlot: (params, callCtx) => this.getSlot(params, callCtx ?? ctx),
+      },
+      sessionId,
+      { maxRows: opts.maxRows, deadlineAt: opts.deadlineAt, ctx },
+    );
   }
 
   // ── Persistence of what the child tells ────────────────────────────────────────────────────────────────────────
