@@ -278,6 +278,7 @@ export function createDefaultAgentHandlerFactory(
         defaultCwd,
         env,
         onStderr,
+        shouldAutoTitle: (sessionId) => deps.shouldAutoTitle?.(spec.agentId, sessionId) ?? false,
       });
       if (signal?.aborted) {
         await adapter.close().catch(() => undefined);

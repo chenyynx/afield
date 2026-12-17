@@ -560,6 +560,27 @@ test("Codex auto titles default on, switch live, and respect explicit Afield nam
     "invalid_argument", "auto_title_unsupported");
 });
 
+test("Claude sessions expose auto_title by default and a user rename blocks the model title", (t) => {
+  const h = makeHarness(t);
+  assert.equal(h.hub.effectiveAutoTitle("claude"), true);
+  assert.equal(h.hub.effectiveAutoTitle("codex"), true);
+  assert.equal(h.hub.effectiveAutoTitle("antigravity"), undefined);
+  // An explicit agent setting wins, and null falls back to the default.
+  h.stateDb.upsertAgentConfig("claude", { autoTitle: false });
+  assert.equal(h.hub.effectiveAutoTitle("claude"), false);
+  h.stateDb.upsertAgentConfig("claude", { autoTitle: null });
+  assert.equal(h.hub.effectiveAutoTitle("claude"), true);
+  // The hub's shouldAutoTitle hook combines the setting with the per-session custom_title gate:
+  // a user rename sets custom_title, which stops the model from overwriting it.
+  const composite = "claude:child-1";
+  h.stateDb.upsertSessionMeta({
+    id: composite, nativeSessionId: "child-1", agentId: "claude", cwd: "/tmp", title: "New conversation",
+  });
+  assert.equal(h.stateDb.canAutoTitleSession(composite), true);
+  h.stateDb.setSessionCustomTitle(composite, "User title");
+  assert.equal(h.stateDb.canAutoTitleSession(composite), false);
+});
+
 test("Codex async questions survive restart, but answers and local skips stay closed", { timeout: 30_000 }, async (t) => {
   const script = path.join(makeTempDir(t, "afield-codex-questions-"), "app-server.mjs");
   // Serve the same historical questions after every restart, including one the user has skipped locally.
@@ -1065,7 +1086,7 @@ test("afield.v1.Agents: settings never leak env values, custom agents, lifecycle
   const first = await unary<ListResponse>(clientMesh, "list");
   const claudeInfo = first.agents.find((a) => a.agent_id === "claude")!;
   assert.equal(first.agents.find((a) => a.agent_id === "codex")!.auto_title, true);
-  assert.equal(claudeInfo.auto_title, undefined);
+  assert.equal(claudeInfo.auto_title, true);
   assert.equal(claudeInfo.installed, true);
   assert.equal(claudeInfo.program, "/usr/local/bin/claude");
   assert.equal(claudeInfo.enabled, false);
