@@ -4719,10 +4719,16 @@ final class TimelineCollectionController: UIViewController {
             pagingPolicy.noteViewportLeftTop()
             return
         }
-        // A list shorter than the viewport is already showing both edges; let
-        // the prompt/pull own that case instead of auto-loading every page.
-        let contentIsTaller = viewport.contentHeight > viewport.visibleHeight + 1
-        guard contentIsTaller else { return }
+        // A window shorter than the viewport shows both edges at once. That is
+        // not a reason to stop paging when the session still holds older rows:
+        // the newest turn alone can render as a bubble plus one collapsed step
+        // row (under one screen) while the server's trimmed snapshot carries
+        // only that turn — there is no scroll and no other gesture to ask for
+        // the rest, so without this the older turns stay unreachable (device
+        // log b24, 2026-12-17: window = newest turn only, content shorter than
+        // the screen, older never loads). `canLoadOlder` below still ends a
+        // session that truly has nothing older, and the thin-page chain caps
+        // how many pages one landing may pull.
         guard !navigationSuspended, canLoadOlder else { return }
         if isHistoryPrependActive {
             deferOlderAutoLoad(reason: historyPaging ? "paging"
