@@ -160,7 +160,10 @@ import Testing
         let snapshot = mapper.map(snapshot: source, context: AapFixtures.context)
 
         #expect(snapshot.session.status == .running)
-        #expect(snapshot.session.latestTurnId == "2f35099c-d452-49ba-b4a0-7e27d2b42342")
+        // The only turn is still running: it has not ended, so the session
+        // carries no ended-turn id/status yet.
+        #expect(snapshot.session.latestTurnId == nil)
+        #expect(snapshot.session.latestTurnStatus == nil)
         #expect(snapshot.session.latestTurnEndSeq == 0)
         #expect(snapshot.session.updatedSeq == 1_000_000)
         #expect(snapshot.session.lastItemOrderSeq == 1_000_000)
@@ -211,7 +214,8 @@ import Testing
         let planText = try #require(interaction.summary)
 
         #expect(snapshot.session.status == .waitingApproval)
-        #expect(snapshot.session.latestTurnId == "2f35099c-d452-49ba-b4a0-7e27d2b42342")
+        #expect(snapshot.session.latestTurnId == nil)
+        #expect(snapshot.session.latestTurnStatus == nil)
         #expect(snapshot.session.latestTurnEndSeq == 0)
         #expect(snapshot.session.updatedSeq == 1_000_006)
         #expect(snapshot.session.lastItemOrderSeq == 1_000_006)

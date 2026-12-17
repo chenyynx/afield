@@ -91,8 +91,16 @@ final class V2SessionRuntimeModel {
     private(set) var pendingStopEnd = false
     /// Whether the newest authoritative turn ending came from a user stop.
     private(set) var lastTurnEndWasStop = false
+    /// The terminal status of the turn whose ending `authoritativeTurnEnds`
+    /// last counted (`completed` / `interrupted` / `error`; nil before any end
+    /// or when the metadata carries no ended turn). The completion cue plays
+    /// only for `completed`: an interrupted or failed turn settles the page
+    /// (the footer and band close on any terminal state) without announcing a
+    /// normal reply.
+    private(set) var lastTurnEndStatus: V2TurnStatus?
     /// A turn ending observed while live facts were stale, waiting for a fresh
-    /// confirmation. Carries whether the user's stop caused it.
+    /// confirmation. Carries whether the user's stop caused it and the ended
+    /// turn's status.
     ///
     /// A recovery snapshot can deliver `running → idle` before live facts
     /// re-confirm freshness, and dropping that edge leaves the footer gate
@@ -101,8 +109,8 @@ final class V2SessionRuntimeModel {
     /// `sess_MnWJXS5vTqBc6Q`: fresh=0 idle at 00:07:02, background wake at
     /// 00:18:29, footer hosts 17→16 and only back at 00:21:18). The count
     /// stays freshness-gated; the ending is only deferred until fresh facts
-    /// still report idle. A fresh in-flight status voids it.
-    private var deferredTurnEnd: Bool?
+    /// still report the same terminal state. A fresh in-flight status voids it.
+    private var deferredTurnEnd: (wasStop: Bool, status: V2TurnStatus?)?
 
     func allows(_ id: V2CapabilityID) -> Bool {
         guard isFresh, let capability = capabilities?.capability(id: id) else { return false }
@@ -176,8 +184,9 @@ final class V2SessionRuntimeModel {
     /// Counts one authoritative turn ending. The only writer of
     /// `authoritativeTurnEnds`, so the footer gate and the completion cue
     /// cannot disagree about what a confirmed ending is.
-    private func finishTurnEnd(wasStop: Bool) {
+    private func finishTurnEnd(wasStop: Bool, status: V2TurnStatus?) {
         lastTurnEndWasStop = wasStop
+        lastTurnEndStatus = status
         pendingStopEnd = false
         deferredTurnEnd = nil
         authoritativeTurnEnds += 1
@@ -214,6 +223,12 @@ final class V2SessionRuntimeModel {
             RuntimeFreshnessMemo.markFresh(sessionID)
         }
         let appliedStatus = data?.state?.status
+        // A turn ends in `idle` (completed / interrupted) or `error` (the last
+        // turn failed: the AAP adapter resets the session to idle and records
+        // the failure on the turn, which the mapper folds into an error state).
+        // Both are terminal for the footer and the changes band; only the
+        // completion cue distinguishes them (see `lastTurnEndStatus`).
+        let appliedIsTerminal = appliedStatus == .idle || appliedStatus == .error
         if appliedStatus?.isTurnInFlight == true {
             // A turn is in flight: an ending observed while facts were stale
             // cannot be confirmed by it, and this episode has its own ending.
@@ -224,19 +239,20 @@ final class V2SessionRuntimeModel {
                 // mute a later completion.
                 pendingStopEnd = false
             }
-        } else if appliedStatus == .idle {
+        } else if appliedIsTerminal {
+            let endedStatus = data?.session.latestTurnStatus
             if previousStatus?.isTurnInFlight == true {
                 if fresh {
-                    finishTurnEnd(wasStop: pendingStopEnd)
+                    finishTurnEnd(wasStop: pendingStopEnd, status: endedStatus)
                 } else if deferredTurnEnd == nil {
                     // Seen through a stale observation (a recovery snapshot,
                     // a projection marked stale on an event gap). Keep it
                     // instead of dropping it; the next fresh apply that still
-                    // reports idle is the same ending, confirmed.
-                    deferredTurnEnd = pendingStopEnd
+                    // reports a terminal state is the same ending, confirmed.
+                    deferredTurnEnd = (pendingStopEnd, endedStatus)
                 }
-            } else if let wasStop = deferredTurnEnd, fresh {
-                finishTurnEnd(wasStop: wasStop)
+            } else if let deferred = deferredTurnEnd, fresh {
+                finishTurnEnd(wasStop: deferred.wasStop, status: endedStatus ?? deferred.status)
             }
         }
         // Probe (b1287): the turn-end UI (footer gate, completion cue) keys on
@@ -263,6 +279,7 @@ final class V2SessionRuntimeModel {
                     // cannot tell "never saw the ending" from "saw it stale"
                     // (pp 2026-11-22).
                     "defer": deferredTurnEnd == nil ? "0" : "1",
+                    "endStatus": lastTurnEndStatus?.rawValue ?? "-",
                     "hasState": data?.state == nil ? "0" : "1",
                     "connection": String(describing: connection),
                     // A new runtime instance id means the connector restarted

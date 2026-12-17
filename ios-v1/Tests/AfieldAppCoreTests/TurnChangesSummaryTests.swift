@@ -76,26 +76,25 @@ import AfieldData
         #expect(echoedNotRunning)
     }
 
-    @Test func settlementGateRequiresTheRuntimeNotToBeRunning() {
+    @Test func settlementGateRequiresATerminalTurnAndNoRuntimeInFlight() {
         #expect(!TurnSummaryGate.isSettled(isRunning: true, hasNewerItems: false,
-                                           stateExists: true, isFresh: true,
-                                           stateUpdatedSeq: 10, newestRowSeq: 5))
+                                           stateExists: true, latestTurnStatus: .completed))
         #expect(!TurnSummaryGate.isSettled(isRunning: false, hasNewerItems: true,
-                                           stateExists: true, isFresh: true,
-                                           stateUpdatedSeq: 10, newestRowSeq: 5))
+                                           stateExists: true, latestTurnStatus: .completed))
         #expect(!TurnSummaryGate.isSettled(isRunning: false, hasNewerItems: false,
-                                           stateExists: false, isFresh: false,
-                                           stateUpdatedSeq: 0, newestRowSeq: 5))
-        // A stale state seals only when it was written after the newest row.
+                                           stateExists: false, latestTurnStatus: .completed))
+        // No ended turn yet, or the newest turn still running: not settled.
         #expect(!TurnSummaryGate.isSettled(isRunning: false, hasNewerItems: false,
-                                           stateExists: true, isFresh: false,
-                                           stateUpdatedSeq: 4, newestRowSeq: 5))
+                                           stateExists: true, latestTurnStatus: nil))
+        #expect(!TurnSummaryGate.isSettled(isRunning: false, hasNewerItems: false,
+                                           stateExists: true, latestTurnStatus: .running))
+        // Every terminal status settles the band; the cue distinguishes them.
         #expect(TurnSummaryGate.isSettled(isRunning: false, hasNewerItems: false,
-                                          stateExists: true, isFresh: false,
-                                          stateUpdatedSeq: 5, newestRowSeq: 5))
+                                          stateExists: true, latestTurnStatus: .completed))
         #expect(TurnSummaryGate.isSettled(isRunning: false, hasNewerItems: false,
-                                          stateExists: true, isFresh: true,
-                                          stateUpdatedSeq: 1, newestRowSeq: 5))
+                                          stateExists: true, latestTurnStatus: .interrupted))
+        #expect(TurnSummaryGate.isSettled(isRunning: false, hasNewerItems: false,
+                                          stateExists: true, latestTurnStatus: .error))
     }
 
     @Test func aNewerTurnWithNoFileChangesHides() throws {

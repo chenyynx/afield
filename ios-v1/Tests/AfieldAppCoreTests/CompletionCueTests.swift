@@ -34,4 +34,21 @@ import Testing
             isOpeningReady: true, isFresh: true, isIdle: true,
             lastTurnEndWasStop: false, stopRequested: false, predictedIdle: true))
     }
+
+    /// Only a completed turn is a normal reply completion: an interrupted or
+    /// failed turn settles the page but keeps the cue silent.
+    @Test func suppressesForAnInterruptedOrFailedTurn() {
+        #expect(!CompletionCue.allows(
+            isOpeningReady: true, isFresh: true, isIdle: true,
+            lastTurnEndWasStop: false, lastTurnEndStatus: .interrupted,
+            stopRequested: false, predictedIdle: false))
+        #expect(!CompletionCue.allows(
+            isOpeningReady: true, isFresh: true, isIdle: true,
+            lastTurnEndWasStop: false, lastTurnEndStatus: .error,
+            stopRequested: false, predictedIdle: false))
+        #expect(CompletionCue.allows(
+            isOpeningReady: true, isFresh: true, isIdle: true,
+            lastTurnEndWasStop: false, lastTurnEndStatus: .completed,
+            stopRequested: false, predictedIdle: false))
+    }
 }

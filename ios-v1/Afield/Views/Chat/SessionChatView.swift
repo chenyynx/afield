@@ -1009,6 +1009,7 @@ struct SessionChatView: View, Equatable {
                 ["stopRequested": session.runtime.stopRequested ? "1" : "0",
                  "predictedIdle": session.runtime.predictedIdle ? "1" : "0",
                  "lastTurnEndWasStop": session.runtime.lastTurnEndWasStop ? "1" : "0",
+                 "lastTurnEndStatus": session.runtime.lastTurnEndStatus?.rawValue ?? "-",
                  "turnEnds": String(session.runtime.authoritativeTurnEnds),
                  "fresh": session.runtime.isFresh ? "1" : "0",
                  "status": String(describing: session.runtime.state?.status),
@@ -1030,6 +1031,7 @@ struct SessionChatView: View, Equatable {
                     isFresh: session.runtime.isFresh,
                     isIdle: session.runtime.state?.status == .idle,
                     lastTurnEndWasStop: session.runtime.lastTurnEndWasStop,
+                    lastTurnEndStatus: session.runtime.lastTurnEndStatus,
                     stopRequested: session.runtime.stopRequested,
                     predictedIdle: session.runtime.predictedIdle)
         }

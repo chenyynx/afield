@@ -74,16 +74,22 @@ nonisolated enum TurnSummaryGate {
         submitting || awaitingReply
     }
 
+    /// Whether the latest turn may be presented as settled.
+    ///
+    /// `isRunning` is the runtime fact (a turn in flight); `latestTurnStatus`
+    /// is the last ended turn's status from the session metadata. In the AAP
+    /// data layer the runtime state's `updatedSeq` is the same window maximum
+    /// as the newest row's sequence, so the old "state covers the newest row"
+    /// watermark proved nothing — what proves the newest turn over is that a
+    /// terminal turn exists and the runtime reports none in flight.
     static func isSettled(
         isRunning: Bool,
         hasNewerItems: Bool,
         stateExists: Bool,
-        isFresh: Bool,
-        stateUpdatedSeq: Int,
-        newestRowSeq: Int
+        latestTurnStatus: V2TurnStatus?
     ) -> Bool {
         guard !isRunning, !hasNewerItems, stateExists else { return false }
-        return isFresh || stateUpdatedSeq >= newestRowSeq
+        return latestTurnStatus?.isTerminal == true
     }
 }
 
@@ -350,12 +356,11 @@ extension SessionChatModel {
             scan = TurnChangesSummary.newestRowScan(in: timeline.rows)
             turnDiffScanMemo = (scanRevision, scan.newestMainSeq, scan.newestTurnId)
         }
-        let newestMainSeq = scan.newestMainSeq
-        // The session metadata is written only when a turn ends. If its id
-        // matches the newest main row's turn, the turn is settled even before
-        // the runtime state read returns; a cached open can lay the band out in
-        // the first paint instead of waiting for that read. Child rows are
-        // excluded here too: a late background child of an older turn must
+        // The session metadata carries the last ended turn (id + status). If
+        // its id matches the newest main row's turn, the turn is settled even
+        // before the runtime state read returns; a cached open can lay the band
+        // out in the first paint instead of waiting for that read. Child rows
+        // are excluded here too: a late background child of an older turn must
         // not read as the newest turn.
         let latestTurnId = session.metadata?.latestTurnId
         let newestTurnId = scan.newestTurnId
@@ -369,9 +374,7 @@ extension SessionChatModel {
             isRunning: isRunning,
             hasNewerItems: session.hasNewerItems,
             stateExists: state != nil,
-            isFresh: session.runtime.isFresh,
-            stateUpdatedSeq: state?.updatedSeq ?? 0,
-            newestRowSeq: newestMainSeq
+            latestTurnStatus: session.metadata?.latestTurnStatus
         )
         guard settled else { return nil }
         _ = timeline.flushRevision

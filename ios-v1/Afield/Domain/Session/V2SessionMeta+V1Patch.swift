@@ -45,6 +45,7 @@ extension V2SessionMeta {
             lastReadSeq: lastReadSeq,
             latestTurnEndSeq: latestTurnEndSeq,
             latestTurnId: latestTurnId,
+            latestTurnStatus: latestTurnStatus,
             lastSyncedAt: lastSyncedAt,
             sourceObservedAt: sourceObservedAt,
             lastActivityAt: lastActivityAt,
