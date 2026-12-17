@@ -61,6 +61,8 @@ export const DEVICE_READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   "fs_walk",
   "git_status",
   "git_diff",
+  "get_changes",
+  "get_change_scopes",
 ]);
 
 /** Explicit mutating `afield.v1.Device` methods permitted for MCP when `allowMcp` is enabled (never for `control_plane`). */
@@ -147,6 +149,8 @@ export const COLLABORATOR_ALLOWED_METHODS: ReadonlyMap<string, ReadonlySet<strin
       "fs_walk",
       "git_status",
       "git_diff",
+      "get_changes",
+      "get_change_scopes",
       "save_attachment",
       "fetch_drive_file",
       "push_drive_file",

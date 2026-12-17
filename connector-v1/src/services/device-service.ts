@@ -72,6 +72,11 @@ import {
   saveAttachment,
   toDeviceMeshCallError,
 } from "../runtime/device/device-ops.js";
+import {
+  getChangeScopes,
+  getChanges,
+  type ChangesHost,
+} from "../runtime/changes/changes-service.js";
 import type { StateDb } from "../storage/state-db.js";
 
 export const DeviceSettingsSchema = z
@@ -292,6 +297,70 @@ export const GitDiffResponseSchema = z
   })
   .meta({ id: "GitDiffResponse" });
 
+export const ChangesFileSchema = z
+  .object({
+    path: z.string(),
+    old_path: z.string().nullable(),
+    status: z.string(),
+    added: z.number().int().nonnegative(),
+    removed: z.number().int().nonnegative(),
+    binary: z.boolean(),
+    patch: z.string(),
+    truncated: z.boolean(),
+  })
+  .meta({ id: "ChangesFile" });
+
+export const ChangesResponseSchema = z
+  .object({
+    is_git: z.boolean(),
+    root: z.string(),
+    base: z.string().nullable(),
+    head: z.string().nullable(),
+    files: z.array(ChangesFileSchema),
+    file_count: z.number().int().nonnegative(),
+    truncated: z.boolean(),
+    scope: z.string().optional(),
+    commit: z.string().optional(),
+    turn: z.string().optional(),
+    source: z.string().optional(),
+    outside_incomplete: z.boolean().optional(),
+    outside_windowed: z.boolean().optional(),
+  })
+  .meta({ id: "ChangesResponse" });
+
+export const ChangeScopesOptionSchema = z
+  .object({
+    id: z.string(),
+    source: z.string(),
+    base: z.string().nullable(),
+    head: z.string().nullable(),
+  })
+  .meta({ id: "ChangeScopesOption" });
+
+export const ChangeScopesCommitSchema = z
+  .object({
+    sha: z.string(),
+    short_sha: z.string(),
+    subject: z.string(),
+    author_time: z.string(),
+    parents: z.array(z.string()),
+  })
+  .meta({ id: "ChangeScopesCommit" });
+
+export const ChangeScopesResponseSchema = z
+  .object({
+    supported: z.boolean(),
+    is_git: z.boolean(),
+    root: z.string(),
+    branch: z.string().nullable(),
+    upstream: z.string().nullable(),
+    base_ref: z.string().nullable(),
+    options: z.array(ChangeScopesOptionSchema),
+    commits: z.array(ChangeScopesCommitSchema),
+    commits_truncated: z.boolean(),
+  })
+  .meta({ id: "ChangeScopesResponse" });
+
 export const SavedFileResponseSchema = z
   .object({
     path: z.string(),
@@ -377,6 +446,8 @@ export interface DeviceServiceOptions {
   onSessionRename?: (sessionId: string, title: string, alsoAgent: boolean) => void | Promise<void>;
   onSettingsChanged?: (changed?: DeviceSettingsChangeHints) => void | Promise<void>;
   onProjectsChanged?: () => void | Promise<void>;
+  /** The workspace directory of a known session (composite id), without waking its agent — the Changes RPCs' root. */
+  resolveSessionCwd?: (sessionId: string) => string | null;
   getRemoteUpdateState?: () => DeviceRemoteUpdateState;
   onRemoteUpdateCommand?: (
     action: LocalAdminHostUpdateAction,
@@ -426,6 +497,7 @@ export class DeviceService {
   ) => void | Promise<void>;
   private readonly onSettingsChanged?: (changed?: DeviceSettingsChangeHints) => void | Promise<void>;
   private readonly onProjectsChanged?: () => void | Promise<void>;
+  private readonly resolveSessionCwdFn?: (sessionId: string) => string | null;
   private readonly getRemoteUpdateStateFn?: () => DeviceRemoteUpdateState;
   private readonly onRemoteUpdateCommandFn?: (
     action: LocalAdminHostUpdateAction,
@@ -451,6 +523,7 @@ export class DeviceService {
     this.onSessionRename = options.onSessionRename;
     this.onSettingsChanged = options.onSettingsChanged;
     this.onProjectsChanged = options.onProjectsChanged;
+    this.resolveSessionCwdFn = options.resolveSessionCwd;
     this.getRemoteUpdateStateFn = options.getRemoteUpdateState;
     this.onRemoteUpdateCommandFn = options.onRemoteUpdateCommand;
     this.onDriveUploadProgressFn = options.onDriveUploadProgress;
@@ -1442,6 +1515,69 @@ export class DeviceService {
     } catch (err) {
       throw toDeviceMeshCallError(err);
     }
+  }
+
+  @query({
+    description:
+      "Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files) or one commit's own diff (scope=commit). The repository is resolved from the session cwd (session_id) or root.",
+    input: {
+      session_id: z.string().min(1).optional(),
+      root: z.string().min(1).optional(),
+      scope: z.enum(["branch", "commit", "turn"]).optional(),
+      base: z.string().optional(),
+      head: z.string().optional(),
+      commit: z.string().optional(),
+      turn: z.string().optional(),
+      max_bytes: z.number().int().positive().optional(),
+      max_files: z.number().int().positive().optional(),
+    },
+    output: ChangesResponseSchema,
+  })
+  async get_changes(
+    session_id: string | undefined,
+    root: string | undefined,
+    scope: "branch" | "commit" | "turn" | undefined,
+    base: string | undefined,
+    head: string | undefined,
+    commit: string | undefined,
+    turn: string | undefined,
+    max_bytes: number | undefined,
+    max_files: number | undefined,
+    _ctx: RpcContext,
+  ) {
+    try {
+      return await getChanges(
+        { session_id, root, scope, base, head, commit, turn, max_bytes, max_files },
+        this.changesHost(),
+      );
+    } catch (err) {
+      throw toDeviceMeshCallError(err);
+    }
+  }
+
+  @query({
+    description:
+      "What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits) and the branch's commits for scope=commit.",
+    input: {
+      session_id: z.string().min(1).optional(),
+      root: z.string().min(1).optional(),
+    },
+    output: ChangeScopesResponseSchema,
+  })
+  async get_change_scopes(
+    session_id: string | undefined,
+    root: string | undefined,
+    _ctx: RpcContext,
+  ) {
+    try {
+      return await getChangeScopes({ session_id, root }, this.changesHost());
+    } catch (err) {
+      throw toDeviceMeshCallError(err);
+    }
+  }
+
+  private changesHost(): ChangesHost {
+    return this.resolveSessionCwdFn ? { resolveSessionCwd: this.resolveSessionCwdFn } : {};
   }
 
   @mutates({

@@ -285,7 +285,10 @@ jobs:
     # macOS 26 Intel image: same macOS 26 as macos-latest but avoids the
     # capacity-constrained arm64 hosted runner queue.
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    # A clean run takes ~31 minutes (contract check, three swift test suites,
+    # simulator build); slower macos-26-intel runners have pushed the same
+    # steps to ~1.5x, so 60 leaves headroom without masking a hung build.
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v6

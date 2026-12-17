@@ -59,6 +59,8 @@ COLLABORATOR_TUNNEL_SERVICE_METHODS: dict[str, tuple[str, ...]] = {
         "fs_walk",
         "git_status",
         "git_diff",
+        "get_changes",
+        "get_change_scopes",
         "save_attachment",
         "fetch_drive_file",
         "push_drive_file",

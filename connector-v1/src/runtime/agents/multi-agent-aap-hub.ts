@@ -1119,6 +1119,24 @@ export class MultiAgentAapHub implements AapHandler {
     return { agentId, childId };
   }
 
+  /**
+   * The workspace directory of a known session, without waking its agent:
+   * the live child session first, then the persisted metadata. The Changes
+   * RPCs resolve `session_id` to a repository root through this.
+   */
+  resolveSessionCwd(sessionId: string): string | null {
+    let parsed: { agentId: string; childId: string };
+    try {
+      parsed = this.parseSessionId(sessionId);
+    } catch {
+      return null;
+    }
+    const rt = this.runtimes.get(parsed.agentId);
+    const live = rt?.childSessions.get(parsed.childId);
+    if (live?.cwd) return live.cwd;
+    return this.stateDb.getSessionMeta(sessionId)?.cwd ?? null;
+  }
+
   // ── Persistence of what the child tells ────────────────────────────────────────────────────────────────────────
 
   private normalizeSessionTimestamps(s: Session, floorIso?: string): Session {
