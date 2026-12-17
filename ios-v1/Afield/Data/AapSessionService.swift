@@ -913,14 +913,27 @@ actor AapSessionService {
         return AsyncThrowingStream<V2SessionEvent, Error> { continuation in
             let task = Task {
                 do {
-                    // No `session.subscribed` marker: AAP has no such frame
-                    // (upstream v3 treats the watch stream's first frame — the
-                    // snapshot — as the subscription signal, see
-                    // `aap-chat-controller.ts` `applySnapshot` setting
-                    // `loaded`). The repository marks the session connected on
-                    // the first event it receives.
+                    // Upstream v3 marks the view loaded when the watch
+                    // stream's first frame (the snapshot) arrives
+                    // (`aap-chat-controller.ts` `applySnapshot`), whether or
+                    // not the snapshot changes anything. Our bridge drops an
+                    // identical same-epoch snapshot without emitting an item
+                    // event, so the "subscribed" signal has to come from the
+                    // raw frame itself — otherwise a cached open whose
+                    // snapshot equals the cache stays on "syncing" forever.
+                    // `session.subscribed` is that internal signal (the legacy
+                    // realtime socket sends the same event name).
+                    var isFirst = true
                     for try await event in raw {
                         try Task.checkCancellation()
+                        if isFirst {
+                            isFirst = false
+                            continuation.yield(await self.makeSessionEvent(
+                                sessionID: sessionID,
+                                type: "session.subscribed",
+                                payload: .object([:])
+                            ))
+                        }
                         let mapped = await self.processWatchEvent(event, sessionID: sessionID, transport: transport)
                         for synthetic in mapped {
                             continuation.yield(await self.makeSessionEvent(
