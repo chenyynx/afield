@@ -69,9 +69,10 @@ public struct V2SessionMeta: Codable, Identifiable, Hashable, Sendable {
     /// the composer/writability gates. Absent means true (legacy sessions).
     public var takeoverSupported: Bool? = nil
     /// Whether the workspace Changes entry (branch diff / change scopes) has a
-    /// data source for this session. AAP sessions emit false: M1 has no v1
-    /// changes feed yet (M2 #10), and the frozen UI must not fall back to the
-    /// legacy `/api/v2` changes endpoints. Absent means true (legacy sessions).
+    /// data source for this session. AAP sessions read changes from the
+    /// connector over the v1 device tunnel (`get_changes` /
+    /// `get_change_scopes`, M2 #10) and never fall back to the legacy
+    /// `/api/v2` changes endpoints. Absent means true (legacy sessions).
     public var changesSupported: Bool? = nil
 
     public var effectiveRuntimeId: V2RuntimeID { runtimeId ?? runtime }

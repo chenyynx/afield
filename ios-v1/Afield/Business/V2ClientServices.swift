@@ -129,11 +129,13 @@ final class V2ClientServices {
                 unread: false
             )
         }
+        let changesV1 = ChangesV1Service(runtime: runtime)
         sessionDetail = V2SessionDetailService(
             sessionAPI: api.sessions,
             runtimeAPI: api.runtime,
             realtimeAPI: api.realtime,
-            aap: aapSessionService
+            aap: aapSessionService,
+            changesV1: changesV1
         )
         sessionCreation = V2SessionCreationService(sessionAPI: api.sessions, aap: aapSessionService)
         let deviceFiles = DeviceFilesV1Service(runtime: runtime)

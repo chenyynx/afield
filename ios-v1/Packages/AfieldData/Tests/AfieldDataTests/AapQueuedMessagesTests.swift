@@ -40,7 +40,7 @@ import Testing
         ]
         var adapter = AapSessionLiveAdapter()
         let mapped = adapter.loadSnapshot(snapshot, context: AapFixtures.context)
-        #expect(mapped.session.changesSupported == false)
+        #expect(mapped.session.changesSupported == true)
         #expect(mapped.serverQueued.count == 1)
         let queued = try #require(mapped.serverQueued.first)
         #expect(queued.id == "q_1")

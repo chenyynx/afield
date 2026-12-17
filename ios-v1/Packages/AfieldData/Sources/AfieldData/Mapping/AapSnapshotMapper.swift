@@ -244,7 +244,7 @@ public struct AapSnapshotMapper: Sendable {
             sortKey: session.sortKey,
             hidden: session.isHidden,
             takeoverSupported: false,
-            changesSupported: false
+            changesSupported: true
         )
     }
 
