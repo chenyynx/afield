@@ -965,8 +965,12 @@ final class V2SessionRepository {
             return entry.projection!.data
         }
         let version = entry.readVersion
+        // Identity, not `readVersion`: a superseded page must still free its
+        // slot (see `hydrate`'s token).
+        let token = UUID()
+        entry.historyTaskID = token
         let task = Task { [self] in
-            defer { if entry.readVersion == version { entry.historyTask = nil } }
+            defer { if entry.historyTaskID == token { entry.historyTask = nil } }
             // Disk first: a seen page must not pay the network again. The
             // server flag stays untouched; localOlderAvailable carries the
             // disk's own boundary.
@@ -1312,6 +1316,10 @@ final class V2SessionRepository {
             return
         }
         entry.latestRefreshTask?.cancel()
+        // Identity, not `readVersion`: a superseded refresh must still free
+        // its slot (see `hydrate`'s token).
+        let token = UUID()
+        entry.latestRefreshID = token
 #if AFIELD_TIMELINE_PROBE
         entry.latestStarted += 1
         entry.lastLatest = "started"
@@ -1320,7 +1328,7 @@ final class V2SessionRepository {
         entry.latestRefreshTask = Task { @MainActor [weak self, weak entry] in
             guard let self, let entry else { return }
             defer {
-                if entry.readVersion == version { entry.latestRefreshTask = nil }
+                if entry.latestRefreshID == token { entry.latestRefreshTask = nil }
             }
             let fetchStarted = Date()
             do {
@@ -2068,12 +2076,22 @@ final class V2SessionRepository {
         entry.latestRefreshTask?.cancel()
         entry.latestRefreshTask = nil
         let version = entry.readVersion
+        // The finishing task clears the slot by identity, not by comparing
+        // `readVersion`: a superseded hydrate bumped the version, so the old
+        // guard skipped the clear and left its failed task registered — every
+        // later reconnect joined that dead task, rethrew `invalidated`, and
+        // retried in a silent loop with no snapshot and no ws.connect
+        // (device log b24, 2026-12-17: `ws.connecting attempt 0..6` +
+        // `notice.silenced invalidated` for 20 minutes until the app was
+        // killed).
+        let token = UUID()
+        entry.loadTaskID = token
 #if AFIELD_TIMELINE_PROBE
         let hydrateStarted = ProcessInfo.processInfo.systemUptime
 #endif
         let task = Task { [self] in
             defer {
-                if entry.readVersion == version { entry.loadTask = nil }
+                if entry.loadTaskID == token { entry.loadTask = nil }
                 evict()
             }
             let fetchStarted = Date()
@@ -3500,7 +3518,12 @@ private final class Entry {
     var connectionID = UUID()
     var observers: [UUID: AsyncStream<V2SessionObservation>.Continuation] = [:]
     var loadTask: Task<V2SessionData, Error>?
+    /// Rotation key so a finishing hydrate only clears its own registration
+    /// (a superseded read must not leave a dead task in the slot its
+    /// successors join forever).
+    var loadTaskID = UUID()
     var historyTask: Task<V2SessionData, Error>?
+    var historyTaskID = UUID()
     /// Maintenance read of the held range just below a recovery snapshot's
     /// page: a mass re-key can leave rows outside that page with the turn ids
     /// they had before, splitting one turn across the page boundary. Kept
@@ -3511,6 +3534,7 @@ private final class Entry {
     /// it in the background. Kept separate from `historyTask` so the instant
     /// local return does not make the caller wait on the network.
     var latestRefreshTask: Task<Void, Never>?
+    var latestRefreshID = UUID()
     /// Debounced, single-flight fill for a window that is behind the server
     /// while the reader is at the newest edge (see `scheduleLatestFill`).
     var latestFillTask: Task<Void, Never>?
