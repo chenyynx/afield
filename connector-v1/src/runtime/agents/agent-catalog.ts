@@ -335,9 +335,9 @@ export function findCatalogAgent(catalog: readonly CatalogAgent[], agentId: stri
   return catalog.find((agent) => agent.id === agentId);
 }
 
-/** Absent for agents that manage their own titles. */
+/** Absent for agents without model-driven titles (Codex has a native one; Claude uses the adapter's change_title tool). */
 export function agentAutoTitle(agent: CatalogAgent | undefined, config: AgentConfigRecord | null): boolean | undefined {
-  return agent?.native === "codex" ? (config?.autoTitle ?? true) : undefined;
+  return agent?.native === "codex" || agent?.native === "claude" ? (config?.autoTitle ?? true) : undefined;
 }
 
 /** Resolved built-in temporary conversation subdirectories for a catalog agent (`[]` for unknown/custom). */
