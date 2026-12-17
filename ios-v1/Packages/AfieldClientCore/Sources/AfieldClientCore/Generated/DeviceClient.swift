@@ -1374,8 +1374,11 @@ public struct ChangesFile: Codable, Sendable, Hashable {
     public var binary: Bool
     public var patch: String
     public var truncated: Bool
+    public var source: String?
+    public var outsideRepo: Bool?
+    public var ignored: Bool?
 
-    public init(path: String, oldPath: String? = nil, status: String, added: Int, removed: Int, binary: Bool, patch: String, truncated: Bool) {
+    public init(path: String, oldPath: String? = nil, status: String, added: Int, removed: Int, binary: Bool, patch: String, truncated: Bool, source: String? = nil, outsideRepo: Bool? = nil, ignored: Bool? = nil) {
         self.path = path
         self.oldPath = oldPath
         self.status = status
@@ -1384,6 +1387,9 @@ public struct ChangesFile: Codable, Sendable, Hashable {
         self.binary = binary
         self.patch = patch
         self.truncated = truncated
+        self.source = source
+        self.outsideRepo = outsideRepo
+        self.ignored = ignored
     }
 
     enum CodingKeys: String, CodingKey {
@@ -1395,6 +1401,9 @@ public struct ChangesFile: Codable, Sendable, Hashable {
         case binary
         case patch
         case truncated
+        case source
+        case outsideRepo = "outside_repo"
+        case ignored
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1407,6 +1416,9 @@ public struct ChangesFile: Codable, Sendable, Hashable {
         try container.encode(binary, forKey: .binary)
         try container.encode(patch, forKey: .patch)
         try container.encode(truncated, forKey: .truncated)
+        try container.encodeIfPresent(source, forKey: .source)
+        try container.encodeIfPresent(outsideRepo, forKey: .outsideRepo)
+        try container.encodeIfPresent(ignored, forKey: .ignored)
     }
 }
 
@@ -1543,6 +1555,39 @@ public struct ChangeScopesCommit: Codable, Sendable, Hashable {
     }
 }
 
+public struct ChangeScopesTurn: Codable, Sendable, Hashable {
+    public var id: String
+    public var fileCount: Int
+    public var startedAt: String?
+    public var endedAt: String?
+    public var partial: Bool
+
+    public init(id: String, fileCount: Int, startedAt: String? = nil, endedAt: String? = nil, partial: Bool) {
+        self.id = id
+        self.fileCount = fileCount
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+        self.partial = partial
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case fileCount = "file_count"
+        case startedAt = "started_at"
+        case endedAt = "ended_at"
+        case partial
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(fileCount, forKey: .fileCount)
+        try container.encode(startedAt, forKey: .startedAt)
+        try container.encode(endedAt, forKey: .endedAt)
+        try container.encode(partial, forKey: .partial)
+    }
+}
+
 public struct ChangeScopesResponse: Codable, Sendable, Hashable {
     public var supported: Bool
     public var isGit: Bool
@@ -1553,8 +1598,11 @@ public struct ChangeScopesResponse: Codable, Sendable, Hashable {
     public var options: [ChangeScopesOption]
     public var commits: [ChangeScopesCommit]
     public var commitsTruncated: Bool
+    public var turnScope: Bool?
+    public var turns: [ChangeScopesTurn]?
+    public var turnsTruncated: Bool?
 
-    public init(supported: Bool, isGit: Bool, root: String, branch: String? = nil, upstream: String? = nil, baseRef: String? = nil, options: [ChangeScopesOption], commits: [ChangeScopesCommit], commitsTruncated: Bool) {
+    public init(supported: Bool, isGit: Bool, root: String, branch: String? = nil, upstream: String? = nil, baseRef: String? = nil, options: [ChangeScopesOption], commits: [ChangeScopesCommit], commitsTruncated: Bool, turnScope: Bool? = nil, turns: [ChangeScopesTurn]? = nil, turnsTruncated: Bool? = nil) {
         self.supported = supported
         self.isGit = isGit
         self.root = root
@@ -1564,6 +1612,9 @@ public struct ChangeScopesResponse: Codable, Sendable, Hashable {
         self.options = options
         self.commits = commits
         self.commitsTruncated = commitsTruncated
+        self.turnScope = turnScope
+        self.turns = turns
+        self.turnsTruncated = turnsTruncated
     }
 
     enum CodingKeys: String, CodingKey {
@@ -1576,6 +1627,9 @@ public struct ChangeScopesResponse: Codable, Sendable, Hashable {
         case options
         case commits
         case commitsTruncated = "commits_truncated"
+        case turnScope = "turn_scope"
+        case turns
+        case turnsTruncated = "turns_truncated"
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1589,6 +1643,9 @@ public struct ChangeScopesResponse: Codable, Sendable, Hashable {
         try container.encode(options, forKey: .options)
         try container.encode(commits, forKey: .commits)
         try container.encode(commitsTruncated, forKey: .commitsTruncated)
+        try container.encodeIfPresent(turnScope, forKey: .turnScope)
+        try container.encodeIfPresent(turns, forKey: .turns)
+        try container.encodeIfPresent(turnsTruncated, forKey: .turnsTruncated)
     }
 }
 
@@ -2321,14 +2378,14 @@ public struct DeviceClient: Sendable {
         return try await rpc.unary(Self.serviceName, "git_diff", DeviceServiceGitDiffRequest(cwd: cwd, filePath: filePath, staged: staged), as: GitDiffResponse.self, options: options)
     }
 
-    /// Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files) or one commit's own diff (scope=commit). The repository is resolved from the session cwd (session_id) or root.
+    /// Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files, plus the session's edits outside the repository and a timeline reconstruction for non-git workspaces), one commit's own diff (scope=commit) or one turn's own edits (scope=turn). The repository is resolved from the session cwd (session_id) or root.
     public func getChanges(sessionID: String? = nil, root: String? = nil, scope: String? = nil, base: String? = nil, head: String? = nil, commit: String? = nil, turn: String? = nil, maxBytes: Int? = nil, maxFiles: Int? = nil, options: CallOptions = CallOptions()) async throws -> ChangesResponse {
         var options = CallOptions(idempotent: true).merged(with: options)
         options.instance = boundInstance
         return try await rpc.unary(Self.serviceName, "get_changes", DeviceServiceGetChangesRequest(sessionID: sessionID, root: root, scope: scope, base: base, head: head, commit: commit, turn: turn, maxBytes: maxBytes, maxFiles: maxFiles), as: ChangesResponse.self, options: options)
     }
 
-    /// What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits) and the branch's commits for scope=commit.
+    /// What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits), the branch's commits for scope=commit, and the session's turns with file changes for scope=turn.
     public func getChangeScopes(sessionID: String? = nil, root: String? = nil, options: CallOptions = CallOptions()) async throws -> ChangeScopesResponse {
         var options = CallOptions(idempotent: true).merged(with: options)
         options.instance = boundInstance

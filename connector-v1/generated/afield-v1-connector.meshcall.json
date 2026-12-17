@@ -15328,7 +15328,10 @@
                   "type": "string"
                 },
                 "turn": {
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "source": {
                   "type": "string"
@@ -15381,6 +15384,15 @@
                     },
                     "truncated": {
                       "type": "boolean"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "outside_repo": {
+                      "type": "boolean"
+                    },
+                    "ignored": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -15403,7 +15415,7 @@
             "kind": "round_robin",
             "key": null
           },
-          "description": "Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files) or one commit's own diff (scope=commit). The repository is resolved from the session cwd (session_id) or root.",
+          "description": "Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files, plus the session's edits outside the repository and a timeline reconstruction for non-git workspaces), one commit's own diff (scope=commit) or one turn's own edits (scope=turn). The repository is resolved from the session cwd (session_id) or root.",
           "annotations": {
             "idempotent": true,
             "read_only": true,
@@ -15483,6 +15495,18 @@
                 },
                 "commits_truncated": {
                   "type": "boolean"
+                },
+                "turn_scope": {
+                  "type": "boolean"
+                },
+                "turns": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ChangeScopesTurn"
+                  }
+                },
+                "turns_truncated": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -15555,6 +15579,40 @@
                     "author_time",
                     "parents"
                   ]
+                },
+                "ChangeScopesTurn": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "file_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "started_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ended_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "partial": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "file_count",
+                    "started_at",
+                    "ended_at",
+                    "partial"
+                  ]
                 }
               }
             }
@@ -15565,7 +15623,7 @@
             "kind": "round_robin",
             "key": null
           },
-          "description": "What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits) and the branch's commits for scope=commit.",
+          "description": "What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits), the branch's commits for scope=commit, and the session's turns with file changes for scope=turn.",
           "annotations": {
             "idempotent": true,
             "read_only": true,

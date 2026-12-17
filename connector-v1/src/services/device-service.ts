@@ -75,8 +75,10 @@ import {
 import {
   getChangeScopes,
   getChanges,
+  type ChangesCallContext,
   type ChangesHost,
 } from "../runtime/changes/changes-service.js";
+import type { ChangeRow } from "../runtime/changes/session-rows.js";
 import type { StateDb } from "../storage/state-db.js";
 
 export const DeviceSettingsSchema = z
@@ -307,6 +309,12 @@ export const ChangesFileSchema = z
     binary: z.boolean(),
     patch: z.string(),
     truncated: z.boolean(),
+    /** `turn` / `cumulative` for a file rebuilt from the session's edits instead of git. */
+    source: z.string().optional(),
+    /** The entry does not come from the repository's `git diff`. */
+    outside_repo: z.boolean().optional(),
+    /** Inside the repository's tree but hidden by `.gitignore` (also carries `outside_repo`). */
+    ignored: z.boolean().optional(),
   })
   .meta({ id: "ChangesFile" });
 
@@ -321,7 +329,7 @@ export const ChangesResponseSchema = z
     truncated: z.boolean(),
     scope: z.string().optional(),
     commit: z.string().optional(),
-    turn: z.string().optional(),
+    turn: z.string().nullable().optional(),
     source: z.string().optional(),
     outside_incomplete: z.boolean().optional(),
     outside_windowed: z.boolean().optional(),
@@ -347,6 +355,16 @@ export const ChangeScopesCommitSchema = z
   })
   .meta({ id: "ChangeScopesCommit" });
 
+export const ChangeScopesTurnSchema = z
+  .object({
+    id: z.string(),
+    file_count: z.number().int().nonnegative(),
+    started_at: z.string().nullable(),
+    ended_at: z.string().nullable(),
+    partial: z.boolean(),
+  })
+  .meta({ id: "ChangeScopesTurn" });
+
 export const ChangeScopesResponseSchema = z
   .object({
     supported: z.boolean(),
@@ -358,6 +376,11 @@ export const ChangeScopesResponseSchema = z
     options: z.array(ChangeScopesOptionSchema),
     commits: z.array(ChangeScopesCommitSchema),
     commits_truncated: z.boolean(),
+    /** The connector understands `scope=turn` (additive: older connectors omit it). */
+    turn_scope: z.boolean().optional(),
+    /** Turns with file changes, newest first (at most 20). */
+    turns: z.array(ChangeScopesTurnSchema).optional(),
+    turns_truncated: z.boolean().optional(),
   })
   .meta({ id: "ChangeScopesResponse" });
 
@@ -448,6 +471,11 @@ export interface DeviceServiceOptions {
   onProjectsChanged?: () => void | Promise<void>;
   /** The workspace directory of a known session (composite id), without waking its agent — the Changes RPCs' root. */
   resolveSessionCwd?: (sessionId: string) => string | null;
+  /** The session's file-change rows from its timeline for the Changes RPCs (turn scope, outside-repo merge). */
+  readSessionChangeRows?: (
+    sessionId: string,
+    options: { maxRows: number; deadlineAt: number; signal?: AbortSignal },
+  ) => Promise<{ rows: ChangeRow[]; truncated: boolean }>;
   getRemoteUpdateState?: () => DeviceRemoteUpdateState;
   onRemoteUpdateCommand?: (
     action: LocalAdminHostUpdateAction,
@@ -498,6 +526,10 @@ export class DeviceService {
   private readonly onSettingsChanged?: (changed?: DeviceSettingsChangeHints) => void | Promise<void>;
   private readonly onProjectsChanged?: () => void | Promise<void>;
   private readonly resolveSessionCwdFn?: (sessionId: string) => string | null;
+  private readonly readSessionChangeRowsFn?: (
+    sessionId: string,
+    options: { maxRows: number; deadlineAt: number; signal?: AbortSignal },
+  ) => Promise<{ rows: ChangeRow[]; truncated: boolean }>;
   private readonly getRemoteUpdateStateFn?: () => DeviceRemoteUpdateState;
   private readonly onRemoteUpdateCommandFn?: (
     action: LocalAdminHostUpdateAction,
@@ -524,6 +556,7 @@ export class DeviceService {
     this.onSettingsChanged = options.onSettingsChanged;
     this.onProjectsChanged = options.onProjectsChanged;
     this.resolveSessionCwdFn = options.resolveSessionCwd;
+    this.readSessionChangeRowsFn = options.readSessionChangeRows;
     this.getRemoteUpdateStateFn = options.getRemoteUpdateState;
     this.onRemoteUpdateCommandFn = options.onRemoteUpdateCommand;
     this.onDriveUploadProgressFn = options.onDriveUploadProgress;
@@ -1519,7 +1552,7 @@ export class DeviceService {
 
   @query({
     description:
-      "Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files) or one commit's own diff (scope=commit). The repository is resolved from the session cwd (session_id) or root.",
+      "Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files, plus the session's edits outside the repository and a timeline reconstruction for non-git workspaces), one commit's own diff (scope=commit) or one turn's own edits (scope=turn). The repository is resolved from the session cwd (session_id) or root.",
     input: {
       session_id: z.string().min(1).optional(),
       root: z.string().min(1).optional(),
@@ -1549,6 +1582,7 @@ export class DeviceService {
       return await getChanges(
         { session_id, root, scope, base, head, commit, turn, max_bytes, max_files },
         this.changesHost(),
+        this.changesCall(_ctx),
       );
     } catch (err) {
       throw toDeviceMeshCallError(err);
@@ -1557,7 +1591,7 @@ export class DeviceService {
 
   @query({
     description:
-      "What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits) and the branch's commits for scope=commit.",
+      "What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits), the branch's commits for scope=commit, and the session's turns with file changes for scope=turn.",
     input: {
       session_id: z.string().min(1).optional(),
       root: z.string().min(1).optional(),
@@ -1570,14 +1604,22 @@ export class DeviceService {
     _ctx: RpcContext,
   ) {
     try {
-      return await getChangeScopes({ session_id, root }, this.changesHost());
+      return await getChangeScopes({ session_id, root }, this.changesHost(), this.changesCall(_ctx));
     } catch (err) {
       throw toDeviceMeshCallError(err);
     }
   }
 
   private changesHost(): ChangesHost {
-    return this.resolveSessionCwdFn ? { resolveSessionCwd: this.resolveSessionCwdFn } : {};
+    return {
+      ...(this.resolveSessionCwdFn ? { resolveSessionCwd: this.resolveSessionCwdFn } : {}),
+      ...(this.readSessionChangeRowsFn ? { readSessionChangeRows: this.readSessionChangeRowsFn } : {}),
+    };
+  }
+
+  private changesCall(ctx: RpcContext): ChangesCallContext {
+    const remaining = ctx.remainingMs();
+    return { signal: ctx.signal, ...(remaining !== null ? { deadlineAt: Date.now() + remaining } : {}) };
   }
 
   @mutates({

@@ -723,10 +723,10 @@ async function scopeCommits(
  *   the upstream tip; omitted when the upstream adds nothing.
  * - commits: `<fork point>..HEAD` without merges, newest first.
  */
-export async function changeScopes(rootInput: string): Promise<ChangesScopesResult> {
+export async function changeScopes(rootInput: string, paths?: readonly string[]): Promise<ChangesScopesResult> {
   const root = await requireExistingDir(rootInput);
   const budget = new Budget(SCOPES_BUDGET_MS / 1000);
-  const top = await resolveTop(root);
+  const top = await resolveTop(root, paths);
   if (!top) {
     return {
       supported: true,
