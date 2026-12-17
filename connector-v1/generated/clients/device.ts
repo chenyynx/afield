@@ -1560,6 +1560,307 @@ export const GitDiffResponseSchema: JsonSchema = {
   ]
 };
 
+export interface DeviceServiceGetChangesRequest {
+  session_id?: string;
+  root?: string;
+  scope?: "branch" | "commit" | "turn";
+  base?: string;
+  head?: string;
+  commit?: string;
+  turn?: string;
+  max_bytes?: number;
+  max_files?: number;
+}
+
+export interface ChangesFile {
+  path: string;
+  old_path: string | null;
+  status: string;
+  added: number;
+  removed: number;
+  binary: boolean;
+  patch: string;
+  truncated: boolean;
+}
+
+export interface ChangesResponse {
+  is_git: boolean;
+  root: string;
+  base: string | null;
+  head: string | null;
+  files: Array<ChangesFile>;
+  file_count: number;
+  truncated: boolean;
+  scope?: string;
+  commit?: string;
+  turn?: string;
+  source?: string;
+  outside_incomplete?: boolean;
+  outside_windowed?: boolean;
+}
+
+export const ChangesResponseSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "is_git": {
+      "type": "boolean"
+    },
+    "root": {
+      "type": "string"
+    },
+    "base": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "head": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ChangesFile"
+      }
+    },
+    "file_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "scope": {
+      "type": "string"
+    },
+    "commit": {
+      "type": "string"
+    },
+    "turn": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "outside_incomplete": {
+      "type": "boolean"
+    },
+    "outside_windowed": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "is_git",
+    "root",
+    "base",
+    "head",
+    "files",
+    "file_count",
+    "truncated"
+  ],
+  "$defs": {
+    "ChangesFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "old_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "binary": {
+          "type": "boolean"
+        },
+        "patch": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "old_path",
+        "status",
+        "added",
+        "removed",
+        "binary",
+        "patch",
+        "truncated"
+      ]
+    }
+  }
+};
+
+export interface DeviceServiceGetChangeScopesRequest {
+  session_id?: string;
+  root?: string;
+}
+
+export interface ChangeScopesOption {
+  id: string;
+  source: string;
+  base: string | null;
+  head: string | null;
+}
+
+export interface ChangeScopesCommit {
+  sha: string;
+  short_sha: string;
+  subject: string;
+  author_time: string;
+  parents: Array<string>;
+}
+
+export interface ChangeScopesResponse {
+  supported: boolean;
+  is_git: boolean;
+  root: string;
+  branch: string | null;
+  upstream: string | null;
+  base_ref: string | null;
+  options: Array<ChangeScopesOption>;
+  commits: Array<ChangeScopesCommit>;
+  commits_truncated: boolean;
+}
+
+export const ChangeScopesResponseSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "supported": {
+      "type": "boolean"
+    },
+    "is_git": {
+      "type": "boolean"
+    },
+    "root": {
+      "type": "string"
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "upstream": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "base_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ChangeScopesOption"
+      }
+    },
+    "commits": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ChangeScopesCommit"
+      }
+    },
+    "commits_truncated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "supported",
+    "is_git",
+    "root",
+    "branch",
+    "upstream",
+    "base_ref",
+    "options",
+    "commits",
+    "commits_truncated"
+  ],
+  "$defs": {
+    "ChangeScopesOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "base": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "head": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "base",
+        "head"
+      ]
+    },
+    "ChangeScopesCommit": {
+      "type": "object",
+      "properties": {
+        "sha": {
+          "type": "string"
+        },
+        "short_sha": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "author_time": {
+          "type": "string"
+        },
+        "parents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "sha",
+        "short_sha",
+        "subject",
+        "author_time",
+        "parents"
+      ]
+    }
+  }
+};
+
 export interface DeviceServiceSaveAttachmentRequest {
   filename: string;
   data_base64: string;
@@ -3172,6 +3473,58 @@ export class DeviceClient {
         staged: staged,
       },
       { idempotent: true, ...options, instance: this.#instance, responseSchema: GitDiffResponseSchema },
+    );
+  }
+
+  /**
+   * Read-only Changes data for a session workspace: the branch diff (scope=branch, the default; worktree or head vs base, with untracked files) or one commit's own diff (scope=commit). The repository is resolved from the session cwd (session_id) or root.
+   */
+  public get_changes(
+    session_id?: string,
+    root?: string,
+    scope?: "branch" | "commit" | "turn",
+    base?: string,
+    head?: string,
+    commit?: string,
+    turn?: string,
+    max_bytes?: number,
+    max_files?: number,
+    options?: Omit<CallOptions, "instance">,
+  ): Promise<ChangesResponse> {
+    return this.rpc.unary<DeviceServiceGetChangesRequest, ChangesResponse>(
+      "afield.v1.Device",
+      "get_changes",
+      {
+        session_id: session_id,
+        root: root,
+        scope: scope,
+        base: base,
+        head: head,
+        commit: commit,
+        turn: turn,
+        max_bytes: max_bytes,
+        max_files: max_files,
+      },
+      { idempotent: true, ...options, instance: this.#instance, responseSchema: ChangesResponseSchema },
+    );
+  }
+
+  /**
+   * What the Changes sheet's scope menu can offer for a session workspace: ready-made base/head pairs (all / own edits / pushed commits) and the branch's commits for scope=commit.
+   */
+  public get_change_scopes(
+    session_id?: string,
+    root?: string,
+    options?: Omit<CallOptions, "instance">,
+  ): Promise<ChangeScopesResponse> {
+    return this.rpc.unary<DeviceServiceGetChangeScopesRequest, ChangeScopesResponse>(
+      "afield.v1.Device",
+      "get_change_scopes",
+      {
+        session_id: session_id,
+        root: root,
+      },
+      { idempotent: true, ...options, instance: this.#instance, responseSchema: ChangeScopesResponseSchema },
     );
   }
 
