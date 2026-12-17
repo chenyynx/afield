@@ -114,17 +114,23 @@ function editDiff(path: string, oldText: string, newText: string, includeHeader:
   return lines.join("\n");
 }
 
-/** Whether `text` is a unified diff / patch fragment (Codex sends these without headers). */
+/**
+ * Whether `text` is a unified diff / patch fragment (Codex sends these without
+ * file headers). Needs a real hunk or patch marker: a plain file body whose
+ * lines happen to start with `+`/`-`/space (a Markdown list, a diff file) must
+ * not be mistaken for one.
+ */
 export function looksLikePatchFragment(text: string): boolean {
-  const lines = text.split(/\r?\n/u).filter((line) => line.length > 0);
-  if (lines.length === 0) return false;
+  const lines = text.split(/\r?\n/u);
   if (lines.some((line) => line.startsWith("@@") || line.startsWith("diff --git "))) return true;
-  if (lines.some((line) => line.startsWith("--- ")) && lines.some((line) => line.startsWith("+++ "))) return true;
-  // A bare hunk body (`+hello\n`): every line is prefixed and at least one is a change.
-  return (
-    lines.every((line) => /^[+\- \\]/u.test(line)) &&
-    lines.some((line) => line.startsWith("+") || line.startsWith("-"))
-  );
+  return lines.some((line) => line.startsWith("--- ")) && lines.some((line) => line.startsWith("+++ "));
+}
+
+/** Whether a patch creates or deletes the whole file, read from its headers. */
+function actionFromPatch(patch: string, fallback: RowAction): RowAction {
+  if (/^--- \/dev\/null$/mu.test(patch) || /^@@ -0,0 \+/mu.test(patch)) return "add";
+  if (/^\+\+\+ \/dev\/null$/mu.test(patch) || /^@@ -\d+(?:,\d+)? \+0,0 @@/mu.test(patch)) return "delete";
+  return fallback;
 }
 
 function baseAction(kind: string): RowAction {
@@ -140,6 +146,17 @@ function toolNameOf(tool: ToolItem): string | null {
   return typeof fromExt === "string" && fromExt.length > 0 ? fromExt : null;
 }
 
+function outputTextOf(output: unknown): string {
+  if (typeof output === "string") return output;
+  if (isRec(output)) {
+    for (const key of ["text", "outputText", "result"]) {
+      const value = output[key];
+      if (typeof value === "string") return value;
+    }
+  }
+  return "";
+}
+
 function writeKindOf(tool: ToolItem): "create" | "update" | "unknown" {
   const ext = isRec(tool.ext) ? tool.ext : {};
   const declared = ext["claude/file_write_kind"];
@@ -151,6 +168,11 @@ function writeKindOf(tool: ToolItem): "create" | "update" | "unknown" {
     if (stat.kind === "skipped") return "update";
     if (stat.kind === "counted") return "create";
   }
+  // Without the structured result (e.g. a turn with several results) the
+  // output text is the same fallback v2 used.
+  const lower = outputTextOf(tool.output).toLowerCase();
+  if (lower.includes("has been updated") || lower.includes("file updated")) return "update";
+  if (lower.includes("created successfully") || lower.includes("file created")) return "create";
   return "unknown";
 }
 
@@ -192,19 +214,24 @@ function changesFromDiffs(
       header = false;
       continue;
     }
+    const fallbackAction: RowAction = kind === "delete" ? "delete" : "update";
     if (isUnifiedDiffPatch(oldText, newText)) {
-      out.push({ path, action, patch: newText, rawWrite: false });
+      // A compacted content pair or a real unified patch: its headers say
+      // whether it creates or deletes the file.
+      out.push({ path, action: actionFromPatch(newText, fallbackAction), patch: newText, rawWrite: false });
       continue;
     }
     if (oldText === undefined && looksLikePatchFragment(newText)) {
       // Codex's native fileChange carries a unified diff fragment, not a body.
-      out.push({ path, action: kind === "delete" ? "delete" : "update", patch: newText, rawWrite: false });
+      out.push({ path, action: actionFromPatch(newText, fallbackAction), patch: newText, rawWrite: false });
       continue;
     }
     if (oldText !== undefined) {
+      // A content pair with a pre-image is a modification, whatever the
+      // tool kind calls itself.
       out.push({
         path,
-        action,
+        action: fallbackAction,
         patch: buildUnifiedDiffPatch(path, oldText, newText),
         rawWrite: false,
         contentOld: oldText,
@@ -212,15 +239,21 @@ function changesFromDiffs(
       });
       continue;
     }
-    // No old text: the runtime says the file was created.
-    out.push({
-      path,
-      action: kind === "delete" ? "delete" : "add",
-      patch: buildUnifiedDiffPatch(path, "", newText),
-      rawWrite: false,
-      contentOld: "",
-      contentNew: newText,
-    });
+    if (newText.length > 0) {
+      // A content diff with no old side: the runtime says the file was created.
+      out.push({
+        path,
+        action: kind === "delete" ? "delete" : "add",
+        patch: buildUnifiedDiffPatch(path, "", newText),
+        rawWrite: false,
+        contentOld: "",
+        contentNew: newText,
+      });
+      continue;
+    }
+    // No old text and no body: no evidence of a creation (an ACP/Agy diff
+    // block that named a path without a patch).
+    out.push({ path, action: fallbackAction, patch: "", rawWrite: false });
   }
   return out;
 }
@@ -229,7 +262,6 @@ function changesFromInput(input: Record<string, unknown> | undefined, kind: stri
   const i = input ?? {};
   const path = fallbackPathOf(input, undefined);
   if (!path.trim()) return [];
-  const action = baseAction(kind);
   if (toolName === "Write" && typeof i.content === "string") {
     return [{ path, action: "add", patch: i.content, rawWrite: true }];
   }
@@ -237,7 +269,7 @@ function changesFromInput(input: Record<string, unknown> | undefined, kind: stri
     return [
       {
         path,
-        action,
+        action: "update",
         patch: editDiff(path, typeof i.old_string === "string" ? i.old_string : "", i.new_string, true),
         rawWrite: false,
       },
@@ -250,7 +282,7 @@ function changesFromInput(input: Record<string, unknown> | undefined, kind: stri
       if (!isRec(edit) || typeof edit.new_string !== "string") continue;
       out.push({
         path,
-        action,
+        action: "update",
         patch: editDiff(path, typeof edit.old_string === "string" ? edit.old_string : "", edit.new_string, header),
         rawWrite: false,
       });
@@ -259,9 +291,11 @@ function changesFromInput(input: Record<string, unknown> | undefined, kind: stri
     return out;
   }
   if (toolName === "NotebookEdit" && typeof i.new_source === "string") {
-    return [{ path, action, patch: editDiff(path, "", i.new_source, true), rawWrite: false }];
+    return [{ path, action: "update", patch: editDiff(path, "", i.new_source, true), rawWrite: false }];
   }
-  return [{ path, action, patch: "", rawWrite: false }];
+  // A path with no diff text is not proof of an edit: leave the action
+  // unknown so nothing renders it as added or feeds it to a chain.
+  return [{ path, action: kind === "delete" ? "delete" : "unknown", patch: "", rawWrite: false }];
 }
 
 /** One tool item's file changes, or null when the item is not a file edit. */
@@ -282,7 +316,9 @@ export function changesForToolItem(tool: ToolItem): RowChange[] | null {
   if (changes.length === 0) {
     const path = fallbackPathOf(input, tool.locations?.[0]?.path);
     if (!path.trim()) return null;
-    changes = [{ path, action: baseAction(kind), patch: "", rawWrite: false }];
+    // A path with no diff text proves no change direction: only a delete
+    // kind says what happened.
+    changes = [{ path, action: kind === "delete" ? "delete" : "unknown", patch: "", rawWrite: false }];
   }
   return changes;
 }
@@ -345,6 +381,50 @@ export function rowsFromTurns(
   return rows;
 }
 
+/** Group child rows next to their dispatching turn's own rows (creation order). */
+function interleaveByTurn(mainRows: readonly ChangeRow[], childRows: readonly ChangeRow[]): ChangeRow[] {
+  if (childRows.length === 0) return [...mainRows];
+  const order: string[] = [];
+  const seen = new Set<string>();
+  const mainBy = new Map<string, ChangeRow[]>();
+  const childBy = new Map<string, ChangeRow[]>();
+  const loose: ChangeRow[] = [];
+  for (const row of mainRows) {
+    const key = row.turnId;
+    if (key === null) {
+      loose.push(row);
+      continue;
+    }
+    if (!seen.has(key)) {
+      seen.add(key);
+      order.push(key);
+    }
+    const list = mainBy.get(key);
+    if (list) list.push(row);
+    else mainBy.set(key, [row]);
+  }
+  for (const row of childRows) {
+    const key = row.turnId;
+    if (key === null) continue;
+    if (!seen.has(key)) {
+      seen.add(key);
+      order.push(key);
+    }
+    const list = childBy.get(key);
+    if (list) list.push(row);
+    else childBy.set(key, [row]);
+  }
+  const out: ChangeRow[] = [];
+  for (const key of order) {
+    const main = mainBy.get(key);
+    if (main) out.push(...main);
+    const child = childBy.get(key);
+    if (child) out.push(...child);
+  }
+  out.push(...loose);
+  return out;
+}
+
 function slotExt(slot: SlotSummary): Record<string, unknown> {
   return isRec(slot.ext) ? slot.ext : {};
 }
@@ -371,16 +451,16 @@ function slotParentTurn(slot: SlotSummary, byId: ReadonlyMap<string, SlotSummary
  * `maxRows` file-change rows (the v2 server's 501-row window), stopping when
  * older turns exist (`truncated: true`) or the deadline is reached. Subagent
  * slot timelines whose dispatching turn is in the window are folded in as
- * child rows of that turn.
+ * child rows of that turn (counted against the same window).
  */
 export async function collectSessionChangeRows(
   source: ChangesTimelineSource,
-  childId: string,
+  sessionId: string,
   opts: { maxRows: number; deadlineAt: number; ctx?: CallOptions },
 ): Promise<{ rows: ChangeRow[]; truncated: boolean }> {
   const ctx = opts.ctx ?? {};
   const snap = await source.getSnapshot(
-    { session_id: childId, max_turns: CHANGES_PAGE_TURNS, slot_kinds: ["timeline"] },
+    { session_id: sessionId, max_turns: CHANGES_PAGE_TURNS, slot_kinds: ["timeline"] },
     ctx,
   );
   let turns: Turn[] = [...snap.turns];
@@ -396,7 +476,7 @@ export async function collectSessionChangeRows(
     const oldest = turns[0];
     if (!oldest) break;
     const slice = await source.getTimeline(
-      { session_id: childId, max_turns: CHANGES_PAGE_TURNS, before_turn_seq: oldest.seq },
+      { session_id: sessionId, max_turns: CHANGES_PAGE_TURNS, before_turn_seq: oldest.seq },
       ctx,
     );
     if (slice.turns.length === 0) {
@@ -432,7 +512,7 @@ export async function collectSessionChangeRows(
     }
     try {
       const slotSnap = await source.getSlot(
-        { session_id: childId, slot_id: slot.id, max_turns: CHANGES_SLOT_MAX_TURNS },
+        { session_id: sessionId, slot_id: slot.id, max_turns: CHANGES_SLOT_MAX_TURNS },
         ctx,
       );
       fetched += 1;
@@ -454,6 +534,13 @@ export async function collectSessionChangeRows(
       truncated = true;
     }
   }
-  if (childRows.length > 0) rows = [...rows, ...childRows];
+  if (childRows.length > 0) {
+    rows = interleaveByTurn(rows, childRows);
+    // Child rows share the row window; the oldest rows are dropped past it.
+    if (rows.length > opts.maxRows) {
+      rows = rows.slice(rows.length - opts.maxRows);
+      truncated = true;
+    }
+  }
   return { rows, truncated };
 }

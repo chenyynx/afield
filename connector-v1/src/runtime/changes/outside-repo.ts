@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -125,10 +125,22 @@ function validGitMarker(dir: string): boolean {
   }
   if (!info.isFile()) return false;
   let text: string;
+  let fd: number | null = null;
   try {
-    text = readFileSync(marker).subarray(0, 4096 + 16).toString("utf8").trim();
+    fd = openSync(marker, "r");
+    const buf = Buffer.alloc(4096 + 16);
+    const bytes = readSync(fd, buf, 0, buf.length, 0);
+    text = buf.subarray(0, bytes).toString("utf8").trim();
   } catch {
     return false;
+  } finally {
+    if (fd !== null) {
+      try {
+        closeSync(fd);
+      } catch {
+        // ignore close failures
+      }
+    }
   }
   if (!text.startsWith("gitdir:")) return false;
   let target = text.slice("gitdir:".length).trim();

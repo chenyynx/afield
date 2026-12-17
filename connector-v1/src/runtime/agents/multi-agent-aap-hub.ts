@@ -1142,27 +1142,26 @@ export class MultiAgentAapHub implements AapHandler {
    * The session's file-change rows for the read-only Changes RPCs (`scope=turn`,
    * the outside-repository merge, the non-git reconstruction). Like
    * `getSnapshot`, reaching a cold session starts its adapter process, which
-   * hydrates the transcript from disk; the walk itself is bounded by
-   * `maxRows` and `deadlineAt`.
+   * hydrates the transcript from disk. Each page goes through the hub's own
+   * mapped/trimmed snapshot and timeline paths (compact diffs + byte budget)
+   * with an abort signal bounded by `deadlineAt`.
    */
   async readSessionChangeRows(
     sessionId: string,
     opts: { maxRows: number; deadlineAt: number; signal?: AbortSignal },
   ): Promise<{ rows: ChangeRow[]; truncated: boolean }> {
-    return this.scoped(sessionId, (handler, childId) =>
-      collectSessionChangeRows(
-        {
-          getSnapshot: (params, ctx) => handler.getSnapshot(params, ctx),
-          getTimeline: (params, ctx) => handler.getTimeline(params, ctx),
-          getSlot: (params, ctx) => handler.getSlot(params, ctx),
-        },
-        childId,
-        {
-          maxRows: opts.maxRows,
-          deadlineAt: opts.deadlineAt,
-          ctx: opts.signal ? { signal: opts.signal } : {},
-        },
-      ),
+    const remaining = Math.max(1, opts.deadlineAt - Date.now());
+    const timeout = AbortSignal.timeout(remaining);
+    const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
+    const ctx: CallOptions = { signal };
+    return collectSessionChangeRows(
+      {
+        getSnapshot: (params, callCtx) => this.getSnapshot(params, callCtx ?? ctx),
+        getTimeline: (params, callCtx) => this.getTimeline(params, callCtx ?? ctx),
+        getSlot: (params, callCtx) => this.getSlot(params, callCtx ?? ctx),
+      },
+      sessionId,
+      { maxRows: opts.maxRows, deadlineAt: opts.deadlineAt, ctx },
     );
   }
 

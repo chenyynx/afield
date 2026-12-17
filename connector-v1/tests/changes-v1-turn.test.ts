@@ -166,6 +166,24 @@ function codexFileChange(id: string, seq: number, filePath: string, diff: string
   };
 }
 
+function acpFileChange(
+  id: string,
+  seq: number,
+  filePath: string,
+  diffs: Array<{ old_text?: string; new_text: string }>,
+  kind = "edit",
+): unknown {
+  return {
+    id,
+    seq,
+    type: "tool",
+    title: `edit ${filePath}`,
+    kind,
+    status: "completed",
+    diffs: diffs.map((diff) => ({ path: filePath, ...diff })),
+  };
+}
+
 function acpEdit(id: string, seq: number, filePath: string, oldText: string, newText: string): unknown {
   return {
     id,
@@ -200,7 +218,7 @@ test("rowsFromTurns builds Edit, Write, MultiEdit, Codex and ACP rows", () => {
         { old_string: "a", new_string: "A" },
         { old_string: "b", new_string: "B" },
       ]),
-      codexFileChange("c1", 5, "codex.ts", "+hello\n"),
+      codexFileChange("c1", 5, "codex.ts", "@@ -0,0 +1,1 @@\n+hello\n"),
       acpEdit("p1", 6, "/work/repo/acp.ts", "old\nline\n", "new\nline\n"),
       { id: "r1", seq: 7, type: "tool", title: "Read a.ts", kind: "read", status: "completed" },
     ]),
@@ -228,7 +246,8 @@ test("rowsFromTurns builds Edit, Write, MultiEdit, Codex and ACP rows", () => {
   assert.equal(multi!.changes[1]!.patch.startsWith("@@"), true);
 
   assert.equal(codex!.toolName, null);
-  assert.equal(codex!.changes[0]!.patch, "+hello\n");
+  assert.equal(codex!.changes[0]!.patch, "@@ -0,0 +1,1 @@\n+hello\n");
+  assert.equal(codex!.changes[0]!.action, "add", "a @@ -0,0 + hunk creates the file");
   assert.deepEqual(diffCounts(codex!.changes[0]!.patch), [1, 0]);
 
   assert.equal(acp!.changes[0]!.contentOld, "old\nline\n");
@@ -352,8 +371,99 @@ test("editChains: create short-circuits, Write updates and deletes drop the chai
     { path: "/work/acp.ts", steps: [{ action: "edit", old: "old\n", new: "new\n", replaceAll: false }] },
   ]);
 
-  const codex = rowsFromTurns([turnOf("turn-1", 1, [codexFileChange("c1", 1, "/work/c.ts", "+hello\n")])]);
+  const codex = rowsFromTurns([turnOf("turn-1", 1, [codexFileChange("c1", 1, "/work/c.ts", "@@ -1,1 +1,1 @@\n-x\n+y\n")])]);
   assert.deepEqual(editChains(codex, "/work"), []);
+
+  // A content pair with a pre-image is a modification, never a creation —
+  // even when the tool kind calls itself "write".
+  const acpWrite = rowsFromTurns([turnOf("turn-1", 1, [acpFileChange("w1", 1, "/work/w.ts", [{ old_text: "old\n", new_text: "new\n" }], "write")])]);
+  assert.equal(acpWrite[0]!.changes[0]!.action, "update");
+  const acpWritePage = turnChanges(acpWrite, "/work");
+  assert.equal(acpWritePage?.files[0]?.status, "modified");
+  assert.equal(acpWritePage?.files[0]?.added, 1);
+  assert.equal(acpWritePage?.files[0]?.removed, 1);
+});
+
+test("generic diffs without an old side are creations only when they carry a body", () => {
+  // A new Markdown file whose body is a bullet list must stay a body, not a
+  // patch fragment with two removed lines.
+  const bullets = rowsFromTurns([turnOf("turn-1", 1, [acpFileChange("a1", 1, "/work/notes.md", [{ new_text: "- item 1\n- item 2\n" }])])]);
+  const bulletPage = turnChanges(bullets, "/work");
+  assert.equal(bulletPage?.files[0]?.status, "added");
+  assert.equal(bulletPage?.files[0]?.added, 2);
+  assert.equal(bulletPage?.files[0]?.removed, 0);
+
+  // A diff block that names a path without a patch is not a creation.
+  const empty = rowsFromTurns([turnOf("turn-1", 1, [acpFileChange("a2", 1, "/work/a.ts", [{ new_text: "" }])])]);
+  assert.equal(empty[0]!.changes[0]!.action, "update");
+  assert.equal(turnChanges(empty, "/work")?.files[0]?.status, "modified");
+  assert.equal(turnChanges(empty, "/work")?.files[0]?.added, 0);
+  assert.deepEqual(editChains(empty, "/work"), []);
+
+  // A path-only row (an adapter transcript without diffs) proves nothing.
+  const pathOnly = rowsFromTurns([
+    turnOf("turn-1", 1, [
+      { id: "p1", seq: 1, type: "tool", title: "Write a.ts", kind: "write", status: "completed", locations: [{ path: "/work/a.ts" }] },
+      { id: "p2", seq: 2, type: "tool", title: "Edit b.ts", kind: "edit", status: "completed", locations: [{ path: "/work/b.ts" }] },
+    ]),
+  ]);
+  assert.deepEqual(pathOnly.map((row) => row.changes[0]!.action), ["unknown", "unknown"]);
+  assert.deepEqual(editChains(pathOnly, "/work"), []);
+  const pathPage = turnChanges(pathOnly, "/work");
+  assert.deepEqual(pathPage?.files.map((file) => [file.path, file.status, file.added]), [
+    ["/work/a.ts", "modified", 0],
+    ["/work/b.ts", "modified", 0],
+  ]);
+});
+
+test("Codex fragments infer add and delete from their hunk headers", () => {
+  const rows = rowsFromTurns([
+    turnOf("turn-1", 1, [
+      codexFileChange("c1", 1, "/work/new.ts", "@@ -0,0 +1,2 @@\n+hello\n+world\n"),
+      codexFileChange("c2", 2, "/work/gone.ts", "@@ -1,2 +0,0 @@\n-bye\n-gone\n"),
+      codexFileChange("c3", 3, "/work/keep.ts", "@@ -1,1 +1,1 @@\n-old\n+new\n"),
+      codexFileChange("c4", 4, "/work/hdr.ts", "--- /dev/null\n+++ b/hdr.ts\n@@ -0,0 +1,1 @@\n+hi\n"),
+    ]),
+  ]);
+  const page = turnChanges(rows, "/work");
+  assert.ok(page);
+  const byPath = new Map(page.files.map((file) => [file.path, file]));
+  assert.equal(byPath.get("/work/new.ts")?.status, "added");
+  assert.equal(byPath.get("/work/new.ts")?.added, 2);
+  assert.equal(byPath.get("/work/gone.ts")?.status, "deleted");
+  assert.equal(byPath.get("/work/gone.ts")?.removed, 2);
+  assert.equal(byPath.get("/work/keep.ts")?.status, "modified");
+  assert.equal(byPath.get("/work/keep.ts")?.added, 1);
+  assert.equal(byPath.get("/work/keep.ts")?.removed, 1);
+  assert.equal(byPath.get("/work/hdr.ts")?.status, "added");
+});
+
+test("a Claude Write without the structured kind falls back to its output text", () => {
+  const writeCreate = {
+    id: "w1",
+    seq: 1,
+    type: "tool",
+    title: "Write /work/new.md",
+    kind: "write",
+    status: "completed",
+    input: { file_path: "/work/new.md", content: "hello\n" },
+    output: "File created successfully at: /work/new.md",
+    diffs: [{ path: "/work/new.md", new_text: "hello\n" }],
+    ext: { "claude/tool": "Write", "afield/line_stat": { kind: "uncounted", reason: "unknown_write_kind" } },
+  };
+  const writeUpdate = {
+    ...writeCreate,
+    id: "w2",
+    seq: 2,
+    output: "The file /work/old.md has been updated. Here's the result of running `cat -n`:",
+    input: { file_path: "/work/old.md", content: "body\n" },
+    diffs: [{ path: "/work/old.md", new_text: "body\n" }],
+  };
+  const rows = rowsFromTurns([turnOf("turn-1", 1, [writeCreate, writeUpdate])]);
+  assert.deepEqual(rows.map((row) => row.writeKind), ["create", "update"]);
+  const page = turnChanges(rows, "/work");
+  assert.deepEqual(page?.files.map((file) => [file.path, file.status]), [["/work/new.md", "added"]]);
+  assert.deepEqual(editChains(rows, "/work"), [{ path: "/work/new.md", steps: [{ action: "create" }] }]);
 });
 
 test("turnSummaries orders by the latest main row and child rows never lift an older turn", () => {
@@ -560,6 +670,40 @@ test("collectSessionChangeRows folds a subagent slot's rows into its dispatching
   assert.equal(collected.rows.filter((row) => !row.isChild).length, 1);
   const summary = turnSummaries(collected.rows, "/work", false);
   assert.deepEqual(summary.turns.map((turn) => [turn.id, turn.fileCount]), [["turn-2", 3]]);
+});
+
+test("collectSessionChangeRows interleaves slot rows after their turn and counts them in the window", async () => {
+  const turns = [
+    turnOf("turn-1", 1, [claudeEdit("e1", 1, "a.ts", "a", "b")]),
+    turnOf("turn-2", 2, [claudeEdit("e2", 1, "b.ts", "a", "b")]),
+  ];
+  const slots = [
+    { id: "slot-1", kind: "timeline", role: "subagent", title: "Sub", status: "completed", parent_turn_id: "turn-1", updated_at: "2026-12-17T10:00:00Z" },
+  ];
+  const slotSnap = {
+    kind: "timeline",
+    slot: slots[0],
+    epoch: "e1",
+    turns: [turnOf("main", 1, [claudeEdit("s1", 1, "child.ts", "a", "b")])],
+    has_more: false,
+  } as unknown as SlotSnapshot;
+  const source: ChangesTimelineSource = {
+    getSnapshot: async () => snapshotOf(turns, slots, false),
+    getTimeline: async () => ({ epoch: "e1", turns: [], has_more: false }),
+    getSlot: async () => slotSnap,
+  };
+  const collected = await collectSessionChangeRows(source, "child-1", { maxRows: 501, deadlineAt: Date.now() + 5000 });
+  assert.deepEqual(
+    collected.rows.map((row) => [row.turnId, row.isChild, row.changes[0]!.path]),
+    [
+      ["turn-1", false, "a.ts"],
+      ["turn-1", true, "child.ts"],
+      ["turn-2", false, "b.ts"],
+    ],
+  );
+  const windowed = await collectSessionChangeRows(source, "child-1", { maxRows: 2, deadlineAt: Date.now() + 5000 });
+  assert.equal(windowed.truncated, true);
+  assert.deepEqual(windowed.rows.map((row) => row.changes[0]!.path), ["child.ts", "b.ts"]);
 });
 
 // ── cumulative diff ───────────────────────────────────────────────────────────────────────────────────────────
