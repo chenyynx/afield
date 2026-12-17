@@ -129,6 +129,7 @@ enum TestFixtures {
         role: String? = nil,
         order: Int,
         turn: String? = nil,
+        source: [String: Any] = [:],
         content: [String: Any] = [:]
     ) throws -> V2TimelineItem {
         var value: [String: Any] = [
@@ -144,7 +145,9 @@ enum TestFixtures {
             "content": content,
         ]
         if let role { value["role"] = role }
-        if let turn { value["source"] = ["turnId": turn] }
+        var mergedSource = source
+        if let turn { mergedSource["turnId"] = turn }
+        if !mergedSource.isEmpty { value["source"] = mergedSource }
         let data = try JSONSerialization.data(withJSONObject: value)
         return try JSONDecoder().decode(V2TimelineItem.self, from: data)
     }
