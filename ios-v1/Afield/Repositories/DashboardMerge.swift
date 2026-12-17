@@ -5,8 +5,11 @@ import Foundation
 /// implementation. The rules:
 ///
 /// - a held row wins only while its `updatedSeq` is strictly newer;
-/// - `lastReadSeq` never goes backwards, and clears `unread` once it covers
-///   the latest turn end;
+/// - every other field — including `unread` — comes from the newer row as
+///   published: upstream v3 keeps unread truth in the connector's
+///   `sessions_meta` (`ext["afield/unread"]`, set when a turn ends with no
+///   watcher and cleared by the watch/`mark_session_read`), and the client
+///   only displays it (no local `lastReadSeq` overlay);
 /// - local pending rows (`local:` ids on a known connector) survive a snapshot
 ///   that does not mention them;
 /// - the result is deduplicated by id and ordered by id (presentation sorts
@@ -42,11 +45,7 @@ nonisolated enum DashboardMerge {
 
     static func merge(_ current: V2SessionMeta?, _ incoming: V2SessionMeta,
                       reconcile: (V2SessionMeta) -> V2SessionMeta) -> V2SessionMeta {
-        var value = current.map { $0.updatedSeq > incoming.updatedSeq ? $0 : incoming } ?? incoming
-        if incoming.takeoverSupported != false {
-            value.lastReadSeq = max(current?.lastReadSeq ?? 0, incoming.lastReadSeq)
-            if value.lastReadSeq >= value.latestTurnEndSeq { value.unread = false }
-        }
+        let value = current.map { $0.updatedSeq > incoming.updatedSeq ? $0 : incoming } ?? incoming
         return reconcile(value)
     }
 

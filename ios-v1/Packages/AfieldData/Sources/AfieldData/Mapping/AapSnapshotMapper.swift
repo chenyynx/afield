@@ -669,7 +669,8 @@ public struct AapSnapshotMapper: Sendable {
             let status = mapSlotStatus(slot.status)
             guard status != .done && status != .failed && status != .interrupted else { continue }
             // A top-level subagent no longer names a parent item; its dispatch
-            // tool call (`claude/dispatch_item_id`) is where the card belongs.
+            // tool call (`claude/dispatch_item_id`, or the wire
+            // `parent_item_id` ACP/Antigravity send) is where the card belongs.
             let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID
             let orderSeq = anchor.flatMap { parentOrder[$0] } ?? (maxOrderSeq + fallbackOffset)
             fallbackOffset += 1
@@ -1542,11 +1543,14 @@ public struct AapSnapshotMapper: Sendable {
             "slotRole": .string(slot.role),
         ]
         if let summary = slot.summary { content["summary"] = .string(summary) }
-        // Only a genuinely nested subagent (`claude/parent_slot_id`) or a wire
-        // `parent_item_id` (other adapters, non-subagent slots) names a parent.
-        // A top-level subagent merely links to the dispatch call that started
-        // it and must never read as a child of it.
-        let parent = AapExtKeys.parentSlotID(in: slot.ext) ?? slot.parentItemID
+        // Only a genuinely nested subagent (`claude/parent_slot_id`, a slot
+        // id) names a parent. A wire `parent_item_id` is the dispatch tool
+        // call the slot hangs off — upstream v3 attaches the slot to the tool
+        // item whose id equals `parent_item_id`
+        // (`web-v3/lib/aap/timeline-adapter.ts:439`), the same link Claude
+        // states as `claude/dispatch_item_id` — so it never reads as a parent:
+        // its id is an item id no card carries, which would orphan the row.
+        let parent = AapExtKeys.parentSlotID(in: slot.ext)
         if isActive {
             // A running slot has no timeline row to nest into, and the client
             // keeps only top-level cards in its live sidecar: a running card
@@ -1574,7 +1578,10 @@ public struct AapSnapshotMapper: Sendable {
             }
             content["agents"] = .object([slot.id: .object(entry)])
         }
-        if let dispatch = AapExtKeys.dispatchItemID(in: slot.ext) {
+        // The dispatch tool call the card links to: `claude/dispatch_item_id`
+        // or, for the adapters that send it (ACP/Antigravity), the wire
+        // `parent_item_id` (their dispatch tool call's item id).
+        if let dispatch = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID {
             content["dispatchItemId"] = .string(dispatch)
         }
         if let agentType = AapExtKeys.subagentType(in: slot.ext) { content["agentType"] = .string(agentType) }

@@ -166,6 +166,52 @@ import Testing
         #expect(card.orderSeq == 1_000_000)
     }
 
+    @Test func wireParentItemIDLinksTheDispatchCallAndIsNotAParent() throws {
+        // ACP / Antigravity slots state the dispatch tool call as the wire
+        // `parent_item_id`; upstream v3 attaches such a slot to the tool item
+        // with that id (`web-v3/lib/aap/timeline-adapter.ts:439`). It is the
+        // same link Claude spells `claude/dispatch_item_id`, never a nesting
+        // parent (a parent id that is an item id would orphan the card).
+        let slots = """
+        [
+          {
+            "id": "sub_running",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Running",
+            "status": "running",
+            "parent_turn_id": "turn-1",
+            "parent_item_id": "call-1",
+            "updated_at": "2026-12-15T00:00:02.000Z"
+          },
+          {
+            "id": "sub_done",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Done",
+            "status": "completed",
+            "summary": "finished",
+            "parent_turn_id": "turn-1",
+            "parent_item_id": "call-1",
+            "updated_at": "2026-12-15T00:00:03.000Z"
+          }
+        ]
+        """
+        let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
+        let card = try #require(snapshot.activeAgents.first { $0.id == "sub_running" })
+        #expect(card.raw["content"]?["parentItemId"] == nil)
+        #expect(card.raw["content"]?["parentSlotId"] == nil)
+        #expect(card.raw["content"]?["dispatchItemId"]?.stringValue == "call-1")
+        #expect(card.orderSeq == 1_000_000)
+        let settled = try #require(snapshot.timeline.items.first { $0.id == "sub_done" })
+        #expect(settled.raw["content"]?["parentItemId"] == nil)
+        #expect(settled.raw["content"]?["parentSlotId"] == nil)
+        #expect(settled.raw["content"]?["dispatchItemId"]?.stringValue == "call-1")
+        #expect(settled.raw["content"]?["summary"]?.stringValue == "finished")
+        // Anchored in the dispatch call's turn band, next to the call.
+        #expect(settled.orderSeq == 1_900_000)
+    }
+
     @Test func runningNestedSubagentStaysTopLevelAndCarriesItsParentSlot() throws {
         let slots = """
         [

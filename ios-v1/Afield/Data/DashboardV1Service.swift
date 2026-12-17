@@ -669,6 +669,29 @@ actor DashboardV1Service {
         }
     }
 
+    /// Rename a session the way upstream v3 does — `afield.v1.Device/rename_session`
+    /// with `also_agent: true` (`ios-v3/.../AppModel.swift:850-858`): the
+    /// connector stores the title in Afield metadata and also asks the agent to
+    /// rename its own conversation, falling back to the metadata title when the
+    /// agent cannot.
+    func setSessionTitle(
+        sessionID: String,
+        connectorID: String,
+        title: String,
+        alsoAgent: Bool = true
+    ) async throws -> WorkbenchSessionMeta {
+        do {
+            let client = try await runtime.pool.deviceClient(for: connectorID)
+            return try await client.renameSession(
+                sessionID: sessionID,
+                title: title,
+                alsoAgent: alsoAgent
+            )
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
     func listProjectRecords(connectorID: String) async throws -> [ProjectsListResponseProjectRecord] {
         do {
             let client = try await runtime.pool.deviceClient(for: connectorID)

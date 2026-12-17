@@ -364,8 +364,10 @@ import Testing
         #expect(item.raw["content"]?["agentId"]?.stringValue == "agent-9")
         // A running card never names a parent: the client drops nested cards
         // from its live sidecar, so the subagent would vanish while it works.
+        // The wire `parent_item_id` is the dispatch tool call, a link only.
         #expect(item.raw["content"]?["parentItemId"] == nil)
-        #expect(item.raw["content"]?["parentSlotId"]?.stringValue == "call-1")
+        #expect(item.raw["content"]?["parentSlotId"] == nil)
+        #expect(item.raw["content"]?["dispatchItemId"]?.stringValue == "call-1")
         // The live-task map is what the stop control reads.
         #expect(item.raw["content"]?["agents"]?["sub_1"]?["taskId"]?.stringValue == "sub_1")
         #expect(item.raw["content"]?["agents"]?["sub_1"]?["status"]?.stringValue == "running")

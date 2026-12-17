@@ -92,8 +92,19 @@ final class V2DashboardService {
     func renameSession(sessionId: V2SessionID, title: String) async throws -> V2SessionMeta {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else { throw V2BusinessError.emptySessionTitle }
-        if let aap {
-            return try await aap.renameSession(sessionID: sessionId, title: trimmedTitle)
+        if let v1 {
+            // v3: `DeviceClient.renameSession(sessionID:title:alsoAgent: true)`
+            // (`ios-v3/.../AppModel.swift:850-858`); the connector also
+            // broadcasts `session_upsert`, so the list converges on the same
+            // title even without the receipt patch below.
+            let meta = try lookup(sessionId)
+            let receipt = try await v1.setSessionTitle(
+                sessionID: sessionId,
+                connectorID: meta.connectorId,
+                title: trimmedTitle,
+                alsoAgent: true
+            )
+            return meta.applyingWorkbenchMeta(receipt)
         }
         let request = V2SessionMetaPatchRequest(
             title: trimmedTitle,
