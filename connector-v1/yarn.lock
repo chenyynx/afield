@@ -27,13 +27,13 @@ __metadata:
 
 "@afield/aap-adapter-claude@file:../vendor/aap/afield-aap-adapter-claude-0.1.0.tgz::locator=%40afield%2Fconnector-v1%40workspace%3A.":
   version: 0.1.0
-  resolution: "@afield/aap-adapter-claude@file:../vendor/aap/afield-aap-adapter-claude-0.1.0.tgz#../vendor/aap/afield-aap-adapter-claude-0.1.0.tgz::hash=d824b7&locator=%40afield%2Fconnector-v1%40workspace%3A."
+  resolution: "@afield/aap-adapter-claude@file:../vendor/aap/afield-aap-adapter-claude-0.1.0.tgz#../vendor/aap/afield-aap-adapter-claude-0.1.0.tgz::hash=ca1b19&locator=%40afield%2Fconnector-v1%40workspace%3A."
   dependencies:
     "@afield/aap": "npm:0.1.0"
     "@anthropic-ai/claude-agent-sdk": "npm:0.3.336"
   bin:
     aap-adapter-claude: ./dist/src/cli.js
-  checksum: 10c0/bd8c8b7850c57aeefd641de9de0bb165f282fe63c2b8864c4152fb234b9c82c4c1291d10091cce9b6118ca823a783c2bd5e5c9dd32a83cdef2f44f9935995f6f
+  checksum: 10c0/a5833e02bb384910ea8f81047162b4d6d9ee3920adb14a5a07b8381cb7ae16757384dbc977117c030b30fbb742bb2631aa9049c882c7d00aff347403eeafe292
   languageName: node
   linkType: hard
 
