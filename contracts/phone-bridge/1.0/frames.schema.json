@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:afield:phone-bridge:1.0:frames",
+  "title": "Phone Bridge 1.0 frames",
+  "description": "Direction-specific JSON frames carried as messages of the afield.v1.Device/phone_attach duplex stream: phone->connector frames travel on the duplex input stream, connector->phone frames on the output stream. One attach session may carry several bridges (one per local iCTRL TCP connection), so bridge-scoped frames carry bridgeId; hello, registered, ping and pong are channel-scoped.",
+  "$defs": {
+    "FrameBase": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "bridgeId": {
+          "type": "string",
+          "pattern": "^pb_[A-Za-z0-9_-]{8,64}$"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "connectorName": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "appVersion": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "bridgeVersion": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 1398104
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "eof",
+            "timeout",
+            "error",
+            "revoked"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 512
+        }
+      },
+      "additionalProperties": true
+    },
+    "PhoneToConnectorHello": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "hello"
+            }
+          },
+          "required": [
+            "type",
+            "deviceId",
+            "name",
+            "appVersion",
+            "bridgeVersion"
+          ]
+        }
+      ]
+    },
+    "PhoneToConnectorReady": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ready"
+            },
+            "port": {
+              "const": 8200
+            }
+          },
+          "required": [
+            "type",
+            "bridgeId",
+            "port"
+          ]
+        }
+      ]
+    },
+    "PhoneToConnectorData": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "data"
+            }
+          },
+          "required": [
+            "type",
+            "bridgeId",
+            "seq",
+            "data"
+          ]
+        }
+      ]
+    },
+    "PhoneToConnectorError": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "error"
+            }
+          },
+          "required": [
+            "type",
+            "code",
+            "message"
+          ]
+        }
+      ]
+    },
+    "PhoneToConnectorClose": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "close"
+            }
+          },
+          "required": [
+            "type",
+            "bridgeId",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "PhoneToConnectorPing": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ping"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "PhoneToConnectorPong": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "pong"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "ConnectorToPhoneOpen": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "open"
+            },
+            "port": {
+              "const": 8200
+            }
+          },
+          "required": [
+            "type",
+            "bridgeId",
+            "port"
+          ]
+        }
+      ]
+    },
+    "ConnectorToPhoneData": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "data"
+            }
+          },
+          "required": [
+            "type",
+            "bridgeId",
+            "seq",
+            "data"
+          ]
+        }
+      ]
+    },
+    "ConnectorToPhoneClose": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "close"
+            }
+          },
+          "required": [
+            "type",
+            "bridgeId",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "ConnectorToPhoneError": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "error"
+            }
+          },
+          "required": [
+            "type",
+            "code",
+            "message"
+          ]
+        }
+      ]
+    },
+    "ConnectorToPhoneRegistered": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "registered"
+            }
+          },
+          "required": [
+            "type",
+            "deviceId"
+          ]
+        }
+      ]
+    },
+    "ConnectorToPhonePing": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ping"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "ConnectorToPhonePong": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FrameBase"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "pong"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    }
+  }
+}

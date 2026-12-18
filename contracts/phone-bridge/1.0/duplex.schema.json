@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:afield:phone-bridge:1.0:duplex",
+  "title": "Phone Bridge 1.0 duplex request",
+  "description": "Request input of the afield.v1.Device/phone_attach duplex call. The stream frames are defined in frames.schema.json.",
+  "$defs": {
+    "PhoneAttachRequest": {
+      "type": "object",
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 8200,
+          "enum": [
+            8200
+          ],
+          "description": "Target port on the phone. Only 8200 (iCTRL) is allowed."
+        },
+        "purpose": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional caller label only; never part of authorization or routing."
+        }
+      },
+      "required": [],
+      "additionalProperties": true
+    }
+  }
+}
