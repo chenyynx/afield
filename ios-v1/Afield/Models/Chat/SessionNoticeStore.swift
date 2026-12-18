@@ -211,7 +211,8 @@ final class SessionNoticeModel: Identifiable {
         locallyDismissed = false
         let value = V2ClientFailure(failure)
         error = value.message
-        let missing = ["not_found", "notice_not_found", "interaction_not_found", "request_not_found", "approval_not_found"]
+        let missing = ["not_found", "notice_not_found", "interaction_not_found", "request_not_found", "approval_not_found",
+                       "interaction_closed", "interaction_not_resolved"]
         if let code = value.code, missing.contains(code) { submission = .unavailable }
         else if V2ClientFailure.isDefiniteWriteRejection(failure) || (notice.revision > submittedRevision && notice.status == .failed) {
             submission = .idle
