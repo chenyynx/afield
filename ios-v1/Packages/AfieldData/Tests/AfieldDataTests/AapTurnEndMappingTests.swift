@@ -92,6 +92,37 @@ import Testing
         #expect(snapshot.state?.status == .error)
     }
 
+    @Test func aCodexFailedTurnIsTheEndedTurnAndReadsAsTheErrorState() throws {
+        // Non-Claude fixture: the snapshot is what the real Codex adapter emits
+        // for a completed turn followed by a failed one (turn.status "error",
+        // its running command settled "failed").
+        let snapshot = try AapFixtures.snapshot("snapshot_turn_end_codex_error.json")
+        let mapped = mapper.map(snapshot: snapshot, context: AapFixtures.context)
+        #expect(mapped.session.runtime == "codex")
+        #expect(mapped.session.latestTurnId == "turn-2")
+        #expect(mapped.session.latestTurnStatus == .error)
+        #expect(mapped.state?.status == .error)
+        #expect(mapped.session.latestTurnEndSeq == 2_000_002)
+        let byID = Dictionary(uniqueKeysWithValues: mapped.timeline.items.map { ($0.id, $0) })
+        #expect(byID["cmd-1"]?.status == .failed)
+        #expect(byID["msg-1"]?.raw["content"]?["turnInterrupted"] == nil)
+        #expect(byID["msg-2"]?.raw["content"]?["turnInterrupted"] == nil)
+    }
+
+    @Test func aCodexInterruptedTurnIsTheEndedTurnAndMarksItsLastMainRow() throws {
+        let snapshot = try AapFixtures.snapshot("snapshot_turn_end_codex_interrupted.json")
+        let mapped = mapper.map(snapshot: snapshot, context: AapFixtures.context)
+        #expect(mapped.session.runtime == "codex")
+        #expect(mapped.session.latestTurnId == "turn-2")
+        #expect(mapped.session.latestTurnStatus == .interrupted)
+        #expect(mapped.state?.status == .idle)
+        let byID = Dictionary(uniqueKeysWithValues: mapped.timeline.items.map { ($0.id, $0) })
+        // The interrupted turn marks exactly its last main row, across adapters.
+        #expect(byID["msg-2"]?.raw["content"]?["turnInterrupted"]?.boolValue == true)
+        #expect(byID["cmd-1"]?.raw["content"]?["turnInterrupted"] == nil)
+        #expect(byID["msg-1"]?.raw["content"]?["turnInterrupted"] == nil)
+    }
+
     @Test func aSessionWithNoEndedTurnHasNoLatestTurn() throws {
         let turns = """
         [\(turn("turn-1", seq: 1, status: "running", items: "[]"))]
