@@ -1649,6 +1649,20 @@ public struct ChangeScopesResponse: Codable, Sendable, Hashable {
     }
 }
 
+public struct DeviceServicePhoneAttachRequest: Codable, Sendable, Hashable {
+    public var port: Double?
+    public var purpose: String?
+
+    public init(port: Double? = nil, purpose: String? = nil) {
+        self.port = port
+        self.purpose = purpose
+    }
+}
+
+public typealias PhoneToConnectorFrame = JSONValue
+
+public typealias ConnectorToPhoneFrame = JSONValue
+
 public struct DeviceServiceSaveAttachmentRequest: Codable, Sendable, Hashable {
     public var filename: String
     public var dataBase64: String
@@ -2390,6 +2404,13 @@ public struct DeviceClient: Sendable {
         var options = CallOptions(idempotent: true).merged(with: options)
         options.instance = boundInstance
         return try await rpc.unary(Self.serviceName, "get_change_scopes", DeviceServiceGetChangeScopesRequest(sessionID: sessionID, root: root), as: ChangeScopesResponse.self, options: options)
+    }
+
+    /// Attach a paired phone's Phone Bridge over a bidirectional stream. The phone sends hello/ready/data/error/close/ping/pong input frames and receives registered/open/data/close/error/ping/pong output frames; the connector relays them to its loopback iCTRL listener. Owner-only; only port 8200 is allowed; disabled by default.
+    public func phoneAttach(port: Double? = nil, purpose: String? = nil, options: DuplexCallOptions = DuplexCallOptions()) async throws -> DuplexCall<PhoneToConnectorFrame, ConnectorToPhoneFrame> {
+        var options = options
+        options.instance = boundInstance
+        return try await rpc.duplex(Self.serviceName, "phone_attach", DeviceServicePhoneAttachRequest(port: port, purpose: purpose), input: PhoneToConnectorFrame.self, output: ConnectorToPhoneFrame.self, options: options)
     }
 
     /// Save a base64-encoded attachment (up to 10 MiB decoded) with 0600 permissions inside <cwd>/.afield/attachments when cwd is given, or under the Connector data directory.
