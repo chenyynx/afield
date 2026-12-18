@@ -755,5 +755,52 @@ import Testing
         // each slot has its own timeline, which the panel reads on demand.
         let snapshot = try map(turns: "[]")
         #expect(snapshot.excludesAgentChildren)
+        // Slot rows sit in the upper half of their slot turn's order block so
+        // they never tie a main-timeline row of the same turn.
+        #expect(stamped[0].orderSeq == plain[0].orderSeq + AapSnapshotMapper.slotChildOrderOffset)
+        #expect(stamped[0].orderSeq / AapSnapshotMapper.orderStride == 1)
+        #expect(stamped.map(\.orderSeq) == stamped.map(\.orderSeq).sorted())
+    }
+
+    @Test func slotCardRowIDIsTheDispatchToolOrTheSlotItself() throws {
+        let turns = try AapFixtures.decodeJSON([AapTurn].self, from: """
+        [{"id":"turn-1","seq":1,"status":"completed","started_at":"2026-12-15T00:00:00.000Z","items":[{"id":"call-1","seq":0,"type":"tool","title":"Agent","kind":"other","status":"completed"}]}]
+        """)
+        let withDispatch = AapSlotSummary(
+            id: "slot-1", kind: "timeline", role: "subagent", title: "Explore", status: "completed",
+            summary: nil, parentTurnID: "turn-1", parentItemID: nil, capabilities: nil,
+            updatedAt: "2026-12-15T00:00:09.000Z", ext: ["claude/dispatch_item_id": .string("call-1")]
+        )
+        #expect(AapSnapshotMapper.cardRowID(for: withDispatch, turns: turns) == "call-1")
+        let wireParent = AapSlotSummary(
+            id: "slot-2", kind: "timeline", role: "subagent", title: "Explore", status: "completed",
+            summary: nil, parentTurnID: "turn-1", parentItemID: "call-1", capabilities: nil,
+            updatedAt: "2026-12-15T00:00:09.000Z", ext: nil
+        )
+        #expect(AapSnapshotMapper.cardRowID(for: wireParent, turns: turns) == "call-1")
+        let fallback = AapSlotSummary(
+            id: "slot-3", kind: "timeline", role: "subagent", title: "Explore", status: "completed",
+            summary: nil, parentTurnID: nil, parentItemID: nil, capabilities: nil,
+            updatedAt: "2026-12-15T00:00:09.000Z", ext: nil
+        )
+        #expect(AapSnapshotMapper.cardRowID(for: fallback, turns: turns) == "slot-3")
+    }
+
+    @Test func slotWatchEventsDecodeTheirOwnSnapshot() throws {
+        let snapshotJSON = """
+        {"type":"slot_snapshot","snapshot":{"kind":"timeline","slot":{"id":"slot-1","kind":"timeline","role":"subagent","title":"Explore","status":"running","parent_turn_id":"turn-1","updated_at":"2026-12-15T00:00:09.000Z"},"epoch":"e1","turns":[],"has_more":false}}
+        """
+        let event = try AapFixtures.decodeJSON(AapSlotWatchEvent.self, from: snapshotJSON)
+        #expect(event.type == "slot_snapshot")
+        #expect(event.snapshot?.kind == "timeline")
+        #expect(event.snapshot?.slot.parentTurnID == "turn-1")
+        #expect(event.snapshot?.hasMore == false)
+
+        let itemJSON = """
+        {"type":"item_upsert","turn_id":"main","item":{"id":"m1","seq":0,"type":"message","parts":[{"type":"text","text":"hi"}]}}
+        """
+        let itemEvent = try AapFixtures.decodeJSON(AapSlotWatchEvent.self, from: itemJSON)
+        #expect(itemEvent.item?.id == "m1")
+        #expect(itemEvent.turnID == "main")
     }
 }
