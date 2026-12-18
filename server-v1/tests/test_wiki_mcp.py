@@ -588,7 +588,7 @@ async def test_wiki_tools_map_connector_rpc_paths_guards_and_images(app, http_cl
     fake = FakeWikiVault(
         "/vault",
         {
-            "notes/A.md": "# A\nhello 知识管理\n".encode("utf-8"),
+            "notes/A.md": "# A\nhello 知识管理\n".encode(),
             "notes/B.md": b"# B\nother\n",
             "notes/img.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 8,
             "notes/empty.txt": b"",
@@ -625,8 +625,8 @@ async def test_wiki_tools_map_connector_rpc_paths_guards_and_images(app, http_cl
     payload = read["result"]["structuredContent"]
     assert payload["path"] == "notes/A.md"
     assert payload["content"] == "# A\nhello 知识管理\n"
-    assert payload["sha256"] == hashlib.sha256("# A\nhello 知识管理\n".encode("utf-8")).hexdigest()
-    assert payload["size"] == len("# A\nhello 知识管理\n".encode("utf-8"))
+    assert payload["sha256"] == hashlib.sha256("# A\nhello 知识管理\n".encode()).hexdigest()
+    assert payload["size"] == len("# A\nhello 知识管理\n".encode())
     methods = [m for m, _, _ in fake.calls]
     assert methods[:2] == ["fs_stat", "fs_read"]
     assert fake.calls[0][1]["include_sha256"] is True
