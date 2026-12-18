@@ -226,7 +226,7 @@ import Testing
         #expect(settled.orderSeq == 1_900_000)
     }
 
-    @Test func runningNestedSubagentStaysTopLevelAndCarriesItsParentSlot() throws {
+    @Test func runningNestedSubagentIsAChildRowOfItsParentCard() throws {
         let slots = """
         [
           {
@@ -254,19 +254,26 @@ import Testing
         ]
         """
         let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
-        #expect(snapshot.activeAgents.count == 2)
-        let parent = try #require(snapshot.activeAgents.first { $0.id == "call-1" })
+        // Only the top-level parent is a live card; the nested one is not a
+        // top-level card of its own.
+        #expect(snapshot.activeAgents.map(\.id) == ["call-1"])
+        let parent = try #require(snapshot.activeAgents.first)
         #expect(parent.raw["content"]?["slotId"]?.stringValue == "sub_parent")
-        let child = try #require(snapshot.activeAgents.first { $0.id == "sub_child" })
         #expect(parent.raw["content"]?["parentItemId"] == nil)
-        // A running card that named a parent would be dropped by the client's
-        // live sidecar: no capsule, no panel, no stop control while it works.
-        #expect(child.raw["content"]?["parentItemId"] == nil)
+        // The running nested slot rides the window as a child row of the
+        // parent card: its row id is the nested dispatch tool call the parent
+        // panel's on-demand page draws for that call.
+        let child = try #require(snapshot.timeline.items.first { $0.id == "call-nested" })
+        #expect(child.status == .running)
+        #expect(child.raw["content"]?["parentItemId"]?.stringValue == "call-1")
         #expect(child.raw["content"]?["parentSlotId"]?.stringValue == "sub_parent")
         #expect(child.raw["content"]?["dispatchItemId"]?.stringValue == "call-nested")
+        #expect(child.raw["content"]?["slotId"]?.stringValue == "sub_child")
+        #expect(child.raw["content"]?["agents"]?["sub_child"]?["taskId"]?.stringValue == "sub_child")
+        #expect(child.orderSeq == 1_900_000)
     }
 
-    @Test func settledNestedSubagentBecomesAChildRowOfItsParentSlot() throws {
+    @Test func settledNestedSubagentIsAChildRowOfItsParentCard() throws {
         let slots = """
         [
           {
@@ -286,7 +293,6 @@ import Testing
             "title": "Child",
             "status": "completed",
             "summary": "nested done",
-            "parent_turn_id": "turn-1",
             "updated_at": "2026-12-15T00:00:03.000Z",
             "ext": {
               "claude/dispatch_item_id": "call-nested",
@@ -297,15 +303,113 @@ import Testing
         """
         let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
         #expect(snapshot.activeAgents.map(\.id) == ["call-1"])
-        let child = try #require(snapshot.timeline.items.first { $0.id == "sub_child" })
+        let child = try #require(snapshot.timeline.items.first { $0.id == "call-nested" })
         #expect(child.status == .done)
-        #expect(child.raw["content"]?["parentItemId"]?.stringValue == "sub_parent")
-        #expect(child.raw["content"]?["parentSlotId"] == nil)
+        #expect(child.raw["content"]?["parentItemId"]?.stringValue == "call-1")
+        #expect(child.raw["content"]?["parentSlotId"]?.stringValue == "sub_parent")
         #expect(child.raw["content"]?["summary"]?.stringValue == "nested done")
-        // The dispatch call is not in the window, so the parent turn's settled
-        // band is where the row goes.
+        // The nested slot has no parent turn of its own: its band comes from
+        // the top-level card it hangs under.
         #expect(child.orderSeq == 1_900_000)
         #expect(child.raw["content"]?["agents"] == nil)
+    }
+
+    @Test func nestedSubagentHangsUnderAFallbackParentCardRow() throws {
+        // The parent's dispatch call is not loaded, so the parent card is the
+        // slot-id fallback row; the nested child names that row.
+        let slots = """
+        [
+          {
+            "id": "sub_parent",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Parent",
+            "status": "running",
+            "parent_turn_id": "turn-1",
+            "updated_at": "2026-12-15T00:00:02.000Z",
+            "ext": {"claude/dispatch_item_id": "call-1"}
+          },
+          {
+            "id": "sub_child",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Child",
+            "status": "running",
+            "updated_at": "2026-12-15T00:00:03.000Z",
+            "ext": {
+              "claude/dispatch_item_id": "call-nested",
+              "claude/parent_slot_id": "sub_parent"
+            }
+          }
+        ]
+        """
+        let turns = """
+        [{
+          "id": "turn-1",
+          "seq": 1,
+          "status": "running",
+          "started_at": "2026-12-15T00:00:00.000Z",
+          "items": [{"id": "m-1", "seq": 0, "type": "message", "parts": [{"type": "text", "text": "working"}]}]
+        }]
+        """
+        let snapshot = try map(status: "running", turns: turns, slots: slots)
+        #expect(snapshot.activeAgents.map(\.id) == ["sub_parent"])
+        let child = try #require(snapshot.timeline.items.first { $0.id == "call-nested" })
+        #expect(child.raw["content"]?["parentItemId"]?.stringValue == "sub_parent")
+        #expect(child.orderSeq == 1_900_000)
+    }
+
+    @Test func deeperNestedSubagentFlattensOntoTheTopLevelCard() throws {
+        let slots = """
+        [
+          {
+            "id": "sub_parent",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Parent",
+            "status": "running",
+            "parent_turn_id": "turn-1",
+            "updated_at": "2026-12-15T00:00:02.000Z",
+            "ext": {"claude/dispatch_item_id": "call-1"}
+          },
+          {
+            "id": "sub_child",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Child",
+            "status": "running",
+            "updated_at": "2026-12-15T00:00:03.000Z",
+            "ext": {
+              "claude/dispatch_item_id": "call-nested",
+              "claude/parent_slot_id": "sub_parent"
+            }
+          },
+          {
+            "id": "sub_grandchild",
+            "kind": "timeline",
+            "role": "subagent",
+            "title": "Grandchild",
+            "status": "completed",
+            "summary": "deep done",
+            "updated_at": "2026-12-15T00:00:04.000Z",
+            "ext": {
+              "claude/dispatch_item_id": "call-deep",
+              "claude/parent_slot_id": "sub_child"
+            }
+          }
+        ]
+        """
+        let snapshot = try map(status: "running", turns: Self.dispatchTurn, slots: slots)
+        #expect(snapshot.activeAgents.map(\.id) == ["call-1"])
+        let child = try #require(snapshot.timeline.items.first { $0.id == "call-nested" })
+        #expect(child.raw["content"]?["parentItemId"]?.stringValue == "call-1")
+        // v1 renders one layer: the grandchild hangs under the top-level card
+        // too, and keeps its immediate parent slot link for reference.
+        let grandchild = try #require(snapshot.timeline.items.first { $0.id == "call-deep" })
+        #expect(grandchild.status == .done)
+        #expect(grandchild.raw["content"]?["parentItemId"]?.stringValue == "call-1")
+        #expect(grandchild.raw["content"]?["parentSlotId"]?.stringValue == "sub_child")
+        #expect(grandchild.orderSeq == 1_900_001)
     }
 
     @Test func settledRowWaitsForItsTurnToLoad() throws {

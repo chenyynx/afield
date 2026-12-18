@@ -787,6 +787,11 @@ public struct AapSnapshotMapper: Sendable {
         var fallbackOffset = 1
         var cards: [V2ActiveAgentCard] = []
         for slot in slots where slot.role == "subagent" || slot.role == "task" {
+            // A nested subagent is attributed to the top-level card it runs
+            // under: it renders inside that card's panel as a child row
+            // (`mapSettledSlotItems`), never as a top-level card of its own
+            // (the live sidecar holds top-level cards only).
+            guard AapExtKeys.parentSlotID(in: slot.ext) == nil else { continue }
             let status = mapSlotStatus(slot.status)
             guard status != .done && status != .failed && status != .interrupted else { continue }
             // A top-level subagent no longer names a parent item; its dispatch
@@ -825,11 +830,20 @@ public struct AapSnapshotMapper: Sendable {
 
     /// Subagent/task slots that reached a terminal state but have no dispatch
     /// call row in the window to become, as settled card rows in their turn's
-    /// band. A slot whose dispatch call is loaded is already that call's card
-    /// row (`mapTimelineItems` renders the call as its slot card, upstream v3's
-    /// subagent part), so it is skipped here. What remains is nested
-    /// subagents (the dispatch call lives in the parent slot's timeline, not
-    /// this window) and slots whose turn is loaded while their call is not.
+    /// band — plus the nested subagents, whose dispatch call lives in the
+    /// parent slot's timeline rather than this window. A slot whose dispatch
+    /// call is loaded is already that call's card row (`mapTimelineItems`
+    /// renders the call as its slot card, upstream v3's subagent part), so it
+    /// is skipped here.
+    ///
+    /// A nested subagent attaches to the top-level card it runs under
+    /// (`claude/parent_slot_id`, followed to the top of the chain because v1
+    /// renders one layer): its row carries `content.parentItemId` = that
+    /// card's row id, so the card's panel shows it as a child row while the
+    /// main timeline and the capsule ignore it. Its row id is the dispatch
+    /// tool call the nested slot links, matching the row the parent's
+    /// on-demand page draws for that call. A nested row is emitted while it
+    /// runs too, so the panel follows it live.
     ///
     /// A slot whose dispatch call and parent turn are both outside the loaded
     /// window produces no row: its place in the timeline is in a turn the
@@ -852,9 +866,8 @@ public struct AapSnapshotMapper: Sendable {
             callIDs.insert(entry.item.id)
             if let stableID = entry.item.stableID, !stableID.isEmpty { callIDs.insert(stableID) }
         }
-        let placedSlotIDs = Set(
-            dispatchSlotByItemID(slots).filter { callIDs.contains($0.key) }.map(\.value.id)
-        )
+        let byAnchor = dispatchSlotByItemID(slots)
+        let placedSlotIDs = Set(byAnchor.filter { callIDs.contains($0.key) }.map(\.value.id))
         // Every settled row of one turn shares that turn's band as its counter
         // key, whether it was placed through its dispatch call or through
         // `parent_turn_id`: keying the call's own sequence and the turn's band
@@ -874,10 +887,28 @@ public struct AapSnapshotMapper: Sendable {
         for slot in slots where slot.role == "subagent" || slot.role == "task" {
             guard !placedSlotIDs.contains(slot.id) else { continue }
             let status = mapSlotStatus(slot.status)
-            guard status == .done || status == .failed || status == .interrupted else { continue }
+            let nestedParent = AapExtKeys.parentSlotID(in: slot.ext)
+            let isActive = status != .done && status != .failed && status != .interrupted
+            // A top-level fallback card is terminal only: while a top-level
+            // slot runs it is a live sidecar card (`mapActiveAgentCards`).
+            if nestedParent == nil {
+                guard !isActive else { continue }
+            }
             let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID
             let band: Int?
-            if let anchor, let anchorBand = turnBandByItemID[anchor] {
+            var nestedParentRowID: String?
+            if nestedParent != nil {
+                if let placement = nestedPlacement(
+                    for: slot, slots: slots, turns: turns,
+                    byAnchor: byAnchor, turnSeqByID: turnSeqByID
+                ) {
+                    band = placement.band
+                    nestedParentRowID = placement.parentRowID
+                } else {
+                    band = nil
+                    nestedParentRowID = nestedParent
+                }
+            } else if let anchor, let anchorBand = turnBandByItemID[anchor] {
                 band = anchorBand
             } else if let turnID = slot.parentTurnID, let turnSeq = turnSeqByID[turnID] {
                 band = AapSnapshotMapper.orderSeq(turnSeq: turnSeq, itemSeq: 0)
@@ -892,17 +923,95 @@ public struct AapSnapshotMapper: Sendable {
             let index = usedInBand[band, default: 0]
             usedInBand[band] = index + 1
             let updatedAt = slot.updatedAt.isEmpty ? sessionUpdatedAt : slot.updatedAt
+            let nestedRowID: String? = nestedParent == nil ? nil : (anchor ?? slot.id)
             guard let item = makeSlotItem(
                 sessionID: sessionID,
                 slot: slot,
                 status: status,
                 orderSeq: band + Self.settledSlotBand + index,
+                itemID: nestedRowID,
                 updatedAt: updatedAt,
-                isActive: false
+                isActive: isActive,
+                nestedParentRowID: nestedParentRowID
             ) else { continue }
             rows.append(item)
         }
         return rows
+    }
+
+    /// Where a nested slot's card row hangs: the top-level card it runs under
+    /// (v1 renders one layer, so deeper nesting flattens onto that card) and
+    /// the turn band the row settles in. When the parent summary is gone its
+    /// raw id is kept and the slot's own turn is the only band left; nil when
+    /// no ancestor exists and no turn can place it.
+    private func nestedPlacement(
+        for slot: AapSlotSummary,
+        slots: [AapSlotSummary],
+        turns: [AapTurn],
+        byAnchor: [String: AapSlotSummary],
+        turnSeqByID: [String: Int]
+    ) -> (parentRowID: String, band: Int?)? {
+        let slotByID = Dictionary(slots.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen: Set<String> = [slot.id]
+        var current = slot
+        var ancestor: AapSlotSummary?
+        for _ in 0..<16 {
+            guard let parentID = AapExtKeys.parentSlotID(in: current.ext), !parentID.isEmpty else { break }
+            guard seen.insert(parentID).inserted, let next = slotByID[parentID] else {
+                let band = slot.parentTurnID.flatMap { turnSeqByID[$0] }
+                    .map { AapSnapshotMapper.orderSeq(turnSeq: $0, itemSeq: 0) }
+                return (parentID, band)
+            }
+            ancestor = next
+            current = next
+        }
+        guard let ancestor else { return nil }
+        let rowID = slotCardRowID(ancestor, turns: turns, byAnchor: byAnchor)
+        let band = slotBand(ancestor, turns: turns, byAnchor: byAnchor, turnSeqByID: turnSeqByID)
+        return (rowID, band)
+    }
+
+    /// The row id a top-level subagent slot's card renders as in this window:
+    /// the dispatch call's row when that call is loaded and takes the slot,
+    /// otherwise the slot-id fallback row.
+    private func slotCardRowID(
+        _ slot: AapSlotSummary,
+        turns: [AapTurn],
+        byAnchor: [String: AapSlotSummary]
+    ) -> String {
+        if let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID,
+           byAnchor[anchor]?.id == slot.id {
+            for turn in turns {
+                if let item = turn.items.first(where: {
+                    $0.id == anchor || (($0.stableID ?? "").isEmpty == false && $0.stableID == anchor)
+                }) {
+                    return Self.mappedItemID(item)
+                }
+            }
+        }
+        return slot.id
+    }
+
+    /// The turn band a top-level slot's card sits in: its loaded dispatch
+    /// call's turn, else its declared parent turn.
+    private func slotBand(
+        _ slot: AapSlotSummary,
+        turns: [AapTurn],
+        byAnchor: [String: AapSlotSummary],
+        turnSeqByID: [String: Int]
+    ) -> Int? {
+        if let anchor = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID,
+           byAnchor[anchor]?.id == slot.id {
+            for turn in turns where turn.items.contains(where: {
+                $0.id == anchor || (($0.stableID ?? "").isEmpty == false && $0.stableID == anchor)
+            }) {
+                return AapSnapshotMapper.orderSeq(turnSeq: turn.seq, itemSeq: 0)
+            }
+        }
+        if let turnID = slot.parentTurnID, let seq = turnSeqByID[turnID] {
+            return AapSnapshotMapper.orderSeq(turnSeq: seq, itemSeq: 0)
+        }
+        return nil
     }
 
     /// Offset inside a turn's order band for settled slot cards: high enough
@@ -1827,6 +1936,7 @@ public struct AapSnapshotMapper: Sendable {
         createdAt: String? = nil,
         updatedAt: String,
         isActive: Bool,
+        nestedParentRowID: String? = nil,
         dispatch: SlotDispatch? = nil
     ) -> V2TimelineItem? {
         let title = !slot.title.isEmpty ? slot.title : (dispatch?.tool.title ?? "")
@@ -1856,7 +1966,14 @@ public struct AapSnapshotMapper: Sendable {
         // states as `claude/dispatch_item_id` — so it never reads as a parent:
         // its id is an item id no card carries, which would orphan the row.
         let parent = AapExtKeys.parentSlotID(in: slot.ext)
-        if isActive {
+        if let nestedParentRowID {
+            // A nested subagent's row hangs under the top-level card it runs
+            // under (v1 renders one layer, so deeper nesting flattens onto
+            // that card): the panel's lineage filter picks it up as a child
+            // row of that card. The immediate slot link stays for reference.
+            content["parentItemId"] = .string(nestedParentRowID)
+            if let parent { content["parentSlotId"] = .string(parent) }
+        } else if isActive {
             // A running slot has no timeline row to nest into, and the client
             // keeps only top-level cards in its live sidecar: a running card
             // that names a parent is dropped, so the subagent would vanish
