@@ -758,15 +758,17 @@ class WikiMcpService:
             {"dir_path": target, "show_hidden": False},
         )
         entries: list[dict[str, Any]] = []
+        target_rel = "" if _is_root(vault.root, target) else _relative_path(vault.root, target)
         for entry in result.get("entries", []):
             if not isinstance(entry, dict):
                 continue
-            absolute = entry.get("path")
-            relative = (
-                _relative_path(vault.root, str(absolute))
-                if isinstance(absolute, str) and absolute
-                else str(entry.get("name") or "")
-            )
+            # Build the vault-relative path from the entry name, not the
+            # connector's absolute path (a root like `~/wiki` is expanded
+            # only on the device).
+            name = str(entry.get("name") or "")
+            if not name:
+                continue
+            relative = f"{target_rel}/{name}" if target_rel else name
             if relative.startswith(".trash") or "/.trash/" in relative:
                 continue
             if any(part.startswith(".") for part in relative.split("/")):
@@ -965,12 +967,18 @@ class WikiMcpService:
             "fs_trash",
             {"root": vault.root, "path": target},
         )
-        trashed = result.get("path")
+        batch = result.get("batch")
+        original = result.get("relative_path")
+        trash_path: str | None = None
+        if isinstance(batch, str) and batch and isinstance(original, str) and original:
+            trash_path = f".trash/{batch}/{original}"
+        else:
+            trashed = result.get("path")
+            if isinstance(trashed, str) and trashed:
+                trash_path = _relative_path(vault.root, trashed)
         return {
             "path": _relative_path(vault.root, target),
-            "trash_path": (
-                _relative_path(vault.root, str(trashed)) if isinstance(trashed, str) and trashed else None
-            ),
+            "trash_path": trash_path,
         }
 
     async def _wiki_restore(
