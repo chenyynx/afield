@@ -47,6 +47,10 @@ actor AapSessionService {
         var context: AapMappingContext?
         var adapter = AapSessionLiveAdapter()
         var slotDocuments: [String: String] = [:]
+        /// Checklist entries and background log output read from the session's
+        /// slot snapshots (`get_slot`); consumed by the mapper so existing v1
+        /// rows can render them.
+        var slotAux = AapSlotAux()
     }
 
     private let runtime: V1SessionRuntime
@@ -146,13 +150,22 @@ actor AapSessionService {
             transport: transport,
             sessionID: sessionID
         )
+        let existingAux = bridges[sessionID]?.slotAux ?? AapSlotAux()
+        let aux = await updatedSlotAux(
+            existing: existingAux,
+            slots: snapshot.slots,
+            forceAll: true,
+            transport: transport,
+            sessionID: sessionID
+        )
         var bridge = bridges[sessionID] ?? BridgeState()
         let mapped = bridge.adapter.loadSnapshot(
-            snapshot, context: context, slotDocuments: docs, now: Date(),
+            snapshot, context: context, slotDocuments: docs, slotAux: aux, now: Date(),
             trackQueued: trackQueued
         )
         bridge.context = context
         bridge.slotDocuments = docs
+        bridge.slotAux = aux
         bridges[sessionID] = bridge
         // The raw snapshot is the canonical offline content payload (G1).
         await persistSnapshot(
@@ -187,7 +200,8 @@ actor AapSessionService {
         )
         let page = try bridge.adapter.mergeHistory(
             slice,
-            sessionUpdatedAt: bridge.adapter.session?.updatedAt ?? ""
+            sessionUpdatedAt: bridge.adapter.session?.updatedAt ?? "",
+            slotAux: bridge.slotAux
         )
         bridges[sessionID] = bridge
         // The bridge now holds the merged older history; persist it so an
@@ -505,7 +519,8 @@ actor AapSessionService {
                 sessionID: sessionID,
                 turns: slice.turns,
                 slots: state.slots,
-                sessionUpdatedAt: state.session.updatedAt
+                sessionUpdatedAt: state.session.updatedAt,
+                slotAux: bridges[sessionID]?.slotAux ?? AapSlotAux()
             )
             guard !items.isEmpty else { hasMore = slice.hasMore; break }
             for item in items {
@@ -1139,6 +1154,7 @@ actor AapSessionService {
     ) async -> [AapSyntheticSessionEvent] {
         guard var bridge = bridges[sessionID] else { return [] }
         var docs = bridge.slotDocuments
+        var aux = bridge.slotAux
         switch event.type {
         case "snapshot":
             if let snapshot = event.snapshot {
@@ -1147,6 +1163,13 @@ actor AapSessionService {
                     interactions: snapshot.interactions,
                     slots: snapshot.slots,
                     forceAllDocumentSlots: true,
+                    transport: transport,
+                    sessionID: sessionID
+                )
+                aux = await updatedSlotAux(
+                    existing: aux,
+                    slots: snapshot.slots,
+                    forceAll: true,
                     transport: transport,
                     sessionID: sessionID
                 )
@@ -1173,12 +1196,32 @@ actor AapSessionService {
                     sessionID: sessionID
                 )
             }
+            if let slot = event.slot, slot.kind == "checklist" || slot.kind == "log" {
+                var slots = bridge.adapter.state?.slots ?? []
+                if let index = slots.firstIndex(where: { $0.id == slot.id }) {
+                    slots[index] = slot
+                } else {
+                    slots.append(slot)
+                }
+                aux = await updatedSlotAux(
+                    existing: aux,
+                    slots: slots,
+                    forceSlotIDs: [slot.id],
+                    transport: transport,
+                    sessionID: sessionID
+                )
+            }
         case "slot_deleted":
-            if let slotID = event.slotID { docs.removeValue(forKey: slotID) }
+            if let slotID = event.slotID {
+                docs.removeValue(forKey: slotID)
+                aux.checklists.removeValue(forKey: slotID)
+                aux.logs.removeValue(forKey: slotID)
+            }
         default:
             break
         }
         bridge.slotDocuments = docs
+        bridge.slotAux = aux
         let context: AapMappingContext
         if let cached = bridge.context {
             context = cached
@@ -1191,6 +1234,7 @@ actor AapSessionService {
             event,
             context: context,
             slotDocuments: docs,
+            slotAux: aux,
             now: Date()
         )
         bridges[sessionID] = bridge
@@ -1396,6 +1440,54 @@ actor AapSessionService {
             }
         }
         return docs
+    }
+
+    /// Reads the checklist entries and background log output of the session's
+    /// non-document slots (`get_slot`). Checklist snapshots are small and only
+    /// exist when a runtime declared a plan/todo list; log slots only exist for
+    /// background tasks. A `slot_summary_upsert` re-reads just that slot so a
+    /// finished checklist or log reaches the mapped row in the same frame.
+    private func updatedSlotAux(
+        existing: AapSlotAux,
+        slots: [AapSlotSummary],
+        forceAll: Bool = false,
+        forceSlotIDs: Set<String> = [],
+        transport: AapSessionTransport,
+        sessionID: String
+    ) async -> AapSlotAux {
+        var aux = existing
+        if forceAll {
+            let liveIDs = Set(slots.map(\.id))
+            aux.checklists = aux.checklists.filter { liveIDs.contains($0.key) }
+            aux.logs = aux.logs.filter { liveIDs.contains($0.key) }
+        }
+        for slot in slots where slot.kind == "checklist" || slot.kind == "log" {
+            // A bulk snapshot read only pulls finished logs: a running task's
+            // log text is not final yet and staging every live log could load
+            // large unrelated slot payloads (its terminal summary upsert
+            // re-reads it). Checklist snapshots are small and always read.
+            if slot.kind == "log", forceAll, !Self.slotTerminalStatuses.contains(slot.status) { continue }
+            let missing = slot.kind == "checklist"
+                ? aux.checklists[slot.id] == nil
+                : aux.logs[slot.id] == nil
+            guard forceAll || forceSlotIDs.contains(slot.id) || missing else { continue }
+            guard let snapshot = try? await transport.slotSnapshot(
+                sessionID: sessionID,
+                slotID: slot.id,
+                maxTurns: Self.slotWatchMaxTurns
+            ) else { continue }
+            if slot.kind == "checklist" {
+                if let entries = snapshot.entries { aux.checklists[slot.id] = entries }
+            } else {
+                aux.logs[slot.id] = AapLogSlotContent(
+                    text: snapshot.text ?? "",
+                    exitCode: snapshot.exitCode,
+                    truncated: snapshot.truncated,
+                    status: snapshot.slot.status
+                )
+            }
+        }
+        return aux
     }
 
     private static func beforeTurnSeq(forOrderSeq orderSeq: Int) -> Int {

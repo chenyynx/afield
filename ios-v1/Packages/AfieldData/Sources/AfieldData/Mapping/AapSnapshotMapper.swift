@@ -55,6 +55,7 @@ public struct AapSnapshotMapper: Sendable {
         snapshot: AapSnapshot,
         context: AapMappingContext,
         slotDocuments: [String: String] = [:],
+        slotAux: AapSlotAux = AapSlotAux(),
         now: Date = Date()
     ) -> V2SessionSnapshot {
         let session = snapshot.session
@@ -63,7 +64,8 @@ public struct AapSnapshotMapper: Sendable {
             sessionID: session.id,
             turns: snapshot.turns,
             slots: snapshot.slots,
-            sessionUpdatedAt: session.updatedAt
+            sessionUpdatedAt: session.updatedAt,
+            slotAux: slotAux
         )
         let settledSlots = mapSettledSlotItems(
             sessionID: session.id,
@@ -386,7 +388,8 @@ public struct AapSnapshotMapper: Sendable {
         turns: [AapTurn],
         slots: [AapSlotSummary] = [],
         sessionUpdatedAt: String,
-        parentItemID: String? = nil
+        parentItemID: String? = nil,
+        slotAux: AapSlotAux = AapSlotAux()
     ) -> [V2TimelineItem] {
         let byDispatch = dispatchSlotByItemID(slots)
         var items: [V2TimelineItem] = []
@@ -399,7 +402,9 @@ public struct AapSnapshotMapper: Sendable {
                 dispatchSlot: dispatchSlot(for: entry.item, in: byDispatch),
                 sessionUpdatedAt: sessionUpdatedAt,
                 orderSeq: entry.orderSeq,
-                parentItemID: parentItemID
+                parentItemID: parentItemID,
+                slots: slots,
+                slotAux: slotAux
             ) else { continue }
             items.append(mapped)
             lastIndexByTurn[entry.turn.id] = items.count - 1
@@ -468,7 +473,8 @@ public struct AapSnapshotMapper: Sendable {
         turn: AapTurn,
         sessionID: String,
         slots: [AapSlotSummary] = [],
-        sessionUpdatedAt: String
+        sessionUpdatedAt: String,
+        slotAux: AapSlotAux = AapSlotAux()
     ) -> V2TimelineItem? {
         mapTimelineItem(
             item,
@@ -476,7 +482,9 @@ public struct AapSnapshotMapper: Sendable {
             sessionID: sessionID,
             dispatchSlot: dispatchSlot(for: item, in: dispatchSlotByItemID(slots)),
             sessionUpdatedAt: sessionUpdatedAt,
-            orderSeq: AapSnapshotMapper.orderSeq(turnSeq: turn.seq, itemSeq: item.seq)
+            orderSeq: AapSnapshotMapper.orderSeq(turnSeq: turn.seq, itemSeq: item.seq),
+            slots: slots,
+            slotAux: slotAux
         )
     }
 
@@ -1080,7 +1088,9 @@ public struct AapSnapshotMapper: Sendable {
         dispatchSlot slot: AapSlotSummary?,
         sessionUpdatedAt: String,
         orderSeq: Int,
-        parentItemID: String? = nil
+        parentItemID: String? = nil,
+        slots: [AapSlotSummary] = [],
+        slotAux: AapSlotAux = AapSlotAux()
     ) -> V2TimelineItem? {
         if let slot, case let .tool(tool) = item.payload {
             return mapDispatchSlotItem(
@@ -1094,7 +1104,7 @@ public struct AapSnapshotMapper: Sendable {
             )
         }
         let payload = item.payload
-        let mapped = mapPayload(item, payload: payload, turn: turn)
+        let mapped = mapPayload(item, payload: payload, turn: turn, slots: slots, slotAux: slotAux)
         // A slot timeline's rows are one subagent card's child rows: stamp the
         // card row they belong to (`content.parentItemId`, the v2 child-row
         // convention) so the SubAgent panel's lineage filter picks them up.
@@ -1266,7 +1276,9 @@ public struct AapSnapshotMapper: Sendable {
     private func mapPayload(
         _ item: AapTimelineItem,
         payload: AapTimelineItemPayload,
-        turn: AapTurn
+        turn: AapTurn,
+        slots: [AapSlotSummary] = [],
+        slotAux: AapSlotAux = AapSlotAux()
     ) -> MappedItemPayload {
         switch payload {
         case let .user(_, command, parts):
@@ -1292,13 +1304,22 @@ public struct AapSnapshotMapper: Sendable {
             if redacted { content["redacted"] = .bool(true) }
             return MappedItemPayload(type: "reasoning", role: "assistant", status: "done", content: .object(content))
         case let .tool(tool):
+            var content = mapToolContent(tool, item: item)
+            if let log = backgroundLog(for: item, slots: slots, slotAux: slotAux) {
+                content = Self.mergingBackgroundLog(log, into: content)
+            }
             return MappedItemPayload(
                 type: "tool",
                 role: "assistant",
                 status: mapToolStatus(tool.status).rawValue,
-                content: mapToolContent(tool, item: item)
+                content: content
             )
         case let .slotRef(slotRef):
+            if let slot = slots.first(where: { $0.id == slotRef.slotID }),
+               slot.kind == "checklist",
+               let entries = slotAux.checklists[slotRef.slotID] {
+                return mapChecklistSlotRef(slotRef, slot: slot, entries: entries)
+            }
             let content: [String: JSONValue] = [
                 "kind": .string("slot_ref"),
                 "title": .string(slotRef.title),
@@ -1324,6 +1345,93 @@ public struct AapSnapshotMapper: Sendable {
             ]
             return MappedItemPayload(type: "unknown", role: nil, status: "done", content: .object(content))
         }
+    }
+
+    /// A `slot_ref` item that names a checklist slot: the ACP/Antigravity plan
+    /// update row. Mapped to the existing todo tool row (`update_plan`) whose
+    /// `input.todos` the Code tool-output view already renders, with the slot's
+    /// entries as the list. Without fetched entries the row stays the plain
+    /// `slot_ref` marker.
+    private func mapChecklistSlotRef(
+        _ slotRef: AapSlotRefItem,
+        slot: AapSlotSummary,
+        entries: [AAPChecklistEntry]
+    ) -> MappedItemPayload {
+        let title = !slot.title.isEmpty ? slot.title : slotRef.title
+        let todos: [JSONValue] = entries.map { entry in
+            .object([
+                "id": .string(entry.id),
+                "content": .string(entry.text),
+                "status": .string(entry.status),
+            ])
+        }
+        var content: [String: JSONValue] = [
+            "kind": .string("todo"),
+            "toolName": .string("update_plan"),
+            "name": .string("update_plan"),
+            "title": .string(title),
+            "description": .string(title),
+            "action": .string("invoke"),
+            "slotId": .string(slotRef.slotID),
+            "slotRole": .string(slotRef.role ?? slot.role),
+            "todos": .array(todos),
+            "input": .object(["todos": .array(todos)]),
+        ]
+        if let summary = slot.summary, !summary.isEmpty { content["summary"] = .string(summary) }
+        return MappedItemPayload(
+            type: "tool",
+            role: "assistant",
+            status: mapSlotStatus(slot.status).rawValue,
+            content: .object(content)
+        )
+    }
+
+    /// The log slot snapshot for the background task this tool call launched,
+    /// when one was fetched: the log slot's `parent_item_id` names the tool
+    /// call (Claude's background Bash call).
+    private func backgroundLog(
+        for item: AapTimelineItem,
+        slots: [AapSlotSummary],
+        slotAux: AapSlotAux
+    ) -> AapLogSlotContent? {
+        guard !slotAux.logs.isEmpty else { return nil }
+        var ids: Set<String> = [item.id]
+        if let stable = item.stableID, !stable.isEmpty { ids.insert(stable) }
+        for slot in slots where slot.kind == "log" {
+            guard let parent = slot.parentItemID, ids.contains(parent),
+                  let log = slotAux.logs[slot.id] else { continue }
+            return log
+        }
+        return nil
+    }
+
+    /// The background task's output appended to the tool row's own output (the
+    /// v1 tool-output view renders `output`). A missing output becomes the log
+    /// text; a structured output is never flattened to a guessed string — the
+    /// log sits beside it under `backgroundLog` instead.
+    static func mergingBackgroundLog(_ log: AapLogSlotContent, into content: JSONValue) -> JSONValue {
+        guard case var .object(fields) = content else { return content }
+        var logText = log.text
+        if let code = log.exitCode {
+            logText = logText.isEmpty ? "exit code: \(code)" : "\(logText)\n\nexit code: \(code)"
+        }
+        guard !logText.isEmpty else { return content }
+        let existing = fields["output"]
+        if existing == nil || existing?.isNull == true {
+            fields["output"] = .string(logText)
+        } else if let text = existing?.stringValue, !text.isEmpty {
+            fields["output"] = .string("\(text)\n\n\(logText)")
+        } else {
+            fields["backgroundLog"] = .object([
+                "text": .string(log.text),
+                "exitCode": log.exitCode.map { .number(Double($0)) } ?? .null,
+                "truncated": .bool(log.truncated == true),
+            ])
+            return .object(fields)
+        }
+        if let code = log.exitCode { fields["backgroundExitCode"] = .number(Double(code)) }
+        if log.truncated == true { fields["backgroundLogTruncated"] = .bool(true) }
+        return .object(fields)
     }
 
     private func mapNoticeItem(_ notice: AapNoticeItem) -> MappedItemPayload {

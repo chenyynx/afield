@@ -312,10 +312,14 @@ public struct AapSessionLiveAdapter: Sendable {
         _ snapshot: AapSnapshot,
         context: AapMappingContext,
         slotDocuments: [String: String] = [:],
+        slotAux: AapSlotAux = AapSlotAux(),
         now: Date = Date(),
         trackQueued: Bool = true
     ) -> V2SessionSnapshot {
-        let mapped = mapper.map(snapshot: snapshot, context: context, slotDocuments: slotDocuments, now: now)
+        let mapped = mapper.map(
+            snapshot: snapshot, context: context, slotDocuments: slotDocuments,
+            slotAux: slotAux, now: now
+        )
         state = AapSessionViewState(snapshot: snapshot)
         lastMeta = mapped.session
         lastState = mapped.state
@@ -339,7 +343,8 @@ public struct AapSessionLiveAdapter: Sendable {
     /// turns into one v2 history page.
     public mutating func mergeHistory(
         _ slice: AapTimelineSlice,
-        sessionUpdatedAt: String
+        sessionUpdatedAt: String,
+        slotAux: AapSlotAux = AapSlotAux()
     ) throws -> AapMappedTimelinePage {
         guard let current = state else { throw AapSessionLiveAdapterError.notLoaded }
         let merged = try current.merging(slice)
@@ -347,7 +352,8 @@ public struct AapSessionLiveAdapter: Sendable {
             sessionID: merged.session.id,
             turns: slice.turns,
             slots: merged.slots,
-            sessionUpdatedAt: sessionUpdatedAt
+            sessionUpdatedAt: sessionUpdatedAt,
+            slotAux: slotAux
         )
         for item in items {
             if let old = lastItemsByID[item.id], old.updatedSeq > item.updatedSeq { continue }
@@ -369,11 +375,12 @@ public struct AapSessionLiveAdapter: Sendable {
         _ event: AapWatchEvent,
         context: AapMappingContext,
         slotDocuments: [String: String] = [:],
+        slotAux: AapSlotAux = AapSlotAux(),
         now: Date = Date()
     ) -> [AapSyntheticSessionEvent] {
         if event.type == "snapshot" {
             guard let snapshot = event.snapshot else { return [] }
-            return ingestSnapshot(snapshot, context: context, slotDocuments: slotDocuments, now: now)
+            return ingestSnapshot(snapshot, context: context, slotDocuments: slotDocuments, slotAux: slotAux, now: now)
         }
         guard let previous = state else { return [] }
         let updated = previous.applying(event)
@@ -390,7 +397,8 @@ public struct AapSessionLiveAdapter: Sendable {
                     turn: turn,
                     sessionID: updated.session.id,
                     slots: updated.slots,
-                    sessionUpdatedAt: updated.session.updatedAt
+                    sessionUpdatedAt: updated.session.updatedAt,
+                    slotAux: slotAux
                   ) else {
                 return []
             }
@@ -413,7 +421,8 @@ public struct AapSessionLiveAdapter: Sendable {
                 sessionID: updated.session.id,
                 turns: [newTurn],
                 slots: updated.slots,
-                sessionUpdatedAt: updated.session.updatedAt
+                sessionUpdatedAt: updated.session.updatedAt,
+                slotAux: slotAux
             )
             for item in items { events.append(contentsOf: itemEvents(item)) }
             events.append(contentsOf: summaryEvents(
@@ -465,9 +474,43 @@ public struct AapSessionLiveAdapter: Sendable {
                    turn: located.turn,
                    sessionID: updated.session.id,
                    slots: updated.slots,
-                   sessionUpdatedAt: updated.session.updatedAt
+                   sessionUpdatedAt: updated.session.updatedAt,
+                   slotAux: slotAux
                ) {
                 events.append(contentsOf: itemEvents(mapped))
+            }
+            if let slot = event.slot {
+                // A background task's log slot: re-map the tool call that
+                // launched it so the merged output / exit code reaches the row
+                // in the same frame as the slot's terminal summary.
+                if slot.kind == "log", let parentID = slot.parentItemID,
+                   let located = toolItem(for: parentID, in: updated.turns),
+                   let mapped = mapper.mapTimelineItem(
+                       located.item,
+                       turn: located.turn,
+                       sessionID: updated.session.id,
+                       slots: updated.slots,
+                       sessionUpdatedAt: updated.session.updatedAt,
+                       slotAux: slotAux
+                   ) {
+                    events.append(contentsOf: itemEvents(mapped))
+                }
+                // A checklist slot's entries changed: re-map the plan-update
+                // rows (`slot_ref`) that render it as a todo tool row.
+                if slot.kind == "checklist" {
+                    for ref in slotRefItems(forSlotID: slot.id, in: updated.turns) {
+                        if let mapped = mapper.mapTimelineItem(
+                            ref.item,
+                            turn: ref.turn,
+                            sessionID: updated.session.id,
+                            slots: updated.slots,
+                            sessionUpdatedAt: updated.session.updatedAt,
+                            slotAux: slotAux
+                        ) {
+                            events.append(contentsOf: itemEvents(mapped))
+                        }
+                    }
+                }
             }
             // A slot that just finished leaves the active sidecar; its settled
             // card row has to arrive in the same frame or the outcome is lost
@@ -523,13 +566,47 @@ public struct AapSessionLiveAdapter: Sendable {
         return nil
     }
 
+    /// The loaded tool call a background log slot names as its parent.
+    private func toolItem(
+        for rawID: String,
+        in turns: [AapTurn]
+    ) -> (turn: AapTurn, item: AapTimelineItem)? {
+        for turn in turns {
+            if let item = turn.items.first(where: {
+                $0.type == "tool" && ($0.id == rawID || $0.stableID == rawID)
+            }) {
+                return (turn, item)
+            }
+        }
+        return nil
+    }
+
+    /// The timeline `slot_ref` rows that point at one slot.
+    private func slotRefItems(
+        forSlotID slotID: String,
+        in turns: [AapTurn]
+    ) -> [(turn: AapTurn, item: AapTimelineItem)] {
+        var out: [(turn: AapTurn, item: AapTimelineItem)] = []
+        for turn in turns {
+            for item in turn.items where item.type == "slot_ref" {
+                guard case let .slotRef(ref) = item.payload, ref.slotID == slotID else { continue }
+                out.append((turn, item))
+            }
+        }
+        return out
+    }
+
     private mutating func ingestSnapshot(
         _ snapshot: AapSnapshot,
         context: AapMappingContext,
         slotDocuments: [String: String],
+        slotAux: AapSlotAux = AapSlotAux(),
         now: Date
     ) -> [AapSyntheticSessionEvent] {
-        let mapped = mapper.map(snapshot: snapshot, context: context, slotDocuments: slotDocuments, now: now)
+        let mapped = mapper.map(
+            snapshot: snapshot, context: context, slotDocuments: slotDocuments,
+            slotAux: slotAux, now: now
+        )
         let items = mapped.timeline.items
         let incomingIDs = Set(items.map(\.id))
         guard let previous = state else {
