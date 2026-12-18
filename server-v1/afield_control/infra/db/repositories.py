@@ -1489,6 +1489,33 @@ class ControlRepository:
             ).mappings().first()
             return _to_mcp_client(row) if row else None
 
+    async def ensure_mcp_oauth_client(
+        self, *, client_id: str, client_name: str
+    ) -> None:
+        """Create a bare mcp_oauth_clients row for a non-DCR client (e.g. PAT)."""
+        async with self._engine.begin() as conn:
+            existing = (
+                await conn.execute(
+                    select(schema.mcp_oauth_clients.c.client_id).where(
+                        schema.mcp_oauth_clients.c.client_id == client_id
+                    )
+                )
+            ).first()
+            if existing is not None:
+                return
+            try:
+                await conn.execute(
+                    insert(schema.mcp_oauth_clients).values(
+                        client_id=client_id,
+                        client_name=client_name,
+                        redirect_uris_json="[]",
+                        client_secret_hash=None,
+                        created_at=utc_now_iso(),
+                    )
+                )
+            except IntegrityError:
+                pass
+
     async def create_mcp_auth_code(
         self,
         *,
