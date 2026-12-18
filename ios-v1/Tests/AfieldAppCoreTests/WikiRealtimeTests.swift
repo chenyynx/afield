@@ -100,13 +100,14 @@ private func waitUntilFlag(
             }
         }
         failed.finish(throwing: MeshCallError(.unavailable, "tunnel lost"))
-        #expect(try await failureTask.value == "unavailable")
+        #expect(await failureTask.value == "unavailable")
     }
 
     @Test func accumulatorMergesBatchesAndResyncWins() {
         var accumulator = WikiRealtimeAccumulator()
         #expect(!accumulator.hasPending)
-        #expect(accumulator.commit() == false)
+        let emptyCommit = accumulator.commit()
+        #expect(emptyCommit == false)
 
         accumulator.receive(
             V2WikiChangeEvent(type: "wiki.changed", kind: "changes", paths: ["B.md", "A.md"], count: 2, at: "t1")
@@ -119,12 +120,14 @@ private func waitUntilFlag(
             V2WikiChangeEvent(type: "wiki.subscribed", kind: nil, paths: ["ignored.md"], count: nil, at: nil)
         )
         #expect(accumulator.hasPending)
-        #expect(accumulator.commit())
+        let mergedCommit = accumulator.commit()
+        #expect(mergedCommit)
         #expect(accumulator.paths == ["A.md", "B.md", "C.md"])
         #expect(!accumulator.resync)
         #expect(accumulator.affectsNote("B.md"))
         #expect(!accumulator.affectsNote("D.md"))
-        #expect(accumulator.commit() == false)
+        let secondCommit = accumulator.commit()
+        #expect(secondCommit == false)
 
         accumulator.receive(
             V2WikiChangeEvent(type: "wiki.changed", kind: "resync", paths: [], count: 70, at: "t3")
@@ -132,7 +135,8 @@ private func waitUntilFlag(
         accumulator.receive(
             V2WikiChangeEvent(type: "wiki.changed", kind: "changes", paths: ["Late.md"], count: 1, at: "t4")
         )
-        #expect(accumulator.commit())
+        let resyncCommit = accumulator.commit()
+        #expect(resyncCommit)
         #expect(accumulator.resync)
         #expect(accumulator.paths == [])
         #expect(accumulator.affectsNote("Anything.md"))
@@ -142,7 +146,8 @@ private func waitUntilFlag(
         )
         accumulator.discardPending()
         #expect(!accumulator.hasPending)
-        #expect(accumulator.commit() == false)
+        let discardedCommit = accumulator.commit()
+        #expect(discardedCommit == false)
     }
 
     @Test func legacyWikiTicketScopeIsRetired() throws {
