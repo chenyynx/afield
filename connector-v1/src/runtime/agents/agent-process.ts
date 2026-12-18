@@ -15,6 +15,7 @@ import { killChildProcessTree, resolveWindowsSpawnCommand } from "@afield/aap/ad
 import { AcpAgentAdapter, AcpJsonRpcConnection } from "@afield/aap-adapter-acp";
 import { AgyAgentAdapter } from "@afield/aap-adapter-agy";
 import { ClaudeAgentAdapter } from "@afield/aap-adapter-claude";
+import { isPhoneToolName, type PhoneToolInjection } from "../../phone/phone-tools.js";
 import { CodexAdapter } from "@afield/aap-adapter-codex";
 
 import { inheritedEnv } from "../../common/child-env.js";
@@ -221,6 +222,8 @@ export function createDefaultAgentHandlerFactory(
     detectSystemProxy?: () => Promise<DetectedSystemProxy>;
     hasInteractionReceipt?: (agentId: string, sessionId: string, interactionId: string) => boolean;
     shouldAutoTitle?: (agentId: string, sessionId: string) => boolean;
+    /** Phone Bridge MCP tools for a Claude session (absent = not injected). */
+    phoneTools?: (agentId: string, sessionId: string) => PhoneToolInjection | undefined;
   } = {},
 ): AgentHandlerFactory {
   const resolveSystemProxy = deps.detectSystemProxy ?? (() => detectSystemProxy({ forceRefresh: true }));
@@ -271,6 +274,18 @@ export function createDefaultAgentHandlerFactory(
           "Claude Code CLI was not found on this device. Install Claude Code or configure its executable path in Agent settings.",
         );
       }
+      const phoneInjections = new Map<string, PhoneToolInjection | undefined>();
+      const phoneFor = (sessionId: string): PhoneToolInjection | undefined => {
+        if (!deps.phoneTools) return undefined;
+        if (!phoneInjections.has(sessionId)) {
+          try {
+            phoneInjections.set(sessionId, deps.phoneTools(spec.agentId, sessionId));
+          } catch {
+            phoneInjections.set(sessionId, undefined);
+          }
+        }
+        return phoneInjections.get(sessionId);
+      };
       const adapter = await ClaudeAgentAdapter.connect({
         agentId: spec.agentId,
         agentTitle: title,
@@ -279,6 +294,16 @@ export function createDefaultAgentHandlerFactory(
         env,
         onStderr,
         shouldAutoTitle: (sessionId) => deps.shouldAutoTitle?.(spec.agentId, sessionId) ?? false,
+        ...(deps.phoneTools
+          ? {
+              extraMcpServers: (sessionId: string) => {
+                const injection = phoneFor(sessionId);
+                return injection ? { [injection.serverName]: injection.server } : undefined;
+              },
+              appendSystemPrompt: (sessionId: string) => phoneFor(sessionId)?.systemPrompt,
+              autoAllowTool: isPhoneToolName,
+            }
+          : {}),
       });
       if (signal?.aborted) {
         await adapter.close().catch(() => undefined);

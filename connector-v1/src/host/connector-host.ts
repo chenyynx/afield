@@ -25,6 +25,7 @@ import {
 import type { RunningServer } from "meshcall";
 
 import { PhoneBridgeManager, resolvePhoneBridgeEnv, type PhoneBridgeManagerOptions } from "../phone/bridge-manager.js";
+import { buildPhoneTools } from "../phone/phone-tools.js";
 
 import { isPlaceholderDeviceName, resolveOnlineDeviceName } from "../common/device-name.js";
 import {
@@ -510,6 +511,16 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
           },
           ...(this.options.frpcRunner ? { frpcRunner: this.options.frpcRunner } : {}),
         });
+        const phoneEnv = resolvePhoneBridgeEnv();
+        const phoneOptions = { ...phoneEnv, ...(this.options.phoneBridge ?? {}) };
+        this.#phoneBridge = new PhoneBridgeManager({
+          ...phoneOptions,
+          ...(phoneOptions.connectorName ?? this.options.deviceName
+            ? { connectorName: phoneOptions.connectorName ?? this.options.deviceName }
+            : {}),
+          onLog: (level, message, fields) => this.#log(level, message, fields),
+        });
+
         this.#hub = new MultiAgentAapHub({
           stateDb: this.#stateDb,
           cacheDb: this.#cacheDb,
@@ -524,18 +535,12 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
             this.#deviceService?.notifyProjectsChanged();
             this.#presence?.reportNow();
           },
+          phoneTools: () => {
+            if (!this.#phoneBridge) return undefined;
+            return buildPhoneTools({ manager: this.#phoneBridge, dataDir: this.dataDir }) ?? undefined;
+          },
           ...(this.options.agentHandlerFactory ? { handlerFactory: this.options.agentHandlerFactory } : {}),
           ...(this.options.hubOptions ?? {}),
-        });
-
-        const phoneEnv = resolvePhoneBridgeEnv();
-        const phoneOptions = { ...phoneEnv, ...(this.options.phoneBridge ?? {}) };
-        this.#phoneBridge = new PhoneBridgeManager({
-          ...phoneOptions,
-          ...(phoneOptions.connectorName ?? this.options.deviceName
-            ? { connectorName: phoneOptions.connectorName ?? this.options.deviceName }
-            : {}),
-          onLog: (level, message, fields) => this.#log(level, message, fields),
         });
 
         this.#buildServices();
