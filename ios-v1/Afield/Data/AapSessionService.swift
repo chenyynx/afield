@@ -199,7 +199,9 @@ actor AapSessionService {
             nextSeq: page.nextSeq,
             hasMore: page.hasMore,
             serverTime: nil,
-            excludesAgentChildren: false,
+            // AAP main timelines never carry subagent child rows (each slot
+            // has its own timeline; the SubAgent panel reads it on demand).
+            excludesAgentChildren: true,
             deferredActivity: false,
             pageBy: "turn",
             turnPartial: false,
@@ -221,7 +223,7 @@ actor AapSessionService {
             nextSeq: snapshot.timeline.nextSeq,
             hasMore: snapshot.timeline.hasMore,
             serverTime: snapshot.serverTime,
-            excludesAgentChildren: false,
+            excludesAgentChildren: true,
             deferredActivity: false
         )
     }
@@ -254,13 +256,20 @@ actor AapSessionService {
     /// as the message and names the slot inside the subagent part); `get_slot`
     /// takes the slot id, so the card id is resolved through the slot's
     /// dispatch link first. A fallback card carries the slot id already.
+    ///
+    /// A subagent slot's rows live in its own timeline (the main snapshot
+    /// never carries child rows), so every row is stamped with
+    /// `content.parentItemId = parentItemID` — the lineage key the SubAgent
+    /// panel filters by. The first page reads the slot's newest turns
+    /// (`get_slot`); older pages page the slot timeline back with
+    /// `get_timeline(slot_id, before_turn_seq)`, so a long subagent run keeps
+    /// loading instead of stopping at one snapshot.
     func childrenPage(
         sessionID: String,
         parentItemID: String,
         beforeOrderSeq: Int?,
         limit: Int
     ) async throws -> V2SessionTimelinePage {
-        _ = limit
         let context = try await resolvedContext(for: sessionID)
         let transport = try await sessionTransport(for: context)
         // Best effort: a cold bridge has no slots to resolve the card id
@@ -272,25 +281,49 @@ actor AapSessionService {
             return AapSnapshotMapper.slotID(
                 forCardRowID: parentItemID, slots: state.slots, turns: state.turns)
         }()
+        let pageTurns = Self.clampedPageTurns(max(1, limit / 10))
+        if let beforeOrderSeq {
+            let beforeTurnSeq = max(1, Self.beforeTurnSeq(forOrderSeq: beforeOrderSeq))
+            let slice = try await transport.timeline(
+                sessionID: sessionID,
+                slotID: slotID,
+                epoch: nil,
+                beforeTurnSeq: beforeTurnSeq,
+                maxTurns: pageTurns
+            )
+            let items = mapper.mapTimelineItems(
+                sessionID: sessionID,
+                turns: slice.turns,
+                sessionUpdatedAt: bridges[sessionID]?.adapter.session?.updatedAt ?? "",
+                parentItemID: parentItemID
+            ).filter { $0.orderSeq < beforeOrderSeq }
+            return V2SessionTimelinePage(
+                sessionId: sessionID,
+                items: items,
+                nextSeq: (items.map(\.orderSeq).max() ?? 0) + 1,
+                hasMore: slice.hasMore,
+                serverTime: nil,
+                excludesAgentChildren: false,
+                deferredActivity: false
+            )
+        }
         let slot = try await transport.slotSnapshot(
             sessionID: sessionID,
             slotID: slotID,
-            maxTurns: Self.slotWatchMaxTurns
+            maxTurns: pageTurns
         )
         let turns = slot.kind == "timeline" ? (slot.turns ?? []) : []
         let items = mapper.mapTimelineItems(
             sessionID: sessionID,
             turns: turns,
-            sessionUpdatedAt: slot.slot.updatedAt
+            sessionUpdatedAt: slot.slot.updatedAt,
+            parentItemID: parentItemID
         )
-        let filtered = beforeOrderSeq.map { boundary in
-            items.filter { $0.orderSeq < boundary }
-        } ?? items
         return V2SessionTimelinePage(
             sessionId: sessionID,
-            items: filtered,
-            nextSeq: (filtered.map(\.orderSeq).max() ?? 0) + 1,
-            hasMore: false,
+            items: items,
+            nextSeq: (items.map(\.orderSeq).max() ?? 0) + 1,
+            hasMore: slot.hasMore ?? false,
             serverTime: nil,
             excludesAgentChildren: false,
             deferredActivity: false

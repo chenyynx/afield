@@ -716,4 +716,44 @@ import Testing
         #expect(!again.contains { $0.type == "timeline.item_created" })
         #expect(!again.contains { $0.type == "timeline.item_updated" })
     }
+
+    @Test func slotTimelineRowsCarryTheParentCardID() throws {
+        let turns = """
+        [{
+          "id": "main",
+          "seq": 1,
+          "status": "completed",
+          "started_at": "2026-12-15T00:00:00.000Z",
+          "ended_at": "2026-12-15T00:00:05.000Z",
+          "items": [
+            {"id": "th_1", "seq": 0, "type": "thinking", "text": "plan the search"},
+            {"id": "tool-1", "seq": 1, "type": "tool", "title": "Read a.swift", "kind": "read", "status": "completed", "locations": [{"path": "/tmp/a.swift"}]},
+            {"id": "m_1", "seq": 2, "type": "message", "parts": [{"type": "text", "text": "done"}]}
+          ]
+        }]
+        """
+        let slotTurns = try AapFixtures.decodeJSON([AapTurn].self, from: turns)
+        let stamped = mapper.mapTimelineItems(
+            sessionID: "test:session", turns: slotTurns,
+            sessionUpdatedAt: "2026-12-15T00:00:10.000Z", parentItemID: "call-1"
+        )
+        #expect(stamped.count == 3)
+        for item in stamped {
+            #expect(item.raw["content"]?["parentItemId"]?.stringValue == "call-1")
+        }
+        let plain = mapper.mapTimelineItems(
+            sessionID: "test:session", turns: slotTurns,
+            sessionUpdatedAt: "2026-12-15T00:00:10.000Z"
+        )
+        for item in plain {
+            #expect(item.raw["content"]?["parentItemId"] == nil)
+        }
+        // The content hash covers the stamped content, like the interrupted marker.
+        #expect(stamped[0].contentHash != plain[0].contentHash)
+
+        // An AAP snapshot's main window never carries subagent child rows:
+        // each slot has its own timeline, which the panel reads on demand.
+        let snapshot = try map(turns: "[]")
+        #expect(snapshot.excludesAgentChildren)
+    }
 }

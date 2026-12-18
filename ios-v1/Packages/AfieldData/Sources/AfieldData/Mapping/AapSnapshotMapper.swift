@@ -125,7 +125,12 @@ public struct AapSnapshotMapper: Sendable {
             eventCursor: "seq:0",
             serverTime: serverTime,
             activeAgents: activeCards.map(\.item),
-            excludesAgentChildren: false,
+            // An AAP snapshot's main turns never carry subagent child rows:
+            // each subagent slot has its own timeline, read on demand by the
+            // SubAgent panel (`get_slot` / slot timeline paging). Saying so
+            // lets the panel do that read instead of looking for child rows
+            // in a window that cannot hold them.
+            excludesAgentChildren: true,
             deferredActivity: nil,
             serverQueued: mapQueuedMessages(snapshot.queued)
         )
@@ -375,7 +380,8 @@ public struct AapSnapshotMapper: Sendable {
         sessionID: String,
         turns: [AapTurn],
         slots: [AapSlotSummary] = [],
-        sessionUpdatedAt: String
+        sessionUpdatedAt: String,
+        parentItemID: String? = nil
     ) -> [V2TimelineItem] {
         let byDispatch = dispatchSlotByItemID(slots)
         var items: [V2TimelineItem] = []
@@ -387,7 +393,8 @@ public struct AapSnapshotMapper: Sendable {
                 sessionID: sessionID,
                 dispatchSlot: dispatchSlot(for: entry.item, in: byDispatch),
                 sessionUpdatedAt: sessionUpdatedAt,
-                orderSeq: entry.orderSeq
+                orderSeq: entry.orderSeq,
+                parentItemID: parentItemID
             ) else { continue }
             items.append(mapped)
             lastIndexByTurn[entry.turn.id] = items.count - 1
@@ -928,7 +935,8 @@ public struct AapSnapshotMapper: Sendable {
         sessionID: String,
         dispatchSlot slot: AapSlotSummary?,
         sessionUpdatedAt: String,
-        orderSeq: Int
+        orderSeq: Int,
+        parentItemID: String? = nil
     ) -> V2TimelineItem? {
         if let slot, case let .tool(tool) = item.payload {
             return mapDispatchSlotItem(
@@ -943,6 +951,16 @@ public struct AapSnapshotMapper: Sendable {
         }
         let payload = item.payload
         let mapped = mapPayload(item, payload: payload, turn: turn)
+        // A slot timeline's rows are one subagent card's child rows: stamp the
+        // card row they belong to (`content.parentItemId`, the v2 child-row
+        // convention) so the SubAgent panel's lineage filter picks them up.
+        // The hash covers the stamped content, like the interrupted marker.
+        var content = mapped.content
+        if let parentItemID, !parentItemID.isEmpty, case let .object(rawContent) = content {
+            var stamped = rawContent
+            stamped["parentItemId"] = .string(parentItemID)
+            content = .object(stamped)
+        }
         let itemID = item.stableID.flatMap { $0.isEmpty ? nil : $0 } ?? item.id
         var source: [String: JSONValue] = [
             "turnId": .string(turn.id),
@@ -988,11 +1006,11 @@ public struct AapSnapshotMapper: Sendable {
             "turnId": .string(turn.id),
             "type": .string(mapped.type),
             "status": .string(mapped.status),
-            "content": mapped.content,
+            "content": content,
             "source": .object(source),
             "orderSeq": .number(Double(orderSeq)),
             "revision": .number(1),
-            "contentHash": .string(StableContentHash.hash(mapped.content)),
+            "contentHash": .string(StableContentHash.hash(content)),
             "updatedSeq": .number(Double(orderSeq)),
             "createdAt": .string(createdAt),
             "updatedAt": .string(updatedAt),
