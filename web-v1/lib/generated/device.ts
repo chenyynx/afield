@@ -1373,6 +1373,169 @@ export const FsWalkResponseSchema: JsonSchema = {
   }
 };
 
+export interface DeviceServiceFsWatchRequest {
+  path: string;
+}
+
+export interface FsWatchEvent {
+  kind: "changes" | "resync";
+  paths: Array<string>;
+  count: number;
+  at: string;
+}
+
+export const FsWatchEventSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "changes",
+        "resync"
+      ]
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "paths",
+    "count",
+    "at"
+  ]
+};
+
+export interface DeviceServiceFsSearchContentRequest {
+  path: string;
+  query: string;
+  folder?: string;
+  limit?: number;
+  offset?: number;
+  snippet_chars?: number;
+  mode?: "all" | "any" | "phrase";
+}
+
+export interface FsSearchContentResult {
+  path: string;
+  title: string;
+  snippet: string;
+  score: number;
+  modified_ms: number;
+  size_bytes: number;
+  sha256: string;
+}
+
+export interface FsSearchContentResponse {
+  path: string;
+  query: string;
+  mode: "all" | "any" | "phrase";
+  folder: string;
+  results: Array<FsSearchContentResult>;
+  total: number;
+  truncated: boolean;
+  indexed_files: number;
+}
+
+export const FsSearchContentResponseSchema: JsonSchema = {
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "query": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "all",
+        "any",
+        "phrase"
+      ]
+    },
+    "folder": {
+      "type": "string"
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/FsSearchContentResult"
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "indexed_files": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "path",
+    "query",
+    "mode",
+    "folder",
+    "results",
+    "total",
+    "truncated",
+    "indexed_files"
+  ],
+  "$defs": {
+    "FsSearchContentResult": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "modified_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "snippet",
+        "score",
+        "modified_ms",
+        "size_bytes",
+        "sha256"
+      ]
+    }
+  }
+};
+
 export interface DeviceServiceGitStatusRequest {
   cwd: string;
 }
@@ -3751,6 +3914,52 @@ export class DeviceClient {
         include_dirs: include_dirs,
       },
       { idempotent: true, ...options, instance: this.#instance, responseSchema: FsWalkResponseSchema },
+    );
+  }
+
+  /**
+   * Watch a directory tree for filesystem changes and emit debounced batches of relative paths (or a resync hint when the change set is too large); hidden names, .trash and node_modules are ignored.
+   */
+  public fs_watch(
+    path: string,
+    options?: Omit<CallOptions, "instance">,
+  ): RpcStream<FsWatchEvent> {
+    return this.rpc.serverStream<DeviceServiceFsWatchRequest, FsWatchEvent>(
+      "afield.v1.Device",
+      "fs_watch",
+      {
+        path: path,
+      },
+      { idempotent: true, ...options, instance: this.#instance, itemSchema: FsWatchEventSchema },
+    );
+  }
+
+  /**
+   * Full-text search markdown notes under a directory using a connector-local index (FTS5 trigram + segmented Chinese + LIKE fallback for short queries); snippets wrap the first match in <mark>.
+   */
+  public fs_search_content(
+    path: string,
+    query: string,
+    folder?: string,
+    limit?: number,
+    offset?: number,
+    snippet_chars?: number,
+    mode?: "all" | "any" | "phrase",
+    options?: Omit<CallOptions, "instance">,
+  ): Promise<FsSearchContentResponse> {
+    return this.rpc.unary<DeviceServiceFsSearchContentRequest, FsSearchContentResponse>(
+      "afield.v1.Device",
+      "fs_search_content",
+      {
+        path: path,
+        query: query,
+        folder: folder,
+        limit: limit,
+        offset: offset,
+        snippet_chars: snippet_chars,
+        mode: mode,
+      },
+      { idempotent: true, ...options, instance: this.#instance, responseSchema: FsSearchContentResponseSchema },
     );
   }
 

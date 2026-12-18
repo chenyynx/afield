@@ -1188,6 +1188,121 @@ public struct FsWalkResponse: Codable, Sendable, Hashable {
     }
 }
 
+public struct DeviceServiceFsWatchRequest: Codable, Sendable, Hashable {
+    public var path: String
+
+    public init(path: String) {
+        self.path = path
+    }
+}
+
+public struct FsWatchEvent: Codable, Sendable, Hashable {
+    public var kind: String
+    public var paths: [String]
+    public var count: Int
+    public var at: String
+
+    public init(kind: String, paths: [String], count: Int, at: String) {
+        self.kind = kind
+        self.paths = paths
+        self.count = count
+        self.at = at
+    }
+}
+
+public struct DeviceServiceFsSearchContentRequest: Codable, Sendable, Hashable {
+    public var path: String
+    public var query: String
+    public var folder: String?
+    public var limit: Int?
+    public var offset: Int?
+    public var snippetChars: Int?
+    public var mode: String?
+
+    public init(path: String, query: String, folder: String? = nil, limit: Int? = nil, offset: Int? = nil, snippetChars: Int? = nil, mode: String? = nil) {
+        self.path = path
+        self.query = query
+        self.folder = folder
+        self.limit = limit
+        self.offset = offset
+        self.snippetChars = snippetChars
+        self.mode = mode
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case query
+        case folder
+        case limit
+        case offset
+        case snippetChars = "snippet_chars"
+        case mode
+    }
+}
+
+public struct FsSearchContentResult: Codable, Sendable, Hashable {
+    public var path: String
+    public var title: String
+    public var snippet: String
+    public var score: Double
+    public var modifiedMs: Int
+    public var sizeBytes: Int
+    public var sha256: String
+
+    public init(path: String, title: String, snippet: String, score: Double, modifiedMs: Int, sizeBytes: Int, sha256: String) {
+        self.path = path
+        self.title = title
+        self.snippet = snippet
+        self.score = score
+        self.modifiedMs = modifiedMs
+        self.sizeBytes = sizeBytes
+        self.sha256 = sha256
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case title
+        case snippet
+        case score
+        case modifiedMs = "modified_ms"
+        case sizeBytes = "size_bytes"
+        case sha256
+    }
+}
+
+public struct FsSearchContentResponse: Codable, Sendable, Hashable {
+    public var path: String
+    public var query: String
+    public var mode: String
+    public var folder: String
+    public var results: [FsSearchContentResult]
+    public var total: Int
+    public var truncated: Bool
+    public var indexedFiles: Int
+
+    public init(path: String, query: String, mode: String, folder: String, results: [FsSearchContentResult], total: Int, truncated: Bool, indexedFiles: Int) {
+        self.path = path
+        self.query = query
+        self.mode = mode
+        self.folder = folder
+        self.results = results
+        self.total = total
+        self.truncated = truncated
+        self.indexedFiles = indexedFiles
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case query
+        case mode
+        case folder
+        case results
+        case total
+        case truncated
+        case indexedFiles = "indexed_files"
+    }
+}
+
 public struct DeviceServiceGitStatusRequest: Codable, Sendable, Hashable {
     public var cwd: String
 
@@ -2376,6 +2491,20 @@ public struct DeviceClient: Sendable {
         var options = CallOptions(idempotent: true).merged(with: options)
         options.instance = boundInstance
         return try await rpc.unary(Self.serviceName, "fs_walk", DeviceServiceFsWalkRequest(path: path, extensions: extensions, maxFiles: maxFiles, skipHidden: skipHidden, includeLinks: includeLinks, includeDirs: includeDirs), as: FsWalkResponse.self, options: options)
+    }
+
+    /// Watch a directory tree for filesystem changes and emit debounced batches of relative paths (or a resync hint when the change set is too large); hidden names, .trash and node_modules are ignored.
+    public func fsWatch(path: String, options: CallOptions = CallOptions()) async throws -> ServerStream<FsWatchEvent> {
+        var options = options
+        options.instance = boundInstance
+        return try await rpc.serverStream(Self.serviceName, "fs_watch", DeviceServiceFsWatchRequest(path: path), of: FsWatchEvent.self, options: options)
+    }
+
+    /// Full-text search markdown notes under a directory using a connector-local index (FTS5 trigram + segmented Chinese + LIKE fallback for short queries); snippets wrap the first match in <mark>.
+    public func fsSearchContent(path: String, query: String, folder: String? = nil, limit: Int? = nil, offset: Int? = nil, snippetChars: Int? = nil, mode: String? = nil, options: CallOptions = CallOptions()) async throws -> FsSearchContentResponse {
+        var options = CallOptions(idempotent: true).merged(with: options)
+        options.instance = boundInstance
+        return try await rpc.unary(Self.serviceName, "fs_search_content", DeviceServiceFsSearchContentRequest(path: path, query: query, folder: folder, limit: limit, offset: offset, snippetChars: snippetChars, mode: mode), as: FsSearchContentResponse.self, options: options)
     }
 
     /// Inspect Git branch, tracking status, and working tree changes for a directory.
