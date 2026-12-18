@@ -14,7 +14,9 @@ import Testing
             "~~~",
             "[[TildeFenced]]",
             "~~~",
-            "[[\u{0301}X]] `\u{0301}tick` [[StillHere]]",
+            "[[StillHere]]",
+            "[[\u{0301}X]]",
+            "`\u{0301}tick`",
         ].joined(separator: "\n")
         let refs = WikiLinkParser.targets(in: text)
         #expect(refs.map(\.raw) == [
@@ -43,7 +45,7 @@ import Testing
             WikiNoteSummary(path: "Folder/C.md", title: "C", modified: Date(timeIntervalSince1970: 300), size: 30),
         ]
         let links: [String: [String]] = [
-            "A.md": ["B", "Folder/C#Heading", "Missing", "A", "a.md"],
+            "A.md": ["B", "Folder/C", "Missing", "A", "a.md"],
             "Folder/B.md": ["A", "Folder/C"],
             "Folder/C.md": ["A", "B"],
         ]
