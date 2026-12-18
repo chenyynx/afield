@@ -88,14 +88,6 @@ nonisolated struct V2RealtimeAPI: V2RealtimeAPIProtocol {
         )
     }
 
-    /// Raw phone-bridge socket. Frames are JSON text; the caller owns the
-    /// heartbeat and the reconnect loop because it also owns the TCP tunnels.
-    func phoneBridgeConnection(ticket: String) throws -> any WebSocketConnection {
-        webSocketTransport.connect(
-            url: try webSocketURL(path: "/api/v2/phone/ws", ticket: ticket)
-        )
-    }
-
     private func decodedMessages<Value: Decodable>(
         path: String,
         queryItems: [URLQueryItem] = [],
