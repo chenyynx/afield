@@ -99,6 +99,7 @@ import Testing
         let answered = try TestFixtures.item(
             "q-answered",
             type: "tool",
+            order: 1,
             content: [
                 "toolName": "AskUserQuestion",
                 "questions": [["question": "Pick?"], ["question": "Skip?"]],
@@ -115,6 +116,7 @@ import Testing
         let nested = try TestFixtures.item(
             "q-nested",
             type: "tool",
+            order: 2,
             content: [
                 "toolName": "AskUserQuestion",
                 "output": [
@@ -129,6 +131,7 @@ import Testing
         let declined = try TestFixtures.item(
             "q-declined",
             type: "tool",
+            order: 3,
             content: [
                 "toolName": "AskUserQuestion",
                 "questions": [["question": "Pick?"]],
@@ -144,6 +147,7 @@ import Testing
         let pending = try TestFixtures.item(
             "q-pending",
             type: "tool",
+            order: 4,
             content: [
                 "toolName": "AskUserQuestion",
                 "questions": [["question": "Pick?"]],
