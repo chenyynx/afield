@@ -560,7 +560,7 @@ import Testing
         }
     }
 
-    @Test func orderingKeysAreCarriedWithoutReordering() throws {
+    @Test func orderingKeysArePromotedIntoSource() throws {
         let turns = """
         [{
           "id": "turn-1",
@@ -585,26 +585,37 @@ import Testing
               "type": "thinking",
               "text": "first block",
               "ext": {"afield/native_message_id": "msg_1"}
+            },
+            {
+              "id": "plain_1",
+              "seq": 2,
+              "type": "message",
+              "parts": [{"type": "text", "text": "no hints"}]
             }
           ]
         }]
         """
         let snapshot = try map(turns: turns)
-        #expect(snapshot.timeline.items.map(\.id) == ["m_msg_1_1", "th_msg_1_0"])
+        // Wire order stays untouched: the rows keep their AAP seq order. The
+        // hints are promoted into `source` so the Code page groups one
+        // assistant message's rows by `nativeMessageId` and orders its blocks
+        // by `contentBlockIndex` when the declaration is complete.
+        #expect(snapshot.timeline.items.map(\.id) == ["m_msg_1_1", "th_msg_1_0", "plain_1"])
         let message = try #require(snapshot.timeline.items.first)
-        // The hints ride the raw ext. Promoting `nativeMessageId` into
-        // `source` would make it the Code page's message group key and merge
-        // these two rows into one unit, so it stays out until that wave.
-        #expect(message.source["nativeMessageId"] == nil)
-        #expect(message.source["contentBlockIndex"] == nil)
-        #expect(message.source["contentBlockIndexSource"] == nil)
+        #expect(message.source["nativeMessageId"] == .string("msg_1"))
+        #expect(message.source["contentBlockIndex"]?.intValue == 1)
+        #expect(message.source["contentBlockIndexSource"] == .string("message"))
+        #expect(message.source["itemId"] == .string("m_msg_1_1"))
         #expect(message.source["ext"]?["afield/native_message_id"]?.stringValue == "msg_1")
-        #expect(message.source["ext"]?["afield/content_block_index"]?.intValue == 1)
-        #expect(message.source["ext"]?["afield/content_block_index_source"]?.stringValue == "message")
-        let thinking = try #require(snapshot.timeline.items.last)
-        #expect(thinking.source["nativeMessageId"] == nil)
-        #expect(thinking.source["ext"]?["afield/native_message_id"]?.stringValue == "msg_1")
-        #expect(thinking.source["ext"]?["afield/content_block_index"] == nil)
+        let thinking = try #require(snapshot.timeline.items.dropFirst().first)
+        #expect(thinking.source["nativeMessageId"] == .string("msg_1"))
+        #expect(thinking.source["contentBlockIndex"] == nil)
+        #expect(thinking.source["contentBlockIndexSource"] == nil)
+        #expect(thinking.source["itemId"] == .string("th_msg_1_0"))
+        let plain = try #require(snapshot.timeline.items.last)
+        #expect(plain.source["nativeMessageId"] == nil)
+        #expect(plain.source["contentBlockIndex"] == nil)
+        #expect(plain.source["itemId"] == .string("plain_1"))
     }
 
     @Test func perTaskStopAffordanceBecomesTheSubagentControlCapability() throws {

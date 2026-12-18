@@ -534,6 +534,17 @@ nonisolated enum CodeMessageBuilder {
     private static func messageRow(id: String, items: [V2TimelineItem],
                                    profile: CodeRuntimeProfile,
                                    preserveInputOrder: Bool) -> CodeMessageRow? {
+        let rowRole = role(of: items, preserveInputOrder: preserveInputOrder)
+        // The message's real block order, when the adapter declared a complete
+        // one: a message may emit a tool call before its trailing text, and the
+        // RBT fallback below would move the text above the call that produced
+        // it. Anything less than a complete, unique, message-sourced
+        // declaration keeps RBT.
+        if let declared = declaredBlockOrder(items) {
+            let blocks = declaredBlocks(declared, role: rowRole, profile: profile)
+            guard !blocks.isEmpty else { return nil }
+            return CodeMessageRow(id: id, role: rowRole, blocks: blocks)
+        }
         let reasoning = orderedRows(items.filter(isReasoning),
                                     preserveInputOrder: preserveInputOrder)
         let bodies = orderedRows(items.filter { !isReasoning($0) && $0.type == .message },
@@ -565,26 +576,12 @@ nonisolated enum CodeMessageBuilder {
         // keeps its attachments (no bubble for a pure-attachment message),
         // and one file draws once even when several bodies carry it: the key
         // is the server file id, or the payload identity before upload.
-        let rowRole = role(of: items, preserveInputOrder: preserveInputOrder)
         // Attachments are a user-message block only; an assistant message's
         // `attachments` payload is not a user grid and must not be drawn with
         // the user attachment layout.
         var seenAttachments: Set<String> = []
         for body in bodies {
-            guard rowRole == .user,
-                  case let .message(content) = body.content else {
-                blocks.append(.text(id: body.id, text: body.displayText))
-                continue
-            }
-            let files = content.attachments.filter { file in
-                seenAttachments.insert(attachmentKey(file)).inserted
-            }
-            if !files.isEmpty {
-                blocks.append(.attachments(
-                    id: body.id, files: files,
-                    clientMessageID: TimelineText.first(body.source["clientMessageId"])))
-            }
-            blocks.append(.text(id: body.id, text: body.displayText))
+            appendBodyBlock(body, role: rowRole, seenAttachments: &seenAttachments, to: &blocks)
         }
         if !segments.isEmpty { blocks.append(.toolCalls(segments)) }
         // A message whose only content is skipped tool calls (ExitPlanMode /
@@ -592,6 +589,109 @@ nonisolated enum CodeMessageBuilder {
         // pay row margins and inter-message spacing.
         guard !blocks.isEmpty else { return nil }
         return CodeMessageRow(id: id, role: rowRole, blocks: blocks)
+    }
+
+    /// One message's rows in the block order the model was given (`[tool,
+    /// text]`, `[text, tool, text]`, `[thinking, tool, text]`), or nil when
+    /// that order is not known from truth.
+    ///
+    /// Mirrors the v2 server's intra-message rule: every row must belong to the
+    /// same `nativeMessageId`, declare an absolute `contentBlockIndex`, and say
+    /// its index came from the message itself (`contentBlockIndexSource ==
+    /// "message"` — an index derived from arrival order is not truth); the
+    /// indexes must be unique. Any gap falls back to RBT, never to a guess.
+    private static func declaredBlockOrder(_ items: [V2TimelineItem]) -> [V2TimelineItem]? {
+        guard items.count >= 2 else { return nil }
+        var messageID: String?
+        var entries: [(index: Int, order: Int, item: V2TimelineItem)] = []
+        var seen = Set<Int>()
+        for (order, item) in items.enumerated() {
+            guard let native = TimelineText.first(item.source["nativeMessageId"]),
+                  item.source["contentBlockIndexSource"]?.stringValue == "message",
+                  let index = item.source["contentBlockIndex"]?.intValue,
+                  seen.insert(index).inserted else { return nil }
+            if let messageID {
+                guard messageID == native else { return nil }
+            } else {
+                messageID = native
+            }
+            entries.append((index, order, item))
+        }
+        return entries.sorted { lhs, rhs in
+            lhs.index == rhs.index ? lhs.order < rhs.order : lhs.index < rhs.index
+        }.map(\.item)
+    }
+
+    /// The declared path's blocks: consecutive reasoning rows and consecutive
+    /// tool rows merge the way the RBT path merges the message's runs, so a
+    /// message whose real order already is RBT renders exactly as before.
+    private static func declaredBlocks(_ items: [V2TimelineItem],
+                                       role: V2MessageRole,
+                                       profile: CodeRuntimeProfile) -> [CodeMessageRow.Block] {
+        var blocks: [CodeMessageRow.Block] = []
+        var seenAttachments: Set<String> = []
+        var reasoningRun: [V2TimelineItem] = []
+        var toolRun: [V2TimelineItem] = []
+        func flushReasoning() {
+            guard !reasoningRun.isEmpty else { return }
+            appendReasoningBlock(reasoningRun, to: &blocks)
+            reasoningRun.removeAll()
+        }
+        func flushTools() {
+            guard !toolRun.isEmpty else { return }
+            let calls = toolRun.map { item in
+                CodeToolCall(item: item,
+                             kind: profile.kind(for: CodeToolCall.wireName(for: item),
+                                                wireKind: CodeToolCall.wireKind(for: item)))
+            }
+            let toolSegments = CodeToolSegmenter.segments(calls, policy: profile.segmentPolicy)
+            if !toolSegments.isEmpty { blocks.append(.toolCalls(toolSegments)) }
+            toolRun.removeAll()
+        }
+        for item in items {
+            if isReasoning(item) {
+                flushTools()
+                reasoningRun.append(item)
+            } else if isToolRow(item) {
+                flushReasoning()
+                toolRun.append(item)
+            } else if item.type == .message {
+                flushReasoning()
+                flushTools()
+                appendBodyBlock(item, role: role, seenAttachments: &seenAttachments, to: &blocks)
+            }
+        }
+        flushReasoning()
+        flushTools()
+        return blocks
+    }
+
+    /// One body row: the user attachment grid plus text, or a plain text
+    /// block. The official user row draws its attachments first, then the text
+    /// bubble below them (device screenshots 2026-10-27; the earlier round25
+    /// CSV reading of "text then attachments" was the type-tree order, not the
+    /// rendered block order). A body with no text still keeps its attachments
+    /// (no bubble for a pure-attachment message), and one file draws once even
+    /// when several bodies carry it: the key is the server file id, or the
+    /// payload identity before upload.
+    private static func appendBodyBlock(_ body: V2TimelineItem,
+                                        role: V2MessageRole,
+                                        seenAttachments: inout Set<String>,
+                                        to blocks: inout [CodeMessageRow.Block]) {
+        guard role == .user,
+              case let .message(content) = body.content else {
+            blocks.append(.text(id: body.id, text: body.displayText))
+            return
+        }
+        let files = content.attachments.filter { file in
+            seenAttachments.insert(attachmentKey(file)).inserted
+        }
+        if !files.isEmpty {
+            blocks.append(.attachments(
+                id: body.id, files: files,
+                clientMessageID: TimelineText.first(body.source["clientMessageId"])))
+        }
+        blocks.append(.text(id: body.id, text: body.displayText))
     }
 
     /// One cross-message tool run. The merged thinking block sits before the

@@ -943,21 +943,35 @@ public struct AapSnapshotMapper: Sendable {
         }
         let payload = item.payload
         let mapped = mapPayload(item, payload: payload, turn: turn)
+        let itemID = item.stableID.flatMap { $0.isEmpty ? nil : $0 } ?? item.id
         var source: [String: JSONValue] = [
             "turnId": .string(turn.id),
             "turnSeq": .number(Double(turn.seq)),
             "itemSeq": .number(Double(item.seq)),
             "itemType": .string(item.type),
             "rawType": .string(item.type),
+            // The row's own item id (the `nativeItemId` of the AA wire): the
+            // Code planner's group key falls back to it when a runtime
+            // declares no assistant message id.
+            "itemId": .string(itemID),
         ]
         if let stableID = item.stableID, !stableID.isEmpty { source["stableId"] = .string(stableID) }
-        // Ordering hints (`afield/native_message_id`, `afield/content_block_index`,
-        // `afield/content_block_index_source`) ride the raw ext verbatim and are
-        // deliberately not promoted into `source`: `nativeMessageId` is the Code
-        // page's message group key (`nativeMessageId ?? itemId`), so writing it
-        // merges every row of one API message into a single unit — a visible
-        // change in a frozen view that no test or device run covers yet. Applying
-        // it (grouping and block order together) is its own wave.
+        // Ordering hints the Claude adapter declares on an assistant message's
+        // blocks (`afield/native_message_id`, `afield/content_block_index`,
+        // `afield/content_block_index_source`). Promoted into `source` so the
+        // Code page groups one message's rows (`nativeMessageId ?? itemId`) and
+        // keeps the message's real block order when every row of the group
+        // declares a trustworthy (`source == "message"`) unique index; without
+        // one it keeps the RBT fallback. The raw ext stays too.
+        if let native = item.ext?["afield/native_message_id"]?.stringValue, !native.isEmpty {
+            source["nativeMessageId"] = .string(native)
+        }
+        if let blockIndex = item.ext?["afield/content_block_index"]?.intValue {
+            source["contentBlockIndex"] = .number(Double(blockIndex))
+        }
+        if let origin = item.ext?["afield/content_block_index_source"]?.stringValue, !origin.isEmpty {
+            source["contentBlockIndexSource"] = .string(origin)
+        }
         if let ext = item.ext { source["ext"] = .object(ext) }
         if case let .user(clientMsgID, _, _) = payload {
             if let clientMsgID { source["clientMessageId"] = .string(clientMsgID) }
@@ -968,7 +982,6 @@ public struct AapSnapshotMapper: Sendable {
             guard turn.status != "running", let ended = turn.endedAt, !ended.isEmpty else { return nil }
             return ended
         }()
-        let itemID = item.stableID.flatMap { $0.isEmpty ? nil : $0 } ?? item.id
         var object: [String: JSONValue] = [
             "id": .string(itemID),
             "sessionId": .string(sessionID),
