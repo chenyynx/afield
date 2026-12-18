@@ -40,12 +40,12 @@ __metadata:
 
 "@afield/aap-adapter-codex@file:../vendor/aap/afield-aap-adapter-codex-0.1.0.tgz::locator=%40afield%2Fconnector-v1%40workspace%3A.":
   version: 0.1.0
-  resolution: "@afield/aap-adapter-codex@file:../vendor/aap/afield-aap-adapter-codex-0.1.0.tgz#../vendor/aap/afield-aap-adapter-codex-0.1.0.tgz::hash=e02e10&locator=%40afield%2Fconnector-v1%40workspace%3A."
+  resolution: "@afield/aap-adapter-codex@file:../vendor/aap/afield-aap-adapter-codex-0.1.0.tgz#../vendor/aap/afield-aap-adapter-codex-0.1.0.tgz::hash=b2bcc2&locator=%40afield%2Fconnector-v1%40workspace%3A."
   dependencies:
     "@afield/aap": "npm:0.1.0"
   bin:
     aap-adapter-codex: ./dist/src/cli.js
-  checksum: 10c0/e197a64121561197e592be7c386238c094a8a020d78d35ba6e1b6c5fc982d5763f62c71b6edf6dc9d2f6f1702736049ea042bb7b8c8834adb1986b51f0416975
+  checksum: 10c0/f9debe51dc10c5dc6232dd6e4b791982b10c0870c58c10b4e7b418420cccb0806558154cb590ae523f700d3a1b6616b5743a6af7b8d46f72dad04f24394463fc
   languageName: node
   linkType: hard
 
