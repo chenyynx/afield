@@ -310,6 +310,7 @@ test("DeviceService info, settings, projects (recent vs manual reorder), FS, Git
 
   // 3. Symmetrical FS: list (show_hidden), write (utf8 & base64), read (utf8, base64, 5 MiB cap)
   const fsDir = path.join(workDir, "fs-test");
+  mkdirSync(fsDir, { recursive: true });
   await call("fs_write", {
     file_path: path.join(fsDir, "hello.txt"),
     content: "Hello v3!\nLine 2\n",
@@ -399,6 +400,7 @@ test("DeviceService info, settings, projects (recent vs manual reorder), FS, Git
 
   // 4. Real git init -> git_status & git_diff (staged & unstaged)
   const repoDir = path.join(workDir, "git-repo");
+  mkdirSync(repoDir, { recursive: true });
   await call("fs_write", { file_path: path.join(repoDir, "a.txt"), content: "v1\n" });
   const gitEnv = {
     ...process.env,
