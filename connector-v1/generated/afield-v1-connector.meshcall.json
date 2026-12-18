@@ -14993,6 +14993,241 @@
           "duplex_reason": null
         },
         {
+          "name": "fs_watch",
+          "stream": "server_stream",
+          "request": {
+            "module": "typescript",
+            "qualname": "DeviceServiceFsWatchRequest",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          "parameters": [
+            "path"
+          ],
+          "response": null,
+          "input_item": null,
+          "output_item": {
+            "module": "typescript",
+            "qualname": "FsWatchEvent",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "changes",
+                    "resync"
+                  ]
+                },
+                "paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "paths",
+                "count",
+                "at"
+              ]
+            }
+          },
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "description": "Watch a directory tree for filesystem changes and emit debounced batches of relative paths (or a resync hint when the change set is too large); hidden names, .trash and node_modules are ignored.",
+          "annotations": {
+            "idempotent": true,
+            "read_only": true,
+            "destructive": false
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
+          "name": "fs_search_content",
+          "stream": "unary",
+          "request": {
+            "module": "typescript",
+            "qualname": "DeviceServiceFsSearchContentRequest",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "query": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "folder": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "snippet_chars": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "any",
+                    "phrase"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "query"
+              ]
+            }
+          },
+          "parameters": [
+            "path",
+            "query",
+            "folder",
+            "limit",
+            "offset",
+            "snippet_chars",
+            "mode"
+          ],
+          "response": {
+            "module": "typescript",
+            "qualname": "FsSearchContentResponse",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "any",
+                    "phrase"
+                  ]
+                },
+                "folder": {
+                  "type": "string"
+                },
+                "results": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/FsSearchContentResult"
+                  }
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "indexed_files": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "path",
+                "query",
+                "mode",
+                "folder",
+                "results",
+                "total",
+                "truncated",
+                "indexed_files"
+              ],
+              "$defs": {
+                "FsSearchContentResult": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "snippet": {
+                      "type": "string"
+                    },
+                    "score": {
+                      "type": "number"
+                    },
+                    "modified_ms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sha256": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "title",
+                    "snippet",
+                    "score",
+                    "modified_ms",
+                    "size_bytes",
+                    "sha256"
+                  ]
+                }
+              }
+            }
+          },
+          "input_item": null,
+          "output_item": null,
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "description": "Full-text search markdown notes under a directory using a connector-local index (FTS5 trigram + segmented Chinese + LIKE fallback for short queries); snippets wrap the first match in <mark>.",
+          "annotations": {
+            "idempotent": true,
+            "read_only": true,
+            "destructive": false
+          },
+          "deprecated": null,
+          "duplex_reason": null
+        },
+        {
           "name": "git_status",
           "stream": "unary",
           "request": {

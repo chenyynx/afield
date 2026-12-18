@@ -81,6 +81,14 @@ import {
   toDeviceMeshCallError,
 } from "../runtime/device/device-ops.js";
 import {
+  WikiWatchSession,
+  type WikiWatchEvent,
+} from "../runtime/device/wiki-watch.js";
+import {
+  searchWikiNotes,
+  type WikiSearchMode,
+} from "../runtime/device/wiki-search.js";
+import {
   getChangeScopes,
   getChanges,
   type ChangesCallContext,
@@ -267,6 +275,40 @@ export const FsWalkResponseSchema = z
     dirs: z.array(FsWalkDirSchema).optional(),
   })
   .meta({ id: "FsWalkResponse" });
+
+export const FsWatchEventSchema = z
+  .object({
+    kind: z.enum(["changes", "resync"]),
+    paths: z.array(z.string()),
+    count: z.number().int().nonnegative(),
+    at: z.string(),
+  })
+  .meta({ id: "FsWatchEvent" });
+
+export const FsSearchContentResultSchema = z
+  .object({
+    path: z.string(),
+    title: z.string(),
+    snippet: z.string(),
+    score: z.number(),
+    modified_ms: z.number().int().nonnegative(),
+    size_bytes: z.number().int().nonnegative(),
+    sha256: z.string(),
+  })
+  .meta({ id: "FsSearchContentResult" });
+
+export const FsSearchContentResponseSchema = z
+  .object({
+    path: z.string(),
+    query: z.string(),
+    mode: z.enum(["all", "any", "phrase"]),
+    folder: z.string(),
+    results: z.array(FsSearchContentResultSchema),
+    total: z.number().int().nonnegative(),
+    truncated: z.boolean(),
+    indexed_files: z.number().int().nonnegative(),
+  })
+  .meta({ id: "FsSearchContentResponse" });
 
 export const GitStatusEntrySchema = z
   .object({
@@ -1515,6 +1557,110 @@ export class DeviceService {
         ...(skip_hidden !== undefined ? { skipHidden: skip_hidden } : {}),
         ...(include_links !== undefined ? { includeLinks: include_links } : {}),
         ...(include_dirs !== undefined ? { includeDirs: include_dirs } : {}),
+      });
+    } catch (err) {
+      throw toDeviceMeshCallError(err);
+    }
+  }
+
+  @stream({
+    description:
+      "Watch a directory tree for filesystem changes and emit debounced batches of relative paths (or a resync hint when the change set is too large); hidden names, .trash and node_modules are ignored.",
+    input: {
+      path: z.string().min(1),
+    },
+    output: FsWatchEventSchema,
+  })
+  async *fs_watch(path: string, ctx: RpcContext): AsyncIterable<WikiWatchEvent> {
+    this.assertClientOrMcpAllowed(ctx);
+    if (ctx.signal.aborted) return;
+    const MAX_FS_WATCH_QUEUE = 256;
+    const queue: WikiWatchEvent[] = [];
+    let closed = false;
+    let notify: (() => void) | null = null;
+    const wake = () => {
+      const fn = notify;
+      notify = null;
+      fn?.();
+    };
+    const onAbort = () => {
+      closed = true;
+      wake();
+    };
+    ctx.signal.addEventListener("abort", onAbort, { once: true });
+    const session = new WikiWatchSession(path, (event) => {
+      if (closed) return;
+      if (queue.length >= MAX_FS_WATCH_QUEUE) {
+        queue.length = 0;
+        queue.push({
+          kind: "resync",
+          paths: [],
+          count: 0,
+          at: new Date().toISOString(),
+        });
+      } else {
+        queue.push(event);
+      }
+      wake();
+    });
+    try {
+      try {
+        await session.start();
+      } catch (err) {
+        throw toDeviceMeshCallError(err);
+      }
+      while (true) {
+        while (queue.length > 0) {
+          if (ctx.signal.aborted) return;
+          yield queue.shift()!;
+        }
+        if (closed || ctx.signal.aborted) return;
+        await new Promise<void>((resolve) => {
+          notify = resolve;
+        });
+      }
+    } finally {
+      closed = true;
+      session.stop();
+      ctx.signal.removeEventListener("abort", onAbort);
+    }
+  }
+
+  @query({
+    description:
+      "Full-text search markdown notes under a directory using a connector-local index (FTS5 trigram + segmented Chinese + LIKE fallback for short queries); snippets wrap the first match in <mark>.",
+    input: {
+      path: z.string().min(1),
+      query: z.string().min(1),
+      folder: z.string().optional(),
+      limit: z.number().int().positive().optional(),
+      offset: z.number().int().nonnegative().optional(),
+      snippet_chars: z.number().int().positive().optional(),
+      mode: z.enum(["all", "any", "phrase"]).optional(),
+    },
+    output: FsSearchContentResponseSchema,
+  })
+  async fs_search_content(
+    path: string,
+    query: string,
+    folder: string | undefined,
+    limit: number | undefined,
+    offset: number | undefined,
+    snippet_chars: number | undefined,
+    mode: WikiSearchMode | undefined,
+    ctx: RpcContext,
+  ) {
+    this.assertClientOrMcpAllowed(ctx);
+    try {
+      return searchWikiNotes({
+        root: path,
+        dataDir: this.dataDir,
+        query,
+        ...(folder !== undefined ? { folder } : {}),
+        ...(limit !== undefined ? { limit } : {}),
+        ...(offset !== undefined ? { offset } : {}),
+        ...(snippet_chars !== undefined ? { snippetChars: snippet_chars } : {}),
+        ...(mode !== undefined ? { mode } : {}),
       });
     } catch (err) {
       throw toDeviceMeshCallError(err);
