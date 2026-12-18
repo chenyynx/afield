@@ -72,7 +72,7 @@ final class V2ClientServices {
             source: ControlPlaneDeviceSource(client: runtime.control)
         )
         phoneBridge = PhoneBridgeClient(
-            realtime: api.realtime,
+            transport: DevicePhoneBridgeTransport(runtime: runtime, directory: deviceDirectory),
             storageScope: V2RestorationStore.scopeKey(clientScope)
         )
         // One policy instance feeds both the in-memory LRU and the disk

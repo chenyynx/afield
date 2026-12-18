@@ -4,7 +4,6 @@ import AfieldData
 nonisolated enum V2RealtimeScope: Hashable {
     case dashboard
     case session(V2SessionID)
-    case phone
     /// Change hints for one Wiki vault folder on one connector.
     case wiki(connectorId: String, root: String)
 }
@@ -36,13 +35,6 @@ nonisolated struct V2WebSocketTicketScope: Encodable, Hashable {
             self.sessionId = sessionId
             dashboard = false
             phone = false
-            wiki = nil
-            connectorId = nil
-            root = nil
-        case .phone:
-            sessionId = nil
-            dashboard = false
-            phone = true
             wiki = nil
             connectorId = nil
             root = nil
