@@ -1927,7 +1927,7 @@ public struct AapSnapshotMapper: Sendable {
                 // A runtime may mark a field optional or secret; keep both so
                 // the card does not force an optional answer or send a secret
                 // through a plain, echoed field.
-                "required": .bool(field.required),
+                "required": .bool(field.required == true),
             ]
             if field.input.secret == true {
                 question["secret"] = .bool(true)
