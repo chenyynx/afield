@@ -149,4 +149,32 @@ def test_alembic_v1_1_upgrade_and_downgrade(tmp_path: Path) -> None:
         command.upgrade(cfg, "head")
         assert {"device_shares", "device_share_invites"} <= set(inspect(conn).get_table_names())
 
+        # Incremental v1_9 -> v1_10 -> v1_9 -> head check (wiki vaults, mcp tokens/audit, grant selectors).
+        command.downgrade(cfg, "v1_9")
+        tables_v1_9 = set(inspect(conn).get_table_names())
+        assert "wiki_vaults" not in tables_v1_9
+        assert "mcp_tokens" not in tables_v1_9
+        assert "mcp_audit" not in tables_v1_9
+        grant_cols_v1_9 = {col["name"] for col in inspect(conn).get_columns("mcp_grants")}
+        assert "vault_ids_json" not in grant_cols_v1_9
+        assert "resource_key" not in grant_cols_v1_9
+
+        command.upgrade(cfg, "v1_10")
+        tables_v1_10 = set(inspect(conn).get_table_names())
+        assert {"wiki_vaults", "mcp_tokens", "mcp_audit"} <= tables_v1_10
+        grant_cols_v1_10 = {col["name"] for col in inspect(conn).get_columns("mcp_grants")}
+        assert {"vault_ids_json", "resource_key"} <= grant_cols_v1_10
+        code_cols_v1_10 = {col["name"] for col in inspect(conn).get_columns("mcp_auth_codes")}
+        assert {"vault_ids_json", "resource_key"} <= code_cols_v1_10
+
+        command.downgrade(cfg, "v1_9")
+        tables_after_v1_10_down = set(inspect(conn).get_table_names())
+        assert "wiki_vaults" not in tables_after_v1_10_down
+        assert "vault_ids_json" not in {
+            col["name"] for col in inspect(conn).get_columns("mcp_grants")
+        }
+
+        command.upgrade(cfg, "head")
+        assert {"wiki_vaults", "mcp_tokens", "mcp_audit"} <= set(inspect(conn).get_table_names())
+
     sync_engine.dispose()

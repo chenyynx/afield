@@ -21,10 +21,12 @@ from afield_control.api import devices as devices_api
 from afield_control.api import drive as drive_api
 from afield_control.api import health as health_api
 from afield_control.api import mcp as mcp_api
+from afield_control.api import mcp_wiki as mcp_wiki_api
 from afield_control.api import previews as previews_api
 from afield_control.api import providers as providers_api
 from afield_control.api import push as push_api
 from afield_control.api import shares as shares_api
+from afield_control.api import wiki as wiki_api
 from afield_control.core.config import ControlSettings
 from afield_control.core.errors import ControlError
 from afield_control.core.utc import utc_now_iso
@@ -55,6 +57,7 @@ from afield_control.services.preview_service import PreviewCleanupWorker, Previe
 from afield_control.services.push_service import PushService
 from afield_control.services.share_service import ShareService
 from afield_control.services.tunnel_service import TunnelService
+from afield_control.services.wiki_mcp_service import WikiMcpService
 
 
 def create_app(
@@ -196,6 +199,11 @@ def create_app(
         router_pool=pool,
         fanout_service=fanout_service,
         drive_service=drive_service,
+    )
+    wiki_mcp_service = WikiMcpService(
+        repo=repo,
+        redis_store=redis_store,
+        router_pool=pool,
     )
     preview_service = PreviewService(
         settings=cfg,
@@ -374,6 +382,7 @@ def create_app(
     app.state.fanout_service = fanout_service
     app.state.push_service = push_service
     app.state.mcp_service = mcp_service
+    app.state.wiki_mcp_service = wiki_mcp_service
     app.state.preview_service = preview_service
     app.state.admin_service = admin_service
     app.state.control_rpc = control_rpc
@@ -395,6 +404,8 @@ def create_app(
     app.include_router(assistant_api.router)
     app.include_router(providers_api.router)
     app.include_router(mcp_api.router)
+    app.include_router(mcp_wiki_api.router)
+    app.include_router(wiki_api.router)
     app.include_router(push_api.router)
     app.include_router(admin_api.router)
     return app

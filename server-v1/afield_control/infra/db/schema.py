@@ -10,6 +10,7 @@ from sqlalchemy import (
     PrimaryKeyConstraint,
     Table,
     Text,
+    UniqueConstraint,
     text,
 )
 
@@ -139,6 +140,8 @@ mcp_auth_codes = Table(
     Column("code_challenge", Text, nullable=False),
     Column("scopes_json", Text, nullable=False),
     Column("device_ids_json", Text, nullable=False),
+    Column("vault_ids_json", Text, nullable=False, server_default="[]"),
+    Column("resource_key", Text, nullable=False, server_default="generic"),
     Column("expires_at", BigInteger, nullable=False),
     Column("consumed_at", Text),
     Column("created_at", Text, nullable=False),
@@ -153,11 +156,67 @@ mcp_grants = Table(
     Column("client_name", Text, nullable=False),
     Column("scopes_json", Text, nullable=False),
     Column("device_ids_json", Text, nullable=False),
+    Column("vault_ids_json", Text, nullable=False, server_default="[]"),
+    Column("resource_key", Text, nullable=False, server_default="generic"),
     Column("access_token_hash", Text, nullable=False, unique=True),
     Column("expires_at", BigInteger, nullable=False),
     Column("revoked_at", Text),
     Column("created_at", Text, nullable=False),
     Index("idx_mcp_grants_user_id", "user_id"),
+)
+
+wiki_vaults = Table(
+    "wiki_vaults",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("user_id", Text, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("connector_id", Text, ForeignKey("devices.id", ondelete="CASCADE"), nullable=False),
+    Column("root", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("sensitive", Integer, nullable=False, server_default="0"),
+    Column("created_at", Text, nullable=False),
+    Column("updated_at", Text, nullable=False),
+    Column("last_seen_at", Text, nullable=False),
+    UniqueConstraint("user_id", "connector_id", "root", name="uq_wiki_vaults_user_connector_root"),
+    Index("idx_wiki_vaults_user", "user_id"),
+)
+
+mcp_tokens = Table(
+    "mcp_tokens",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("grant_id", Text, ForeignKey("mcp_grants.id", ondelete="CASCADE"), nullable=False),
+    Column("client_id", Text, nullable=False),
+    Column("user_id", Text, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("resource_key", Text, nullable=False, server_default="wiki-anywhere"),
+    Column("scopes_json", Text, nullable=False),
+    Column("access_hash", Text, nullable=False, unique=True),
+    Column("refresh_hash", Text, unique=True),
+    Column("expires_at", BigInteger, nullable=False),
+    Column("refresh_expires_at", BigInteger),
+    Column("revoked_at", Text),
+    Column("last_used_at", Text),
+    Column("created_at", Text, nullable=False),
+    Index("idx_mcp_tokens_user", "user_id"),
+    Index("idx_mcp_tokens_grant", "grant_id"),
+)
+
+mcp_audit = Table(
+    "mcp_audit",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("user_id", Text, nullable=False),
+    Column("client_id", Text, nullable=False),
+    Column("resource_key", Text, nullable=False),
+    Column("vault_id", Text),
+    Column("tool", Text, nullable=False),
+    Column("path", Text),
+    Column("outcome", Text, nullable=False),
+    Column("latency_ms", Integer, nullable=False),
+    Column("ip", Text),
+    Column("created_at", Text, nullable=False),
+    Index("idx_mcp_audit_user_time", "user_id", "created_at"),
+    Index("idx_mcp_audit_resource_time", "resource_key", "created_at"),
 )
 
 audit_logs = Table(

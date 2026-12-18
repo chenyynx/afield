@@ -15,6 +15,7 @@ from afield_control.services.mcp_service import McpService
 from afield_control.services.preview_service import PreviewService
 from afield_control.services.push_service import PushService
 from afield_control.services.share_service import ShareService
+from afield_control.services.wiki_mcp_service import WikiMcpService
 
 
 def get_auth_service(request: Request) -> AuthService:
@@ -27,6 +28,10 @@ def get_device_service(request: Request) -> DeviceService:
 
 def get_mcp_service(request: Request) -> McpService:
     return request.app.state.mcp_service
+
+
+def get_wiki_mcp_service(request: Request) -> WikiMcpService:
+    return request.app.state.wiki_mcp_service
 
 
 def get_drive_service(request: Request) -> DriveService:

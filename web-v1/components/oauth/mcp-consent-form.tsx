@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2Icon, LaptopIcon, MonitorIcon, ServerIcon, TriangleAlertIcon } from "lucide-react"
+import { BookOpenIcon, CheckCircle2Icon, LaptopIcon, MonitorIcon, ServerIcon, TriangleAlertIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { useI18n } from "@/components/i18n-provider"
@@ -17,6 +17,7 @@ import {
   buildDenyRedirect,
   canApprove,
   defaultSelectedScopes,
+  isWikiConsent,
   redirectHostLabel,
   visibleScopes,
   type AuthorizeRequest,
@@ -32,6 +33,9 @@ const SCOPE_COPY: Record<McpScope, { title: MessageKey; description: MessageKey 
     title: "oauth.scope.approvalsAnswer",
     description: "oauth.scope.approvalsAnswerDesc",
   },
+  "wiki:read": { title: "oauth.scope.wikiRead", description: "oauth.scope.wikiReadDesc" },
+  "wiki:write": { title: "oauth.scope.wikiWrite", description: "oauth.scope.wikiWriteDesc" },
+  "persona:read": { title: "oauth.scope.personaRead", description: "oauth.scope.personaReadDesc" },
 }
 
 const PLATFORM_ICON: Record<DevicePlatform, typeof LaptopIcon> = {
@@ -62,21 +66,32 @@ export function McpConsentForm({
   onUseAnotherAccount: () => void
 }) {
   const { t } = useI18n()
+  const wikiMode = isWikiConsent(request, preview)
   const scopes = visibleScopes(preview.scopes, request.scopes)
   const [selectedScopes, setSelectedScopes] = useState<McpScope[]>(() =>
     defaultSelectedScopes(scopes)
   )
   const [selectedDevices, setSelectedDevices] = useState<string[]>([])
+  const [selectedVaults, setSelectedVaults] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
   const client = preview.client_name
-  const approvable = canApprove({ scopes: selectedScopes, deviceIds: selectedDevices })
+  const approvable = canApprove({
+    scopes: selectedScopes,
+    deviceIds: selectedDevices,
+    vaultIds: selectedVaults,
+    wiki: wikiMode,
+  })
+  const personaAllowed = selectedScopes.includes("persona:read")
+  const eligibleVaults = preview.eligible_vaults ?? []
 
   const toggleScope = (scope: McpScope, on: boolean) =>
     setSelectedScopes((prev) => (on ? [...new Set([...prev, scope])] : prev.filter((s) => s !== scope)))
   const toggleDevice = (id: string, on: boolean) =>
     setSelectedDevices((prev) => (on ? [...new Set([...prev, id])] : prev.filter((d) => d !== id)))
+  const toggleVault = (id: string, on: boolean) =>
+    setSelectedVaults((prev) => (on ? [...new Set([...prev, id])] : prev.filter((v) => v !== id)))
 
   const approve = async () => {
     if (!approvable) return
@@ -92,7 +107,9 @@ export function McpConsentForm({
         codeChallengeMethod: request.codeChallengeMethod,
         state: request.state,
         scopes: ordered,
-        deviceIds: selectedDevices,
+        deviceIds: wikiMode ? [] : selectedDevices,
+        vaultIds: wikiMode ? selectedVaults : [],
+        resource: request.resource,
       })
       setLeaving(true)
       window.location.assign(result.redirect_url)
@@ -121,8 +138,8 @@ export function McpConsentForm({
   return (
     <div className="w-full max-w-md space-y-6">
       <StepHeading
-        title={t("oauth.title", { client })}
-        description={t("oauth.description", { client })}
+        title={t(wikiMode ? "oauth.wikiTitle" : "oauth.title", { client })}
+        description={t(wikiMode ? "oauth.wikiDescription" : "oauth.description", { client })}
       />
 
       <dl className="divide-y divide-border rounded-card bg-card px-5 text-sm">
@@ -187,39 +204,82 @@ export function McpConsentForm({
         </div>
       </section>
 
-      <section className="space-y-3">
-        <div className="space-y-1 px-1">
-          <h2 className="text-sm font-semibold">{t("oauth.devicesTitle")}</h2>
-          <p className="text-xs text-muted-foreground">{t("oauth.devicesDesc", { client })}</p>
-        </div>
-        {preview.eligible_devices.length === 0 ? (
-          <p className="px-1 py-4 text-sm text-muted-foreground">
-            {t("oauth.devicesEmpty", { client })}
-          </p>
-        ) : (
-          <div className="divide-y divide-border rounded-card bg-card px-5">
-            {preview.eligible_devices.map((device) => {
-              const Icon = PLATFORM_ICON[device.platform] ?? LaptopIcon
-              return (
-                <label key={device.id} className="flex cursor-pointer items-center gap-3 py-3">
-                  <Checkbox
-                    checked={selectedDevices.includes(device.id)}
-                    onCheckedChange={(on) => toggleDevice(device.id, on)}
-                  />
-                  <Icon className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{device.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {PLATFORM_LABEL[device.platform] ?? device.platform}
-                  </span>
-                </label>
-              )
-            })}
+      {wikiMode ? (
+        <section className="space-y-3">
+          <div className="space-y-1 px-1">
+            <h2 className="text-sm font-semibold">{t("oauth.vaultsTitle")}</h2>
+            <p className="text-xs text-muted-foreground">{t("oauth.vaultsDesc", { client })}</p>
           </div>
-        )}
-        <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-          {t("oauth.devicesNote", { setting: t("devices.allowMcp") })}
-        </p>
-      </section>
+          {eligibleVaults.length === 0 ? (
+            <p className="px-1 py-4 text-sm text-muted-foreground">
+              {t("oauth.vaultsEmpty", { client })}
+            </p>
+          ) : (
+            <div className="divide-y divide-border rounded-card bg-card px-5">
+              {eligibleVaults.map((vault) => {
+                const locked = vault.sensitive && !personaAllowed
+                return (
+                  <label
+                    key={vault.id}
+                    className={cn(
+                      "flex items-center gap-3 py-3",
+                      locked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                    )}
+                  >
+                    <Checkbox
+                      checked={selectedVaults.includes(vault.id)}
+                      disabled={locked}
+                      onCheckedChange={(on) => toggleVault(vault.id, on)}
+                    />
+                    <BookOpenIcon className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{vault.name}</span>
+                    {vault.sensitive && (
+                      <Badge variant="secondary">{t("oauth.vaultSensitive")}</Badge>
+                    )}
+                  </label>
+                )
+              })}
+            </div>
+          )}
+          <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+            {t("oauth.vaultsNote")}
+          </p>
+        </section>
+      ) : (
+        <section className="space-y-3">
+          <div className="space-y-1 px-1">
+            <h2 className="text-sm font-semibold">{t("oauth.devicesTitle")}</h2>
+            <p className="text-xs text-muted-foreground">{t("oauth.devicesDesc", { client })}</p>
+          </div>
+          {preview.eligible_devices.length === 0 ? (
+            <p className="px-1 py-4 text-sm text-muted-foreground">
+              {t("oauth.devicesEmpty", { client })}
+            </p>
+          ) : (
+            <div className="divide-y divide-border rounded-card bg-card px-5">
+              {preview.eligible_devices.map((device) => {
+                const Icon = PLATFORM_ICON[device.platform] ?? LaptopIcon
+                return (
+                  <label key={device.id} className="flex cursor-pointer items-center gap-3 py-3">
+                    <Checkbox
+                      checked={selectedDevices.includes(device.id)}
+                      onCheckedChange={(on) => toggleDevice(device.id, on)}
+                    />
+                    <Icon className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{device.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {PLATFORM_LABEL[device.platform] ?? device.platform}
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+          )}
+          <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+            {t("oauth.devicesNote", { setting: t("devices.allowMcp") })}
+          </p>
+        </section>
+      )}
 
       <div className="space-y-3">
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
@@ -243,7 +303,9 @@ export function McpConsentForm({
           </Button>
         </div>
         <p className="text-center text-xs text-muted-foreground">
-          {approvable ? t("oauth.revokeHint") : t("oauth.selectAtLeastOne")}
+          {approvable
+            ? t("oauth.revokeHint")
+            : t(wikiMode ? "oauth.selectAtLeastOneVault" : "oauth.selectAtLeastOne")}
         </p>
       </div>
     </div>

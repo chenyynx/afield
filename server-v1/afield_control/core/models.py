@@ -22,6 +22,7 @@ SessionState = Literal["idle", "running", "error", "disconnected", "waiting"]
 DeviceResultStatus = Literal["ok", "offline", "timeout", "error", "encrypted"]
 PushEventType = Literal["approval", "activity", "error"]
 McpScope = Literal["devices:read", "sessions:read", "sessions:write", "approvals:answer"]
+WikiScope = Literal["wiki:read", "wiki:write", "persona:read"]
 PreviewVisibility = Literal["private", "public"]
 SasPairingStatus = Literal[
     "awaiting_allow",
@@ -44,6 +45,22 @@ DEFAULT_CHECKED_MCP_SCOPES: tuple[McpScope, ...] = (
     "sessions:read",
     "sessions:write",
 )
+ALL_WIKI_SCOPES: tuple[WikiScope, ...] = (
+    "wiki:read",
+    "wiki:write",
+    "persona:read",
+)
+DEFAULT_CHECKED_WIKI_SCOPES: tuple[WikiScope, ...] = (
+    "wiki:read",
+    "wiki:write",
+)
+WIKI_READ_SCOPE = "wiki:read"
+WIKI_WRITE_SCOPE = "wiki:write"
+PERSONA_READ_SCOPE = "persona:read"
+ALL_OAUTH_SCOPES: tuple[str, ...] = (*ALL_MCP_SCOPES, *ALL_WIKI_SCOPES)
+WIKI_RESOURCE_KEY = "wiki-anywhere"
+WIKI_ENDPOINT_PATH = "/mcp/wiki"
+WIKI_DISPLAY_NAME = "Wiki Anywhere"
 
 
 # ---------------------------------------------------------------------------

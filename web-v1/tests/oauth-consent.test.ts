@@ -5,6 +5,7 @@ import {
   buildSignInHref,
   canApprove,
   defaultSelectedScopes,
+  isWikiConsent,
   parseAuthorizeQuery,
   redirectHostLabel,
   safeNextPath,
@@ -49,6 +50,7 @@ describe("parseAuthorizeQuery", () => {
         state: "s t&a=te",
         codeChallenge: CHALLENGE,
         codeChallengeMethod: "S256",
+        resource: "https://afield.example.test/mcp",
       },
     })
   })
@@ -139,5 +141,25 @@ describe("consent selections", () => {
     expect(canApprove({ scopes: ["devices:read"], deviceIds: ["d1"] })).toBe(true)
     expect(canApprove({ scopes: [], deviceIds: ["d1"] })).toBe(false)
     expect(canApprove({ scopes: ["devices:read"], deviceIds: [] })).toBe(false)
+  })
+
+  it("requires wiki:read and one vault for wiki consents", () => {
+    expect(canApprove({ scopes: ["wiki:read"], deviceIds: [], vaultIds: ["v1"], wiki: true })).toBe(true)
+    expect(
+      canApprove({ scopes: ["wiki:read", "persona:read"], deviceIds: [], vaultIds: ["v1"], wiki: true })
+    ).toBe(true)
+    expect(canApprove({ scopes: ["wiki:write"], deviceIds: [], vaultIds: ["v1"], wiki: true })).toBe(false)
+    expect(canApprove({ scopes: ["wiki:read"], deviceIds: [], vaultIds: [], wiki: true })).toBe(false)
+    expect(canApprove({ scopes: ["wiki:read"], deviceIds: ["d1"], wiki: true })).toBe(false)
+  })
+
+  it("recognises wiki consent requests from scopes, resource or preview mode", () => {
+    const base = parseAuthorizeQuery(query({ scope: "wiki:read wiki:write", resource: "https://a.test/mcp/wiki" }))
+    expect(base.ok).toBe(true)
+    if (!base.ok) return
+    expect(isWikiConsent(base.request)).toBe(true)
+    expect(isWikiConsent(base.request, { mode: "devices" })).toBe(true)
+    const deviceReq = parseAuthorizeQuery(query())
+    expect(deviceReq.ok && isWikiConsent(deviceReq.request)).toBe(false)
   })
 })
