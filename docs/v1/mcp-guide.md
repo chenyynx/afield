@@ -19,6 +19,38 @@ Afield 提供统一的 **MCP（Model Context Protocol）** 编排接口，支持
   - `sessions:write`：新建会话、发送消息、停止回合、写入设备文件、转存文件到云盘、运行 Shell 与管理持久终端
   - `approvals:answer`：回复待确认审批或交互问题（**授权页默认不勾选**，需显式开启）
 
+### 方式一（补充）：Wiki MCP（`/mcp/wiki`，独立资源）
+
+Wiki 使用**独立的 MCP 资源**，与上面的设备/会话编排 `/mcp` 分开授权、分开令牌：
+
+- **Streamable HTTP 端点**：`https://<你的域名>/mcp/wiki`（经现有 `/api/control/` 代理时为 `https://<你的域名>/api/control/mcp/wiki`）
+- **自动发现**：`GET /.well-known/oauth-protected-resource/mcp/wiki` 返回 `resource`、`authorization_servers` 与 `scopes_supported`
+- **权限范围（Scopes）**：
+  - `wiki:read`：列出已授权 Wiki 库、全文搜索、列目录、读笔记、列/读附件
+  - `wiki:write`：创建/改写/追加/移动笔记，移入回收站与恢复（写入必须带 `base_hash`）
+  - `persona:read`：访问被标记为敏感的 Wiki 库（**授权页默认不勾选**，需显式开启）
+- **授权方式**：
+  - 浏览器 OAuth 2.1（PKCE + 刷新令牌）：同意页只显示你已登记的 Wiki 库，按库勾选；敏感库必须同时开启 `persona:read`
+  - 个人访问令牌（PAT）：`POST /mcp/wiki/pats`（`name`、`scopes`、`vault_ids`、`expires_in_days`），适合 CLI / 无浏览器客户端
+- **库登记**：在 Afield App 中打开或创建 Wiki 库时会自动登记到控制面（`/wiki/vaults`）；外部客户端只能看到并访问被授权的库
+- **令牌与审计管理**：`GET /mcp/wiki/tokens`、`DELETE /mcp/wiki/tokens/{id}`、`GET /mcp/wiki/audit`（只记录工具、路径、结果与耗时，不记录笔记正文）
+- **安全约束**：所有路径必须位于所选 Wiki 库内（拒绝 `..`、绝对路径与符号链接越界）；写入必须提供 `wiki_read_note` 返回的 `base_hash`（乐观并发，`stale` 表示需重新读取合并）；单篇正文上限 1 MiB / 写入 2 MB / 附件 10 MB
+
+| 工具 | 权限 Scope | 只读 | 说明 |
+| --- | --- | --- | --- |
+| `wiki_list_vaults` | `wiki:read` | 是 | 列出当前令牌可访问的 Wiki 库（隐藏无权访问的敏感库） |
+| `wiki_search` | `wiki:read` | 是 | 全文搜索（`folder` 限定目录；`mode`: `all`/`any`/`phrase`；返回 `<mark>` 片段与 `modifiedMs`/`sha256`） |
+| `wiki_list_dir` | `wiki:read` | 是 | 分页列出一个目录（目录/文件、大小、相对路径） |
+| `wiki_read_note` | `wiki:read` | 是 | 读取 Markdown 笔记正文、大小与写入所需的 `sha256` |
+| `wiki_write_note` | `wiki:write` | 否 | 用 `base_hash` 保护整体替换笔记内容 |
+| `wiki_append_note` | `wiki:write` | 否 | 在笔记末尾追加文本（可选 `base_hash` 校验） |
+| `wiki_create_note` | `wiki:write` | 否 | 创建新笔记（仅新建，不覆盖已有路径） |
+| `wiki_move` | `wiki:write` | 否 | 在库内移动/重命名文件或目录 |
+| `wiki_trash` | `wiki:write` | 否 | 把文件或目录移入库内 `.trash/<批次>/`（可恢复） |
+| `wiki_restore` | `wiki:write` | 否 | 从 `.trash/` 恢复到原路径或指定 `destination` |
+| `wiki_list_attachments` | `wiki:read` | 是 | 列出非 Markdown 附件（跳过隐藏与 `.trash`） |
+| `wiki_read_attachment` | `wiki:read` | 是 | 读取附件：图片返回 MCP image content，文本返回文本，二进制只给元信息 |
+
 ### 方式二：本机 Connector MCP（单机，支持完全离线）
 
 在 Desktop（**设备设置 › 外部控制 › 允许本机外部工具**）或命令行（`afield-connector mcp local on`，云端开关为 `afield-connector mcp cloud on|off`）开启本机外部工具后，Connector 自动启动仅监听 `127.0.0.1` 的本机 MCP 服务并写入 `0600` 权限的 `local-mcp.json`（离线、标准保护及端到端加密模式下均可在本地独立开关，其中端到端加密模式仅允许本机回环访问，云端 `/mcp` 始终拒绝开启）：
@@ -58,7 +90,7 @@ Afield 提供统一的 **MCP（Model Context Protocol）** 编排接口，支持
 | `list_files` | `devices:read` | 是 | 有界列出设备目录（支持 `show_hidden`、`query` 与分页；Windows 支持 `/` 盘符根） |
 | `search_files` | `devices:read` | 是 | 按文件名关键词搜索设备文件（自动跳过 `node_modules` / `.git`） |
 | `read_file` | `devices:read` | 是 | 有界读取设备文本文件（默认 32KB / 上限 256KB，支持 `offset_bytes` 分页；二进制文件仅返元信息不灌 base64） |
-| `write_file` | `sessions:write` | 否 | 原子写入设备文件（支持 `utf8` / `base64`，自动创建父目录） |
+| `write_file` | `sessions:write` | 否 | 原子写入设备文件（支持 `utf8` / `base64`；父目录需已存在，不跟随符号链接） |
 | `list_drive_files` | `devices:read` | 是 | 列出云盘目录、文件、`drive:/...` 引用与配额信息（云端 MCP） |
 | `save_to_drive` | `sessions:write` | 否 | 由 Connector 直传 S3 将设备文件转存到云盘并返回 `drive:/...` 引用（云端 MCP，支持大文件与二进制） |
 | `run_shell` | `sessions:write` | 否 | 运行一次性非交互式 Shell 命令（支持 `cwd`、超时强杀进程树、输出预算截断） |
