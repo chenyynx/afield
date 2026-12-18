@@ -208,6 +208,8 @@ import Testing
         #expect(questions[0]["header"]?.stringValue == "Header one")
         #expect(questions[0]["multiple"]?.boolValue == false)
         #expect(questions[0]["allowCustom"]?.boolValue == true)
+        #expect(questions[0]["required"]?.boolValue == true)
+        #expect(questions[0]["secret"] == nil)
         let firstOptions = try #require(questions[0]["options"]?.arrayValue)
         #expect(firstOptions.count == 2)
         #expect(firstOptions[0]["id"]?.stringValue == "a")
@@ -227,6 +229,8 @@ import Testing
         #expect(questions[2]["prompt"]?.stringValue == "Notes")
         #expect(questions[2]["multiple"]?.boolValue == false)
         #expect(questions[2]["allowCustom"]?.boolValue == true)
+        #expect(questions[2]["required"]?.boolValue == false)
+        #expect(questions[2]["secret"]?.boolValue == true)
         #expect(questions[2]["options"]?.arrayValue?.isEmpty == true)
 
         #expect(snapshot.approvals.isEmpty)

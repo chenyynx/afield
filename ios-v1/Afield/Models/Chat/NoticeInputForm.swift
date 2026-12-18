@@ -8,6 +8,10 @@ struct NoticeInputQuestion: Identifiable, Hashable {
     let header: String?
     let multiple: Bool
     let allowCustom: Bool
+    /// Optional questions may be left unanswered without pressing skip.
+    let required: Bool
+    /// A secret answer must not be rendered in the clear.
+    let secret: Bool
     let options: [Option]
 }
 
@@ -39,7 +43,9 @@ struct NoticeInputForm: Hashable {
             }
             guard Set(parsed.map(\.id)).count == parsed.count else { return nil }
             questions.append(.init(id: id, prompt: prompt, header: item["header"]?.stringValue, multiple: item["multiple"]?.boolValue == true,
-                allowCustom: item["allowCustom"]?.boolValue != false, options: parsed))
+                allowCustom: item["allowCustom"]?.boolValue != false,
+                required: item["required"]?.boolValue != false,
+                secret: item["secret"]?.boolValue == true, options: parsed))
         }
         guard Set(questions.map(\.id)).count == questions.count else { return nil }
         self.actionID = action.id; self.questions = questions
@@ -59,7 +65,12 @@ struct NoticeInputForm: Hashable {
             guard selected.isSubset(of: Set(question.options.map(\.id))), question.multiple || selected.count <= 1 else { return nil }
             let text = question.allowCustom ? (custom[question.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines) : ""
             guard question.multiple || selected.isEmpty || text.isEmpty else { return nil }
-            guard !selected.isEmpty || !text.isEmpty else { return nil }
+            if selected.isEmpty && text.isEmpty {
+                // Optional questions may be left blank; required ones must be
+                // answered or explicitly skipped.
+                if question.required { return nil }
+                continue
+            }
             var answer: [String: JSONValue] = ["optionIds": .array(question.options.filter { selected.contains($0.id) }.map { .string($0.id) })]
             if !text.isEmpty { answer["customText"] = .string(text) }
             answers[question.id] = .object(answer)

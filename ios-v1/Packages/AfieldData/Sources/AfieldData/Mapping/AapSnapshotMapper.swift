@@ -1924,7 +1924,14 @@ public struct AapSnapshotMapper: Sendable {
             var question: [String: JSONValue] = [
                 "id": .string(field.id),
                 "prompt": .string(field.label),
+                // A runtime may mark a field optional or secret; keep both so
+                // the card does not force an optional answer or send a secret
+                // through a plain, echoed field.
+                "required": .bool(field.required == true),
             ]
+            if field.input.secret == true {
+                question["secret"] = .bool(true)
+            }
             if let description = field.description, !description.isEmpty {
                 question["header"] = .string(description)
             }
