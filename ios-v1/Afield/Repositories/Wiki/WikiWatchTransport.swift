@@ -1,6 +1,7 @@
 import AfieldClientCore
 import AfieldData
 import Foundation
+import MeshCall
 
 /// One live change feed for an open Wiki vault over the owner device tunnel.
 /// Cancelling it cancels the connector's `fs_watch` stream (and its watcher).
