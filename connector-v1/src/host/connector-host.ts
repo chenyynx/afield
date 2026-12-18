@@ -24,6 +24,8 @@ import {
 } from "meshcall";
 import type { RunningServer } from "meshcall";
 
+import { PhoneBridgeManager, resolvePhoneBridgeEnv, type PhoneBridgeManagerOptions } from "../phone/bridge-manager.js";
+
 import { isPlaceholderDeviceName, resolveOnlineDeviceName } from "../common/device-name.js";
 import {
   clearSystemProxyCache,
@@ -183,6 +185,8 @@ export interface ConnectorHostOptions {
   notifyPushCooldownMs?: number;
   /** Force-install global HTTP/HTTPS proxy routing agents even when test hooks are injected. */
   enableGlobalProxyAgents?: boolean;
+  /** Phone Bridge (M2 #15): defaults off; env AFIELD_PHONE_BRIDGE=1 / AFIELD_PHONE_BRIDGE_PORT override defaults. */
+  phoneBridge?: PhoneBridgeManagerOptions;
 }
 
 export interface ConnectorReadyPayload {
@@ -322,6 +326,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
   #hub!: MultiAgentAapHub;
   #router!: LocalRouterHost;
   #localMcp: LocalMcpHttpServer | null = null;
+  #phoneBridge: PhoneBridgeManager | null = null;
 
   #localAdminService!: LocalAdminService;
   #deviceAdminService!: DeviceAdminService;
@@ -523,6 +528,16 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
           ...(this.options.hubOptions ?? {}),
         });
 
+        const phoneEnv = resolvePhoneBridgeEnv();
+        const phoneOptions = { ...phoneEnv, ...(this.options.phoneBridge ?? {}) };
+        this.#phoneBridge = new PhoneBridgeManager({
+          ...phoneOptions,
+          ...(phoneOptions.connectorName ?? this.options.deviceName
+            ? { connectorName: phoneOptions.connectorName ?? this.options.deviceName }
+            : {}),
+          onLog: (level, message, fields) => this.#log(level, message, fields),
+        });
+
         this.#buildServices();
 
         this.#localMcp = new LocalMcpHttpServer({
@@ -565,6 +580,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
           }
         });
         await this.#syncLocalMcpServer();
+        await this.#phoneBridge?.start().catch(() => false);
         checkNotStopped();
 
         const admin = await this.#router.issueAdminToken(ADMIN_TOKEN_TTL_SECONDS);
@@ -663,6 +679,8 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
     await quiet(() => this.#mutex);
     await quiet(() => this.#appearanceSyncPromise);
     await quiet(() => this.#disconnectRemoteInternal());
+    await quiet(() => this.#phoneBridge?.stop());
+    this.#phoneBridge = null;
     await quiet(() => this.#localMcp?.stop());
     this.#unsubscribeHubRuntime?.();
     this.#unsubscribeHubRuntime = null;
@@ -747,6 +765,7 @@ export class ConnectorHost implements LocalAdminController, DeviceAdminControlle
       onDriveUploadProgress: (ev) => {
         this.#reportDriveUploadProgress(ev);
       },
+      ...(this.#phoneBridge ? { phoneBridge: this.#phoneBridge } : {}),
       ...(this.#serviceFetch ? { fetchImpl: this.#serviceFetch } : {}),
     });
     this.#deviceService = device;

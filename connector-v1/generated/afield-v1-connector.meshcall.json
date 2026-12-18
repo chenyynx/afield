@@ -15633,6 +15633,367 @@
           "duplex_reason": null
         },
         {
+          "name": "phone_attach",
+          "stream": "duplex",
+          "request": {
+            "module": "typescript",
+            "qualname": "DeviceServicePhoneAttachRequest",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "port": {
+                  "type": "number",
+                  "const": 8200
+                },
+                "purpose": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              }
+            }
+          },
+          "parameters": [
+            "port",
+            "purpose"
+          ],
+          "response": null,
+          "input_item": {
+            "module": "typescript",
+            "qualname": "PhoneToConnectorFrame",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "hello"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 128
+                    },
+                    "appVersion": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "bridgeVersion": {
+                      "type": "string",
+                      "maxLength": 16
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "deviceId",
+                    "name",
+                    "appVersion",
+                    "bridgeVersion"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "ready"
+                    },
+                    "bridgeId": {
+                      "type": "string",
+                      "pattern": "^pb_[A-Za-z0-9_-]{8,64}$"
+                    },
+                    "port": {
+                      "type": "number",
+                      "const": 8200
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "bridgeId",
+                    "port"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "data"
+                    },
+                    "bridgeId": {
+                      "type": "string",
+                      "pattern": "^pb_[A-Za-z0-9_-]{8,64}$"
+                    },
+                    "seq": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "data": {
+                      "type": "string",
+                      "maxLength": 1398104
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "bridgeId",
+                    "seq",
+                    "data"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "error"
+                    },
+                    "bridgeId": {
+                      "type": "string",
+                      "pattern": "^pb_[A-Za-z0-9_-]{8,64}$"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 512
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "code",
+                    "message"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "close"
+                    },
+                    "bridgeId": {
+                      "type": "string",
+                      "pattern": "^pb_[A-Za-z0-9_-]{8,64}$"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "eof",
+                        "timeout",
+                        "error",
+                        "revoked"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "bridgeId",
+                    "reason"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "ping"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "pong"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              ]
+            }
+          },
+          "output_item": {
+            "module": "typescript",
+            "qualname": "ConnectorToPhoneFrame",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "registered"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "deviceId"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "open"
+                    },
+                    "bridgeId": {
+                      "type": "string",
+                      "pattern": "^pb_[A-Za-z0-9_-]{8,64}$"
+                    },
+                    "port": {
+                      "type": "number",
+                      "const": 8200
+                    },
+                    "connectorName": {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "bridgeId",
+                    "port"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "data"
+                    },
+                    "bridgeId": {
+                      "type": "string",
+                      "pattern": "^pb_[A-Za-z0-9_-]{8,64}$"
+                    },
+                    "seq": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "data": {
+                      "type": "string",
+                      "maxLength": 1398104
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "bridgeId",
+                    "seq",
+                    "data"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "close"
+                    },
+                    "bridgeId": {
+                      "type": "string",
+                      "pattern": "^pb_[A-Za-z0-9_-]{8,64}$"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "eof",
+                        "timeout",
+                        "error",
+                        "revoked"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "bridgeId",
+                    "reason"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "error"
+                    },
+                    "bridgeId": {
+                      "type": "string",
+                      "pattern": "^pb_[A-Za-z0-9_-]{8,64}$"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 512
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "code",
+                    "message"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "ping"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "pong"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              ]
+            }
+          },
+          "balance": {
+            "kind": "round_robin",
+            "key": null
+          },
+          "description": "Attach a paired phone's Phone Bridge over a bidirectional stream. The phone sends hello/ready/data/error/close/ping/pong input frames and receives registered/open/data/close/error/ping/pong output frames; the connector relays them to its loopback iCTRL listener. Owner-only; only port 8200 is allowed; disabled by default.",
+          "annotations": {
+            "idempotent": false,
+            "read_only": false,
+            "destructive": false
+          },
+          "deprecated": null,
+          "duplex_reason": "Phone Bridge relays raw iCTRL TCP bytes between the connector and the paired phone; one owner-only duplex stream carries the logical frames of every local bridge instead of a server relay."
+        },
+        {
           "name": "save_attachment",
           "stream": "unary",
           "request": {

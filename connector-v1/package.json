@@ -31,7 +31,8 @@
     "@afield/aap-adapter-codex": "file:../vendor/aap/afield-aap-adapter-codex-0.1.0.tgz",
     "@xterm/addon-serialize": "^0.14.0",
     "@xterm/headless": "^6.0.0",
-    "meshcall": "^0.5.1"
+    "meshcall": "^0.5.1",
+    "zod": "^4.0.0"
   },
   "resolutions": {
     "@afield/aap": "file:../vendor/aap/afield-aap-0.1.0.tgz"

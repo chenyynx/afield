@@ -1,6 +1,6 @@
 import os from "node:os";
 
-import { MeshCallError, mutates, query, service, stream, z, type RpcContext } from "meshcall";
+import { MeshCallError, mutates, query, service, stream, z, type DuplexChannel, type RpcContext } from "meshcall";
 
 import {
   collaboratorForbiddenError,
@@ -9,6 +9,14 @@ import {
   type CallerIdentity,
 } from "../common/caller.js";
 import { resolveOnlineDeviceName } from "../common/device-name.js";
+import {
+  ConnectorToPhoneFrameSchema,
+  PhoneToConnectorFrameSchema,
+  type ConnectorToPhoneFrame,
+  type PhoneToConnectorFrame,
+} from "../phone/phone-frames.js";
+import type { PhoneAttachHandler } from "../phone/bridge-manager.js";
+
 import {
   DEFAULT_PROXY_CONFIG,
   proxyConfigToWire,
@@ -486,6 +494,8 @@ export interface DeviceServiceOptions {
     totalBytes: number;
     bytesPerSecond: number | null;
   }) => void;
+  /** Phone Bridge attach handler (absent when the feature is disabled). */
+  phoneBridge?: PhoneAttachHandler;
   fetchImpl?: typeof fetch;
 }
 
@@ -541,6 +551,7 @@ export class DeviceService {
     bytesPerSecond: number | null;
   }) => void;
   private readonly fetchImpl?: typeof fetch;
+  private readonly phoneBridge?: PhoneAttachHandler;
   private readonly watchers = new Set<DeviceWatcher>();
 
   constructor(options: DeviceServiceOptions) {
@@ -561,6 +572,7 @@ export class DeviceService {
     this.onRemoteUpdateCommandFn = options.onRemoteUpdateCommand;
     this.onDriveUploadProgressFn = options.onDriveUploadProgress;
     this.fetchImpl = options.fetchImpl;
+    this.phoneBridge = options.phoneBridge;
   }
 
   /** Push the latest device info & settings to all active `afield.v1.Device/watch` subscribers. */
@@ -1608,6 +1620,42 @@ export class DeviceService {
     } catch (err) {
       throw toDeviceMeshCallError(err);
     }
+  }
+
+  @mutates({
+    description:
+      "Attach a paired phone's Phone Bridge over a bidirectional stream. The phone sends hello/ready/data/error/close/ping/pong input frames and receives registered/open/data/close/error/ping/pong output frames; the connector relays them to its loopback iCTRL listener. Owner-only; only port 8200 is allowed; disabled by default.",
+    reason:
+      "Phone Bridge relays raw iCTRL TCP bytes between the connector and the paired phone; one owner-only duplex stream carries the logical frames of every local bridge instead of a server relay.",
+    destructive: false,
+    input: {
+      port: z.literal(8200).optional(),
+      purpose: z.string().max(64).optional(),
+    },
+    streamInput: PhoneToConnectorFrameSchema,
+    streamOutput: ConnectorToPhoneFrameSchema,
+  })
+  async phone_attach(
+    port: number | undefined,
+    purpose: string | undefined,
+    channel: DuplexChannel<PhoneToConnectorFrame, ConnectorToPhoneFrame>,
+    ctx: RpcContext,
+  ): Promise<void> {
+    this.assertOwnerWriteAllowed(ctx, "phone_attach");
+    if (!this.phoneBridge) {
+      throw new MeshCallError("failed_precondition", "Phone Bridge is disabled on this connector", {
+        retryable: false,
+        details: { reason: "phone_bridge_disabled" },
+      });
+    }
+    await this.phoneBridge.attach(
+      {
+        ...(port !== undefined ? { port } : {}),
+        ...(purpose !== undefined ? { purpose } : {}),
+      },
+      channel,
+      { ...(ctx.signal ? { signal: ctx.signal } : {}) },
+    );
   }
 
   private changesHost(): ChangesHost {
