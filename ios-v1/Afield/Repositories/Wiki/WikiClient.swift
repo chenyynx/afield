@@ -27,6 +27,65 @@ nonisolated struct WikiClient {
     /// building a client with files alone; a missing feed only loses realtime
     /// freshness, never the wiki itself.
     var watch: (any WikiWatchTransport)? = nil
+    /// Server-side vault registry sync (`/wiki/vaults`) for MCP grants.
+    var vaultRegistry: (any WikiVaultRegistrySync)? = nil
+
+    // MARK: - Vault registry
+
+    /// Registers/refreshes the vault on the control plane (best effort; the
+    /// vault stays usable locally if the server is unreachable).
+    @discardableResult
+    func registerVault(_ vault: WikiVault, sensitive: Bool = false) async -> Bool {
+        guard let vaultRegistry else { return false }
+        do {
+            try await vaultRegistry.upsert(
+                connectorId: vault.connectorId,
+                root: vault.root,
+                name: vault.name,
+                sensitive: sensitive
+            )
+            return true
+        } catch {
+            ClientDiagnosticsLog.shared.record(
+                kind: "wiki.vault.registry_failed",
+                detail: ["op": "upsert"]
+            )
+            return false
+        }
+    }
+
+    /// Marks the server-side row sensitive (or not) for MCP `persona:read` gating.
+    @discardableResult
+    func setVaultSensitive(_ vault: WikiVault, sensitive: Bool) async -> Bool {
+        guard let vaultRegistry else { return false }
+        do {
+            try await vaultRegistry.setSensitive(
+                connectorId: vault.connectorId,
+                root: vault.root,
+                sensitive: sensitive
+            )
+            return true
+        } catch {
+            ClientDiagnosticsLog.shared.record(
+                kind: "wiki.vault.registry_failed",
+                detail: ["op": "sensitive"]
+            )
+            return false
+        }
+    }
+
+    /// Removes the server-side MCP registry row for a vault the phone forgot.
+    func unregisterVault(_ vault: WikiVault) async {
+        guard let vaultRegistry else { return }
+        do {
+            try await vaultRegistry.remove(connectorId: vault.connectorId, root: vault.root)
+        } catch {
+            ClientDiagnosticsLog.shared.record(
+                kind: "wiki.vault.registry_failed",
+                detail: ["op": "delete"]
+            )
+        }
+    }
 
     // MARK: - Realtime
 

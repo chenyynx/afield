@@ -809,6 +809,71 @@ struct AuthSessionTests {
         #expect(started.state == "abc")
         #expect(started.authorizeURL == "https://provider.example.test/authorize?state=abc")
     }
+
+    @Test func controlHTTPClientRoundTripsWikiVaultRegistry() async throws {
+        defer { StubURLProtocol.reset() }
+        let vaultJSON: [String: Any] = [
+            "id": "wv_1",
+            "connector_id": "dev-1",
+            "root": "/Users/me/wiki",
+            "name": "My Wiki",
+            "sensitive": false,
+            "created_at": "2026-12-18T00:00:00Z",
+            "updated_at": "2026-12-18T00:00:00Z",
+            "last_seen_at": "2026-12-18T00:00:00Z",
+        ]
+        let urlSession = makeStubSession { request in
+            switch (request.method, request.path) {
+            case ("GET", "/api/control/wiki/vaults"):
+                #expect(request.header("Authorization") == "Bearer tok")
+                return .init(json: ["vaults": [vaultJSON]])
+            case ("POST", "/api/control/wiki/vaults"):
+                #expect(request.header("Authorization") == "Bearer tok")
+                let body = request.json()
+                #expect(body["connector_id"] as? String == "dev-1")
+                #expect(body["root"] as? String == "/Users/me/wiki")
+                #expect(body["name"] as? String == "My Wiki")
+                #expect(body["sensitive"] as? Bool == true)
+                return .init(json: ["vault": vaultJSON])
+            case ("PATCH", "/api/control/wiki/vaults/wv_1"):
+                #expect(request.json()["sensitive"] as? Bool == true)
+                return .init(json: ["vault": vaultJSON])
+            case ("DELETE", "/api/control/wiki/vaults/wv_1"):
+                return .init(json: ["ok": true])
+            default:
+                Issue.record("unexpected request \(request.method) \(request.path)")
+                return .init(status: 404, json: ["detail": "not found"])
+            }
+        }
+        let client = try ControlHTTPClient(serverURLString: controlBase, session: urlSession)
+        let vaults = try await client.listWikiVaults(accessToken: "tok")
+        #expect(vaults.count == 1)
+        #expect(vaults[0].id == "wv_1")
+        #expect(vaults[0].connectorID == "dev-1")
+        #expect(vaults[0].root == "/Users/me/wiki")
+        let upserted = try await client.upsertWikiVault(
+            accessToken: "tok",
+            connectorID: "dev-1",
+            root: "/Users/me/wiki",
+            name: "My Wiki",
+            sensitive: true
+        )
+        #expect(upserted.name == "My Wiki")
+        #expect(upserted.sensitive == false)
+        let patched = try await client.setWikiVaultSensitive(
+            accessToken: "tok",
+            vaultID: "wv_1",
+            sensitive: true
+        )
+        #expect(patched.id == "wv_1")
+        try await client.deleteWikiVault(accessToken: "tok", vaultID: "wv_1")
+        #expect(StubURLProtocol.recorded().map(\.path) == [
+            "/api/control/wiki/vaults",
+            "/api/control/wiki/vaults",
+            "/api/control/wiki/vaults/wv_1",
+            "/api/control/wiki/vaults/wv_1",
+        ])
+    }
 }
 
 private final class CounterBox: @unchecked Sendable {
