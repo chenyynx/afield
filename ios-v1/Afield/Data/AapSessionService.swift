@@ -957,6 +957,38 @@ actor AapSessionService {
         )
         return AsyncThrowingStream<V2SessionEvent, Error> { continuation in
             let task = Task {
+                // A running subagent slot's rows live on the slot's own
+                // watch stream (the main snapshot never carries child rows).
+                // Each active timeline slot gets one watcher for the life of
+                // this session stream; its rows enter the window as ordinary
+                // stamped child rows (`content.parentItemId`), which the
+                // SubAgent panel merges into the shown card.
+                var slotWatchers: [String: Task<Void, Never>] = [:]
+                func stopSlotWatchers() {
+                    for (_, watcher) in slotWatchers { watcher.cancel() }
+                    slotWatchers.removeAll()
+                }
+                func reconcileSlotWatchers() async {
+                    let slots = await self.timelineSlots(sessionID: sessionID)
+                    for slot in slots where Self.slotWatchableStatuses.contains(slot.status) {
+                        if slotWatchers[slot.id] != nil { continue }
+                        let card = await self.cardRowID(sessionID: sessionID, slot: slot)
+                        slotWatchers[slot.id] = Task {
+                            await self.runSlotWatch(
+                                sessionID: sessionID,
+                                slotID: slot.id,
+                                cardRowID: card,
+                                transport: transport,
+                                continuation: continuation
+                            )
+                        }
+                    }
+                    let present = Set(slots.map(\.id))
+                    for (slotID, watcher) in slotWatchers where !present.contains(slotID) {
+                        watcher.cancel()
+                        slotWatchers[slotID] = nil
+                    }
+                }
                 do {
                     // Upstream v3 marks the view loaded when the watch
                     // stream's first frame (the snapshot) arrives
@@ -987,16 +1019,116 @@ actor AapSessionService {
                                 payload: synthetic.payload
                             ))
                         }
+                        if event.type == "snapshot" || event.type == "slot_summary_upsert" || event.type == "session_deleted" {
+                            await reconcileSlotWatchers()
+                        }
                     }
+                    stopSlotWatchers()
                     continuation.finish()
                 } catch is CancellationError {
+                    stopSlotWatchers()
                     continuation.finish()
                 } catch {
+                    stopSlotWatchers()
                     if Task.isCancelled { continuation.finish() }
                     else { continuation.finish(throwing: error) }
                 }
             }
             continuation.onTermination = { @Sendable _ in task.cancel() }
+        }
+    }
+
+    /// Slot statuses whose slot timeline can still change (watch_slot is held
+    /// only for these; a terminal slot's watcher ends on its own summary).
+    private static let slotWatchableStatuses: Set<String> = ["running", "waiting_interaction"]
+    private static let slotTerminalStatuses: Set<String> = ["completed", "failed", "cancelled", "ready"]
+
+    private func timelineSlots(sessionID: String) -> [AapSlotSummary] {
+        (bridges[sessionID]?.adapter.state?.slots ?? []).filter { $0.kind == "timeline" }
+    }
+
+    private func cardRowID(sessionID: String, slot: AapSlotSummary) -> String {
+        let turns = bridges[sessionID]?.adapter.state?.turns ?? []
+        return AapSnapshotMapper.cardRowID(for: slot, turns: turns)
+    }
+
+    /// One active subagent slot's live timeline: maps its snapshot, turn and
+    /// item upserts to stamped child rows (`content.parentItemId` = the card
+    /// row) and yields them as item updates into the session stream. Ends when
+    /// the slot turns terminal or its stream closes; the outer session stream
+    /// cancels it when the watch ends.
+    private func runSlotWatch(
+        sessionID: String,
+        slotID: String,
+        cardRowID: String,
+        transport: AapSessionTransport,
+        continuation: AsyncThrowingStream<V2SessionEvent, Error>.Continuation
+    ) async {
+        var turnSeqByID: [String: Int] = [:]
+        var sentByID: [String: V2TimelineItem] = [:]
+        do {
+            let stream = try await transport.watchSlot(
+                sessionID: sessionID,
+                slotID: slotID,
+                maxTurns: Self.slotWatchMaxTurns
+            )
+            for try await event in stream {
+                if Task.isCancelled { break }
+                var mapped: [V2TimelineItem] = []
+                switch event.type {
+                case "slot_snapshot":
+                    if let snapshot = event.snapshot, snapshot.kind == "timeline" {
+                        let turns = snapshot.turns ?? []
+                        for turn in turns { turnSeqByID[turn.id] = turn.seq }
+                        mapped = mapper.mapTimelineItems(
+                            sessionID: sessionID,
+                            turns: turns,
+                            sessionUpdatedAt: snapshot.slot.updatedAt,
+                            parentItemID: cardRowID
+                        )
+                    }
+                case "turn_upsert":
+                    if let turn = event.turn {
+                        turnSeqByID[turn.id] = turn.seq
+                        mapped = mapper.mapTimelineItems(
+                            sessionID: sessionID,
+                            turns: [turn],
+                            sessionUpdatedAt: turn.startedAt,
+                            parentItemID: cardRowID
+                        )
+                    }
+                case "item_upsert":
+                    if let item = event.item, let turnID = event.turnID,
+                       let mappedItem = mapper.mapSlotItem(
+                           item,
+                           turnID: turnID,
+                           turnSeq: turnSeqByID[turnID] ?? 0,
+                           sessionID: sessionID,
+                           parentItemID: cardRowID
+                       ) {
+                        mapped = [mappedItem]
+                    }
+                default:
+                    break
+                }
+                for item in mapped {
+                    guard sentByID[item.id] != item else { continue }
+                    sentByID[item.id] = item
+                    continuation.yield(await self.makeSessionEvent(
+                        sessionID: sessionID,
+                        type: "timeline.item_updated",
+                        payload: .object(["item": item.raw])
+                    ))
+                }
+                if event.type == "slot_summary_upsert",
+                   let slot = event.slot,
+                   Self.slotTerminalStatuses.contains(slot.status) {
+                    break
+                }
+            }
+        } catch {
+            // A slot stream failing ends this watcher; the next main watch
+            // event reconciles and starts it again while the slot is active.
         }
     }
 

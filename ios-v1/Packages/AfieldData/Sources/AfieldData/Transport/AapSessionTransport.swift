@@ -42,6 +42,16 @@ public protocol AapSessionBackend: Sendable {
         includeCommands: Bool?,
         slotKinds: [String]?
     ) async throws -> AsyncThrowingStream<AapWatchEvent, any Error>
+
+    /// Streams one slot's own watch events (its snapshot, then turn/item
+    /// upserts and summary updates) until the server closes or the consumer
+    /// cancels. Subagent child rows only exist on the slot's timeline, so this
+    /// is how a running subagent's activity updates live.
+    func watchSlot(
+        sessionID: String,
+        slotID: String,
+        maxTurns: Int?
+    ) async throws -> AsyncThrowingStream<AapSlotWatchEvent, any Error>
 }
 
 /// Backends that can hand back the raw snapshot frame alongside the decoded
@@ -178,6 +188,41 @@ public struct AapsClientSessionBackend: AapRawSnapshotBackend {
             }
         }
     }
+
+    public func watchSlot(
+        sessionID: String,
+        slotID: String,
+        maxTurns: Int?
+    ) async throws -> AsyncThrowingStream<AapSlotWatchEvent, any Error> {
+        let stream = try await client.watchSlotRaw(
+            sessionID: sessionID,
+            slotID: slotID,
+            maxTurns: maxTurns
+        )
+        return AsyncThrowingStream<AapSlotWatchEvent, any Error> { continuation in
+            let task = Task {
+                do {
+                    for try await frame in stream {
+                        try Task.checkCancellation()
+                        continuation.yield(try frame.decode(as: AapSlotWatchEvent.self))
+                    }
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    if Task.isCancelled {
+                        continuation.finish()
+                    } else {
+                        continuation.finish(throwing: error)
+                    }
+                }
+            }
+            continuation.onTermination = { @Sendable _ in
+                task.cancel()
+                Task { await stream.cancel() }
+            }
+        }
+    }
 }
 
 /// Typed read facade over `AapSessionBackend`, with optional parameters matching
@@ -290,6 +335,20 @@ public struct AapSessionTransport: Sendable {
             maxTurns: maxTurns,
             includeCommands: includeCommands,
             slotKinds: slotKinds
+        )
+    }
+
+    /// Streams one slot's own watch events. Default `maxTurns` matches
+    /// upstream v3's `SLOT_WATCH_MAX_TURNS = 10`.
+    public func watchSlot(
+        sessionID: String,
+        slotID: String,
+        maxTurns: Int? = 10
+    ) async throws -> AsyncThrowingStream<AapSlotWatchEvent, any Error> {
+        try await backend.watchSlot(
+            sessionID: sessionID,
+            slotID: slotID,
+            maxTurns: maxTurns
         )
     }
 }

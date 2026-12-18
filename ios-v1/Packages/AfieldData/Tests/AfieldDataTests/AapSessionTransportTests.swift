@@ -145,6 +145,16 @@ private actor FakeAapSessionBackend: AapSessionBackend {
         ))
         return try watchResult.get()
     }
+
+    func watchSlot(
+        sessionID: String,
+        slotID: String,
+        maxTurns: Int?
+    ) async throws -> AsyncThrowingStream<AapSlotWatchEvent, any Error> {
+        AsyncThrowingStream<AapSlotWatchEvent, any Error> { continuation in
+            continuation.finish()
+        }
+    }
 }
 
 private final class AapWatchStreamBox: @unchecked Sendable {

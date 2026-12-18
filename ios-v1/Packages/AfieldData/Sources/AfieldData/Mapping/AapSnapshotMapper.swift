@@ -34,6 +34,11 @@ public struct AapMappedInteraction: Sendable, Hashable {
 public struct AapSnapshotMapper: Sendable {
     /// Room for item sequence numbers inside one turn when forming `orderSeq`.
     public static let orderStride = 1_000_000
+    /// Half-stride added to a subagent slot row's `orderSeq`: slot turns have
+    /// their own 1-based seq space that would otherwise tie main-timeline rows
+    /// of the same turn. `(turn.seq, item.seq)` still reads back correctly
+    /// (`orderSeq / orderStride` is the turn), so paging and slot pages work.
+    public static let slotChildOrderOffset = 500_000
 
     public init() {}
 
@@ -409,6 +414,36 @@ public struct AapSnapshotMapper: Sendable {
             items[index] = markingTurnInterrupted(items[index])
         }
         return items
+    }
+
+    /// One slot-timeline item from a live `item_upsert`, mapped as a child row
+    /// of `parentItemID`. `turnSeq` is the slot turn's own seq (it pins the
+    /// row's order block; the slot band keeps it apart from main-timeline rows).
+    public func mapSlotItem(
+        _ item: AapTimelineItem,
+        turnID: String,
+        turnSeq: Int,
+        sessionID: String,
+        parentItemID: String
+    ) -> V2TimelineItem? {
+        let turn = AapTurn(
+            id: turnID,
+            stableID: nil,
+            seq: turnSeq,
+            status: "running",
+            startedAt: "",
+            endedAt: nil,
+            error: nil,
+            checkpoint: nil,
+            items: [item],
+            ext: nil
+        )
+        return mapTimelineItems(
+            sessionID: sessionID,
+            turns: [turn],
+            sessionUpdatedAt: Date().ISO8601Format(),
+            parentItemID: parentItemID
+        ).first
     }
 
     /// Rebuilds an item with `content.turnInterrupted = true` (and its content
@@ -962,6 +997,12 @@ public struct AapSnapshotMapper: Sendable {
             content = .object(stamped)
         }
         let itemID = item.stableID.flatMap { $0.isEmpty ? nil : $0 } ?? item.id
+        // A slot timeline's rows sit in the upper half of their slot turn's
+        // order block so they never tie a main-timeline row of the same turn.
+        let effectiveOrderSeq: Int = {
+            guard let parentItemID, !parentItemID.isEmpty else { return orderSeq }
+            return orderSeq + AapSnapshotMapper.slotChildOrderOffset
+        }()
         var source: [String: JSONValue] = [
             "turnId": .string(turn.id),
             "turnSeq": .number(Double(turn.seq)),
@@ -1008,10 +1049,10 @@ public struct AapSnapshotMapper: Sendable {
             "status": .string(mapped.status),
             "content": content,
             "source": .object(source),
-            "orderSeq": .number(Double(orderSeq)),
+            "orderSeq": .number(Double(effectiveOrderSeq)),
             "revision": .number(1),
             "contentHash": .string(StableContentHash.hash(content)),
-            "updatedSeq": .number(Double(orderSeq)),
+            "updatedSeq": .number(Double(effectiveOrderSeq)),
             "createdAt": .string(createdAt),
             "updatedAt": .string(updatedAt),
         ]
@@ -1089,6 +1130,28 @@ public struct AapSnapshotMapper: Sendable {
             return slot.id
         }
         return cardID
+    }
+
+    /// The card row id a subagent slot renders as — the inverse of
+    /// `slotID(forCardRowID:slots:turns:)`.
+    ///
+    /// The dispatch tool call the slot names (`claude/dispatch_item_id`, else
+    /// the wire `parent_item_id`) is the card's row id; a fallback card without
+    /// a dispatch call uses the slot id itself. Slot-timeline rows are stamped
+    /// with this id in `content.parentItemId` so the SubAgent panel's lineage
+    /// filter finds them.
+    public static func cardRowID(for slot: AapSlotSummary, turns: [AapTurn]) -> String {
+        guard let dispatch = AapExtKeys.dispatchItemID(in: slot.ext) ?? slot.parentItemID else {
+            return slot.id
+        }
+        for turn in turns {
+            if let item = turn.items.first(where: {
+                $0.id == dispatch || (($0.stableID ?? "").isEmpty == false && $0.stableID == dispatch)
+            }) {
+                return mappedItemID(item)
+            }
+        }
+        return dispatch
     }
 
     private func mapPayload(

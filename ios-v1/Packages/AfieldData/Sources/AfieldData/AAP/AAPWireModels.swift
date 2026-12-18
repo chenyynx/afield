@@ -444,6 +444,29 @@ public struct AapWatchEvent: Codable, Sendable, Hashable {
     }
 }
 
+/// One event of a slot's own watch stream (`aap.v1.Sessions/watch_slot`).
+///
+/// Shares the timeline event shapes (`turn_upsert`, `item_upsert`,
+/// `slot_summary_upsert`, `slot_deleted`) and adds `slot_snapshot`, whose
+/// `snapshot` is an `AapSlotSnapshot` (not a session `AapSnapshot`) — which is
+/// why this decodes separately from `AapWatchEvent`.
+public struct AapSlotWatchEvent: Codable, Sendable, Hashable {
+    public var type: String
+    public var snapshot: AapSlotSnapshot?
+    public var slot: AapSlotSummary?
+    public var turn: AapTurn?
+    public var turnID: String?
+    public var item: AapTimelineItem?
+    public var epoch: String?
+    public var slotID: String?
+
+    enum CodingKeys: String, CodingKey {
+        case type, snapshot, slot, turn, item, epoch
+        case turnID = "turn_id"
+        case slotID = "slot_id"
+    }
+}
+
 public struct AapAgentsResponse: Codable, Sendable, Hashable {
     public var agents: [AAPAgentDescriptor]
 }
