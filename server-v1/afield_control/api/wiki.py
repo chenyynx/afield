@@ -143,6 +143,8 @@ async def create_wiki_pat(
     raw_token = generate_opaque_token("aamcp_pat_", 32)
     expires_at = int(time.time()) + payload.expires_in_days * 86_400
     access_hash = hash_secret_digest(raw_token)
+    # mcp_grants.client_id references mcp_oauth_clients; PATs are not DCR clients.
+    await repo.ensure_mcp_oauth_client(client_id=client_id, client_name=f"PAT · {name}")
     grant = await repo.create_mcp_grant(
         user_id=user.id,
         client_id=client_id,
