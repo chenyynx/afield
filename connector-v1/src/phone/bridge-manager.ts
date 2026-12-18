@@ -176,6 +176,23 @@ export class PhoneBridgeManager implements PhoneAttachHandler {
     return this.session !== null && this.session.hello && !this.session.closed;
   }
 
+  /** The attached phone's hello identity, when a phone is attached. */
+  get activePhone(): {
+    deviceId: string;
+    name: string;
+    appVersion: string;
+    bridgeVersion: string;
+  } | null {
+    const session = this.session;
+    if (!session || !session.hello || session.closed) return null;
+    return {
+      deviceId: session.deviceId,
+      name: session.name,
+      appVersion: session.appVersion,
+      bridgeVersion: session.bridgeVersion,
+    };
+  }
+
   async start(): Promise<boolean> {
     if (this.stopped) return false;
     if (!this.enabled) return false;

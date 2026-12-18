@@ -99,6 +99,7 @@ import {
   type ProbeTool,
 } from "./agent-catalog.js";
 import { AgentProcess, createDefaultAgentHandlerFactory, type AgentHandlerFactory, type AgentProcessStatus } from "./agent-process.js";
+import type { PhoneToolInjection } from "../../phone/phone-tools.js";
 import type { CcSwitchStore } from "./cc-switch.js";
 
 // ── Small utilities ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -298,6 +299,8 @@ export interface MultiAgentAapHubOptions {
   watchMaxBufferedFrames?: number;
   /** Max approximate buffered bytes per slow hub watch subscriber before degrading to a fresh snapshot. */
   watchMaxBufferedBytes?: number;
+  /** Phone Bridge MCP tools for a Claude session (absent = not injected). */
+  phoneTools?: (agentId: string, sessionId: string) => PhoneToolInjection | undefined;
 }
 
 interface AgentRuntime {
@@ -417,6 +420,7 @@ export class MultiAgentAapHub implements AapHandler {
         this.overlayOf(this.composite(agentId, childId)).resolvedInteractions.has(id),
       shouldAutoTitle: (agentId, childId) =>
         this.effectiveAutoTitle(agentId) === true && this.stateDb.canAutoTitleSession(this.composite(agentId, childId)),
+      ...(options.phoneTools ? { phoneTools: options.phoneTools } : {}),
     });
     this.probeBinary = options.probeBinary;
     this.probeTool = options.probeTool;
