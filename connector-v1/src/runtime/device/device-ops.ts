@@ -114,7 +114,24 @@ export function toDeviceMeshCallError(err: unknown): MeshCallError {
 export const MAX_FS_READ_BYTES = 5 * 1024 * 1024; // 5 MiB per fs_read chunk
 export const MAX_FS_WRITE_BYTES = 8 * 1024 * 1024; // 8 MiB
 export const MAX_FS_UPLOAD_CHUNK_BYTES = 512 * 1024; // 512 KiB per fs_upload chunk
+export const MAX_FS_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MiB total per upload
+/** Hidden name an upload lives under until it is renamed to the final path. */
+export const UPLOAD_SIDECAR_PREFIX = ".afield-upload-";
+/** Notes bigger than this are not parsed for wikilinks during a walk. */
+export const MAX_WIKI_LINK_BYTES = 8 * 1024 * 1024;
 export const DEFAULT_FS_WALK_MAX_FILES = 20_000;
+export const MAX_FS_WALK_FILES = 20_000;
+const SKIPPED_WALK_DIRS: ReadonlySet<string> = new Set(["node_modules"]);
+/**
+ * Swift's `CharacterSet.whitespaces` (U+0009, U+0020, U+00A0, U+1680,
+ * U+2000–U+200A, U+202F, U+205F, U+3000). JavaScript's `trim()` also strips
+ * form feed/vertical tab, which flips the fence detection of the iOS parser.
+ */
+const WIKI_WHITESPACE = new Set(
+  Array.from(
+    "\t                　",
+  ),
+);
 export const TRASH_MANIFEST_NAME = ".afield-trash.json";
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MiB direct RPC attachment cap
 export const DEFAULT_MAX_DRIVE_FILE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB fallback for downloads
@@ -690,7 +707,6 @@ async function atomicWriteUserFile(
   mode?: number,
 ): Promise<void> {
   const dir = path.dirname(filePath);
-  await fs.mkdir(dir, { recursive: true });
   const tmpPath = path.join(dir, `.afield-tmp-${randomBytes(8).toString("hex")}`);
   let handle: fs.FileHandle | undefined;
   try {
@@ -753,12 +769,28 @@ export async function fsWrite(
     );
   }
 
+  const parent = path.dirname(requested);
+  try {
+    const parentStat = await fs.stat(parent);
+    if (!parentStat.isDirectory()) {
+      throw new DeviceOpsError("not_a_directory", `not a directory: ${parent}`);
+    }
+  } catch (err) {
+    if (err instanceof DeviceOpsError) throw err;
+    throw mapFsError(err, parent);
+  }
+
   let target = requested;
   let existingMode: number | undefined;
   let targetExists = false;
   try {
-    target = await fs.realpath(requested);
-    const stat = await fs.stat(target);
+    const stat = await fs.lstat(requested);
+    if (stat.isSymbolicLink()) {
+      throw new DeviceOpsError(
+        "not_a_regular_file",
+        `refusing to write through a symlink: ${requested}`,
+      );
+    }
     if (stat.isDirectory()) {
       throw new DeviceOpsError("is_a_directory", `is a directory: ${requested}`);
     }
@@ -772,7 +804,6 @@ export async function fsWrite(
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
       throw mapFsError(err, requested);
     }
-    target = requested;
   }
 
   if (options.ifMatch !== undefined) {
@@ -928,6 +959,18 @@ export async function fsMove(fromPath: string, toPath: string): Promise<FsMoveRe
   if (source === destination) {
     return { path: destination, previous_path: source };
   }
+  if (path.dirname(source) === source) {
+    throw new DeviceOpsError("invalid_argument", `the filesystem root cannot be moved: ${source}`);
+  }
+  if (path.basename(source) === ".trash") {
+    throw new DeviceOpsError("invalid_argument", "the .trash directory cannot be moved");
+  }
+  if (destination.split(/[\\/]+/).includes(".trash")) {
+    throw new DeviceOpsError(
+      "invalid_argument",
+      `destination cannot be inside .trash: ${destination}`,
+    );
+  }
   let sourceStat: Stats;
   try {
     sourceStat = await fs.lstat(source);
@@ -983,6 +1026,9 @@ export async function fsTrash(rootPath: string, targetPath: string): Promise<FsT
       "invalid_argument",
       `cannot trash a path inside .trash: ${normalizedRelative}`,
     );
+  }
+  if (normalizedRelative === TRASH_MANIFEST_NAME) {
+    throw new DeviceOpsError("invalid_argument", "the trash manifest name is reserved");
   }
   try {
     const rootStat = await fs.stat(root);
@@ -1041,18 +1087,34 @@ export async function fsTrash(rootPath: string, targetPath: string): Promise<FsT
   };
 }
 
-export async function fsDelete(targetPath: string): Promise<FsDeleteResult> {
-  const target = resolveUserPath(targetPath);
-  const parts = target.split(/[\\/]+/).filter((part) => part.length > 0);
-  let lastTrashIndex = -1;
+function lastTrashSegmentIndex(value: string): number {
+  const parts = value.split(/[\\/]+/).filter((part) => part.length > 0);
   for (let index = parts.length - 1; index >= 0; index -= 1) {
-    if (parts[index] === ".trash") {
-      lastTrashIndex = index;
-      break;
-    }
+    if (parts[index] === ".trash") return index;
   }
-  if (lastTrashIndex < 0 || lastTrashIndex === parts.length - 1) {
-    throw new DeviceOpsError("invalid_argument", "delete is only allowed for paths inside .trash");
+  return -1;
+}
+
+function isInsideTrash(value: string): boolean {
+  const parts = value.split(/[\\/]+/).filter((part) => part.length > 0);
+  const index = lastTrashSegmentIndex(value);
+  return index >= 0 && index < parts.length - 1;
+}
+
+export async function fsDelete(targetPath: string): Promise<FsDeleteResult> {
+  const requested = resolveUserPath(targetPath);
+  if (!isInsideTrash(requested)) {
+    throw new DeviceOpsError("invalid_argument", "only paths inside .trash can be deleted");
+  }
+  let target: string;
+  try {
+    target = await fs.realpath(requested);
+  } catch (err) {
+    throw mapFsError(err, requested);
+  }
+  // A symlink inside .trash may point outside; resolve first and re-check.
+  if (!isInsideTrash(target)) {
+    throw new DeviceOpsError("invalid_argument", "only paths inside .trash can be deleted");
   }
   try {
     await fs.rm(target, { recursive: true, force: false });
@@ -1077,11 +1139,36 @@ export async function fsUpload(
     throw new DeviceOpsError("invalid_argument", "data_base64 must be a string");
   }
   const data = decodeBase64Bounded(dataBase64, MAX_FS_UPLOAD_CHUNK_BYTES, "file_too_large");
+  if (offsetBytes > 0 && !path.basename(target).startsWith(UPLOAD_SIDECAR_PREFIX)) {
+    throw new DeviceOpsError(
+      "invalid_argument",
+      "offset > 0 is only allowed for upload sidecars",
+    );
+  }
+  if (offsetBytes + data.byteLength > MAX_FS_UPLOAD_BYTES) {
+    if (offsetBytes > 0) {
+      await fs.unlink(target).catch(() => undefined);
+    }
+    throw new DeviceOpsError("file_too_large", "upload exceeds the 100 MiB cap");
+  }
+  const parent = path.dirname(target);
+  try {
+    const parentStat = await fs.stat(parent);
+    if (!parentStat.isDirectory()) {
+      throw new DeviceOpsError("not_a_directory", `not a directory: ${parent}`);
+    }
+  } catch (err) {
+    if (err instanceof DeviceOpsError) throw err;
+    throw mapFsError(err, parent);
+  }
   let existing: Stats | undefined;
   try {
-    existing = await fs.stat(target);
+    existing = await fs.lstat(target);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw mapFsError(err, target);
+  }
+  if (existing?.isSymbolicLink()) {
+    throw new DeviceOpsError("not_a_regular_file", `refusing to upload through a symlink: ${target}`);
   }
   if (existing?.isDirectory()) {
     throw new DeviceOpsError("is_a_directory", `is a directory: ${target}`);
@@ -1102,7 +1189,10 @@ export async function fsUpload(
     }
   } else {
     if (!existing) {
-      throw new DeviceOpsError("not_found", `no such file or directory: ${target}`);
+      throw new DeviceOpsError(
+        "invalid_argument",
+        `offset ${offsetBytes} does not match an existing upload`,
+      );
     }
     if (!existing.isFile()) {
       throw new DeviceOpsError("not_a_regular_file", `not a regular file: ${target}`);
@@ -1133,25 +1223,75 @@ export async function fsUpload(
   return { path: target, size_bytes: stat.size, done: eof };
 }
 
+function trimWikiWhitespace(value: string): string {
+  const chars = Array.from(value);
+  let start = 0;
+  let end = chars.length;
+  while (start < end && WIKI_WHITESPACE.has(chars[start]!)) start += 1;
+  while (end > start && WIKI_WHITESPACE.has(chars[end - 1]!)) end -= 1;
+  return chars.slice(start, end).join("");
+}
+
+function attachesToPrevious(char: string): boolean {
+  const codepoint = char.codePointAt(0)!;
+  if (/\p{M}/u.test(char)) return true;
+  if (
+    (codepoint >= 0xfe00 && codepoint <= 0xfe0f) ||
+    (codepoint >= 0xe0100 && codepoint <= 0xe01ef)
+  ) {
+    return true;
+  }
+  return (
+    codepoint === 0x200d ||
+    (codepoint >= 0x1f3fb && codepoint <= 0x1f3ff) ||
+    (codepoint >= 0xe0020 && codepoint <= 0xe007f)
+  );
+}
+
+/** Swift compares graphemes: a delimiter fused with a mark is not standalone. */
+function isStandalone(chars: readonly string[], index: number): boolean {
+  return index + 1 >= chars.length || !attachesToPrevious(chars[index + 1]!);
+}
+
+function lowerBound(values: readonly number[], target: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (values[mid]! < target) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
 function normalizeWikiLinkTarget(target: string): string {
-  let value = target.trim();
+  let value = trimWikiWhitespace(target);
   value = value.replace(/\\/g, "/");
   while (value.startsWith("./")) value = value.slice(2);
   if (value.toLowerCase().endsWith(".md")) value = value.slice(0, -3);
   return value.toLowerCase();
 }
 
+function parseWikiLink(inner: string): string | null {
+  const pipe = inner.indexOf("|");
+  const head = pipe >= 0 ? inner.slice(0, pipe) : inner;
+  const hash = head.indexOf("#");
+  const target = trimWikiWhitespace(hash >= 0 ? head.slice(0, hash) : head);
+  return target || null;
+}
+
 /**
  * Raw `[[wikilink]]` targets from markdown text, ignoring fenced code blocks
- * and inline code spans, deduped by normalized target (mirrors the iOS
- * `WikiLinkParser.targets` contract used by the wiki graph).
+ * and inline code spans, deduped by normalized target. Mirrors the iOS
+ * `WikiLinkParser.targets` contract: delimiters are judged per grapheme
+ * cluster and whitespace is Swift's `CharacterSet.whitespaces`.
  */
 export function extractWikiLinkTargets(text: string): string[] {
   const targets: string[] = [];
   const seen = new Set<string>();
   let fence: string | undefined;
   for (const line of text.split("\n")) {
-    const trimmed = line.trim();
+    const trimmed = trimWikiWhitespace(line);
     if (fence !== undefined) {
       if (trimmed.startsWith(fence)) fence = undefined;
       continue;
@@ -1160,21 +1300,40 @@ export function extractWikiLinkTargets(text: string): string[] {
       fence = trimmed.slice(0, 3);
       continue;
     }
+    const chars = Array.from(line);
+    const closings: number[] = [];
+    for (let i = 0; i < chars.length - 1; i += 1) {
+      if (chars[i] === "]" && chars[i + 1] === "]" && isStandalone(chars, i + 1)) {
+        closings.push(i);
+      }
+    }
     let index = 0;
-    while (index < line.length) {
-      if (line[index] === "`") {
+    while (index < chars.length) {
+      if (chars[index] === "`" && isStandalone(chars, index)) {
         let run = 1;
-        while (line[index + run] === "`") run += 1;
+        while (
+          index + run < chars.length &&
+          chars[index + run] === "`" &&
+          isStandalone(chars, index + run)
+        ) {
+          run += 1;
+        }
         let cursor = index + run;
-        while (cursor < line.length) {
-          if (line[cursor] === "`") {
-            let closing = 1;
-            while (line[cursor + closing] === "`") closing += 1;
-            if (closing === run) {
-              cursor += closing;
+        while (cursor < chars.length) {
+          if (chars[cursor] === "`" && isStandalone(chars, cursor)) {
+            let closingRun = 1;
+            while (
+              cursor + closingRun < chars.length &&
+              chars[cursor + closingRun] === "`" &&
+              isStandalone(chars, cursor + closingRun)
+            ) {
+              closingRun += 1;
+            }
+            if (closingRun === run) {
+              cursor += closingRun;
               break;
             }
-            cursor += closing;
+            cursor += closingRun;
           } else {
             cursor += 1;
           }
@@ -1182,15 +1341,17 @@ export function extractWikiLinkTargets(text: string): string[] {
         index = Math.max(cursor, index + run);
         continue;
       }
-      if (line[index] === "[" && line[index + 1] === "[") {
-        const close = line.indexOf("]]", index + 2);
-        if (close >= 0) {
-          const inner = line.slice(index + 2, close);
-          const pipe = inner.indexOf("|");
-          const head = pipe >= 0 ? inner.slice(0, pipe) : inner;
-          const hash = head.indexOf("#");
-          const target = (hash >= 0 ? head.slice(0, hash) : head).trim();
-          if (target) {
+      if (
+        chars[index] === "[" &&
+        index + 1 < chars.length &&
+        chars[index + 1] === "[" &&
+        isStandalone(chars, index + 1)
+      ) {
+        const slot = lowerBound(closings, index + 2);
+        const close = slot < closings.length ? closings[slot] : undefined;
+        if (close !== undefined) {
+          const target = parseWikiLink(chars.slice(index + 2, close).join(""));
+          if (target !== null) {
             const normalized = normalizeWikiLinkTarget(target);
             if (normalized && !seen.has(normalized)) {
               seen.add(normalized);
@@ -1218,52 +1379,63 @@ export async function fsWalk(rootPath: string, opts: FsWalkOptions = {}): Promis
   if (!rootStat.isDirectory()) {
     throw new DeviceOpsError("not_a_directory", `not a directory: ${start}`);
   }
-  const maxFiles = requirePositiveInt(opts.maxFiles ?? DEFAULT_FS_WALK_MAX_FILES, "maxFiles");
+  const maxFiles = Math.min(
+    requirePositiveInt(opts.maxFiles ?? DEFAULT_FS_WALK_MAX_FILES, "maxFiles"),
+    MAX_FS_WALK_FILES,
+  );
   const skipHidden = opts.skipHidden ?? true;
   const includeLinks = opts.includeLinks ?? false;
   const includeDirs = opts.includeDirs ?? false;
   const extensions = opts.extensions
     ? new Set(
         opts.extensions
-          .map((extension) => extension.trim().toLowerCase().replace(/^\./, ""))
+          .map((extension) => extension.trim().toLowerCase().replace(/^\.+/, ""))
           .filter((extension) => extension.length > 0),
       )
     : null;
   const files: FsWalkFile[] = [];
+  const linkCandidates: FsWalkFile[] = [];
   const dirs: FsWalkDir[] = [];
   let truncated = false;
-  const queue: string[] = [start];
-  while (queue.length > 0 && !truncated) {
-    const dir = queue.shift()!;
+
+  const extensionOf = (name: string): string => {
+    const index = name.lastIndexOf(".");
+    return (index >= 0 ? name.slice(index + 1) : name).toLowerCase();
+  };
+
+  const walkDir = async (dir: string): Promise<void> => {
+    if (truncated) return;
     let dirents: Dirent[];
     try {
       dirents = await fs.readdir(dir, { withFileTypes: true });
     } catch {
-      continue;
+      return;
     }
     dirents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    if (includeDirs && dir !== start) {
+      dirs.push({
+        path: dir,
+        relative_path: path.relative(start, dir).split(path.sep).join("/"),
+      });
+    }
+    const childDirs: string[] = [];
     for (const dirent of dirents) {
       if (skipHidden && dirent.name.startsWith(".")) continue;
+      if (dirent.isSymbolicLink()) continue;
       const full = path.join(dir, dirent.name);
       if (dirent.isDirectory()) {
-        if (includeDirs) {
-          dirs.push({ path: full, relative_path: path.relative(start, full).split(path.sep).join("/") });
-        }
-        queue.push(full);
+        if (SKIPPED_WALK_DIRS.has(dirent.name)) continue;
+        childDirs.push(full);
         continue;
       }
-      let stat: Stats | undefined;
+      if (extensions && !extensions.has(extensionOf(dirent.name))) continue;
+      let stat: Stats;
       try {
         stat = await fs.stat(full);
       } catch {
-        stat = undefined;
+        continue;
       }
-      if (!stat?.isFile()) continue;
-      if (extensions && !extensions.has(path.extname(dirent.name).slice(1).toLowerCase())) continue;
-      if (files.length >= maxFiles) {
-        truncated = true;
-        break;
-      }
+      if (!stat.isFile()) continue;
       const file: FsWalkFile = {
         path: full,
         relative_path: path.relative(start, full).split(path.sep).join("/"),
@@ -1271,16 +1443,43 @@ export async function fsWalk(rootPath: string, opts: FsWalkOptions = {}): Promis
         size_bytes: stat.size,
         modified_ms: Math.trunc(stat.mtimeMs),
       };
-      if (includeLinks && path.extname(dirent.name).toLowerCase() === ".md") {
-        try {
-          file.links = extractWikiLinkTargets(await fs.readFile(full, "utf8"));
-        } catch {
-          // Unreadable note: keep the file row without link data.
-        }
+      if (includeLinks && extensionOf(dirent.name) === "md") {
+        linkCandidates.push(file);
       }
       files.push(file);
+      if (files.length >= maxFiles) {
+        truncated = true;
+        return;
+      }
+    }
+    for (const child of childDirs) {
+      if (truncated) return;
+      await walkDir(child);
+    }
+  };
+  await walkDir(start);
+
+  if (includeLinks && linkCandidates.length > 0) {
+    const BATCH = 32;
+    for (let i = 0; i < linkCandidates.length; i += BATCH) {
+      const batch = linkCandidates.slice(i, i + BATCH);
+      const links = await Promise.all(
+        batch.map(async (entry) => {
+          if (entry.size_bytes > MAX_WIKI_LINK_BYTES) return null;
+          try {
+            return extractWikiLinkTargets(await fs.readFile(entry.path, "utf8"));
+          } catch {
+            return null;
+          }
+        }),
+      );
+      batch.forEach((entry, index) => {
+        const resolved = links[index];
+        if (resolved !== null && resolved !== undefined) entry.links = resolved;
+      });
     }
   }
+
   const result: FsWalkResult = { path: start, files, truncated };
   if (includeDirs) result.dirs = dirs;
   return result;

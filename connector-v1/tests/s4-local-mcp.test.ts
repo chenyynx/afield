@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -434,6 +434,7 @@ test("Offline ConnectorHost enables local MCP by default, serves HTTP + stdio to
   assert.ok(JSON.stringify(waitPayload.structuredContent.turns).includes("LOCAL-MCP-OK"));
 
   // 3b. Local MCP file tools (write_file, list_files, search_files, read_file text + binary guard) & offline Drive error.
+  mkdirSync(path.join(workDir, "notes"), { recursive: true });
   const testFilePath = path.join(workDir, "notes", "hello.txt");
   const writeRes = await postJsonRpc(cfg.url!, cfg.token!, {
     jsonrpc: "2.0",
