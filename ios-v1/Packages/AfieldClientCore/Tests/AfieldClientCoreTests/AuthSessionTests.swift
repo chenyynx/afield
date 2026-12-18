@@ -812,17 +812,17 @@ struct AuthSessionTests {
 
     @Test func controlHTTPClientRoundTripsWikiVaultRegistry() async throws {
         defer { StubURLProtocol.reset() }
-        let vaultJSON: [String: Any] = [
-            "id": "wv_1",
-            "connector_id": "dev-1",
-            "root": "/Users/me/wiki",
-            "name": "My Wiki",
-            "sensitive": false,
-            "created_at": "2026-12-18T00:00:00Z",
-            "updated_at": "2026-12-18T00:00:00Z",
-            "last_seen_at": "2026-12-18T00:00:00Z",
-        ]
         let urlSession = makeStubSession { request in
+            let vaultJSON: [String: Any] = [
+                "id": "wv_1",
+                "connector_id": "dev-1",
+                "root": "/Users/me/wiki",
+                "name": "My Wiki",
+                "sensitive": false,
+                "created_at": "2026-12-18T00:00:00Z",
+                "updated_at": "2026-12-18T00:00:00Z",
+                "last_seen_at": "2026-12-18T00:00:00Z",
+            ]
             switch (request.method, request.path) {
             case ("GET", "/api/control/wiki/vaults"):
                 #expect(request.header("Authorization") == "Bearer tok")
