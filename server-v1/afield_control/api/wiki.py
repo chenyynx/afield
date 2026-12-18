@@ -11,11 +11,11 @@ from afield_control.core.auth import generate_opaque_token, hash_secret_digest
 from afield_control.core.errors import NotFoundError, ValidationError
 from afield_control.core.models import (
     ALL_WIKI_SCOPES,
-    OkResponse,
     PERSONA_READ_SCOPE,
-    UserView,
     WIKI_READ_SCOPE,
     WIKI_RESOURCE_KEY,
+    OkResponse,
+    UserView,
 )
 from afield_control.infra.db.repositories import ControlRepository, WikiVaultRow
 
