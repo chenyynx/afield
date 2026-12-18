@@ -46,7 +46,8 @@ final class MeshCallPhoneBridgeDuplex: PhoneBridgeDuplex, @unchecked Sendable {
     }
 
     func frames() -> AsyncThrowingStream<MeshCall.JSONValue, any Error> {
-        AsyncThrowingStream(bufferingPolicy: .bufferingOldest(2048)) { continuation in
+        let call = self.call
+        return AsyncThrowingStream(bufferingPolicy: .bufferingOldest(2048)) { continuation in
             let task = Task {
                 do {
                     for try await frame in call {
