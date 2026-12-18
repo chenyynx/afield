@@ -1,4 +1,5 @@
 import Foundation
+import MeshCall
 import Observation
 
 nonisolated struct WikiSection: Identifiable, Equatable, Sendable {
@@ -872,7 +873,7 @@ final class WikiModel {
     }
 
     private func startRealtimeIfNeeded() {
-        guard realtimeEnabled, realtimeVisible, let client, client.realtime != nil,
+        guard realtimeEnabled, realtimeVisible, let client, client.watch != nil,
               let vault = current
         else {
             stopRealtime()
@@ -887,15 +888,13 @@ final class WikiModel {
         realtimeGeneration += 1
         let generation = realtimeGeneration
         realtimeVaultID = vault.id
-        let clientID = "ios-wiki-\(UUID().uuidString)"
         realtimeTask = Task { [weak self] in
             var attempt = 0
             while !Task.isCancelled {
                 guard let self, self.realtimeVisible, self.current?.id == vault.id
                 else { return }
                 do {
-                    guard let stream = try await client.updates(vault, clientID: clientID)
-                    else {
+                    guard let stream = try await client.updates(vault) else {
                         if self.realtimeGeneration == generation {
                             self.realtimeTask = nil
                             self.realtimeVaultID = nil
@@ -904,28 +903,28 @@ final class WikiModel {
                     }
                     for try await change in stream {
                         guard !Task.isCancelled else { return }
-                        // The first frame is `wiki.subscribed`: a frame on the
-                        // wire is the only proof the connection works (the
-                        // ticket request alone does not attempt the handshake).
+                        // A batch arriving is the only proof the tunnel stream
+                        // is live; reset the reconnect backoff.
                         attempt = 0
                         self.receiveRealtime(change, vaultID: vault.id)
                     }
-                    // A finished stream is a dropped socket; fall through to
+                    // A finished stream is a dropped tunnel; fall through to
                     // the backoff and open a fresh one.
                 } catch is CancellationError {
                     return
                 } catch {
-                    // A server that rejects this scope outright (old Server,
-                    // deleted connector) will reject every retry: record it
-                    // once and stay on the visit/10-minute fallback.
-                    if let http = error as? HTTPError, let status = http.statusCode,
-                       [400, 404, 422].contains(status) {
+                    // A connector that rejects `fs_watch` outright (old
+                    // Connector, revoked device) will reject every retry:
+                    // record it once and stay on the visit/10-minute fallback.
+                    if let mesh = error as? MeshCallError,
+                       ["method_not_found", "permission_denied", "unauthenticated",
+                        "not_found", "unsupported_capability"].contains(mesh.code.rawValue) {
                         ClientDiagnosticsLog.shared.record(
                             kind: "wiki.realtime.rejected",
-                            detail: ["status": String(status)]
+                            detail: ["code": mesh.code.rawValue]
                         )
                         // Allow a later tab visit to retry (e.g. after the
-                        // Server is upgraded); the 10-minute fallback keeps
+                        // Connector is upgraded); the 10-minute fallback keeps
                         // running for this visit.
                         if self.realtimeGeneration == generation {
                             self.realtimeTask = nil
@@ -933,7 +932,7 @@ final class WikiModel {
                         }
                         return
                     }
-                    // Other failures: request a new ticket next time. The list
+                    // Other failures: open a fresh stream next time. The list
                     // keeps its last scan and reports its own errors.
                 }
                 guard !Task.isCancelled else { return }

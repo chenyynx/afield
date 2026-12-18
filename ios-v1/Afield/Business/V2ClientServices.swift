@@ -43,9 +43,8 @@ final class V2ClientServices {
     private var agentModels: [String: DeviceAgentModel] = [:]
     let deviceManagement: V2DeviceManagementService
     let workspaceFiles: V2WorkspaceFilesService
-    /// The same socket stack the chat uses; Wiki opens its own vault-scoped
-    /// connection through it.
-    let wikiRealtime: V2RealtimeAPI
+    /// Owner-tunnel `fs_watch` transport for the open Wiki vault.
+    let wikiWatch: any WikiWatchTransport
     let newSession: NewSessionModel
     let phoneBridge: PhoneBridgeClient
 
@@ -75,6 +74,7 @@ final class V2ClientServices {
             transport: DevicePhoneBridgeTransport(runtime: runtime, directory: deviceDirectory),
             storageScope: V2RestorationStore.scopeKey(clientScope)
         )
+        wikiWatch = DeviceWikiWatchTransport(runtime: runtime)
         // One policy instance feeds both the in-memory LRU and the disk
         // archive, so the two windows cannot drift apart (D5).
         let policy = V2SessionCachePolicy()
@@ -167,7 +167,6 @@ final class V2ClientServices {
             deviceFiles: deviceFiles
         )
         workspaceFiles = workspaceFilesService
-        wikiRealtime = api.realtime
         newSession = NewSessionModel(scope: scope, devices: deviceManagement,
             preparation: sessionPreparation, creation: sessionCreation, projectAPI: api.projects,
             draftStore: localStore, projectV1: dashboardV1, files: workspaceFilesService)

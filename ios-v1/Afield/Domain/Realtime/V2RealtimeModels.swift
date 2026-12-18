@@ -4,8 +4,6 @@ import AfieldData
 nonisolated enum V2RealtimeScope: Hashable {
     case dashboard
     case session(V2SessionID)
-    /// Change hints for one Wiki vault folder on one connector.
-    case wiki(connectorId: String, root: String)
 }
 
 nonisolated struct V2WebSocketTicketRequest: Encodable, Hashable {
@@ -17,10 +15,6 @@ nonisolated struct V2WebSocketTicketScope: Encodable, Hashable {
     let sessionId: V2SessionID?
     let dashboard: Bool
     let phone: Bool
-    /// Sent only for the wiki scope: existing scopes keep their exact body.
-    let wiki: Bool?
-    let connectorId: String?
-    let root: String?
 
     init(scope: V2RealtimeScope) {
         switch scope {
@@ -28,23 +22,10 @@ nonisolated struct V2WebSocketTicketScope: Encodable, Hashable {
             sessionId = nil
             dashboard = true
             phone = false
-            wiki = nil
-            connectorId = nil
-            root = nil
         case let .session(sessionId):
             self.sessionId = sessionId
             dashboard = false
             phone = false
-            wiki = nil
-            connectorId = nil
-            root = nil
-        case let .wiki(connectorId, root):
-            sessionId = nil
-            dashboard = false
-            phone = false
-            wiki = true
-            self.connectorId = connectorId
-            self.root = root
         }
     }
 }

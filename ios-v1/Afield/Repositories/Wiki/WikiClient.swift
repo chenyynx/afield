@@ -26,26 +26,19 @@ nonisolated struct WikiClient {
     /// Change hints for the open vault. Optional so previews and tests keep
     /// building a client with files alone; a missing feed only loses realtime
     /// freshness, never the wiki itself.
-    var realtime: (any V2RealtimeAPIProtocol)? = nil
+    var watch: (any WikiWatchTransport)? = nil
 
     // MARK: - Realtime
 
-    /// Opens the vault's change feed after a single-use ticket. Returns nil
-    /// when this client has no realtime transport (previews/tests).
-    func updates(
-        _ vault: WikiVault,
-        clientID: String
-    ) async throws -> AsyncThrowingStream<V2WikiChangeEvent, Error>? {
-        guard let realtime else { return nil }
-        let ticket = try await realtime.ticket(
-            clientId: clientID,
-            scope: .wiki(connectorId: vault.connectorId, root: vault.root)
-        )
-        return try realtime.wikiChanges(
+    /// Opens the vault's `fs_watch` stream on the owner device tunnel. Returns
+    /// nil when this client has no watch transport (previews/tests).
+    func updates(_ vault: WikiVault) async throws -> AsyncThrowingStream<V2WikiChangeEvent, Error>? {
+        guard let watch else { return nil }
+        guard let feed = try await watch.watch(
             connectorId: vault.connectorId,
-            root: vault.root,
-            ticket: ticket.ticket
-        )
+            root: vault.root
+        ) else { return nil }
+        return feed.events()
     }
 
     // MARK: - Reads
