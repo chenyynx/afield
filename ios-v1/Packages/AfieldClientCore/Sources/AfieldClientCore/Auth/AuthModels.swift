@@ -536,6 +536,51 @@ public struct McpGrantListResponse: Codable, Sendable, Hashable {
     public var grants: [McpGrantItem]
 }
 
+/// One row of the server-side Wiki vault registry (`/wiki/vaults`). The vault
+/// lives on the connector; this row lets the server grant MCP clients access
+/// to selected vaults.
+public struct WikiVaultItem: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var connectorID: String
+    public var root: String
+    public var name: String
+    public var sensitive: Bool
+    public var createdAt: String
+    public var updatedAt: String
+    public var lastSeenAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case connectorID = "connector_id"
+        case root
+        case name
+        case sensitive
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case lastSeenAt = "last_seen_at"
+    }
+
+    public init(
+        id: String,
+        connectorID: String,
+        root: String,
+        name: String,
+        sensitive: Bool,
+        createdAt: String,
+        updatedAt: String,
+        lastSeenAt: String
+    ) {
+        self.id = id
+        self.connectorID = connectorID
+        self.root = root
+        self.name = name
+        self.sensitive = sensitive
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.lastSeenAt = lastSeenAt
+    }
+}
+
 /// Strict application/x-www-form-urlencoded percent-encoding (RFC 3986 unreserved
 /// characters only). `URLComponents.queryItems` leaves `:/` literal, which both
 /// breaks `ControlHTTPClient.validateRelativePath` (it rejects `://`) and is not

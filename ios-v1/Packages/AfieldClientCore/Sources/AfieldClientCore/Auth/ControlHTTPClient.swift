@@ -309,6 +309,72 @@ public struct ControlHTTPClient: Sendable {
         _ = try await requestJSON(method: "DELETE", path: "/mcp/grants/\(escaped)", accessToken: accessToken, as: Ack.self)
     }
 
+    // MARK: - Wiki vault registry
+
+    public func listWikiVaults(accessToken: String) async throws -> [WikiVaultItem] {
+        struct Response: Decodable { let vaults: [WikiVaultItem] }
+        let response = try await requestJSON(
+            method: "GET",
+            path: "/wiki/vaults",
+            accessToken: accessToken,
+            as: Response.self
+        )
+        return response.vaults
+    }
+
+    public func upsertWikiVault(
+        accessToken: String,
+        connectorID: String,
+        root: String,
+        name: String,
+        sensitive: Bool
+    ) async throws -> WikiVaultItem {
+        struct Body: Encodable {
+            let connector_id: String
+            let root: String
+            let name: String
+            let sensitive: Bool
+        }
+        struct Response: Decodable { let vault: WikiVaultItem }
+        let response = try await requestJSON(
+            method: "POST",
+            path: "/wiki/vaults",
+            accessToken: accessToken,
+            body: Body(connector_id: connectorID, root: root, name: name, sensitive: sensitive),
+            as: Response.self
+        )
+        return response.vault
+    }
+
+    public func setWikiVaultSensitive(
+        accessToken: String,
+        vaultID: String,
+        sensitive: Bool
+    ) async throws -> WikiVaultItem {
+        struct Body: Encodable { let sensitive: Bool }
+        struct Response: Decodable { let vault: WikiVaultItem }
+        let escaped = vaultID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? vaultID
+        let response = try await requestJSON(
+            method: "PATCH",
+            path: "/wiki/vaults/\(escaped)",
+            accessToken: accessToken,
+            body: Body(sensitive: sensitive),
+            as: Response.self
+        )
+        return response.vault
+    }
+
+    public func deleteWikiVault(accessToken: String, vaultID: String) async throws {
+        struct Ack: Decodable { let ok: Bool? }
+        let escaped = vaultID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? vaultID
+        _ = try await requestJSON(
+            method: "DELETE",
+            path: "/wiki/vaults/\(escaped)",
+            accessToken: accessToken,
+            as: Ack.self
+        )
+    }
+
     public func oauthStart(redirectURI: String) async throws -> OAuthStartResponse {
         let query = "redirect_uri=" + FormURLEncoding.encode(redirectURI)
         return try await requestJSON(method: "GET", path: "/auth/oauth/start?" + query, as: OAuthStartResponse.self)

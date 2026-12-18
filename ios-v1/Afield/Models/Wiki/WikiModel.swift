@@ -77,6 +77,10 @@ final class WikiModel {
     /// when it is still the current generation (a late 4xx callback after a
     /// restart must not clobber the newer loop).
     private var realtimeGeneration = 0
+    /// Vaults already upserted into the control-plane `/wiki/vaults` registry
+    /// (and those with an upsert in flight) so scans do not re-register them.
+    private var registeredVaultIDs: Set<String> = []
+    private var vaultRegistrationInFlight: Set<String> = []
     /// When off, the tab still refreshes on visits and pull-to-refresh; only
     /// the socket and the 10-minute fallback stop.
     static let realtimeKey = "afield.wiki.realtime.enabled"
@@ -165,6 +169,8 @@ final class WikiModel {
             // Account switch: drop the previous account's list and scan state
             // before anything can read the new (empty) mirror bucket.
             self.mirrorDirectory = mirrorDirectory
+            registeredVaultIDs.removeAll()
+            vaultRegistrationInFlight.removeAll()
             stopRealtime()
             scanGeneration += 1
             isLoading = false
@@ -450,6 +456,7 @@ final class WikiModel {
             trashSnapshot = nil
             return
         }
+        registerVaultIfNeeded(vault)
 
         scanGeneration += 1
         let generation = scanGeneration
@@ -558,6 +565,32 @@ final class WikiModel {
 
     // MARK: - Vaults
 
+    /// Upserts the vault into the control-plane registry once per client
+    /// session so MCP clients can be granted access to it. Failures stay
+    /// best-effort (the vault still works on the phone) and are retried on
+    /// the next scan because the id is only remembered after success.
+    private func registerVaultIfNeeded(_ vault: WikiVault) {
+        guard let client,
+              !registeredVaultIDs.contains(vault.id),
+              !vaultRegistrationInFlight.contains(vault.id)
+        else { return }
+        vaultRegistrationInFlight.insert(vault.id)
+        Task { [weak self] in
+            let ok = await client.registerVault(vault)
+            guard let self else { return }
+            self.vaultRegistrationInFlight.remove(vault.id)
+            if ok { self.registeredVaultIDs.insert(vault.id) }
+        }
+    }
+
+    /// Marks the current vault sensitive (or not) on the control plane; MCP
+    /// grants then need `persona:read`. Local Wiki use is unaffected.
+    @discardableResult
+    func setCurrentVaultSensitive(_ sensitive: Bool) async -> Bool {
+        guard let vault = current, let client else { return false }
+        return await client.setVaultSensitive(vault, sensitive: sensitive)
+    }
+
     func addVault(
         connectorId: String,
         name: String,
@@ -646,6 +679,11 @@ final class WikiModel {
         let wasCurrent = current?.id == vault.id
         vaults.removeAll { $0.id == vault.id }
         registry.save(vaults)
+        registeredVaultIDs.remove(vault.id)
+        vaultRegistrationInFlight.remove(vault.id)
+        if let client {
+            Task { await client.unregisterVault(vault) }
+        }
         if wasCurrent {
             // Invalidate any scan still in flight before the first await, or
             // it can repopulate the mirror after the files are deleted.

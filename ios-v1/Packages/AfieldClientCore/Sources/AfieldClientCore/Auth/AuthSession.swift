@@ -443,6 +443,47 @@ public actor AuthSession {
         }
     }
 
+    // MARK: - Wiki Vault Registry
+
+    public func listWikiVaults() async throws -> [WikiVaultItem] {
+        try await withFreshAccessToken { http, token in
+            try await http.listWikiVaults(accessToken: token)
+        }
+    }
+
+    public func upsertWikiVault(
+        connectorID: String,
+        root: String,
+        name: String,
+        sensitive: Bool = false
+    ) async throws -> WikiVaultItem {
+        try await withFreshAccessToken { http, token in
+            try await http.upsertWikiVault(
+                accessToken: token,
+                connectorID: connectorID,
+                root: root,
+                name: name,
+                sensitive: sensitive
+            )
+        }
+    }
+
+    public func setWikiVaultSensitive(vaultID: String, sensitive: Bool) async throws -> WikiVaultItem {
+        try await withFreshAccessToken { http, token in
+            try await http.setWikiVaultSensitive(
+                accessToken: token,
+                vaultID: vaultID,
+                sensitive: sensitive
+            )
+        }
+    }
+
+    public func deleteWikiVault(vaultID: String) async throws {
+        try await withFreshAccessToken { http, token in
+            try await http.deleteWikiVault(accessToken: token, vaultID: vaultID)
+        }
+    }
+
     // MARK: - Device Sharing
 
     public func listDeviceShares(deviceID: String) async throws -> DeviceSharesListResponse {

@@ -45,6 +45,8 @@ final class V2ClientServices {
     let workspaceFiles: V2WorkspaceFilesService
     /// Owner-tunnel `fs_watch` transport for the open Wiki vault.
     let wikiWatch: any WikiWatchTransport
+    /// Control-plane `/wiki/vaults` sync so MCP clients can be granted vaults.
+    let wikiVaultRegistry: any WikiVaultRegistrySync
     let newSession: NewSessionModel
     let phoneBridge: PhoneBridgeClient
 
@@ -75,6 +77,7 @@ final class V2ClientServices {
             storageScope: V2RestorationStore.scopeKey(clientScope)
         )
         wikiWatch = DeviceWikiWatchTransport(runtime: runtime)
+        wikiVaultRegistry = ControlWikiVaultRegistry(auth: runtime.auth)
         // One policy instance feeds both the in-memory LRU and the disk
         // archive, so the two windows cannot drift apart (D5).
         let policy = V2SessionCachePolicy()
