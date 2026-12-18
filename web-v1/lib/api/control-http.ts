@@ -1700,13 +1700,14 @@ export function revokeMcpGrant(
 export function fetchMcpConsentPreview(
   serverUrl: string,
   token: string,
-  params: { clientId: string; redirectUri: string; scopes: string[] }
+  params: { clientId: string; redirectUri: string; scopes: string[]; resource?: string | null }
 ): Promise<McpConsentPreview> {
   const query = new URLSearchParams({
     client_id: params.clientId,
     redirect_uri: params.redirectUri,
     scope: params.scopes.join(" "),
   })
+  if (params.resource) query.set("resource", params.resource)
   return requestJson<McpConsentPreview>(serverUrl, `/oauth/authorize?${query.toString()}`, { token })
 }
 
@@ -1722,6 +1723,8 @@ export function approveMcpAuthorization(
     state: string | null
     scopes: McpScope[]
     deviceIds: string[]
+    vaultIds?: string[]
+    resource?: string | null
   }
 ): Promise<McpAuthorizeApproveResponse> {
   return requestJson<McpAuthorizeApproveResponse>(serverUrl, "/oauth/authorize", {
@@ -1735,6 +1738,8 @@ export function approveMcpAuthorization(
       state: params.state,
       scopes: params.scopes,
       device_ids: params.deviceIds,
+      vault_ids: params.vaultIds ?? [],
+      ...(params.resource ? { resource: params.resource } : {}),
     }),
   })
 }

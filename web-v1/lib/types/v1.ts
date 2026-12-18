@@ -95,7 +95,8 @@ export type PresenceState = "online" | "offline"
 export type SessionState = "idle" | "running" | "error" | "disconnected" | "waiting"
 export type DeviceResultStatus = "ok" | "offline" | "timeout" | "error" | "encrypted"
 export type AuthMode = "local" | "oidc"
-export type McpScope = "devices:read" | "sessions:read" | "sessions:write" | "approvals:answer"
+export type WikiScope = "wiki:read" | "wiki:write" | "persona:read"
+export type McpScope = "devices:read" | "sessions:read" | "sessions:write" | "approvals:answer" | WikiScope
 
 // ---------------------------------------------------------------------------
 // Auth & Control HTTP
@@ -1282,6 +1283,8 @@ export interface McpGrantView {
   client_name: string
   scopes: McpScope[]
   device_ids: string[]
+  vault_ids?: string[]
+  resource_key?: string
   expires_at: number
   revoked_at: string | null
   created_at: string
@@ -1294,12 +1297,23 @@ export interface McpConsentScopeView {
   high_risk: boolean
 }
 
+export interface McpConsentVaultView {
+  id: string
+  name: string
+  connector_id?: string
+  sensitive: boolean
+}
+
 export interface McpConsentPreview {
   client_id: string
   client_name: string
   redirect_uri: string
   scopes: McpConsentScopeView[]
   eligible_devices: { id: string; name: string; platform: DevicePlatform }[]
+  eligible_vaults?: McpConsentVaultView[]
+  mode?: "devices" | "wiki"
+  resource?: string | null
+  sensitive_allowed?: boolean
   note?: string
 }
 

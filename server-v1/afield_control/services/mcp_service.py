@@ -25,7 +25,14 @@ from afield_control.core.errors import (
 )
 from afield_control.core.models import (
     ALL_MCP_SCOPES,
+    ALL_OAUTH_SCOPES,
+    ALL_WIKI_SCOPES,
     DEFAULT_CHECKED_MCP_SCOPES,
+    DEFAULT_CHECKED_WIKI_SCOPES,
+    PERSONA_READ_SCOPE,
+    WIKI_ENDPOINT_PATH,
+    WIKI_READ_SCOPE,
+    WIKI_RESOURCE_KEY,
     CompleteDriveUploadRequest,
     CreateDriveUploadRequest,
     ListSessionsRequest,
@@ -48,6 +55,7 @@ from afield_control.services.drive_service import DriveCaller, DriveService
 from afield_control.services.fanout_service import FanoutService
 
 MCP_PROTOCOL_VERSION = "2025-06-18"
+WIKI_REFRESH_TTL_SECONDS = 30 * 24 * 60 * 60
 SUPPORTED_MCP_PROTOCOL_VERSIONS = frozenset({"2025-06-18", "2025-03-26", "2024-11-05"})
 
 MCP_SERVER_INSTRUCTIONS = (
@@ -551,9 +559,9 @@ class McpService:
             "token_endpoint": f"{base}/oauth/token",
             "registration_endpoint": f"{base}/oauth/register",
             "response_types_supported": ["code"],
-            "grant_types_supported": ["authorization_code"],
+            "grant_types_supported": ["authorization_code", "refresh_token"],
             "code_challenge_methods_supported": ["S256"],
-            "scopes_supported": list(ALL_MCP_SCOPES),
+            "scopes_supported": list(ALL_OAUTH_SCOPES),
             "token_endpoint_auth_methods_supported": ["none", "client_secret_post"],
         }
 
@@ -606,8 +614,45 @@ class McpService:
         client_id: str,
         redirect_uri: str,
         requested_scopes: list[str],
+        resource: str | None = None,
     ) -> dict[str, Any]:
         client = await self._validate_client_redirect(client_id, redirect_uri)
+        resource_value = (resource or "").strip() or None
+        wiki_mode = bool(
+            (resource_value is not None and resource_value.rstrip("/").endswith(WIKI_ENDPOINT_PATH))
+            or any(scope in ALL_WIKI_SCOPES for scope in requested_scopes)
+        )
+        if wiki_mode:
+            vaults = await self._repo.list_wiki_vaults(user_id)
+            requested = [s for s in requested_scopes if s in ALL_WIKI_SCOPES] or [WIKI_READ_SCOPE]
+            scopes_ui = [
+                {
+                    "scope": s,
+                    "default_checked": s in DEFAULT_CHECKED_WIKI_SCOPES and s in requested,
+                    "high_risk": s == PERSONA_READ_SCOPE,
+                }
+                for s in ALL_WIKI_SCOPES
+            ]
+            return {
+                "client_id": client.client_id,
+                "client_name": client.client_name,
+                "redirect_uri": redirect_uri,
+                "resource": resource_value or WIKI_ENDPOINT_PATH,
+                "mode": "wiki",
+                "scopes": scopes_ui,
+                "eligible_devices": [],
+                "eligible_vaults": [
+                    {
+                        "id": vault.id,
+                        "name": vault.name,
+                        "connector_id": vault.connector_id,
+                        "sensitive": vault.sensitive,
+                    }
+                    for vault in vaults
+                ],
+                "sensitive_allowed": PERSONA_READ_SCOPE in requested,
+                "note": "Sensitive vaults require persona:read. Register a vault on a device first.",
+            }
         all_devices = await self._repo.list_devices_for_user(user_id)
         normal_devices = [
             {"id": d.id, "name": d.name, "platform": d.platform}
@@ -628,8 +673,11 @@ class McpService:
             "client_id": client.client_id,
             "client_name": client.client_name,
             "redirect_uri": redirect_uri,
+            "resource": resource_value,
+            "mode": "devices",
             "scopes": scopes_ui,
             "eligible_devices": normal_devices,
+            "eligible_vaults": [],
             "note": "Encrypted devices cannot be controlled via MCP and are not selectable.",
         }
 
@@ -643,10 +691,50 @@ class McpService:
         code_challenge_method: str,
         approved_scopes: list[str],
         device_ids: list[str],
+        vault_ids: list[str] | None = None,
+        resource: str | None = None,
     ) -> str:
         await self._validate_client_redirect(client_id, redirect_uri)
         if code_challenge_method != "S256" or len(code_challenge) < 43:
             raise ValidationError("valid S256 code_challenge is required")
+        selected_vault_ids = list(dict.fromkeys(vault_ids or []))
+        resource_value = (resource or "").strip()
+        wiki_scopes = [s for s in approved_scopes if s in ALL_WIKI_SCOPES]
+        wiki_mode = bool(
+            selected_vault_ids
+            or wiki_scopes
+            or (resource_value and resource_value.rstrip("/").endswith(WIKI_ENDPOINT_PATH))
+        )
+        if wiki_mode:
+            if any(s in ALL_MCP_SCOPES for s in approved_scopes):
+                raise ValidationError("cannot mix wiki and device scopes in one grant")
+            valid_wiki_scopes = list(dict.fromkeys(s for s in approved_scopes if s in ALL_WIKI_SCOPES))
+            if WIKI_READ_SCOPE not in valid_wiki_scopes:
+                raise ValidationError("wiki:read scope is required")
+            if not selected_vault_ids:
+                raise ValidationError("at least one vault is required")
+            vaults = {v.id: v for v in await self._repo.list_wiki_vaults(user_id)}
+            for vid in selected_vault_ids:
+                vault = vaults.get(vid)
+                if vault is None:
+                    raise NotFoundError(f"vault {vid} not found")
+                if vault.sensitive and PERSONA_READ_SCOPE not in valid_wiki_scopes:
+                    raise ValidationError("persona:read is required for sensitive vaults")
+            raw_code = generate_opaque_token("aamcpc_", 24)
+            await self._repo.create_mcp_auth_code(
+                code_hash=hash_secret_digest(raw_code),
+                client_id=client_id,
+                user_id=user_id,
+                redirect_uri=redirect_uri,
+                code_challenge=code_challenge,
+                scopes=valid_wiki_scopes,
+                device_ids=[],
+                vault_ids=selected_vault_ids,
+                resource_key=WIKI_RESOURCE_KEY,
+                expires_at=int(time.time()) + self._settings.mcp_auth_code_ttl_seconds,
+            )
+            return raw_code
+
         valid_scopes = [s for s in approved_scopes if s in ALL_MCP_SCOPES]
         if not valid_scopes:
             raise ValidationError("at least one valid MCP scope must be approved")
@@ -694,6 +782,51 @@ class McpService:
 
         raw_token = generate_opaque_token("aamcp_", 32)
         expires_in = self._settings.mcp_access_token_ttl_seconds
+        now = int(time.time())
+        if consumed.resource_key == WIKI_RESOURCE_KEY:
+            raw_refresh = generate_opaque_token("aamcp_r_", 40)
+            grant = await self._repo.create_mcp_grant(
+                user_id=consumed.user_id,
+                client_id=client.client_id,
+                client_name=client.client_name,
+                scopes=consumed.scopes,
+                device_ids=[],
+                vault_ids=consumed.vault_ids,
+                resource_key=WIKI_RESOURCE_KEY,
+                access_token_hash=hash_secret_digest(raw_token),
+                expires_at=now + WIKI_REFRESH_TTL_SECONDS,
+            )
+            await self._repo.create_mcp_token(
+                grant_id=grant.id,
+                client_id=client.client_id,
+                user_id=consumed.user_id,
+                resource_key=WIKI_RESOURCE_KEY,
+                scopes=consumed.scopes,
+                access_hash=hash_secret_digest(raw_token),
+                refresh_hash=hash_secret_digest(raw_refresh),
+                expires_at=now + expires_in,
+                refresh_expires_at=now + WIKI_REFRESH_TTL_SECONDS,
+            )
+            await self._repo.record_audit(
+                user_id=consumed.user_id,
+                actor=f"user:{consumed.user_id}",
+                action="mcp.grant.create",
+                metadata={
+                    "grant_id": grant.id,
+                    "client_id": client.client_id,
+                    "resource_key": WIKI_RESOURCE_KEY,
+                    "scopes": grant.scopes,
+                    "vault_ids": grant.vault_ids,
+                },
+            )
+            return {
+                "access_token": raw_token,
+                "refresh_token": raw_refresh,
+                "token_type": "Bearer",
+                "expires_in": expires_in,
+                "scope": " ".join(grant.scopes),
+                "grant_id": grant.id,
+            }
         grant = await self._repo.create_mcp_grant(
             user_id=consumed.user_id,
             client_id=client.client_id,
@@ -701,7 +834,7 @@ class McpService:
             scopes=consumed.scopes,
             device_ids=consumed.device_ids,
             access_token_hash=hash_secret_digest(raw_token),
-            expires_at=int(time.time()) + expires_in,
+            expires_at=now + expires_in,
         )
         await self._repo.record_audit(
             user_id=consumed.user_id,
@@ -722,9 +855,47 @@ class McpService:
             "grant_id": grant.id,
         }
 
+    async def refresh_token(self, *, client_id: str, refresh_token: str) -> dict[str, Any]:
+        token = await self._repo.get_mcp_token_by_refresh_hash(hash_secret_digest(refresh_token))
+        if token is None or token.revoked_at is not None or token.client_id != client_id:
+            raise UnauthenticatedError("invalid refresh token")
+        now = int(time.time())
+        if token.refresh_expires_at is None or token.refresh_expires_at < now:
+            raise UnauthenticatedError("refresh token expired")
+        grant = await self._repo.get_mcp_grant(token.grant_id)
+        if (
+            grant is None
+            or grant.revoked_at is not None
+            or grant.resource_key != WIKI_RESOURCE_KEY
+        ):
+            raise UnauthenticatedError("grant revoked")
+        owner = await self._repo.get_user_by_id(grant.user_id)
+        if owner is None or owner.disabled:
+            raise UnauthenticatedError("account is unavailable")
+        raw_access = generate_opaque_token("aamcp_", 32)
+        raw_refresh = generate_opaque_token("aamcp_r_", 40)
+        expires_in = self._settings.mcp_access_token_ttl_seconds
+        rotated = await self._repo.rotate_mcp_token(
+            token_id=token.id,
+            access_hash=hash_secret_digest(raw_access),
+            refresh_hash=hash_secret_digest(raw_refresh),
+            expires_at=now + expires_in,
+            refresh_expires_at=now + WIKI_REFRESH_TTL_SECONDS,
+        )
+        if not rotated:
+            raise UnauthenticatedError("invalid refresh token")
+        return {
+            "access_token": raw_access,
+            "refresh_token": raw_refresh,
+            "token_type": "Bearer",
+            "expires_in": expires_in,
+            "scope": " ".join(grant.scopes),
+            "grant_id": grant.id,
+        }
+
     async def authenticate_token(self, raw_token: str) -> McpGrantRow:
         grant = await self._repo.get_active_mcp_grant_by_token_hash(hash_secret_digest(raw_token))
-        if grant is None:
+        if grant is None or grant.resource_key != "generic":
             raise UnauthenticatedError("invalid, expired, or revoked MCP token")
         owner = await self._repo.get_user_by_id(grant.user_id)
         if owner is None or owner.disabled:
@@ -740,6 +911,8 @@ class McpService:
                 "client_name": g.client_name,
                 "scopes": g.scopes,
                 "device_ids": g.device_ids,
+                "vault_ids": g.vault_ids,
+                "resource_key": g.resource_key,
                 "expires_at": g.expires_at,
                 "revoked_at": g.revoked_at,
                 "created_at": g.created_at,

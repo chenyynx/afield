@@ -15,6 +15,8 @@ export interface AuthorizeRequest {
   state: string | null
   codeChallenge: string
   codeChallengeMethod: "S256"
+  /** RFC 8707 resource indicator, e.g. `https://host/mcp/wiki`. */
+  resource: string | null
 }
 
 export type AuthorizeRequestError =
@@ -46,6 +48,7 @@ export function parseAuthorizeQuery(params: URLSearchParams): ParsedAuthorizeReq
 
   const scopes = (params.get("scope") ?? "").split(/\s+/).filter(Boolean)
   const state = params.get("state")
+  const resource = params.get("resource")?.trim() || null
   return {
     ok: true,
     request: {
@@ -55,6 +58,7 @@ export function parseAuthorizeQuery(params: URLSearchParams): ParsedAuthorizeReq
       state: state === null || state === "" ? null : state,
       codeChallenge,
       codeChallengeMethod: "S256",
+      resource,
     },
   }
 }
@@ -126,13 +130,30 @@ export function visibleScopes(
   return known.length > 0 ? known : scopes
 }
 
-/** Initial switch state: whatever the server marks `default_checked` (never `approvals:answer`). */
+/** Initial switch state: whatever the server marks `default_checked` (never high-risk scopes). */
 export function defaultSelectedScopes(scopes: McpConsentScopeView[]): McpScope[] {
   return scopes.filter((s) => s.default_checked && !s.high_risk).map((s) => s.scope)
 }
 
-export function canApprove(selection: { scopes: readonly string[]; deviceIds: readonly string[] }): boolean {
-  // An empty device list would grant every normal device (including future ones), so the consent
-  // page always requires an explicit choice.
-  return selection.scopes.length > 0 && selection.deviceIds.length > 0
+export function isWikiScope(scope: string): boolean {
+  return scope === "wiki:read" || scope === "wiki:write" || scope === "persona:read"
+}
+
+export function isWikiConsent(request: AuthorizeRequest, preview?: { mode?: string; eligible_vaults?: unknown }): boolean {
+  if (preview?.mode === "wiki") return true
+  if (request.scopes.some(isWikiScope)) return true
+  return (request.resource ?? "").replace(/\/+$/, "").endsWith("/mcp/wiki")
+}
+
+export function canApprove(selection: {
+  scopes: readonly string[]
+  deviceIds: readonly string[]
+  vaultIds?: readonly string[]
+  wiki?: boolean
+}): boolean {
+  // An empty device/vault list would grant every device/vault (including future ones), so the
+  // consent page always requires an explicit choice.
+  if (selection.scopes.length === 0) return false
+  if (selection.wiki) return selection.scopes.includes("wiki:read") && (selection.vaultIds?.length ?? 0) > 0
+  return selection.deviceIds.length > 0
 }

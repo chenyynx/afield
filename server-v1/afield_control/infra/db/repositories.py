@@ -5,7 +5,7 @@ import json
 import secrets
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -176,6 +176,8 @@ class McpAuthCodeRow:
     expires_at: int
     consumed_at: str | None
     created_at: str
+    resource_key: str = "generic"
+    vault_ids: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -189,6 +191,38 @@ class McpGrantRow:
     access_token_hash: str
     expires_at: int
     revoked_at: str | None
+    created_at: str
+    resource_key: str = "generic"
+    vault_ids: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class WikiVaultRow:
+    id: str
+    user_id: str
+    connector_id: str
+    root: str
+    name: str
+    sensitive: bool
+    created_at: str
+    updated_at: str
+    last_seen_at: str
+
+
+@dataclass(frozen=True)
+class McpTokenRow:
+    id: str
+    grant_id: str
+    client_id: str
+    user_id: str
+    resource_key: str
+    scopes: list[str]
+    access_hash: str
+    refresh_hash: str | None
+    expires_at: int
+    refresh_expires_at: int | None
+    revoked_at: str | None
+    last_used_at: str | None
     created_at: str
 
 
@@ -1466,6 +1500,8 @@ class ControlRepository:
         scopes: list[str],
         device_ids: list[str],
         expires_at: int,
+        vault_ids: list[str] | None = None,
+        resource_key: str = "generic",
     ) -> None:
         now = utc_now_iso()
         async with self._engine.begin() as conn:
@@ -1478,6 +1514,8 @@ class ControlRepository:
                     code_challenge=code_challenge,
                     scopes_json=json.dumps(scopes),
                     device_ids_json=json.dumps(device_ids),
+                    vault_ids_json=json.dumps(vault_ids or []),
+                    resource_key=resource_key,
                     expires_at=expires_at,
                     consumed_at=None,
                     created_at=now,
@@ -1516,6 +1554,8 @@ class ControlRepository:
                 expires_at=int(row["expires_at"]),
                 consumed_at=now,
                 created_at=str(row["created_at"]),
+                resource_key=str(row["resource_key"] or "generic"),
+                vault_ids=list(json.loads(row["vault_ids_json"] or "[]")),
             )
 
     async def create_mcp_grant(
@@ -1528,6 +1568,8 @@ class ControlRepository:
         device_ids: list[str],
         access_token_hash: str,
         expires_at: int,
+        vault_ids: list[str] | None = None,
+        resource_key: str = "generic",
     ) -> McpGrantRow:
         now = utc_now_iso()
         grant_id = f"mcpg_{secrets.token_hex(12)}"
@@ -1540,6 +1582,8 @@ class ControlRepository:
                     client_name=client_name,
                     scopes_json=json.dumps(scopes),
                     device_ids_json=json.dumps(device_ids),
+                    vault_ids_json=json.dumps(vault_ids or []),
+                    resource_key=resource_key,
                     access_token_hash=access_token_hash,
                     expires_at=expires_at,
                     revoked_at=None,
@@ -1557,6 +1601,8 @@ class ControlRepository:
             expires_at=expires_at,
             revoked_at=None,
             created_at=now,
+            resource_key=resource_key,
+            vault_ids=list(vault_ids or []),
         )
 
     async def get_active_mcp_grant_by_token_hash(self, token_hash: str) -> McpGrantRow | None:
@@ -1569,6 +1615,15 @@ class ControlRepository:
                         schema.mcp_grants.c.revoked_at.is_(None),
                         schema.mcp_grants.c.expires_at >= now_ts,
                     )
+                )
+            ).mappings().first()
+            return _to_mcp_grant(row) if row else None
+
+    async def get_mcp_grant(self, grant_id: str) -> McpGrantRow | None:
+        async with self._engine.connect() as conn:
+            row = (
+                await conn.execute(
+                    select(schema.mcp_grants).where(schema.mcp_grants.c.id == grant_id)
                 )
             ).mappings().first()
             return _to_mcp_grant(row) if row else None
@@ -1596,7 +1651,325 @@ class ControlRepository:
                 )
                 .values(revoked_at=now)
             )
+            if res.rowcount > 0:
+                await conn.execute(
+                    update(schema.mcp_tokens)
+                    .where(
+                        schema.mcp_tokens.c.grant_id == grant_id,
+                        schema.mcp_tokens.c.revoked_at.is_(None),
+                    )
+                    .values(revoked_at=now)
+                )
             return res.rowcount > 0
+
+    # ------------------------------------------------------------------
+    # Wiki vault registry & wiki MCP tokens / audit
+    # ------------------------------------------------------------------
+
+    async def list_wiki_vaults(self, user_id: str) -> list[WikiVaultRow]:
+        async with self._engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    select(schema.wiki_vaults)
+                    .where(schema.wiki_vaults.c.user_id == user_id)
+                    .order_by(schema.wiki_vaults.c.created_at.asc())
+                )
+            ).mappings().all()
+            return [_to_wiki_vault(r) for r in rows]
+
+    async def get_wiki_vault(self, user_id: str, vault_id: str) -> WikiVaultRow | None:
+        async with self._engine.connect() as conn:
+            row = (
+                await conn.execute(
+                    select(schema.wiki_vaults).where(
+                        schema.wiki_vaults.c.id == vault_id,
+                        schema.wiki_vaults.c.user_id == user_id,
+                    )
+                )
+            ).mappings().first()
+            return _to_wiki_vault(row) if row else None
+
+    async def get_wiki_vault_by_key(
+        self, user_id: str, connector_id: str, root: str
+    ) -> WikiVaultRow | None:
+        async with self._engine.connect() as conn:
+            row = (
+                await conn.execute(
+                    select(schema.wiki_vaults).where(
+                        schema.wiki_vaults.c.user_id == user_id,
+                        schema.wiki_vaults.c.connector_id == connector_id,
+                        schema.wiki_vaults.c.root == root,
+                    )
+                )
+            ).mappings().first()
+            return _to_wiki_vault(row) if row else None
+
+    async def upsert_wiki_vault(
+        self,
+        *,
+        user_id: str,
+        connector_id: str,
+        root: str,
+        name: str,
+        sensitive: bool = False,
+    ) -> WikiVaultRow:
+        clean_root = (root or "").strip()
+        if not clean_root:
+            raise ValueError("vault root is required")
+        clean_name = (name or "").strip() or clean_root.rstrip("/").rsplit("/", 1)[-1] or "Wiki"
+        now = utc_now_iso()
+        existing = await self.get_wiki_vault_by_key(user_id, connector_id, clean_root)
+        if existing is None:
+            vault_id = f"wv_{secrets.token_hex(12)}"
+            try:
+                async with self._engine.begin() as conn:
+                    await conn.execute(
+                        insert(schema.wiki_vaults).values(
+                            id=vault_id,
+                            user_id=user_id,
+                            connector_id=connector_id,
+                            root=clean_root,
+                            name=clean_name,
+                            sensitive=1 if sensitive else 0,
+                            created_at=now,
+                            updated_at=now,
+                            last_seen_at=now,
+                        )
+                    )
+            except IntegrityError:
+                pass
+            existing = await self.get_wiki_vault_by_key(user_id, connector_id, clean_root)
+        if existing is None:
+            raise RuntimeError("failed to upsert wiki vault")
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                update(schema.wiki_vaults)
+                .where(
+                    schema.wiki_vaults.c.id == existing.id,
+                    schema.wiki_vaults.c.user_id == user_id,
+                )
+                .values(name=clean_name, updated_at=now, last_seen_at=now)
+            )
+        updated = await self.get_wiki_vault(user_id, existing.id)
+        return updated if updated is not None else existing
+
+    async def set_wiki_vault_sensitive(
+        self, *, user_id: str, vault_id: str, sensitive: bool
+    ) -> WikiVaultRow | None:
+        async with self._engine.begin() as conn:
+            res = await conn.execute(
+                update(schema.wiki_vaults)
+                .where(
+                    schema.wiki_vaults.c.id == vault_id,
+                    schema.wiki_vaults.c.user_id == user_id,
+                )
+                .values(sensitive=1 if sensitive else 0, updated_at=utc_now_iso())
+            )
+            if res.rowcount != 1:
+                return None
+        return await self.get_wiki_vault(user_id, vault_id)
+
+    async def delete_wiki_vault(self, *, user_id: str, vault_id: str) -> bool:
+        async with self._engine.begin() as conn:
+            res = await conn.execute(
+                delete(schema.wiki_vaults).where(
+                    schema.wiki_vaults.c.id == vault_id,
+                    schema.wiki_vaults.c.user_id == user_id,
+                )
+            )
+            return res.rowcount > 0
+
+    async def create_mcp_token(
+        self,
+        *,
+        grant_id: str,
+        client_id: str,
+        user_id: str,
+        resource_key: str,
+        scopes: list[str],
+        access_hash: str,
+        refresh_hash: str | None,
+        expires_at: int,
+        refresh_expires_at: int | None,
+    ) -> McpTokenRow:
+        now = utc_now_iso()
+        token_id = f"mtok_{secrets.token_hex(12)}"
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                insert(schema.mcp_tokens).values(
+                    id=token_id,
+                    grant_id=grant_id,
+                    client_id=client_id,
+                    user_id=user_id,
+                    resource_key=resource_key,
+                    scopes_json=json.dumps(scopes),
+                    access_hash=access_hash,
+                    refresh_hash=refresh_hash,
+                    expires_at=expires_at,
+                    refresh_expires_at=refresh_expires_at,
+                    revoked_at=None,
+                    last_used_at=None,
+                    created_at=now,
+                )
+            )
+        return McpTokenRow(
+            id=token_id,
+            grant_id=grant_id,
+            client_id=client_id,
+            user_id=user_id,
+            resource_key=resource_key,
+            scopes=list(scopes),
+            access_hash=access_hash,
+            refresh_hash=refresh_hash,
+            expires_at=expires_at,
+            refresh_expires_at=refresh_expires_at,
+            revoked_at=None,
+            last_used_at=None,
+            created_at=now,
+        )
+
+    async def get_mcp_token_by_access_hash(self, access_hash: str) -> McpTokenRow | None:
+        async with self._engine.connect() as conn:
+            row = (
+                await conn.execute(
+                    select(schema.mcp_tokens).where(schema.mcp_tokens.c.access_hash == access_hash)
+                )
+            ).mappings().first()
+            return _to_mcp_token(row) if row else None
+
+    async def get_mcp_token_by_refresh_hash(self, refresh_hash: str) -> McpTokenRow | None:
+        async with self._engine.connect() as conn:
+            row = (
+                await conn.execute(
+                    select(schema.mcp_tokens).where(schema.mcp_tokens.c.refresh_hash == refresh_hash)
+                )
+            ).mappings().first()
+            return _to_mcp_token(row) if row else None
+
+    async def get_mcp_token(self, token_id: str) -> McpTokenRow | None:
+        async with self._engine.connect() as conn:
+            row = (
+                await conn.execute(
+                    select(schema.mcp_tokens).where(schema.mcp_tokens.c.id == token_id)
+                )
+            ).mappings().first()
+            return _to_mcp_token(row) if row else None
+
+    async def rotate_mcp_token(
+        self,
+        *,
+        token_id: str,
+        access_hash: str,
+        refresh_hash: str,
+        expires_at: int,
+        refresh_expires_at: int,
+    ) -> bool:
+        async with self._engine.begin() as conn:
+            res = await conn.execute(
+                update(schema.mcp_tokens)
+                .where(
+                    schema.mcp_tokens.c.id == token_id,
+                    schema.mcp_tokens.c.revoked_at.is_(None),
+                )
+                .values(
+                    access_hash=access_hash,
+                    refresh_hash=refresh_hash,
+                    expires_at=expires_at,
+                    refresh_expires_at=refresh_expires_at,
+                )
+            )
+            return res.rowcount == 1
+
+    async def revoke_mcp_token(self, *, user_id: str, token_id: str) -> bool:
+        async with self._engine.begin() as conn:
+            res = await conn.execute(
+                update(schema.mcp_tokens)
+                .where(
+                    schema.mcp_tokens.c.id == token_id,
+                    schema.mcp_tokens.c.user_id == user_id,
+                    schema.mcp_tokens.c.revoked_at.is_(None),
+                )
+                .values(revoked_at=utc_now_iso())
+            )
+            return res.rowcount > 0
+
+    async def list_mcp_tokens_for_user(
+        self, user_id: str, resource_key: str | None = None
+    ) -> list[McpTokenRow]:
+        query = select(schema.mcp_tokens).where(schema.mcp_tokens.c.user_id == user_id)
+        if resource_key is not None:
+            query = query.where(schema.mcp_tokens.c.resource_key == resource_key)
+        query = query.order_by(schema.mcp_tokens.c.created_at.desc())
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(query)).mappings().all()
+            return [_to_mcp_token(r) for r in rows]
+
+    async def touch_mcp_token(self, token_id: str) -> None:
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                update(schema.mcp_tokens)
+                .where(schema.mcp_tokens.c.id == token_id)
+                .values(last_used_at=utc_now_iso())
+            )
+
+    async def record_mcp_audit(
+        self,
+        *,
+        user_id: str,
+        client_id: str,
+        resource_key: str,
+        vault_id: str | None,
+        tool: str,
+        path: str | None,
+        outcome: str,
+        latency_ms: int,
+        ip: str | None,
+    ) -> None:
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                insert(schema.mcp_audit).values(
+                    id=f"maud_{secrets.token_hex(12)}",
+                    user_id=user_id,
+                    client_id=client_id,
+                    resource_key=resource_key,
+                    vault_id=vault_id,
+                    tool=tool,
+                    path=path[:1024] if isinstance(path, str) else None,
+                    outcome=outcome,
+                    latency_ms=max(0, int(latency_ms)),
+                    ip=ip,
+                    created_at=utc_now_iso(),
+                )
+            )
+
+    async def list_mcp_audit(
+        self, user_id: str, *, limit: int = 50, offset: int = 0
+    ) -> list[dict[str, Any]]:
+        async with self._engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    select(schema.mcp_audit)
+                    .where(schema.mcp_audit.c.user_id == user_id)
+                    .order_by(schema.mcp_audit.c.created_at.desc())
+                    .limit(limit)
+                    .offset(offset)
+                )
+            ).mappings().all()
+            return [
+                {
+                    "id": str(r["id"]),
+                    "client_id": str(r["client_id"]),
+                    "resource_key": str(r["resource_key"]),
+                    "vault_id": r["vault_id"],
+                    "tool": str(r["tool"]),
+                    "path": r["path"],
+                    "outcome": str(r["outcome"]),
+                    "latency_ms": int(r["latency_ms"]),
+                    "ip": r["ip"],
+                    "created_at": str(r["created_at"]),
+                }
+                for r in rows
+            ]
 
     # ------------------------------------------------------------------
     # Metadata-only audit log
@@ -3789,6 +4162,42 @@ def _to_mcp_grant(row: Any) -> McpGrantRow:
         access_token_hash=str(row["access_token_hash"]),
         expires_at=int(row["expires_at"]),
         revoked_at=row["revoked_at"],
+        created_at=str(row["created_at"]),
+        resource_key=str(row["resource_key"] or "generic"),
+        vault_ids=list(json.loads(row["vault_ids_json"] or "[]")),
+    )
+
+
+def _to_wiki_vault(row: Any) -> WikiVaultRow:
+    return WikiVaultRow(
+        id=str(row["id"]),
+        user_id=str(row["user_id"]),
+        connector_id=str(row["connector_id"]),
+        root=str(row["root"]),
+        name=str(row["name"]),
+        sensitive=bool(row["sensitive"]),
+        created_at=str(row["created_at"]),
+        updated_at=str(row["updated_at"]),
+        last_seen_at=str(row["last_seen_at"]),
+    )
+
+
+def _to_mcp_token(row: Any) -> McpTokenRow:
+    return McpTokenRow(
+        id=str(row["id"]),
+        grant_id=str(row["grant_id"]),
+        client_id=str(row["client_id"]),
+        user_id=str(row["user_id"]),
+        resource_key=str(row["resource_key"]),
+        scopes=list(json.loads(row["scopes_json"])),
+        access_hash=str(row["access_hash"]),
+        refresh_hash=row["refresh_hash"],
+        expires_at=int(row["expires_at"]),
+        refresh_expires_at=(
+            int(row["refresh_expires_at"]) if row["refresh_expires_at"] is not None else None
+        ),
+        revoked_at=row["revoked_at"],
+        last_used_at=row["last_used_at"],
         created_at=str(row["created_at"]),
     )
 

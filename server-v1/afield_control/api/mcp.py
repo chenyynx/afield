@@ -35,6 +35,8 @@ class McpAuthorizeApproveRequest(BaseModel):
     state: str | None = None
     scopes: list[str]
     device_ids: list[str] = Field(default_factory=list)
+    vault_ids: list[str] = Field(default_factory=list)
+    resource: str | None = None
 
 
 @router.get("/.well-known/oauth-protected-resource")
@@ -81,6 +83,7 @@ async def oauth_authorize_preview(
     client_id: str | None = None,
     redirect_uri: str | None = None,
     scope: str = "",
+    resource: str | None = None,
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any] | RedirectResponse:
     if not authorization:
@@ -104,6 +107,7 @@ async def oauth_authorize_preview(
         client_id=client_id,
         redirect_uri=redirect_uri,
         requested_scopes=requested,
+        resource=resource,
     )
 
 
@@ -121,6 +125,8 @@ async def oauth_authorize_approve(
         code_challenge_method=payload.code_challenge_method,
         approved_scopes=payload.scopes,
         device_ids=payload.device_ids,
+        vault_ids=payload.vault_ids,
+        resource=payload.resource,
     )
     query: dict[str, str] = {"code": code}
     if payload.state:
@@ -139,9 +145,10 @@ async def oauth_token(
     mcp: Annotated[McpService, Depends(get_mcp_service)],
     grant_type: str = Form(...),
     client_id: str = Form(...),
-    code: str = Form(...),
-    redirect_uri: str = Form(...),
-    code_verifier: str = Form(...),
+    code: str | None = Form(None),
+    redirect_uri: str | None = Form(None),
+    code_verifier: str | None = Form(None),
+    refresh_token: str | None = Form(None),
 ) -> JSONResponse:
     client_host = request.client.host if request.client else "unknown"
     await auth.enforce_rate_limit(
@@ -150,18 +157,45 @@ async def oauth_token(
         window_seconds=60,
         message="OAuth token exchange rate limit exceeded",
     )
-    if grant_type != "authorization_code":
-        return JSONResponse(status_code=400, content={"error": "unsupported_grant_type"})
-    result = await mcp.exchange_code(
-        client_id=client_id,
-        code=code,
-        redirect_uri=redirect_uri,
-        code_verifier=code_verifier,
-    )
-    return JSONResponse(
-        content=result,
-        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
-    )
+    headers = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+    if grant_type == "authorization_code":
+        if not code or not redirect_uri or not code_verifier:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "invalid_request", "error_description": "code, redirect_uri and code_verifier are required"},
+                headers=headers,
+            )
+        try:
+            result = await mcp.exchange_code(
+                client_id=client_id,
+                code=code,
+                redirect_uri=redirect_uri,
+                code_verifier=code_verifier,
+            )
+        except UnauthenticatedError as exc:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "invalid_grant", "error_description": exc.message},
+                headers=headers,
+            )
+        return JSONResponse(content=result, headers=headers)
+    if grant_type == "refresh_token":
+        if not refresh_token:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "invalid_request", "error_description": "refresh_token is required"},
+                headers=headers,
+            )
+        try:
+            result = await mcp.refresh_token(client_id=client_id, refresh_token=refresh_token)
+        except UnauthenticatedError as exc:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "invalid_grant", "error_description": exc.message},
+                headers=headers,
+            )
+        return JSONResponse(content=result, headers=headers)
+    return JSONResponse(status_code=400, content={"error": "unsupported_grant_type"})
 
 
 @router.get("/mcp/grants")

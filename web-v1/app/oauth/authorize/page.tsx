@@ -51,6 +51,7 @@ function ConsentFlow({
           clientId: request.clientId,
           redirectUri: request.redirectUri,
           scopes: request.scopes,
+          resource: request.resource,
         })
         if (!cancelled) setState({ status: "ready", preview })
       } catch (err) {
