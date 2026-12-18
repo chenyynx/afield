@@ -1,0 +1,234 @@
+{
+  "session": {
+    "id": "thread-codex-turn-end",
+    "agent": {
+      "id": "codex",
+      "title": "Codex"
+    },
+    "native_session_id": "thread-codex-turn-end",
+    "title": "Run the tests",
+    "cwd": "/work/demo",
+    "status": "idle",
+    "created_at": "2026-12-18T00:12:06.322Z",
+    "updated_at": "2026-12-18T00:12:06.359Z",
+    "capabilities": {
+      "send": {
+        "supported": true,
+        "available": true
+      },
+      "steer": {
+        "supported": true,
+        "available": false,
+        "reason": "no_active_turn"
+      },
+      "queue": {
+        "supported": true,
+        "available": false,
+        "reason": "session_idle"
+      },
+      "interrupt": {
+        "supported": true,
+        "available": false,
+        "reason": "no_active_turn"
+      },
+      "rename": {
+        "supported": true,
+        "available": true
+      },
+      "delete": {
+        "supported": true,
+        "available": true
+      },
+      "fork": {
+        "supported": true,
+        "available": true
+      },
+      "rewind": {
+        "supported": false,
+        "available": false,
+        "reason": "files_not_supported"
+      },
+      "set_selections": {
+        "supported": true,
+        "available": true
+      },
+      "run_command": {
+        "supported": true,
+        "available": true
+      },
+      "input_image": {
+        "supported": true,
+        "available": true
+      },
+      "input_audio": {
+        "supported": false,
+        "available": false
+      },
+      "input_file": {
+        "supported": true,
+        "available": true
+      }
+    },
+    "selections": [
+      {
+        "id": "model",
+        "kind": "single",
+        "role": "model",
+        "label": "Model",
+        "placement": "primary",
+        "value": "gpt-5-codex",
+        "options": [
+          {
+            "value": "gpt-5-codex",
+            "label": "gpt-5-codex"
+          }
+        ]
+      },
+      {
+        "id": "mode",
+        "kind": "single",
+        "role": "mode",
+        "label": "Permissions",
+        "placement": "primary",
+        "value": "default",
+        "options": [
+          {
+            "value": "default",
+            "label": "Ask for approval",
+            "description": "Always ask to edit external files and use the internet"
+          },
+          {
+            "value": "auto",
+            "label": "Approve for me",
+            "description": "Only ask for actions detected as potentially unsafe"
+          },
+          {
+            "value": "bypass",
+            "label": "Full access",
+            "description": "Unrestricted access to the internet and any file on your computer",
+            "tone": "danger"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "compact",
+        "name": "compact",
+        "description": "Compact the conversation context.",
+        "source": "builtin",
+        "execution": "action",
+        "args": {
+          "mode": "none"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "id": "archive",
+        "label": "Archive conversation",
+        "description": "Archive this conversation in Codex",
+        "kind": "button"
+      }
+    ],
+    "pending_interaction_count": 0,
+    "turn_count": 2
+  },
+  "load": {
+    "state": "ready"
+  },
+  "epoch": "ep_51ee8db7-3caa-4eae-8214-4c01cc866cdd",
+  "turns": [
+    {
+      "id": "turn-1",
+      "seq": 1,
+      "status": "completed",
+      "started_at": "2026-12-18T00:12:06.325Z",
+      "checkpoint": {
+        "files_restorable": false
+      },
+      "items": [
+        {
+          "id": "u_turn-1",
+          "seq": 0,
+          "type": "user",
+          "client_msg_id": "client-msg-1",
+          "parts": [
+            {
+              "type": "text",
+              "text": "Run the tests"
+            }
+          ]
+        },
+        {
+          "id": "msg-1",
+          "seq": 1,
+          "type": "message",
+          "parts": [
+            {
+              "type": "text",
+              "text": "All tests pass."
+            }
+          ]
+        }
+      ],
+      "ended_at": "2026-12-18T00:12:06.327Z"
+    },
+    {
+      "id": "turn-2",
+      "seq": 2,
+      "status": "error",
+      "started_at": "2026-12-18T00:12:06.358Z",
+      "checkpoint": {
+        "files_restorable": false
+      },
+      "items": [
+        {
+          "id": "u_turn-2",
+          "seq": 0,
+          "type": "user",
+          "client_msg_id": "client-msg-2",
+          "parts": [
+            {
+              "type": "text",
+              "text": "Run them again"
+            }
+          ]
+        },
+        {
+          "id": "cmd-1",
+          "seq": 1,
+          "type": "tool",
+          "title": "npm test",
+          "kind": "execute",
+          "status": "failed",
+          "input": {
+            "command": "npm test",
+            "cwd": "/work/demo"
+          }
+        },
+        {
+          "id": "msg-2",
+          "seq": 2,
+          "type": "message",
+          "parts": [
+            {
+              "type": "text",
+              "text": "Running the suite again."
+            }
+          ]
+        }
+      ],
+      "ended_at": "2026-12-18T00:12:06.359Z",
+      "error": {
+        "code": "codex_error",
+        "message": "Model backend returned 500",
+        "retryable": false
+      }
+    }
+  ],
+  "has_more": false,
+  "queued": [],
+  "interactions": [],
+  "slots": []
+}
