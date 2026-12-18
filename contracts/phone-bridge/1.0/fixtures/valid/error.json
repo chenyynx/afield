@@ -1,0 +1,6 @@
+{
+  "type": "error",
+  "bridgeId": "pb_7f3c9a12",
+  "code": "port_refused",
+  "message": "iCTRL is not listening on 127.0.0.1:8200"
+}
