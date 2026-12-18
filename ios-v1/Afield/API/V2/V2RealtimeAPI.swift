@@ -6,11 +6,6 @@ nonisolated protocol V2RealtimeAPIProtocol {
     func recover(sessionId: V2SessionID, after cursor: String) async throws -> V2EventRecoveryResponse
     func sessionEvents(sessionId: V2SessionID, ticket: String) throws -> AsyncThrowingStream<V2SessionEvent, Error>
     func dashboardSnapshots(ticket: String) throws -> AsyncThrowingStream<V2DashboardSnapshot, Error>
-    func wikiChanges(
-        connectorId: String,
-        root: String,
-        ticket: String
-    ) throws -> AsyncThrowingStream<V2WikiChangeEvent, Error>
 }
 
 nonisolated struct V2RealtimeAPI: V2RealtimeAPIProtocol {
@@ -69,23 +64,6 @@ nonisolated struct V2RealtimeAPI: V2RealtimeAPIProtocol {
 
     func dashboardSnapshots(ticket: String) throws -> AsyncThrowingStream<V2DashboardSnapshot, Error> {
         try decodedMessages(path: "/api/v2/dashboard/ws", ticket: ticket, as: V2DashboardSnapshot.self)
-    }
-
-    func wikiChanges(
-        connectorId: String,
-        root: String,
-        ticket: String
-    ) throws -> AsyncThrowingStream<V2WikiChangeEvent, Error> {
-        // The connector id is a path segment; the vault root is a query value
-        // that `webSocketURL` percent-encodes byte for byte (`/`, `:`, `+`,
-        // non-ASCII included).
-        let path = "/api/v2/connectors/\(connectorId.v2URLPathComponentEncoded)/wiki/ws"
-        return try decodedMessages(
-            path: path,
-            queryItems: [URLQueryItem(name: "root", value: root)],
-            ticket: ticket,
-            as: V2WikiChangeEvent.self
-        )
     }
 
     private func decodedMessages<Value: Decodable>(

@@ -679,7 +679,7 @@ final class AppState {
     /// out or before the server/account are configured.
     func makeWikiClient() -> WikiClient? {
         guard let services = makeV2Services() else { return nil }
-        return WikiClient(files: services.workspaceFiles, realtime: services.wikiRealtime)
+        return WikiClient(files: services.workspaceFiles, watch: services.wikiWatch)
     }
 
     /// Fills the new-session composer with the Wiki kickoff message. Returns
